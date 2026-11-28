@@ -575,6 +575,131 @@ def test_residual_tolerance_scales_with_the_gross_flow_and_still_catches_1e_3_kw
         env.close()
 
 
+def test_cohort_tolerance_scales_with_the_member_gross_flow_and_still_catches_1e_3_kwh(tmp_path):
+    # #488: the ledger derives a member's load from its float32 net exchange and the audit sums the device
+    # series, so the rounding of a cohort grows with the gross flow of the member bus, not with the cohort.
+    # Over a year of citylearn_challenge_2022_phase_all_plus_evs, ('grid', b, b, 'load') was 112.180627
+    # against 112.180648 kWh, above the fixed 1e-5 kWh + 1e-7 relative tolerance.
+    env = scenario(tmp_path)
+    try:
+        env.reset()
+        with IndependentBalanceAudit(env) as audit:
+            while not env.terminated:
+                env.step(commands(env, [0.5, -0.4], start=env.time_step == 0))
+            assert audit.finish()["status"] == "pass"
+            service = provenance_service(env)
+            source = service.source_destinations
+            row = next(r for r in source() if r["origin"] == "grid" and r["destination"] == "load")
+            key = tuple(row[k] for k in ("origin", "producer", "recipient", "destination"))
+            gross = audit.gross_flows[row["recipient"]][0]
+            assert gross > row["energy_kwh"] > 0.0
+
+            def shifted(error):
+                def rows():
+                    result = source()
+                    for r in result:
+                        if tuple(r[k] for k in ("origin", "producer", "recipient", "destination")) == key:
+                            r["energy_kwh"] += error
+                    return result
+                return rows
+
+            # A rounding error above the old tolerance but within half of the gross-flow term passes.
+            rounding = audit.atol + 2.0 * audit.rtol * row["energy_kwh"] + 0.5 * audit.flow_rtol * gross
+            service.source_destinations = shifted(rounding)
+            audit._check_cohorts()
+            # A 1e-3 kWh loss in the cohort still fails.
+            for error in (1e-3, -1e-3):
+                service.source_destinations = shifted(error)
+                with pytest.raises(BalanceAuditError, match=r"^provenance \('grid', .*'load'\) kwh: "):
+                    audit._check_cohorts()
+    finally:
+        env.close()
+
+
+def test_rounded_terminal_series_does_not_unbalance_the_audit_network(tmp_path):
+    # #488: the audit balanced each member bus with the float32 terminal series of its storage and chargers,
+    # while the network charged and discharged the batteries with their journal. The rounding of the
+    # series left every bus out of balance by a few 1e-9 kWh, below the per-interval tolerance, and over a
+    # long window the network lost that energy between its sources and destinations: 6.5e-5 kWh of grid
+    # energy in one day of citylearn_three_phase_electrical_service_demo_15s_parquet. A larger rounding,
+    # 8e-6 kWh per interval, is added here to the series the audit reads, but not to the net exchange or
+    # to the journal.
+    env = scenario(tmp_path)
+    try:
+        env.reset()
+        with IndependentBalanceAudit(env) as audit:
+            record = audit.record
+
+            def rounded_record():
+                t = int(env.time_step)
+                for b in env.buildings:
+                    battery = b.electrical_storage
+                    battery.set_electricity_consumption(
+                        float(battery.electricity_consumption[t]) + 8e-6, time_step=t, enforce_polarity=False,
+                    )
+                record()
+
+            audit.record = rounded_record
+            while not env.terminated:
+                env.step(commands(env, [0.5, -0.4], start=env.time_step == 0))
+            report = audit.finish(check_kpis=False)
+            sources = sum(float(value[0]) for value in audit.sources.values())
+        destinations = sum(row["energy_kwh"] for row in report["source_destinations"])
+        # Every source kWh reaches a destination.
+        assert abs(sources - destinations) < 1e-9
+        assert report["status"] == "pass"
+    finally:
+        env.close()
+
+
+def test_a_discharge_rounding_above_the_removed_energy_creates_no_energy(tmp_path):
+    # #488: the SOC is float32, so a discharge can deliver slightly more AC energy than the stored energy it
+    # removes (4e-7 kWh for an EV discharge of citylearn_three_phase_electrical_service_demo_15s_parquet).
+    # The audit accepted that negative loss within its tolerance but moved the whole AC energy out of the
+    # storage node, so its destinations exceeded its sources by the sum of those roundings. Here the second
+    # member's battery is lossless and each of its discharges delivers 1e-6 kWh more than it removes.
+    env = scenario(tmp_path)
+    try:
+        battery = env.buildings[1].electrical_storage
+        battery.power_efficiency_curve = [[0.0, 1.0], [1.0, 1.0]]
+        battery.set_rated_efficiency(1.0)
+        env.reset()
+        record_event = battery._record_energy_event
+
+        def rounded(kind, before, after, terminal=0.0):
+            if kind == "transfer" and terminal < 0.0:
+                assert terminal == pytest.approx(float(after) - float(before), abs=1e-6)
+                terminal -= 1e-6
+            record_event(kind, before, after, terminal)
+
+        battery._record_energy_event = rounded
+        with IndependentBalanceAudit(env) as audit:
+            while not env.terminated:
+                env.step(commands(env, [0.5, -0.4], start=env.time_step == 0))
+            report = audit.finish(check_kpis=False)
+            sources = sum(float(value[0]) for value in audit.sources.values())
+        destinations = sum(row["energy_kwh"] for row in report["source_destinations"])
+        assert abs(sources - destinations) < 1e-9
+        assert report["status"] == "pass"
+    finally:
+        env.close()
+
+
+def test_vectorised_check_takes_one_gross_flow_per_value(tmp_path):
+    env = scenario(tmp_path)
+    try:
+        env.reset()
+        audit = IndependentBalanceAudit(env)
+        audit.atol, audit.rtol, audit.flow_rtol = 1e-9, 0.0, 1e-8
+        actual = np.array([1.0, 2.0, 3.0])
+        expected = actual + np.array([0.0, 5e-6, 5e-6])
+        audit.check_many("value", actual, expected, scale=np.array([0.0, 1000.0, 1000.0]))
+        with pytest.raises(BalanceAuditError, match=r"^value_2: .*tolerance=1e-06$"):
+            audit.check_many(lambda k: f"value_{k}", actual, expected, scale=np.array([0.0, 1000.0, 100.0]))
+    finally:
+        env.close()
+
+
 def test_a_1e_3_kwh_district_imbalance_fails_the_audit(tmp_path):
     env = scenario(tmp_path)
     try:
