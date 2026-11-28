@@ -140,8 +140,8 @@ class CityLearnBusinessAsUsualBaselineService:
         from citylearn.agents.baseline import BusinessAsUsualAgent
 
         env = self.env
-        members = self._ev_charging_members() if lean else None
-        baseline_env = self._new_sidecar_env(lean=True, members=members) if lean else self._new_sidecar_env()
+        selection = self._lean_selection() if lean else None
+        baseline_env = self._new_sidecar_env(lean=True, selection=selection) if lean else self._new_sidecar_env()
         baseline_env.random_seed = env.random_seed
         # A freshly constructed sidecar has a different episode index: take the episode key of the
         # evaluated episode, so its occupant, outage and away-EV streams are the same.
@@ -158,17 +158,18 @@ class CityLearnBusinessAsUsualBaselineService:
         from citylearn.internal.comparison import (
             configuration_differences, equipment, equipment_differences, inventory, reference_configuration,
         )
-        # A sidecar of some members is compared with those members of the evaluated env.
-        loaded = None if members is None else set(members)
-        left_out = set() if members is None else {
-            b.name for b in (getattr(env, '_all_buildings', None) or env.buildings)} - loaded
+        # A sidecar of some members and EVs is compared with those members and EVs of the evaluated env.
+        loaded = None if selection is None else set(selection[0]) | set(selection[1])
+        left_out = set() if selection is None else {
+            *(b.name for b in (getattr(env, '_all_buildings', None) or env.buildings)),
+            *(ev.name for ev in (getattr(env, '_all_electric_vehicles', None) or env.electric_vehicles)),
+        } - loaded
         initial_inventory = env._comparison_initial_inventory if loaded is None else [
-            row for row in env._comparison_initial_inventory
-            if row['kind'] != 'active_stationary' or row['id'] in loaded]
+            row for row in env._comparison_initial_inventory if row['id'] not in left_out]
         if inventory(baseline_env) != initial_inventory:
             raise ValueError('Native BAU initial inventory differs from the evaluated episode')
         initial_configuration = env._comparison_initial_configuration if loaded is None else [
-            row for row in env._comparison_initial_configuration if row['name'] in loaded]
+            row for row in env._comparison_initial_configuration if row['name'] not in left_out]
         differences = configuration_differences(initial_configuration, reference_configuration(baseline_env))
         if differences:
             shown = '; '.join(differences[:3]) + ('; ...' if len(differences) > 3 else '')
@@ -365,19 +366,22 @@ class CityLearnBusinessAsUsualBaselineService:
         setattr(self.env, self.FULL_CHARGING_CACHE, {})
         setattr(self.env, self.EV_CHARGING_CACHE, {})
 
-    def _ev_charging_members(self) -> Optional[List[str]]:
-        """Names of the members a lean sidecar loads, in the env's order, or None to load all of them.
+    def _lean_selection(self) -> Optional[Tuple[List[str], List[str]]]:
+        """Members and EVs a lean sidecar loads, each in the env's order, or None to load all of them.
 
-        The BAU charging of a member's chargers depends on that member and on the EVs: the BAU agent decides each
-        member's actions from its own observations, the electrical service limits apply per member and the EVs
-        connect only to chargers. District feeder limits and the community market settle without changing
-        dispatch. A lean sidecar therefore loads only the members with chargers (now or at the last reset), and
-        all the EVs, unless something couples or changes members: dynamic topology, demand response, robustness
-        events, or per-member constructor arguments, whose lists follow the env's members.
+        The BAU charging of a member's chargers depends on that member and on the EVs that visit its chargers: the
+        BAU agent decides each member's actions from its own observations, the electrical service limits apply per
+        member, an EV interacts with the members only at their chargers, and each EV and member draws from its own
+        random streams. District feeder limits and the community market settle without changing dispatch. A lean
+        sidecar therefore loads only the members with chargers (now or at the last reset) and the EVs that appear
+        at their chargers, unless something couples or changes members or EVs: dynamic topology, demand
+        response, robustness events, EV SOC carried over between episodes, or per-member constructor arguments,
+        whose lists follow the env's members.
         """
 
         env = self.env
         buildings = list(getattr(env, '_all_buildings', None) or env.buildings)
+        evs = list(getattr(env, '_all_electric_vehicles', None) or env.electric_vehicles)
         schema = env.schema if isinstance(env.schema, dict) else {}
         robustness = schema.get('robustness')
         overrides = getattr(env, '_constructor_overrides', None) or {}
@@ -386,6 +390,7 @@ class CityLearnBusinessAsUsualBaselineService:
                 or bool(getattr(getattr(env, '_demand_response_service', None), 'enabled', False))
                 or bool(getattr(getattr(env, '_robustness_service', None), 'enabled', False))
                 or (isinstance(robustness, dict) and bool(robustness.get('enabled', False)))
+                or bool(getattr(env, 'ev_soc_carryover', False))
                 or any(overrides.get(key) is not None for key in (
                     'active_observations', 'inactive_observations', 'active_actions', 'inactive_actions',
                     'simulate_power_outage', 'solar_generation'))):
@@ -394,18 +399,31 @@ class CityLearnBusinessAsUsualBaselineService:
         initial = {key.split('/', 1)[0] for key in (getattr(env, '_comparison_initial_equipment', None) or {})
                    if '/charger ' in key}
         members = [b.name for b in buildings if b.electric_vehicle_chargers or b.name in initial]
+        # Every EV that the loaded data connects or announces at these chargers, over the whole loaded window.
+        visiting = set()
 
-        return members if 0 < len(members) < len(buildings) else None
+        for building in buildings:
+            for charger in building.electric_vehicle_chargers or []:
+                visiting.update(str(ev_id) for ev_id in charger.charger_simulation.electric_vehicle_id
+                                if isinstance(ev_id, str))
 
-    def _new_sidecar_env(self, lean: bool = False, members: Optional[List[str]] = None) -> "CityLearnEnv":
+        # Without any visiting EV, load them all rather than none (an empty selection loads every EV).
+        fleet = [ev.name for ev in evs if ev.name in visiting] or [ev.name for ev in evs]
+
+        if not members or (len(members) == len(buildings) and len(fleet) == len(evs)):
+            return None
+
+        return members, fleet
+
+    def _new_sidecar_env(self, lean: bool = False, selection: Optional[Tuple[List[str], List[str]]] = None) -> "CityLearnEnv":
         """Sidecar env of the BAU reference.
 
         A `lean` sidecar, which only supplies the baseline EV charging, runs without the physics invariant checks,
         the energy provenance ledger and the observation bundles of :py:attr:`LEAN_UNREAD_OBSERVATION_BUNDLES`.
         They only check, account for or observe the simulation and do not change the BAU actions or physics
         (``energy_provenance=False`` keeps the trajectory, tests/test_energy_provenance_toggle.py; the BAU agent
-        reads no forecast or temporal feature, tests/test_business_as_usual_ev_charging.py). `members` loads only
-        those members, in the env's order (:py:meth:`_ev_charging_members`)."""
+        reads no forecast or temporal feature, tests/test_business_as_usual_ev_charging.py). `selection` loads only
+        those members and EVs (:py:meth:`_lean_selection`)."""
 
         env = self.env
         schema = deepcopy(env.schema)
@@ -426,10 +444,18 @@ class CityLearnBusinessAsUsualBaselineService:
                 schema['observation_bundles'] = bundles
 
         source_buildings = list(getattr(env, '_all_buildings', None) or env.buildings)
-        if members is not None:
-            # Only these members (:py:meth:`_ev_charging_members`), in the env's order.
-            source_buildings = [building for building in source_buildings if building.name in set(members)]
         source_evs = list(getattr(env, '_all_electric_vehicles', None) or env.electric_vehicles)
+        if selection is not None:
+            # Only these members and EVs (:py:meth:`_lean_selection`), in the env's order. The loader reads the EVs
+            # from the schema's `electric_vehicles_def`, so the others are excluded there.
+            members, fleet = set(selection[0]), set(selection[1])
+            source_buildings = [building for building in source_buildings if building.name in members]
+            source_evs = [ev for ev in source_evs if ev.name in fleet]
+            definitions = schema.get('electric_vehicles_def') if isinstance(schema, dict) else None
+            if isinstance(definitions, dict):
+                schema['electric_vehicles_def'] = {
+                    name: definition if name in fleet or not isinstance(definition, dict) else {**definition, 'include': False}
+                    for name, definition in definitions.items()}
         building_names: Optional[List[str]] = [building.name for building in source_buildings] if source_buildings else None
         ev_names: Optional[List[str]] = [ev.name for ev in source_evs] if source_evs else None
         # Per-building constructor overrides are lists in the evaluated env's building order, but

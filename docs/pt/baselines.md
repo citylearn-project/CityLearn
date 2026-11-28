@@ -421,9 +421,10 @@ das séries da própria execução, não de uma segunda execução de
 do sidecar do BAU, que cada avaliação passa então a executar, também o
 `evaluate()` antigo e `evaluate_v2(include_business_as_usual=False)`, com o alvo
 `'full'` qualquer que seja `business_as_usual_ev_charge_target`. Sem as linhas
-do BAU, o sidecar carrega apenas os membros com carregadores (todos com
-topologia dinâmica, resposta da procura, eventos de robustez ou argumentos do
-construtor por membro) e corre sem as verificações de invariantes físicos, sem o
+do BAU, o sidecar carrega apenas os membros com carregadores e os VE que os
+visitam (todos com topologia dinâmica, resposta da procura, eventos de
+robustez, transporte do SOC dos VE ou argumentos do construtor por membro) e
+corre sem as verificações de invariantes físicos, sem o
 registo de proveniência da energia e sem os grupos de observações de previsão e
 temporais, que não mudam as suas ações; guardam-se apenas as séries dos
 carregadores, até ao `reset()` seguinte, e o sidecar é libertado. Com

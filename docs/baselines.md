@@ -404,9 +404,9 @@ own series, not a second `BusinessAsUsualAgent` run. On datasets with EV
 chargers the charging comes from the BAU sidecar, which every evaluation then
 runs, also the legacy `evaluate()` and `evaluate_v2(include_business_as_usual=False)`,
 with the `'full'` target whatever `business_as_usual_ev_charge_target` is. Without
-the BAU rows the sidecar loads only the members with chargers (all of them with
-dynamic topology, demand response, robustness events or per-member constructor
-arguments) and runs without the physics invariant checks, the energy
+the BAU rows the sidecar loads only the members with chargers and the EVs that
+visit them (all of them with dynamic topology, demand response, robustness
+events, EV SOC carry-over or per-member constructor arguments) and runs without the physics invariant checks, the energy
 provenance ledger and the forecast and temporal observation bundles, which do
 not change its actions; only the charger series are kept, until the next
 `reset()`, and the sidecar is released. With `include_business_as_usual=True`

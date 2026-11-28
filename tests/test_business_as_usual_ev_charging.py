@@ -93,10 +93,11 @@ def test_lean_sidecar_takes_the_actions_of_the_reference(monkeypatch, dataset):
         recorded.append([])
         sidecar = service._roll_out('full', hvac, int(env.time_step), lean=lean)
         runs.append((sidecar.physics_invariant_checks, sidecar.energy_provenance, service._charger_series(sidecar),
-                     {b.name: np.array(b.net_electricity_consumption) for b in sidecar.buildings}))
+                     {b.name: np.array(b.net_electricity_consumption) for b in sidecar.buildings},
+                     {ev.name: np.array(ev.battery.soc) for ev in sidecar.electric_vehicles}))
         del sidecar
 
-    (_, _, series, net), (lean_checks, lean_provenance, lean_series, lean_net) = runs
+    (_, _, series, net, soc), (lean_checks, lean_provenance, lean_series, lean_net, lean_soc) = runs
     assert not lean_checks and not lean_provenance
     # Only the members with chargers are loaded, and each of them takes the same actions.
     with_chargers = [b.name for b in env.buildings if b.electric_vehicle_chargers]
@@ -111,6 +112,12 @@ def test_lean_sidecar_takes_the_actions_of_the_reference(monkeypatch, dataset):
     for name in with_chargers:
         np.testing.assert_array_equal(lean_series[name], series[name])
         np.testing.assert_array_equal(lean_net[name], net[name])
+    # The EVs that visit those chargers are loaded, and their SOC is the same.
+    visiting = {ev_id for b in env.buildings for c in b.electric_vehicle_chargers or []
+                for ev_id in c.charger_simulation.electric_vehicle_id if isinstance(ev_id, str)}
+    assert list(lean_soc) == [ev.name for ev in env.electric_vehicles if ev.name in visiting]
+    for name in lean_soc:
+        np.testing.assert_array_equal(lean_soc[name], soc[name])
 
 
 def test_evaluation_without_reference_releases_the_sidecar(monkeypatch):
