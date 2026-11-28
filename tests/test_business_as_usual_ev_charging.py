@@ -17,7 +17,7 @@ from pandas.testing import assert_frame_equal
 from citylearn.agents.baseline import BusinessAsUsualAgent
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.comparison import native_reference
-from private_access import baseline_service
+from private_access import baseline_service, entity_service
 
 STEPS = 48
 # Steps by dataset, long enough for the BAU to charge EVs (two days at 15 minutes for pt_rec_4).
@@ -196,3 +196,179 @@ def test_rule_engine_parses_deferrable_names_once_per_layout(monkeypatch):
     engine._obs_index[index] = dict(obs_map)
     assert engine._layout_deferrable_observation_prefixes(engine._obs_index[index]) == expected
     assert len(calls) == 2*len(obs_map)
+
+
+
+def _unread_features(entity):
+    """Features, by table, of the observation groups the BAU leaves out of its payload."""
+
+    return {
+        'building': {*entity._derived_forecast_building_features(), *entity.TEMPORAL_BUILDING_FEATURES,
+                     *(name for name in entity.CORE_BUILDING_EXTRA_FEATURES if name.startswith('flexible_'))},
+        'district': {*entity._derived_forecast_district_features(), *entity.TEMPORAL_DISTRICT_FEATURES,
+                     *(name for name in entity.COMMUNITY_DISTRICT_EXTRA_FEATURES if name.startswith('community_flexible_'))},
+        'charger': set(entity.ACTION_FEEDBACK_FEATURES),
+        'deferrable_appliance': set(entity.DEFERRABLE_ACTION_FEEDBACK_FEATURES),
+    }
+
+
+def _is_unread(entity, name):
+    """Whether the observation name, as the rule engines see it, is one of :py:func:`_unread_features`."""
+
+    unread = _unread_features(entity)
+    if name.startswith('district__'):
+        return name[len('district__'):] in unread['district']
+    for table in ('charger', 'deferrable_appliance'):
+        if name.startswith(f'{table}::'):
+            parts = name.split('::')
+            return len(parts) == 3 and parts[2] in unread[table]
+    return '::' not in name and name in unread['building']
+
+
+#: Methods of the entity service that build only the features the BAU leaves out.
+UNREAD_BUILDERS = (
+    '_build_derived_forecast_building_metrics', '_build_derived_forecast_district_metrics',
+    '_build_temporal_building_metrics', '_build_temporal_district_metrics', '_build_calendar_temporal_metrics',
+    '_building_flexible_capacity_metrics', '_charger_action_feedback_metrics', '_deferrable_action_feedback_metrics',
+)
+
+
+def test_bau_payload_leaves_out_the_features_its_engine_does_not_read(monkeypatch):
+    """The BAU builds its own payload without the observation groups its engine does not read (#498).
+
+    Those are the derived forecasts, the temporal features, the flexible capacities and the action feedback of the
+    chargers and appliances. The engine reads none of their features, so its actions are those it takes on the full
+    payload.
+    """
+
+    from citylearn.agents import _baseline_engine, _rule_engine
+    from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
+
+    env = _completed_env('pt_rec_4', 192)
+    service = baseline_service(env)
+    hvac = BusinessAsUsualAgent.hvac_mode_for(env)
+    # Calls of the builders while the agent builds its payload (the env builds its own observations in full).
+    calls = dict.fromkeys(UNREAD_BUILDERS, 0)
+    building = []
+    for name in UNREAD_BUILDERS:
+        method = getattr(CityLearnEntityInterfaceService, name)
+
+        def counted(self, *args, _name=name, _method=method, **kwargs):
+            calls[_name] += bool(building)
+            return _method(self, *args, **kwargs)
+
+        monkeypatch.setattr(CityLearnEntityInterfaceService, name, counted)
+
+    payload = BusinessAsUsualAgent._payload
+
+    def agent_payload(self, observations):
+        building.append(True)
+        try:
+            return payload(self, observations)
+        finally:
+            building.pop()
+
+    monkeypatch.setattr(BusinessAsUsualAgent, '_payload', agent_payload)
+
+    # Every observation name the engine reads a value of.
+    read = set()
+    get_value = _rule_engine.RulePolicyBase._get_value
+    matches = _baseline_engine._OperationalBaselinePolicy._cached_observation_matches
+
+    def tracing_get_value(self, obs, obs_map, name, default=0.0):
+        if name in obs_map:
+            read.add(name)
+        return get_value(self, obs, obs_map, name, default)
+
+    def tracing_matches(self, obs_map, **kwargs):
+        found = matches(self, obs_map, **kwargs)
+        read.update(name for name, _ in found)
+        return found
+
+    monkeypatch.setattr(_rule_engine.RulePolicyBase, '_get_value', tracing_get_value)
+    monkeypatch.setattr(_baseline_engine._OperationalBaselinePolicy, '_cached_observation_matches', tracing_matches)
+    recorded = []
+    predict = BusinessAsUsualAgent.predict
+
+    def recording(self, *args, **kwargs):
+        actions = predict(self, *args, **kwargs)
+        recorded[-1].append(np.concatenate([np.asarray(a, dtype='float64').ravel() for a in actions]))
+        return actions
+
+    monkeypatch.setattr(BusinessAsUsualAgent, 'predict', recording)
+    runs = []
+    for unread in (BusinessAsUsualAgent.UNREAD_OBSERVATION_GROUPS, ()):
+        monkeypatch.setattr(BusinessAsUsualAgent, 'UNREAD_OBSERVATION_GROUPS', unread)
+        recorded.append([])
+        calls.update(dict.fromkeys(calls, 0))
+        sidecar = service._roll_out('full', hvac, int(env.time_step))
+        runs.append((dict(calls), service._charger_series(sidecar)))
+        del sidecar
+
+    (lean_calls, lean_series), (full_calls, full_series) = runs
+    assert all(count == 0 for count in lean_calls.values()), lean_calls
+    assert all(count > 0 for count in full_calls.values()), full_calls
+    assert len(recorded[0]) == len(recorded[1]) == 191
+    for lean, full in zip(*recorded):
+        assert lean.tobytes() == full.tobytes()
+    for name in full_series:
+        assert lean_series[name].tobytes() == full_series[name].tobytes()
+    # The engine read features of the same bundles, and none of the features left out.
+    assert {'net_power_kw', 'pv_power_kw', 'district__community_import_power_kw'} <= read
+    assert any(name.startswith('deferrable_appliance::') for name in read)
+    assert any(name.startswith('charger::') for name in read)
+    assert not [name for name in read if _is_unread(entity_service(env), name)]
+
+
+def test_skipped_observation_groups_change_no_other_value():
+    """Leaving groups out of a payload zeroes their columns only; the layout and every other value stay (#498)."""
+
+    env = CityLearnEnv('pt_rec_4', random_seed=0, render_mode='none', episode_time_steps=[[0, 30]])
+    env.reset(seed=0)
+    entity = entity_service(env)
+    unread = _unread_features(entity)
+    agent = BusinessAsUsualAgent(env)
+
+    for _ in range(30):
+        full = entity.observation_payload()
+        lean = entity.observation_payload(skip=entity.OPTIONAL_OBSERVATION_GROUPS)
+        assert full['edges'].keys() == lean['edges'].keys()
+        for name in full['edges']:
+            assert full['edges'][name].tobytes() == lean['edges'][name].tobytes()
+        for table, values in full['tables'].items():
+            features = list(entity.specs['tables'][table]['features'])
+            assert values.shape == lean['tables'][table].shape
+            for col, feature in enumerate(features):
+                if feature in unread.get(table, ()):
+                    assert not np.any(lean['tables'][table][:, col]), (table, feature)
+                else:
+                    assert values[:, col].tobytes() == lean['tables'][table][:, col].tobytes(), (table, feature)
+        env.step(agent.predict([]))
+
+    with pytest.raises(ValueError, match='Unknown observation groups'):
+        entity.observation_payload(skip=('forecasts',))
+
+
+def test_rule_engine_resolves_ev_names_once_per_layout(monkeypatch):
+    """The EV observation names of each charger are resolved once per observation layout, not at every step (#498)."""
+
+    from citylearn.agents._rule_engine import RulePolicyBase
+
+    env = CityLearnEnv('pt_rec_4', random_seed=0, render_mode='none', episode_time_steps=[[0, 20]])
+    env.reset(seed=0)
+    agent = BusinessAsUsualAgent(env)
+    calls = []
+    candidates = RulePolicyBase._ev_observation_candidates
+    monkeypatch.setattr(RulePolicyBase, '_ev_observation_candidates',
+                        staticmethod(lambda *args: calls.append(args) or candidates(*args)))
+    counts = []
+
+    for _ in range(5):
+        env.step(agent.predict([]))
+        counts.append(len(calls))
+
+    assert counts[0] > 0 and counts == [counts[0]]*5
+    # A new layout (attach) resolves them again.
+    agent._attach(None)
+    env.step(agent.predict([]))
+    assert len(calls) == 2*counts[0]

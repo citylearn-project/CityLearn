@@ -61,6 +61,15 @@ de entidades que a referência lê, como faz a interface de entidades.
 `predict([])`, que a referência BAU nativa de `evaluate_v2()` usa, lê-as sem
 corrupção.
 
+Quando uma referência constrói ela própria estas observações de entidades (na
+interface flat, ou com `predict([])`), o `BusinessAsUsualAgent` deixa de fora os
+grupos que o seu motor de regras não lê: as previsões derivadas, as
+características temporais, as capacidades flexíveis dos edifícios e da
+comunidade e o feedback das ações dos carregadores e dos aparelhos flexíveis.
+As suas colunas ficam a zero, os nomes das observações e todos os
+outros valores não mudam, e as suas ações também não. Com eventos de robustez
+aplicados a elas, constrói-as por completo.
+
 ### AVAC e a versão da baseline
 
 Nos datasets cujos edifícios têm dinâmica de temperatura (um modelo LSTM), o

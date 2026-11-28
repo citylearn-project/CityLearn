@@ -63,6 +63,10 @@ class _RuleBaselineAgent(Agent):
     _HVAC_ACTIONS: ClassVar[Tuple[str, ...]] = ('heating_device', 'cooling_device', 'cooling_or_heating_device')
     #: HVAC behaviour; subclasses set it before the base constructor runs.
     hvac: str = 'off'
+    #: Groups of entity observations (:py:attr:`citylearn.internal.entity_interface.CityLearnEntityInterfaceService.
+    #: OPTIONAL_OBSERVATION_GROUPS`) whose features the engine never reads. The payload the agent builds itself leaves
+    #: them out; the layout, and with it the observation names the engine sees, does not change.
+    UNREAD_OBSERVATION_GROUPS: ClassVar[Tuple[str, ...]] = ()
     _use_current_step_load = False
     # Values the Algorithms configuration layer resolves for every rule policy;
     # without them the engines fall back to the BAU self-consumption threshold.
@@ -172,13 +176,31 @@ class _RuleBaselineAgent(Agent):
         if isinstance(observations, Mapping) and 'tables' in observations:
             return observations
         env = self.env.unwrapped
-        payload = env._entity_service.observation_payload()
-        if observations is not None and len(observations) > 0:
+        corrupt = observations is not None and len(observations) > 0
+        # The groups the engine reads none of are left out of the payload the agent builds itself. With robustness
+        # events applied below, the payload is built in full, as the env builds it.
+        robust = corrupt and bool(getattr(getattr(env, '_robustness_service', None), 'enabled', False))
+        skip = () if robust else self._unread_observation_groups(env)
+        payload = env._entity_service.observation_payload(skip=skip)
+        if corrupt:
             # Flat interface: the env corrupts only the flat vectors, so apply
             # this step's robustness observation events as the entity interface
             # does. predict([]), used by the native BAU reference, stays uncorrupted.
             payload = env._robustness_service.entity_observation_view(payload)
         return payload
+
+    def _unread_observation_groups(self, env) -> Tuple[str, ...]:
+        """:py:attr:`UNREAD_OBSERVATION_GROUPS` that `env`'s observation names keep apart from the ones the engine reads."""
+
+        groups = self.UNREAD_OBSERVATION_GROUPS
+        if 'charger_action_feedback' in groups and any(
+            str(charger.charger_id).endswith('electrical_storage')
+            for building in env.buildings for charger in building.electric_vehicle_chargers or []
+        ):
+            # The engines read the storage action feedback by names that end in 'electrical_storage::<feature>',
+            # which the action feedback of a charger with such an id also ends in.
+            groups = tuple(group for group in groups if group != 'charger_action_feedback')
+        return groups
 
     def predict(self, observations: Any, deterministic: bool = None) -> List[List[float]]:
         env = self.env.unwrapped
@@ -358,6 +380,12 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
     ENGINE_CLASS = engines.NormalPolicy
     DEFINITION_VERSION = 'immediate-full-charge-v4'
     _use_current_step_load = True
+    # NormalPolicy and NormalTargetPolicy read no derived forecast, temporal or flexible-capacity feature and no action
+    # feedback of the chargers and appliances: building these features was the largest part of the BAU sidecar's
+    # observation time (#498). They read the storage action feedback, which stays.
+    UNREAD_OBSERVATION_GROUPS = (
+        'derived_forecasts', 'temporal', 'flexible_capacity', 'charger_action_feedback', 'deferrable_action_feedback',
+    )
 
     def __init__(self, env: CityLearnEnv, ev_charge_target: str = 'full', hvac: Optional[str] = None,
                  **hyperparameters: Any):

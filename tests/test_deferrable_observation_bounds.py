@@ -133,3 +133,53 @@ def test_deferrable_energy_observations_stay_inside_the_space(interface):
 
         action_space = env.flat_action_space[0]
         observations, *_ = env.step([rng.uniform(action_space.low, action_space.high).tolist()])
+
+
+def test_deferrable_bounds_read_the_schedules_once_per_estimate(monkeypatch):
+    """One estimate reads the appliances' cycle schedules once per kind of bound, not once per feature (#498).
+
+    Each deferrable time, step and power bound reads every cycle of the schedules; building the sidecar of the
+    evaluation spent most of its observation-space estimate there.
+    """
+
+    from citylearn.building import Building
+
+    env = _env(PT_REC_4, 0, 24, interface='flat', central_agent=False)
+    building = next(b for b in env.buildings if b.deferrable_appliances)
+    expected = {
+        'time': building._deferrable_time_observation_high_limit(),
+        'step': building._deferrable_step_observation_high_limit(),
+        'power': building._deferrable_power_observation_high_limit(),
+    }
+    calls = {name: 0 for name in expected}
+    for name in expected:
+        method = getattr(Building, f'_deferrable_{name}_observation_high_limit')
+
+        def counted(self, *args, _name=name, _method=method, **kwargs):
+            calls[_name] += 1
+            return _method(self, *args, **kwargs)
+
+        monkeypatch.setattr(Building, f'_deferrable_{name}_observation_high_limit', counted)
+
+    _, high = building.estimate_observation_space_limits(include_all=True)
+    assert calls == {'time': 1, 'step': 1, 'power': 1}
+    hours = float(building.seconds_per_time_step)/3600.0
+    checked = 0
+
+    for key, value in high.items():
+        if 'deferrable_appliance' not in key or key.endswith('_ratio') or key.endswith('_kwh') \
+                or key.endswith(('pending', 'running', 'can_start', 'deadline_missed')):
+            continue
+        if key.endswith('_kw'):
+            assert value == expected['power'], key
+        elif key.endswith('_time_step'):
+            assert value == expected['time'], key
+        elif key.endswith('_steps'):
+            assert value == expected['step'], key
+        elif '_hours_' in key:
+            assert value == expected['time']*hours, key
+        else:
+            continue
+        checked += 1
+
+    assert checked >= 4

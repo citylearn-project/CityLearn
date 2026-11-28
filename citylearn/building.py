@@ -2315,8 +2315,8 @@ class Building(Environment):
 
         return high
 
-    def _deferrable_step_observation_high_limit(self) -> float:
-        high = self._deferrable_time_observation_high_limit()
+    def _deferrable_step_observation_high_limit(self, time_high: float = None) -> float:
+        high = self._deferrable_time_observation_high_limit() if time_high is None else time_high
         for appliance in self.deferrable_appliances or []:
             simulation = getattr(appliance, 'deferrable_appliance_simulation', None)
             for cycle in getattr(simulation, 'flexibility_schedule', []) or []:
@@ -2493,6 +2493,17 @@ class Building(Environment):
             for escalator in self.escalators or []
         )
         deferrable_energy_high_limits = None
+        # The deferrable bounds read every cycle of the appliances' schedules and are the same for every feature of a
+        # call, so each is computed once per call (#498).
+        deferrable_limits = {}
+
+        def deferrable_limit(name):
+            if name not in deferrable_limits:
+                if name == 'step':
+                    deferrable_limits[name] = self._deferrable_step_observation_high_limit(deferrable_limit('time'))
+                else:
+                    deferrable_limits[name] = getattr(self, f'_deferrable_{name}_observation_high_limit')()
+            return deferrable_limits[name]
 
         for key in observation_names:
             if key.startswith('charging_phase_one_hot_'):
@@ -2632,13 +2643,13 @@ class Building(Environment):
                     cycle_energy_high, step_energy_high = deferrable_energy_high_limits
                     high_limit[key] = step_energy_high if key.endswith('current_step_energy_kwh') else cycle_energy_high
                 elif key.endswith('_kw'):
-                    high_limit[key] = self._deferrable_power_observation_high_limit()
+                    high_limit[key] = deferrable_limit('power')
                 elif key.endswith('_time_step'):
-                    high_limit[key] = self._deferrable_time_observation_high_limit()
+                    high_limit[key] = deferrable_limit('time')
                 elif key.endswith('_steps'):
-                    high_limit[key] = self._deferrable_step_observation_high_limit()
+                    high_limit[key] = deferrable_limit('step')
                 elif '_hours_' in key:
-                    high_limit[key] = self._deferrable_time_observation_high_limit() * max(float(self.seconds_per_time_step) / 3600.0, 0.0)
+                    high_limit[key] = deferrable_limit('time') * max(float(self.seconds_per_time_step) / 3600.0, 0.0)
                 else:
                     high_limit[key] = max(self.episode_tracker.simulation_time_steps, 1)
             elif key in ['dhw_device_efficiency']:

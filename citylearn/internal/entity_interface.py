@@ -428,11 +428,25 @@ class CityLearnEntityInterfaceService:
         self._ensure_initialized()
         return self._specs
 
-    def observation_payload(self) -> Mapping[str, Any]:
-        """Build canonical observations, preserving timing and copy ownership."""
+    #: Derived observations that :py:meth:`observation_payload` can leave out for a reader that reads none of them:
+    #: the ``entity_forecasts_derived`` features (``'derived_forecasts'``), the ``entity_temporal_derived`` features
+    #: (``'temporal'``), the building and community ``flexible_*`` capacities of ``entity_core_electrical`` and
+    #: ``entity_community_operational`` (``'flexible_capacity'``), and the ``entity_action_feedback`` features of the
+    #: chargers (``'charger_action_feedback'``) and of the deferrable appliances (``'deferrable_action_feedback'``).
+    OPTIONAL_OBSERVATION_GROUPS = (
+        "derived_forecasts", "temporal", "flexible_capacity", "charger_action_feedback", "deferrable_action_feedback",
+    )
+
+    def observation_payload(self, skip: Sequence[str] = ()) -> Mapping[str, Any]:
+        """Build canonical observations, preserving timing and copy ownership.
+
+        The groups of :py:attr:`OPTIONAL_OBSERVATION_GROUPS` named in `skip` are not computed: their columns keep their
+        reset value (zero), and the layout, every other value and the env's own observations are unchanged. Only a
+        reader that reads none of those features may skip them (the business-as-usual agent, #498).
+        """
         self._ensure_initialized()
         env = self.env
-        context = entity_observations.context_for(self)
+        context = entity_observations.context_for(self, skip)
         debug_timing = bool(getattr(env, "debug_timing", False))
         timings: Dict[str, float] = {}
         section_start = time.perf_counter() if debug_timing else 0.0
@@ -1037,6 +1051,7 @@ class CityLearnEntityInterfaceService:
         endogenous_t: int,
         control_t: int,
         step_hours: float,
+        flexible_capacity: bool = True,
     ) -> Mapping[str, float]:
         net_energy = self._safe_index(building.net_electricity_consumption, endogenous_t, 0.0)
         import_energy = max(net_energy, 0.0)
@@ -1076,7 +1091,7 @@ class CityLearnEntityInterfaceService:
             control_t=control_t,
             endogenous_t=endogenous_t,
             step_hours=step_hours,
-        )
+        ) if flexible_capacity else {}
 
         metrics = {
             "net_power_kw": net_energy / step_hours,
