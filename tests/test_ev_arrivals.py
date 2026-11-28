@@ -251,6 +251,58 @@ def test_numeric_csv_session_ids_keep_arrival_soc_within_the_session(tmp_path, s
         env.close()
 
 
+def test_arrival_soc_stores_at_most_the_degraded_capacity():
+    # #487: the arrival SOC is a fraction of the nominal capacity, so an arrival at 100 % of a degraded
+    # battery stored more energy than its degraded capacity.
+    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0, physics_invariant_checks=True)
+    try:
+        env.reset()
+        charger = env.buildings[0].electric_vehicle_chargers[0]
+        ev = charger.connected_electric_vehicle
+        battery = ev.battery
+        sim = charger.charger_simulation
+        # The EV leaves after row 0, is incoming at rows 1-3 and connects at row 4 at 100 % SOC.
+        arrival = 4
+        sim.electric_vehicle_charger_state[:8] = [1, 2, 2, 2, 1, 1, 1, 1]
+        sim.electric_vehicle_id[:8] = ev.name
+        sim.electric_vehicle_departure_time[:8] = [1, -1, -1, -1, 4, 3, 2, 1]
+        sim.electric_vehicle_session_id[:8] = [""] * 8
+        sim.electric_vehicle_estimated_soc_arrival[:8] = [-0.1, -0.1, -0.1, -0.1, 1.0, -0.1, -0.1, -0.1]
+        # Degrade the battery on purpose: 10 % of its capacity is lost.
+        battery._capacity_history[-1] = 0.9 * float(battery.capacity)
+
+        while env.time_step < arrival:
+            env.step(_zero_actions(env))
+
+        degraded = float(battery.degraded_capacity)
+        stored = float(battery.soc[arrival]) * float(battery.capacity)
+        assert degraded < float(battery.capacity)
+        assert stored <= degraded
+        assert stored == pytest.approx(degraded, rel=1e-6)
+        # The step after the arrival passes the physics invariants, which check the same limit.
+        env.step(_zero_actions(env))
+    finally:
+        env.close()
+
+
+def test_forced_soc_is_limited_to_the_degraded_capacity():
+    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
+    try:
+        env.reset()
+        battery = env.electric_vehicles[0].battery
+        capacity = float(battery.capacity)
+        battery._capacity_history[-1] = 0.75 * capacity
+        battery.force_set_soc(0.5)
+        assert float(battery.soc[battery.time_step]) == pytest.approx(0.5)
+        battery.force_set_soc(1.0)
+        assert battery.energy_init <= 0.75 * capacity
+        assert battery.energy_init == pytest.approx(0.75 * capacity, rel=1e-6)
+        with pytest.raises(AttributeError):
+            battery.force_set_soc(1.5)
+    finally:
+        env.close()
+
+
 def test_connected_ev_without_arrival_soc_uses_initial_soc_on_reset():
     env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
     env.reset()
