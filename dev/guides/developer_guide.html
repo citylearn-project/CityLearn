@@ -431,7 +431,11 @@ It distinguishes loading, dispatch, final evaluation, KPI export, reconciliation
 and evidence export. <code class="docutils literal notranslate"><span class="pre">kpi_evaluation_seconds</span></code> excludes export/reconciliation;
 <code class="docutils literal notranslate"><span class="pre">final_kpi_and_export_seconds</span></code> retains its existing combined meaning. Progress is
 reported at stage boundaries, so a long individual family may stay active for some
-time. No background thread or per-step callback is installed by KPI reporting.</p>
+time. The exception is the BAU sidecar (stage <code class="docutils literal notranslate"><span class="pre">business_as_usual_sidecar</span></code>, with
+<code class="docutils literal notranslate"><span class="pre">sidecar_purpose</span></code> <code class="docutils literal notranslate"><span class="pre">'ev_charging'</span></code> for the baseline EV charging or <code class="docutils literal notranslate"><span class="pre">'reference'</span></code>
+for the BAU rows), which also reports about twenty <code class="docutils literal notranslate"><span class="pre">running</span></code> events with its
+<code class="docutils literal notranslate"><span class="pre">time_step</span></code> and <code class="docutils literal notranslate"><span class="pre">target_time_step</span></code>. No background thread or per-step callback is
+installed by KPI reporting.</p>
 </section>
 <section id="market-settlement-history">
 <h3>Market settlement history<a class="headerlink" href="#market-settlement-history" title="Link to this heading"></a></h3>

@@ -348,7 +348,7 @@ for episode in range(episodes):
 
 | Call | Output | BAU sidecar cost |
 |---|---|---:|
-| `env.export_final_kpis(include_business_as_usual=False)` | KPI file and audit metadata | no |
+| `env.export_final_kpis(include_business_as_usual=False)` | KPI file and audit metadata | on datasets with EV chargers, a lean run for the baseline EV charging |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=False)` | KPI file with BAU rows and audit metadata | yes |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=True)` | KPI file with BAU rows and BAU time-series file | yes |
 

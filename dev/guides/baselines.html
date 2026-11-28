@@ -653,9 +653,18 @@ back, so on EV datasets its baseline was a community whose cars never charged.</
 own series, not a second <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code> run. On datasets with EV
 chargers the charging comes from the BAU sidecar, which every evaluation then
 runs, also the legacy <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate_v2(include_business_as_usual=False)</span></code>,
-with the <code class="docutils literal notranslate"><span class="pre">'full'</span></code> target whatever <code class="docutils literal notranslate"><span class="pre">business_as_usual_ev_charge_target</span></code> is. Like
-the BAU rows, it cannot be built when inputs, buildings or devices changed after
-loading, and evaluation then raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
+with the <code class="docutils literal notranslate"><span class="pre">'full'</span></code> target whatever <code class="docutils literal notranslate"><span class="pre">business_as_usual_ev_charge_target</span></code> is. Without
+the BAU rows the sidecar loads only the members with chargers and the EVs that
+visit them (all of them with dynamic topology, demand response, robustness
+events, EV SOC carry-over or per-member constructor arguments) and runs without the physics invariant checks, the energy
+provenance ledger and the forecast and temporal observation bundles, which do
+not change its actions; only the charger series are kept, until the next
+<code class="docutils literal notranslate"><span class="pre">reset()</span></code>, and the sidecar is released. With <code class="docutils literal notranslate"><span class="pre">include_business_as_usual=True</span></code>
+the BAU rows and the EV charging come from the same sidecar run. The run reports
+its progress to the <code class="docutils literal notranslate"><span class="pre">progress_callback</span></code> of <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> as the
+<code class="docutils literal notranslate"><span class="pre">business_as_usual_sidecar</span></code> stage. Like the BAU rows, it cannot be built when
+inputs, buildings or devices changed after loading, and evaluation then raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
 <code class="docutils literal notranslate"><span class="pre">EvaluationCondition</span></code> also exposes alternatives, including removing PV.
 Choose the same evaluation condition when comparing controllers. During a
 simulated power outage the counterfactual, like the controlled run, exchanges
