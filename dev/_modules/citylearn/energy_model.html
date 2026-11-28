@@ -1993,6 +1993,26 @@
         <span class="k">return</span> <span class="n">energy</span></div>
 
 
+<div class="viewcode-block" id="Battery.force_set_soc">
+<a class="viewcode-back" href="../../api/citylearn.energy_model.html#citylearn.energy_model.Battery.force_set_soc">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">force_set_soc</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">soc</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Assign an external SOC in [0, 1] of `capacity`, storing at most the degraded capacity.</span>
+
+<span class="sd">        An EV arrival SOC is a fraction of the nominal capacity. After degradation, the stored energy is</span>
+<span class="sd">        limited to `degraded_capacity`, as charging is (#487).</span>
+<span class="sd">        """</span>
+        <span class="n">capacity</span> <span class="o">=</span> <span class="n">as_float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">soc</span><span class="p">)</span> <span class="ow">and</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">soc</span> <span class="o">&lt;=</span> <span class="mf">1.0</span> <span class="ow">and</span> <span class="n">capacity</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="n">degraded_capacity</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">degraded_capacity</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">float</span><span class="p">(</span><span class="n">soc</span><span class="p">)</span><span class="o">*</span><span class="n">capacity</span> <span class="o">&gt;</span> <span class="n">degraded_capacity</span><span class="p">:</span>
+                <span class="c1"># The SOC series is float32: keep the stored value at or below the degraded capacity.</span>
+                <span class="n">limit</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">degraded_capacity</span><span class="o">/</span><span class="n">capacity</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">float</span><span class="p">(</span><span class="n">limit</span><span class="p">)</span><span class="o">*</span><span class="n">capacity</span> <span class="o">&gt;</span> <span class="n">degraded_capacity</span><span class="p">:</span>
+                    <span class="n">limit</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">limit</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mf">0.0</span><span class="p">))</span>
+                <span class="n">soc</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">limit</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">force_set_soc</span><span class="p">(</span><span class="n">soc</span><span class="p">)</span></div>
+
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_limit_charge_energy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">energy</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">energy_init</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">degraded_capacity</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Limit a requested charge (+) or discharge (-) and return it with the efficiency at that power.</span>
 

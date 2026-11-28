@@ -378,6 +378,14 @@ undefined (<code class="docutils literal notranslate"><span class="pre">NaN</spa
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="citylearn.energy_model.Battery.force_set_soc">
+<span class="sig-name descname"><span class="pre">force_set_soc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">soc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/energy_model.html#Battery.force_set_soc"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.energy_model.Battery.force_set_soc" title="Link to this definition"></a></dt>
+<dd><p>Assign an external SOC in [0, 1] of <cite>capacity</cite>, storing at most the degraded capacity.</p>
+<p>An EV arrival SOC is a fraction of the nominal capacity. After degradation, the stored energy is
+limited to <cite>degraded_capacity</cite>, as charging is (#487).</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="citylearn.energy_model.Battery.get_current_efficiency">
 <span class="sig-name descname"><span class="pre">get_current_efficiency</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">power</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference internal" href="../_modules/citylearn/energy_model.html#Battery.get_current_efficiency"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.energy_model.Battery.get_current_efficiency" title="Link to this definition"></a></dt>
 <dd><p>Get technical efficiency while considering <cite>power_efficiency_curve</cite> limitations.</p>
