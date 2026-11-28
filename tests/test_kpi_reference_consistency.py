@@ -162,9 +162,9 @@ def test_business_as_usual_reference_is_released_before_the_next_one_is_built(mo
     build = service._new_sidecar_env
     built, alive_at_build = [], []
 
-    def tracked_build():
+    def tracked_build(**kwargs):
         alive_at_build.extend(reference() is not None for reference in built)
-        sidecar = build()
+        sidecar = build(**kwargs)
         built.append(weakref.ref(sidecar))
         return sidecar
 

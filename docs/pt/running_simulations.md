@@ -352,7 +352,7 @@ for episode in range(episodes):
 
 | Chamada | Output | Custo do sidecar BAU |
 |---|---|---:|
-| `env.export_final_kpis(include_business_as_usual=False)` | Ficheiro de KPIs e metadados de auditoria | não |
+| `env.export_final_kpis(include_business_as_usual=False)` | Ficheiro de KPIs e metadados de auditoria | nos datasets com carregadores de VE, uma execução leve para o carregamento dos VE da baseline |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=False)` | Ficheiro de KPIs com linhas BAU e metadados de auditoria | sim |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=True)` | Ficheiro de KPIs com linhas BAU e ficheiro de séries temporais BAU | sim |
 

@@ -216,7 +216,11 @@ It distinguishes loading, dispatch, final evaluation, KPI export, reconciliation
 and evidence export. `kpi_evaluation_seconds` excludes export/reconciliation;
 `final_kpi_and_export_seconds` retains its existing combined meaning. Progress is
 reported at stage boundaries, so a long individual family may stay active for some
-time. No background thread or per-step callback is installed by KPI reporting.
+time. The exception is the BAU sidecar (stage `business_as_usual_sidecar`, with
+`sidecar_purpose` `'ev_charging'` for the baseline EV charging or `'reference'`
+for the BAU rows), which also reports about twenty `running` events with its
+`time_step` and `target_time_step`. No background thread or per-step callback is
+installed by KPI reporting.
 
 ### Market settlement history
 

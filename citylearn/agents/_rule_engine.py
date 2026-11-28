@@ -125,6 +125,7 @@ class RulePolicyBase:
             {name: idx for idx, name in enumerate(names)} for names in observation_names
         ]
         self._storage_suffix_cache = {}
+        self._deferrable_prefix_cache = {}
         self._action_labels = [list(names) for names in action_names]
 
         self._action_bounds = []
@@ -1017,9 +1018,21 @@ class RulePolicyBase:
         name = str(action_name or "")
         if name.startswith("deferrable_appliance") or name.endswith("::start"):
             return True
-        if name == "start" and self._deferrable_observation_prefixes(obs_map):
+        if name == "start" and self._layout_deferrable_observation_prefixes(obs_map):
             return True
         return False
+
+    def _layout_deferrable_observation_prefixes(self, obs_map: Dict[str, int]) -> List[str]:
+        """:py:meth:`_deferrable_observation_prefixes` of `obs_map`, parsed once per observation layout."""
+
+        # CityLearn: the layout's names do not change between steps; parsing them every step dominated the BAU
+        # sidecar. The entry keeps `obs_map` alive, so its id is not reused while the entry exists.
+        cache = self.__dict__.setdefault("_deferrable_prefix_cache", {})
+        entry = cache.get(id(obs_map))
+        if entry is None or entry[0] is not obs_map or entry[1] != len(obs_map):
+            entry = (obs_map, len(obs_map), tuple(self._deferrable_observation_prefixes(obs_map)))
+            cache[id(obs_map)] = entry
+        return list(entry[2])
 
     @staticmethod
     def _deferrable_observation_prefixes(obs_map: Dict[str, int]) -> List[str]:
@@ -1052,7 +1065,7 @@ class RulePolicyBase:
         action_name: str,
         obs_map: Dict[str, int],
     ) -> Optional[str]:
-        prefixes = self._deferrable_observation_prefixes(obs_map)
+        prefixes = self._layout_deferrable_observation_prefixes(obs_map)
         if not prefixes:
             return None
         if len(prefixes) == 1:
