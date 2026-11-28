@@ -335,17 +335,29 @@ class CityLearnLoadingService:
             self._validate_static_action_asset_consistency(buildings)
 
         electric_vehicles: List[ElectricVehicle] = []
-        if kwargs.get('electric_vehicles_def') is not None and len(kwargs['electric_vehicles_def']) > 0:
-            electric_vehicle_schemas = kwargs['electric_vehicles_def']
-        else:
-            electric_vehicle_schemas = schema.get('electric_vehicles_def', {})
+        electric_vehicle_schemas = schema.get('electric_vehicles_def', None) or {}
+        selection = self._select_electric_vehicles(kwargs.get('electric_vehicles'), electric_vehicle_schemas)
+
+        if isinstance(selection, list):
+            # Instances are used as given, as for `buildings`.
+            electric_vehicles = selection
+
+            for electric_vehicle in electric_vehicles:
+                electric_vehicle.episode_tracker = episode_tracker
+                electric_vehicle.battery.episode_tracker = episode_tracker
+
+            electric_vehicle_schemas = {}
 
         for electric_vehicle_name, electric_vehicle_schema in electric_vehicle_schemas.items():
-            include_ev = True if dynamic_mode else parse_bool(
-                electric_vehicle_schema.get('include', True),
-                default=True,
-                path=f'electric_vehicles_def.{electric_vehicle_name}.include',
-            )
+            if selection is not None:
+                # An explicit selection overrides the schema's `include` flags, as for `buildings`.
+                include_ev = electric_vehicle_name in selection
+            else:
+                include_ev = True if dynamic_mode else parse_bool(
+                    electric_vehicle_schema.get('include', True),
+                    default=True,
+                    path=f'electric_vehicles_def.{electric_vehicle_name}.include',
+                )
             if include_ev:
                 time_step_ratio = buildings[0].time_step_ratio if len(buildings) > 0 else 1.0
                 electric_vehicles.append(
@@ -1307,6 +1319,51 @@ class CityLearnLoadingService:
         schema = self.env.schema if isinstance(getattr(self.env, 'schema', None), Mapping) else {}
         building_schema = (schema.get('buildings', {}) or {}).get(getattr(building, 'name', ''), {})
         return set(self._normalize_action_tokens((building_schema or {}).get('inactive_actions')))
+
+    @staticmethod
+    def _select_electric_vehicles(
+        selection: Optional[List[Union[ElectricVehicle, str, int]]], electric_vehicle_schemas: Mapping[str, Any],
+    ) -> Optional[Union[Set[str], List[ElectricVehicle]]]:
+        """Resolve the `electric_vehicles` argument of :py:class:`citylearn.citylearn.CityLearnEnv`.
+
+        Returns ``None`` to keep the schema's `include` flags, a set of schema EV names for names or indices
+        (an empty set for an empty list) or the list of :py:class:`ElectricVehicle` instances to use as given.
+        """
+
+        if selection is None:
+            return None
+
+        selection = list(selection)
+        names = list(electric_vehicle_schemas.keys())
+
+        if len(selection) == 0:
+            return set()
+
+        if all(isinstance(ev, ElectricVehicle) for ev in selection):
+            return selection
+
+        if all(isinstance(ev, str) for ev in selection):
+            unknown = [ev for ev in selection if ev not in electric_vehicle_schemas]
+
+            if unknown:
+                raise ValueError(f'electric_vehicles names not in the schema electric_vehicles_def: {unknown}.')
+
+            return set(selection)
+
+        if all(isinstance(ev, (int, np.integer)) and not isinstance(ev, bool) for ev in selection):
+            invalid = [ev for ev in selection if not -len(names) <= int(ev) < len(names)]
+
+            if invalid:
+                raise ValueError(
+                    f'electric_vehicles indices out of range for {len(names)} schema electric vehicles: {invalid}.'
+                )
+
+            return {names[int(ev)] for ev in selection}
+
+        raise ValueError(
+            'Unknown electric_vehicles type. Allowed types are citylearn.electric_vehicle.ElectricVehicle, int and str, '
+            'not mixed.'
+        )
 
     @staticmethod
     def _validate_unique_charger_ids(buildings: List[Building]) -> None:

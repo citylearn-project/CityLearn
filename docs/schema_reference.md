@@ -1424,7 +1424,6 @@ same.
 | Changing `env.community_market_*` after construction | `evaluate_v2()` raises. | Edit `schema["community_market"]` and build a new env. |
 | `price_source` or `load_pv_method` left at the default for a benchmark | The agent reads future prices or loads. | Use `daily_persistence` or `publication_aware_day_ahead_market_input`. |
 | Non-zero `noise_std` for a building without `pricing` or `carbon_intensity` | Random prices or emissions appear. | Add the files or keep `noise_std` at 0. |
-| Passing `electric_vehicles=[...]` to select EVs | Ignored. | Use `electric_vehicles_def.<ev>.include`. |
 | EV batteries above 100 kWh with `connected_electric_vehicle_at_charger_battery_capacity` | The observation exceeds its space bound. | Normalise by the capacity, or leave it inactive. |
 | An attribute that a built-in reward does not use, such as a misspelt `exponant` | `TypeError` at construction, with the closest valid name. Rewards defined outside `citylearn.reward_function` still receive unknown keys. | Fix the name, or remove the key. |
 | `request_purposes` written as a list | `AttributeError` when the requests are loaded. | Write an object, `{"<request_id>": "service"}`. |
