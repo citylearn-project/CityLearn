@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Baselines &mdash; CityLearn 3.8.1 documentation</title>
+  <title>Baselines &mdash; CityLearn 3.8.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=30f795a6"></script>
+      <script src="../_static/documentation_options.js?v=070f1fcc"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -158,7 +158,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -651,9 +651,18 @@ back, so on EV datasets its baseline was a community whose cars never charged.</
 own series, not a second <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code> run. On datasets with EV
 chargers the charging comes from the BAU sidecar, which every evaluation then
 runs, also the legacy <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate_v2(include_business_as_usual=False)</span></code>,
-with the <code class="docutils literal notranslate"><span class="pre">'full'</span></code> target whatever <code class="docutils literal notranslate"><span class="pre">business_as_usual_ev_charge_target</span></code> is. Like
-the BAU rows, it cannot be built when inputs, buildings or devices changed after
-loading, and evaluation then raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
+with the <code class="docutils literal notranslate"><span class="pre">'full'</span></code> target whatever <code class="docutils literal notranslate"><span class="pre">business_as_usual_ev_charge_target</span></code> is. Without
+the BAU rows the sidecar loads only the members with chargers and the EVs that
+visit them (all of them with dynamic topology, demand response, robustness
+events, EV SOC carry-over or per-member constructor arguments) and runs without the physics invariant checks, the energy
+provenance ledger and the forecast and temporal observation bundles, which do
+not change its actions; only the charger series are kept, until the next
+<code class="docutils literal notranslate"><span class="pre">reset()</span></code>, and the sidecar is released. With <code class="docutils literal notranslate"><span class="pre">include_business_as_usual=True</span></code>
+the BAU rows and the EV charging come from the same sidecar run. The run reports
+its progress to the <code class="docutils literal notranslate"><span class="pre">progress_callback</span></code> of <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> as the
+<code class="docutils literal notranslate"><span class="pre">business_as_usual_sidecar</span></code> stage. Like the BAU rows, it cannot be built when
+inputs, buildings or devices changed after loading, and evaluation then raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
 <code class="docutils literal notranslate"><span class="pre">EvaluationCondition</span></code> also exposes alternatives, including removing PV.
 Choose the same evaluation condition when comparing controllers. During a
 simulated power outage the counterfactual, like the controlled run, exchanges

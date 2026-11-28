@@ -1,8 +1,13 @@
 [
   {
-    "name": "stable (3.8.1)",
+    "name": "stable (3.8.2)",
     "version": "stable",
     "path": ""
+  },
+  {
+    "name": "3.8.2",
+    "version": "3.8.2",
+    "path": "3.8.2/"
   },
   {
     "name": "3.8.1",

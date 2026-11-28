@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Schema Reference &mdash; CityLearn 3.8.1 documentation</title>
+  <title>Schema Reference &mdash; CityLearn 3.8.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=30f795a6"></script>
+      <script src="../_static/documentation_options.js?v=070f1fcc"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -233,7 +233,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -3562,27 +3562,23 @@ same.</p>
 <td><p>Random prices or emissions appear.</p></td>
 <td><p>Add the files or keep <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> at 0.</p></td>
 </tr>
-<tr class="row-even"><td><p>Passing <code class="docutils literal notranslate"><span class="pre">electric_vehicles=[...]</span></code> to select EVs</p></td>
-<td><p>Ignored.</p></td>
-<td><p>Use <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def.&lt;ev&gt;.include</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p>EV batteries above 100 kWh with <code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_battery_capacity</span></code></p></td>
+<tr class="row-even"><td><p>EV batteries above 100 kWh with <code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_battery_capacity</span></code></p></td>
 <td><p>The observation exceeds its space bound.</p></td>
 <td><p>Normalise by the capacity, or leave it inactive.</p></td>
 </tr>
-<tr class="row-even"><td><p>An attribute that a built-in reward does not use, such as a misspelt <code class="docutils literal notranslate"><span class="pre">exponant</span></code></p></td>
+<tr class="row-odd"><td><p>An attribute that a built-in reward does not use, such as a misspelt <code class="docutils literal notranslate"><span class="pre">exponant</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TypeError</span></code> at construction, with the closest valid name. Rewards defined outside <code class="docutils literal notranslate"><span class="pre">citylearn.reward_function</span></code> still receive unknown keys.</p></td>
 <td><p>Fix the name, or remove the key.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">request_purposes</span></code> written as a list</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">request_purposes</span></code> written as a list</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> when the requests are loaded.</p></td>
 <td><p>Write an object, <code class="docutils literal notranslate"><span class="pre">{&quot;&lt;request_id&gt;&quot;:</span> <span class="pre">&quot;service&quot;}</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p>Non-integer or negative <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> / <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> in a demand-response request file</p></td>
+<tr class="row-odd"><td><p>Non-integer or negative <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> / <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> in a demand-response request file</p></td>
 <td><p>Decimals are truncated with <code class="docutils literal notranslate"><span class="pre">int()</span></code> (3.7 becomes 3), and negative values are accepted.</p></td>
 <td><p>Write whole, non-negative data-row indices.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Per-device names (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_storage_&lt;charger&gt;</span></code>, per-charger observations) in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code> or the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments</p></td>
+<tr class="row-even"><td><p>Per-device names (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_storage_&lt;charger&gt;</span></code>, per-charger observations) in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code> or the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments</p></td>
 <td><p>Static and dynamic topology treat them differently. Static topology ignores expanded per-device names in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code>; dynamic topology honours them, but recomputes the charger, deferrable-appliance and battery observation flags from the schema, ignoring the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments and the building’s <code class="docutils literal notranslate"><span class="pre">inactive_observations</span></code>.</p></td>
 <td><p>Turn device features on or off with the catalogue names in <code class="docutils literal notranslate"><span class="pre">observations</span></code> and <code class="docutils literal notranslate"><span class="pre">actions</span></code>, and check <code class="docutils literal notranslate"><span class="pre">env.observation_names</span></code> and <code class="docutils literal notranslate"><span class="pre">env.action_names</span></code>.</p></td>
 </tr>

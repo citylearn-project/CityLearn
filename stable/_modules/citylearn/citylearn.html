@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.citylearn &mdash; CityLearn 3.8.1 documentation</title>
+  <title>citylearn.citylearn &mdash; CityLearn 3.8.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=30f795a6"></script>
+      <script src="../../_static/documentation_options.js?v=070f1fcc"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -253,7 +253,9 @@
 <span class="sd">        If list of :int: is provided will include only schema :code:`buildings` whose index is contained in provided list of :code:`int`.</span>
 <span class="sd">    electric_vehicles: Union[List[ElectricVehicle], List[str], List[int]], optional</span>
 <span class="sd">        Electric vehicles to include, selected from the schema's :code:`electric_vehicles_def` in the same way as</span>
-<span class="sd">        :code:`buildings`: instances, names or indices. Defaults to every EV in the schema.</span>
+<span class="sd">        :code:`buildings`: instances, names or indices. Names and indices override the schema's :code:`include` flags,</span>
+<span class="sd">        an empty list loads no EV, and an unknown name or out-of-range index raises :code:`ValueError`.</span>
+<span class="sd">        Defaults to the EVs whose :code:`include` flag is true.</span>
 <span class="sd">    simulation_start_time_step: int, optional</span>
 <span class="sd">        Time step to start reading data files contents.</span>
 <span class="sd">    simulation_end_time_step: int, optional</span>
