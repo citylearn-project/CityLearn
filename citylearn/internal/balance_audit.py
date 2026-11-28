@@ -314,6 +314,12 @@ class IndependentBalanceAudit:
         # residual, random actions, 336 steps; 1.2e-5 kWh on 14.5 MWh for the grid residual with the BAU),
         # so flow_rtol = 1e-8 leaves a margin of at least 5, while a 1e-3 kWh imbalance still fails on any
         # window with less than 99 MWh of gross flow, some 2,000 steps of that demo.
+        # The provenance cohorts, the building provenance KPIs, the local transfers and the direct PV compare
+        # the audit with the ledger, which round each interval's float32 series differently; their scale is
+        # the gross flow of the member bus (`gross_flows`, #488). Over a year of
+        # citylearn_challenge_2022_phase_all_plus_evs and citylearn_three_phase_dynamic_topology_demo and a
+        # day of citylearn_three_phase_electrical_service_demo_15s_parquet the rounding is at most 1.2e-9 of
+        # that flow, a margin of at least 8.
         self.atol = float(absolute_tolerance)
         self.rtol = float(relative_tolerance)
         self.flow_rtol = float(flow_relative_tolerance)
@@ -324,6 +330,9 @@ class IndependentBalanceAudit:
         self.sinks = {}
         self.transfers = {}
         self.members = defaultdict(lambda: defaultdict(float))
+        # Gross flow through each member bus since the start, in kWh and in kgCO2 at the grid carbon
+        # intensity: the scale of the rounding in that member's provenance cohorts (#488).
+        self.gross_flows = {}
         self.intervals = []
         self.check_count = 0
         self.max_error = 0.0
@@ -376,19 +385,21 @@ class IndependentBalanceAudit:
         if not actual.size:
             return
         expected = np.broadcast_to(np.asarray(expected, dtype=float).ravel(), actual.shape)
+        # `scale` is one gross flow for every element or one per element.
+        scale = np.broadcast_to(np.abs(np.asarray(scale, dtype=float)).ravel(), actual.shape)
         with np.errstate(invalid="ignore", over="ignore"):
             error = np.abs(actual - expected)
             limit = (
                 self.atol
                 + self.rtol * np.maximum(np.abs(actual), np.abs(expected))
-                + self.flow_rtol * abs(float(scale))
+                + self.flow_rtol * scale
             )
             bad = ~np.isfinite(actual) | ~np.isfinite(expected) | (error > limit)
         if bad.any():
             k = int(np.flatnonzero(bad)[0])
             if k:
-                self.check_many(label, actual[:k], expected[:k], scale)
-            self.check(label(k) if callable(label) else label, actual[k], expected[k], scale)
+                self.check_many(label, actual[:k], expected[:k], scale[:k])
+            self.check(label(k) if callable(label) else label, actual[k], expected[k], scale[k])
         self.check_count += actual.size
         self.max_error = max(self.max_error, float(error.max()))
         self.max_scaled_error = max(self.max_scaled_error, float((error / limit).max()))
@@ -548,11 +559,13 @@ class IndependentBalanceAudit:
         buses = {}
         rows = {}
         transfers = defaultdict(float)
+        throughput = defaultdict(float)
         for key, stock in self.stocks.items():
             movements = [
                 e["bus"] for e in self._pending(stock) if e["kind"] == "transfer"
             ]
             transfers[stock["owner"]] += sum(movements)
+            throughput[stock["owner"]] += sum(abs(v) for v in movements)
             if stock["kind"] == "stationary":
                 power = float(stock["battery"].nominal_power)
                 duty = sum(abs(v) for v in movements) / power if power > 0 else 0.0
@@ -587,7 +600,10 @@ class IndependentBalanceAudit:
                 b.electrical_storage_electricity_consumption[t]
             ) + float(b.chargers_electricity_consumption[t])
             self.check("device terminal journal", transfers[b.name], measured_ac)
-            net = load + measured_ac - pv
+            # The bus balance uses the journal, which the network also charges and discharges, not the float32
+            # terminal series: with the series, each interval's bus was out of balance by its rounding, and the
+            # network lost that energy between sources and destinations over a long window (#488).
+            net = load + transfers[b.name] - pv
             curtailed = max(-net, 0.0) if bool(b.power_outage) else 0.0
             self.check(
                 "curtailment cannot exceed available PV", max(curtailed - pv, 0.0), 0.0
@@ -638,6 +654,11 @@ class IndependentBalanceAudit:
             grid_out = max(float(exports[i] - local_out[i]), 0.0)
             ci = float(b.carbon_intensity.carbon_intensity[t])
             origin = "grid" if np.isfinite(ci) else "grid_unknown_carbon"
+            # Every term of the bus balance once: load, PV, net exchange and storage terminal movements.
+            gross = row["load"] + row["pv"] + abs(row["net"]) + throughput[name]
+            self.gross_flows[name] = self.gross_flows.get(name, np.zeros(2)) + np.array(
+                [gross, gross * abs(ci) if np.isfinite(ci) else 0.0]
+            )
             inputs = {}
             available = self._source(("pv", name), row["pv"])
             self.space.add(
@@ -773,11 +794,16 @@ class IndependentBalanceAudit:
                     stored = max(after - current, 0.0) if ac >= 0 else 0.0
                     node = graph.node(current + stored)
                     graph.edge(previous, node, current)
+                    # A negative loss within the tolerance is rounding of the stored energy, which the SOC keeps
+                    # in float32. An edge moves at most the energy its operation can supply (the AC input of a
+                    # charge, the stored energy removed by a discharge), so the network does not create that
+                    # rounding: an EV discharge that delivered 4e-7 kWh more than it removed made the audit's
+                    # destinations exceed its sources over a long window (#488).
                     if ac >= 0:
-                        graph.edge(buses[owner], node, stored)
+                        graph.edge(buses[owner], node, min(stored, ac))
                         graph.sink(buses[owner], (owner, "loss"), max(loss, 0.0))
                     else:
-                        graph.edge(node, buses[owner], -ac)
+                        graph.edge(node, buses[owner], min(-ac, max(current - after, 0.0)))
                         graph.sink(node, (owner, "loss"), max(loss, 0.0))
                     previous = node
                     current = after
@@ -863,10 +889,14 @@ class IndependentBalanceAudit:
         expected = self.expected_rows()
         keys = list(set(expected) | set(observed))
         zero = np.zeros(2)
+        # The ledger and the audit round each interval's float32 series differently (the ledger derives the
+        # load from the net exchange, the audit sums the devices), so a cohort's rounding grows with the
+        # gross flow of the recipient's bus, not with the cohort itself (#488).
         self.check_many(
             lambda k: "provenance " + str(keys[k // 2]) + " " + ("kwh", "kgco2")[k % 2],
             np.array([observed.get(key, zero) for key in keys]).ravel(),
             np.array([expected.get(key, zero) for key in keys]).ravel(),
+            scale=np.array([self.gross_flows.get(key[2], zero) for key in keys]).ravel(),
         )
 
     def finish(self, *, check_kpis=True):
@@ -891,14 +921,17 @@ class IndependentBalanceAudit:
                 "direct PV " + name,
                 actual_members[name]["pv_load_direct_kwh"],
                 values["pv_load_direct_kwh"],
+                scale=self.provenance_scale("pv_load_direct_kwh", name),
             )
         for direction in ("local_import", "local_export"):
             for name in self.members:
                 bag = self.transfers.get((name, direction))
+                # The ledger shares the float32 net exchange, the audit its own net: scaled as the cohorts.
                 self.check(
                     "local transfer " + name + " " + direction,
                     actual_members[name][direction + "_kwh"],
                     total(bag),
+                    scale=self.provenance_scale(direction + "_kwh", name),
                 )
         if check_kpis:
             # Only control rows are checked, and they do not depend on the baseline. The baseline is given no BAU
@@ -962,11 +995,15 @@ class IndependentBalanceAudit:
             for name, summary in summaries.items():
                 level = "district" if name == "District" else "building"
                 for key, expected_value in summary.items():
+                    if name == "District" and key in scales:
+                        scale = scales[key]
+                    else:
+                        scale = self.provenance_scale(key, None if name == "District" else name)
                     self.check(
                         "provenance KPI " + name + " " + key,
                         values[name, level + "_energy_provenance_" + key],
                         expected_value,
-                        scale=scales.get(key, 0.0) if name == "District" else 0.0,
+                        scale=scale,
                     )
             for key, suffix in [
                 ("net_kwh", "energy_grid_total_net_exchange_control_kwh"),
@@ -1089,6 +1126,19 @@ class IndependentBalanceAudit:
         )
         rows["District"] = district
         return rows
+
+    def provenance_scale(self, key, member=None):
+        """Gross bus flow that scales the rounding of provenance KPI `key` of `member` (the district if None).
+
+        Energies (``*_kwh``) use the gross energy flow and emissions (``*_kgco2``) the gross flow weighted by
+        the grid carbon intensity; ratios and other values have no flow scale.
+        """
+
+        unit = 0 if key.endswith("_kwh") else 1 if key.endswith("_kgco2") else None
+        if unit is None:
+            return 0.0
+        flows = self.gross_flows.values() if member is None else [self.gross_flows.get(member, np.zeros(2))]
+        return float(sum(flow[unit] for flow in flows))
 
     @staticmethod
     def residual_scales(district):

@@ -24,7 +24,8 @@ class CityLearnPhysicsInvariantService:
     The net balance rebuilds net consumption from the device series that produced it, so it cannot see a
     wrong device series. The device identities compare each series with the model's own inputs and states
     instead: thermal electricity with the heat output and the COP or efficiency, served energy with the
-    demand, and battery energy changes with the terminal energy, the efficiency and the discharge reserve.
+    demand, battery energy changes with the terminal energy, the efficiency and the discharge reserve, and
+    the stored energy of a battery with its degraded capacity.
     """
 
     # Thermal end uses: (name, heating, device, storage, device output, demand, and the names in non-finite errors).
@@ -405,6 +406,7 @@ class CityLearnPhysicsInvariantService:
                 raise PhysicsInvariantError(
                     f"{name} SOC out of bounds for '{building.name}' at t={t}: soc={soc:.6f}."
                 )
+            self._assert_within_degraded_capacity(f"{building.name}.{name}", storage, soc, t)
 
         for charger in building.electric_vehicle_chargers or []:
             for ev in self._iter_charger_evs(charger):
@@ -413,6 +415,27 @@ class CityLearnPhysicsInvariantService:
                     raise PhysicsInvariantError(
                         f"EV SOC out of bounds for '{ev.name}' at t={t}: soc={soc:.6f}."
                     )
+                self._assert_within_degraded_capacity(f"{ev.name}.battery", ev.battery, soc, t)
+
+    def _assert_within_degraded_capacity(self, name: str, battery, soc: float, t: int):
+        """A battery stores at most its degraded capacity at the start of the step (#487)."""
+
+        before = getattr(battery, "capacity_before_step", None)
+        if before is None:
+            return
+        limit = math.nan
+        if 0 <= t < len(before):
+            limit = float(before[t])
+        if not math.isfinite(limit):
+            limit = self._to_scalar(getattr(battery, "degraded_capacity", math.nan), math.nan)
+        if not math.isfinite(limit):
+            return
+        stored = soc*self._to_scalar(battery.capacity, 0.0)
+        if not (stored <= limit + self._energy_tolerance(stored, limit)):
+            raise PhysicsInvariantError(
+                f"Stored energy exceeds its degraded capacity for '{name}' at t={t}: "
+                f"stored={stored:.6f} kWh, degraded capacity={limit:.6f} kWh."
+            )
 
     def _assert_storage_power_bounds(self, building, t: int):
         step_seconds = max(self._to_scalar(building.seconds_per_time_step, 1.0), 1.0)
