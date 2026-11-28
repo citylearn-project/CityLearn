@@ -8,6 +8,12 @@ Portuguese version: [pt/releases.md](pt/releases.md).
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+### Fixed
+
+- **EV arrival SOC above the degraded capacity.** An EV that arrives with a schedule SOC was set with that SOC as a fraction of the nominal capacity, so after degradation an arrival at a high SOC stored more energy than the degraded capacity: over the year of `citylearn_challenge_2022_phase_all_plus_evs` with the BAU, `Electric_Vehicle_3` held 75.0 kWh at step 8592 with a degraded capacity of 74.82 kWh, and the stored energy exceeded the degraded capacity on 31 steps. Every SOC assigned to a battery from outside the charge model (EV arrivals, away-from-charger drift, suspended EVs, the feasibility replay of the KPIs) now stores at most the degraded capacity. The physics invariant checks (`physics_invariant_checks=True`) also check that the stored energy of each stationary battery and connected EV is at most its degraded capacity at the start of the step ([#487](https://github.com/citylearn-project/CityLearn/issues/487)).
+
 ## v3.8.1 - 2026-11-28
 
 ### What's new

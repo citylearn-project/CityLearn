@@ -3,6 +3,12 @@
 Alterações, compatibilidade, validação e medições da versão atual do CityLearn.
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## Por publicar
+
+### Correções
+
+- **SOC de chegada dos VE acima da capacidade degradada.** Um VE que chega com um SOC do ficheiro do carregador recebia esse SOC como fração da capacidade nominal, pelo que, após a degradação, uma chegada com um SOC elevado armazenava mais energia do que a capacidade degradada: no ano de `citylearn_challenge_2022_phase_all_plus_evs` com o BAU, o `Electric_Vehicle_3` tinha 75,0 kWh no passo 8592 com uma capacidade degradada de 74,82 kWh, e a energia armazenada excedia a capacidade degradada em 31 passos. Todo o SOC atribuído a uma bateria fora do modelo de carga (chegadas dos VE, variação longe do carregador, VE suspensos, a reprodução de viabilidade dos KPIs) armazena agora no máximo a capacidade degradada. As verificações de invariantes físicos (`physics_invariant_checks=True`) verificam também que a energia armazenada de cada bateria estacionária e de cada VE ligado não excede a sua capacidade degradada no início do passo ([#487](https://github.com/citylearn-project/CityLearn/issues/487)).
+
 ## v3.8.1 - 2026-11-28
 
 ### Novidades

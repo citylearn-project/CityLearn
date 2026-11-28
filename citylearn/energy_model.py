@@ -1722,6 +1722,23 @@ class Battery(StorageDevice, ElectricDevice):
         energy, _ = self._limit_charge_energy(energy, self.energy_init, self.degraded_capacity)
         return energy
 
+    def force_set_soc(self, soc: float):
+        """Assign an external SOC in [0, 1] of `capacity`, storing at most the degraded capacity.
+
+        An EV arrival SOC is a fraction of the nominal capacity. After degradation, the stored energy is
+        limited to `degraded_capacity`, as charging is (#487).
+        """
+        capacity = as_float(self.capacity)
+        if np.isfinite(soc) and 0.0 <= soc <= 1.0 and capacity > 0.0:
+            degraded_capacity = max(float(self.degraded_capacity), 0.0)
+            if float(soc)*capacity > degraded_capacity:
+                # The SOC series is float32: keep the stored value at or below the degraded capacity.
+                limit = np.float32(degraded_capacity/capacity)
+                if float(limit)*capacity > degraded_capacity:
+                    limit = np.nextafter(limit, np.float32(0.0))
+                soc = float(limit)
+        super().force_set_soc(soc)
+
     def _limit_charge_energy(self, energy: float, energy_init: float, degraded_capacity: float) -> Tuple[float, float]:
         """Limit a requested charge (+) or discharge (-) and return it with the efficiency at that power.
 
