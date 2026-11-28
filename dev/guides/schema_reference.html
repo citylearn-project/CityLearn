@@ -3564,27 +3564,23 @@ same.</p>
 <td><p>Random prices or emissions appear.</p></td>
 <td><p>Add the files or keep <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> at 0.</p></td>
 </tr>
-<tr class="row-even"><td><p>Passing <code class="docutils literal notranslate"><span class="pre">electric_vehicles=[...]</span></code> to select EVs</p></td>
-<td><p>Ignored.</p></td>
-<td><p>Use <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def.&lt;ev&gt;.include</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p>EV batteries above 100 kWh with <code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_battery_capacity</span></code></p></td>
+<tr class="row-even"><td><p>EV batteries above 100 kWh with <code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_battery_capacity</span></code></p></td>
 <td><p>The observation exceeds its space bound.</p></td>
 <td><p>Normalise by the capacity, or leave it inactive.</p></td>
 </tr>
-<tr class="row-even"><td><p>An attribute that a built-in reward does not use, such as a misspelt <code class="docutils literal notranslate"><span class="pre">exponant</span></code></p></td>
+<tr class="row-odd"><td><p>An attribute that a built-in reward does not use, such as a misspelt <code class="docutils literal notranslate"><span class="pre">exponant</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TypeError</span></code> at construction, with the closest valid name. Rewards defined outside <code class="docutils literal notranslate"><span class="pre">citylearn.reward_function</span></code> still receive unknown keys.</p></td>
 <td><p>Fix the name, or remove the key.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">request_purposes</span></code> written as a list</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">request_purposes</span></code> written as a list</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> when the requests are loaded.</p></td>
 <td><p>Write an object, <code class="docutils literal notranslate"><span class="pre">{&quot;&lt;request_id&gt;&quot;:</span> <span class="pre">&quot;service&quot;}</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p>Non-integer or negative <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> / <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> in a demand-response request file</p></td>
+<tr class="row-odd"><td><p>Non-integer or negative <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> / <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> in a demand-response request file</p></td>
 <td><p>Decimals are truncated with <code class="docutils literal notranslate"><span class="pre">int()</span></code> (3.7 becomes 3), and negative values are accepted.</p></td>
 <td><p>Write whole, non-negative data-row indices.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Per-device names (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_storage_&lt;charger&gt;</span></code>, per-charger observations) in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code> or the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments</p></td>
+<tr class="row-even"><td><p>Per-device names (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_storage_&lt;charger&gt;</span></code>, per-charger observations) in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code> or the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments</p></td>
 <td><p>Static and dynamic topology treat them differently. Static topology ignores expanded per-device names in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code>; dynamic topology honours them, but recomputes the charger, deferrable-appliance and battery observation flags from the schema, ignoring the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments and the building’s <code class="docutils literal notranslate"><span class="pre">inactive_observations</span></code>.</p></td>
 <td><p>Turn device features on or off with the catalogue names in <code class="docutils literal notranslate"><span class="pre">observations</span></code> and <code class="docutils literal notranslate"><span class="pre">actions</span></code>, and check <code class="docutils literal notranslate"><span class="pre">env.observation_names</span></code> and <code class="docutils literal notranslate"><span class="pre">env.action_names</span></code>.</p></td>
 </tr>

@@ -255,7 +255,9 @@
 <span class="sd">        If list of :int: is provided will include only schema :code:`buildings` whose index is contained in provided list of :code:`int`.</span>
 <span class="sd">    electric_vehicles: Union[List[ElectricVehicle], List[str], List[int]], optional</span>
 <span class="sd">        Electric vehicles to include, selected from the schema's :code:`electric_vehicles_def` in the same way as</span>
-<span class="sd">        :code:`buildings`: instances, names or indices. Defaults to every EV in the schema.</span>
+<span class="sd">        :code:`buildings`: instances, names or indices. Names and indices override the schema's :code:`include` flags,</span>
+<span class="sd">        an empty list loads no EV, and an unknown name or out-of-range index raises :code:`ValueError`.</span>
+<span class="sd">        Defaults to the EVs whose :code:`include` flag is true.</span>
 <span class="sd">    simulation_start_time_step: int, optional</span>
 <span class="sd">        Time step to start reading data files contents.</span>
 <span class="sd">    simulation_end_time_step: int, optional</span>
