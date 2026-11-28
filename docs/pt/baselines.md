@@ -420,10 +420,19 @@ das séries da própria execução, não de uma segunda execução de
 `BusinessAsUsualAgent`. Nos datasets com carregadores de VE o carregamento vem
 do sidecar do BAU, que cada avaliação passa então a executar, também o
 `evaluate()` antigo e `evaluate_v2(include_business_as_usual=False)`, com o alvo
-`'full'` qualquer que seja `business_as_usual_ev_charge_target`. Tal como as
-linhas do BAU, não pode ser construído quando as entradas, os edifícios ou os
-equipamentos mudam depois do carregamento, e a avaliação lança então
-`ValueError`. `EvaluationCondition` expõe também alternativas,
+`'full'` qualquer que seja `business_as_usual_ev_charge_target`. Sem as linhas
+do BAU, o sidecar carrega apenas os membros com carregadores (todos com
+topologia dinâmica, resposta da procura, eventos de robustez ou argumentos do
+construtor por membro) e corre sem as verificações de invariantes físicos, sem o
+registo de proveniência da energia e sem os grupos de observações de previsão e
+temporais, que não mudam as suas ações; guardam-se apenas as séries dos
+carregadores, até ao `reset()` seguinte, e o sidecar é libertado. Com
+`include_business_as_usual=True`, as linhas do BAU e o carregamento dos VE vêm
+da mesma execução do sidecar. A execução reporta o seu progresso ao
+`progress_callback` de `evaluate_v2()` como a etapa `business_as_usual_sidecar`.
+Tal como as linhas do BAU, não pode ser construído quando as entradas, os
+edifícios ou os equipamentos mudam depois do carregamento, e a avaliação lança
+então `ValueError`. `EvaluationCondition` expõe também alternativas,
 incluindo a remoção do FV. Escolha a mesma condição de avaliação ao comparar
 controladores. Durante um corte de energia simulado, o contrafactual, tal como a
 execução controlada, não troca energia com a rede: os seus valores de net, custo

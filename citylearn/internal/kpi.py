@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from copy import copy
 from citylearn.internal.kpi_population import current_population, population_scope
 from functools import wraps
@@ -2824,6 +2825,29 @@ class CityLearnKPIService:
                    dynamics_building_cls=dynamics_building_cls, progress=progress)
 
     def _evaluate_v2(
+        self,
+        control_condition=None,
+        baseline_condition=None,
+        comfort_band: float = None,
+        include_business_as_usual: bool = True,
+        *,
+        include_battery_health_audit: bool = False,
+        evaluation_condition_cls,
+        dynamics_building_cls,
+        progress=None,
+    ) -> pd.DataFrame:
+        service = getattr(self.env, '_business_as_usual_baseline_service', None)
+        context = nullcontext() if service is None else service.evaluation(include_business_as_usual, progress)
+        with context:
+            return self._evaluate_v2_rows(
+                control_condition=control_condition, baseline_condition=baseline_condition, comfort_band=comfort_band,
+                include_business_as_usual=include_business_as_usual,
+                include_battery_health_audit=include_battery_health_audit,
+                evaluation_condition_cls=evaluation_condition_cls, dynamics_building_cls=dynamics_building_cls,
+                progress=progress,
+            )
+
+    def _evaluate_v2_rows(
         self,
         control_condition=None,
         baseline_condition=None,

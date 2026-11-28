@@ -8,6 +8,12 @@ Portuguese version: [pt/releases.md](pt/releases.md).
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+### Changed
+
+- **`evaluate_v2()` runs a lean BAU sidecar for the baseline EV charging and releases it.** On datasets with EV chargers the default KPI baseline adds back the charging of the native BAU with the `'full'` target ([#365](https://github.com/citylearn-project/CityLearn/issues/365)), so every evaluation ran the full BAU sidecar, also with `include_business_as_usual=False`, computed its whole KPI table and kept it, with all its histories, until the next `reset()`. Without the BAU rows the sidecar now loads only the members with chargers, and all the EVs (all the members with dynamic topology, demand response, robustness events or per-member constructor arguments), runs without the physics invariant checks, the energy provenance ledger and the forecast and temporal observation bundles (`entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived`; kept when robustness events are enabled), none of which changes its actions, does not compute its KPI table, keeps only the charger series and is released before the evaluation goes on. With `include_business_as_usual=True` the BAU rows and the EV charging come from the same sidecar run. The BAU rule engine parses the deferrable-appliance observation names once per observation layout instead of at every step. The sidecar reports its progress to `progress_callback` as the `business_as_usual_sidecar` stage, with about twenty `running` events. The actions and charger series of the lean sidecar are identical to those of the full sidecar on the bundled datasets with chargers, and the KPI tables are identical value by value on `pt_rec_4`, `citylearn_challenge_2022_phase_all_plus_evs` and `citylearn_three_phase_electrical_service_demo` ([#489](https://github.com/citylearn-project/CityLearn/issues/489)).
+
 ## v3.8.1 - 2026-11-28
 
 ### What's new

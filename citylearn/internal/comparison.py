@@ -228,6 +228,12 @@ def native_reference(env):
             and cached.hvac == BusinessAsUsualAgent.hvac_mode_for(env)):
         result.update(getattr(cached.env, '_native_reference_metadata', {}))
         result['evaluated'] = True
+    elif getattr(env, 'business_as_usual_ev_charge_target', 'full') == 'full':
+        # The env's own BAU, run lean for the baseline EV charging and released (CityLearn #489).
+        lean = getattr(env, '_business_as_usual_ev_charging_cache', {}).get(key)
+        if lean is not None and lean[0] == BusinessAsUsualAgent.hvac_mode_for(env):
+            result.update(lean[2])
+            result['evaluated'] = True
     return result
 
 

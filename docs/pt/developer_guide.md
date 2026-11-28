@@ -237,8 +237,12 @@ exportação de KPIs, reconciliação e exportação de evidência.
 `kpi_evaluation_seconds` exclui a exportação e a reconciliação;
 `final_kpi_and_export_seconds` mantém o seu significado combinado atual. O
 progresso é reportado nas fronteiras entre etapas, pelo que uma família
-individual longa pode ficar ativa durante algum tempo. O reporte de KPIs não
-instala nenhuma thread em segundo plano nem nenhum callback por passo.
+individual longa pode ficar ativa durante algum tempo. A exceção é o sidecar do
+BAU (etapa `business_as_usual_sidecar`, com `sidecar_purpose` `'ev_charging'`
+para o carregamento dos VE da baseline ou `'reference'` para as linhas do BAU),
+que reporta também cerca de vinte eventos `running` com o seu `time_step` e
+`target_time_step`. O reporte de KPIs não instala nenhuma thread em segundo
+plano nem nenhum callback por passo.
 
 ### Histórico de liquidação do mercado
 
