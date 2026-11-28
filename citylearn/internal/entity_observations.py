@@ -365,29 +365,56 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             )
 
 
+_EV_BASE_FEATURES = ("soc", "battery_capacity_kwh", "depth_of_discharge_ratio")
+_EV_CORE_FEATURES = ("soc_ratio", "soc_min_ratio", "soc_max_ratio", "energy_available_kwh", "energy_to_full_kwh")
+
+
 def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
+    """Fill one row per EV.
+
+    The values are computed per EV with the scalar helpers' arithmetic, collected and written per column in one
+    assignment: setting each cell through ``_set_obs_value`` cost most of this function with hundreds of EVs.
+    """
+
     env = entity.env
+    evs = env.electric_vehicles
+    if not evs:
+        return
+
     endogenous_t, core_bundle_enabled = context.endogenous_time_step, context.core
-    for i, ev in enumerate(env.electric_vehicles):
-        row = entity._ev_obs[i]
-        soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], 0.0)
-        capacity = entity._safe_scalar(ev.battery.capacity, 0.0)
-        depth_of_discharge = entity._safe_scalar(ev.battery.depth_of_discharge, 0.0)
-        entity._set_obs_value(row, entity._ev_feature_cols, "soc", soc)
-        entity._set_obs_value(row, entity._ev_feature_cols, "battery_capacity_kwh", capacity)
-        entity._set_obs_value(row, entity._ev_feature_cols, "depth_of_discharge_ratio", depth_of_discharge)
-        if core_bundle_enabled:
-            soc_min = max(1.0 - depth_of_discharge, 0.0)
-            soc_max = entity._soc_max(ev.battery)
-            energy_available = max((soc - soc_min) * max(capacity, 0.0), 0.0)
-            energy_to_full = entity._energy_to_full_kwh(
-                ev.battery, soc, max(capacity, 0.0), max((soc_max - soc) * max(capacity, 0.0), 0.0)
-            )
-            entity._set_obs_value(row, entity._ev_feature_cols, "soc_ratio", soc)
-            entity._set_obs_value(row, entity._ev_feature_cols, "soc_min_ratio", soc_min)
-            entity._set_obs_value(row, entity._ev_feature_cols, "soc_max_ratio", soc_max)
-            entity._set_obs_value(row, entity._ev_feature_cols, "energy_available_kwh", energy_available)
-            entity._set_obs_value(row, entity._ev_feature_cols, "energy_to_full_kwh", energy_to_full)
+    cols = entity._ev_feature_cols
+    names = _EV_BASE_FEATURES + (_EV_CORE_FEATURES if core_bundle_enabled else ())
+    present = [(k, cols[name]) for k, name in enumerate(names) if cols.get(name) is not None]
+    if not present:
+        return
+
+    safe = entity._safe_scalar
+    rows = []
+    for ev in evs:
+        battery = ev.battery
+        soc = safe(battery.soc[ev.observation_soc_index(endogenous_t)], 0.0)
+        capacity = safe(battery.capacity, 0.0)
+        depth_of_discharge = safe(battery.depth_of_discharge, 0.0)
+        if not core_bundle_enabled:
+            rows.append((soc, capacity, depth_of_discharge))
+            continue
+        soc_min = max(1.0 - depth_of_discharge, 0.0)
+        # entity._soc_max
+        soc_max = safe(getattr(battery, "max_soc", 1.0), 1.0)
+        positive_capacity = max(capacity, 0.0)
+        energy_available = max((soc - soc_min) * positive_capacity, 0.0)
+        energy_to_full = max((soc_max - soc) * positive_capacity, 0.0)
+        # entity._energy_to_full_kwh
+        degraded_capacity = getattr(battery, "degraded_capacity", None)
+        if degraded_capacity is not None:
+            degraded_capacity = max(safe(degraded_capacity, positive_capacity), 0.0)
+            if not degraded_capacity >= soc_max * positive_capacity:
+                energy_to_full = max(degraded_capacity - soc * positive_capacity, 0.0)
+        rows.append((soc, capacity, depth_of_discharge, soc, soc_min, soc_max, energy_available, energy_to_full))
+
+    values = np.array(rows, dtype=np.float64)
+    target = entity._ev_obs[:len(evs)]
+    target[:, [col for _, col in present]] = values[:, [k for k, _ in present]]
 
 
 def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:

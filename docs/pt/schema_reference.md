@@ -1437,7 +1437,6 @@ são as mesmas.
 | Alterar `env.community_market_*` depois da construção | `evaluate_v2()` lança erro. | Edite `schema["community_market"]` e construa um ambiente novo. |
 | `price_source` ou `load_pv_method` na predefinição num benchmark | O agente lê preços ou cargas futuros. | Use `daily_persistence` ou `publication_aware_day_ahead_market_input`. |
 | `noise_std` diferente de zero num edifício sem `pricing` ou `carbon_intensity` | Aparecem preços ou emissões aleatórios. | Acrescente os ficheiros ou mantenha `noise_std` em 0. |
-| Passar `electric_vehicles=[...]` para escolher VE | Ignorado. | Use `electric_vehicles_def.<ev>.include`. |
 | Baterias de VE acima de 100 kWh com `connected_electric_vehicle_at_charger_battery_capacity` | A observação ultrapassa o limite do espaço. | Normalize pela capacidade, ou deixe-a inativa. |
 | Um atributo que uma recompensa incluída não usa, como um `exponant` mal escrito | `TypeError` na construção, com o nome válido mais próximo. As recompensas definidas fora de `citylearn.reward_function` continuam a receber chaves desconhecidas. | Corrija o nome, ou retire a chave. |
 | `request_purposes` escrito como lista | `AttributeError` ao carregar os pedidos. | Escreva um objeto, `{"<request_id>": "service"}`. |

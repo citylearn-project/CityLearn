@@ -101,7 +101,9 @@ class CityLearnEnv(Environment, Env):
         If list of :int: is provided will include only schema :code:`buildings` whose index is contained in provided list of :code:`int`.
     electric_vehicles: Union[List[ElectricVehicle], List[str], List[int]], optional
         Electric vehicles to include, selected from the schema's :code:`electric_vehicles_def` in the same way as
-        :code:`buildings`: instances, names or indices. Defaults to every EV in the schema.
+        :code:`buildings`: instances, names or indices. Names and indices override the schema's :code:`include` flags,
+        an empty list loads no EV, and an unknown name or out-of-range index raises :code:`ValueError`.
+        Defaults to the EVs whose :code:`include` flag is true.
     simulation_start_time_step: int, optional
         Time step to start reading data files contents.
     simulation_end_time_step: int, optional
@@ -2343,6 +2345,9 @@ class CityLearnEnv(Environment, Env):
         self._observations_cache_time_step = -1
         self._reset_seed_explicit = seed is not None
         self._ev_drift_generators = {}
+        # EVs that no charger schedule of this episode refers to are stepped together (bit-identical results).
+        from citylearn.internal.idle_evs import IdleElectricVehicles
+        self._idle_electric_vehicles = IdleElectricVehicles.build(self)
 
         # Each EV draws from its own stream (see `CityLearnRuntimeService.ev_drift_generator`);
         # this identifies the episode's streams in metadata and comparisons.

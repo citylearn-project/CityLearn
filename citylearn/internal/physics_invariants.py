@@ -56,8 +56,10 @@ class CityLearnPhysicsInvariantService:
             (f'{building.name}.electrical_storage', building.electrical_storage)
             for building in self.env.buildings
         ]
+        # An EV that no charger schedule of the episode refers to cannot charge or discharge during an action.
+        idle_evs = self.env._runtime_service.idle_electric_vehicles()
         batteries.extend((f'{ev.name}.battery', ev.battery)
-                         for ev in self.env.electric_vehicles)
+                         for ev in (self.env.electric_vehicles if idle_evs is None else idle_evs.active))
         seen = set()
         snapshot = []
         for name, battery in batteries:

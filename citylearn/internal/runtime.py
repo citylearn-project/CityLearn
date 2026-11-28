@@ -925,8 +925,11 @@ class CityLearnRuntimeService:
                 timings['next_time_step_buildings_time'] = time.perf_counter() - timer_start
 
             timer_start = time.perf_counter() if debug_timing else 0.0
-            for electric_vehicle in env.electric_vehicles:
+            idle_evs = self.idle_electric_vehicles()
+            for electric_vehicle in (env.electric_vehicles if idle_evs is None else idle_evs.active):
                 electric_vehicle.next_time_step()
+            if idle_evs is not None:
+                idle_evs.next_time_step()
             for electric_vehicle in suspended_evs:
                 electric_vehicle.next_time_step()
             if debug_timing:
@@ -1269,7 +1272,8 @@ class CityLearnRuntimeService:
                 soc = np.nan if soc_index is None else sim.electric_vehicle_estimated_soc_arrival[soc_index]
                 charger_event_by_ev_id.setdefault(next_id, ('connecting', soc))
 
-        for ev in env.electric_vehicles:
+        idle_evs = self.idle_electric_vehicles() if continuing_evs is None else None
+        for ev in (env.electric_vehicles if idle_evs is None else idle_evs.active):
             if continuing_evs is not None and ev not in continuing_evs:
                 continue
             ev_id = ev.name
@@ -1293,6 +1297,9 @@ class CityLearnRuntimeService:
                 # Exogenous away-from-home movement: driving can reduce SOC, offsite charging can raise it.
                 ev.battery.force_set_soc(float(np.clip(last_soc * variability, 0.0, 1.0)))
 
+        if idle_evs is not None and t > 0:
+            idle_evs.drift(self._ev_unconnected_drift_std(env.seconds_per_time_step))
+
         if suspended_evs:
             # Use a separate stream so suspension does not shift mobility draws for participating EVs.
             drift_std = self._ev_unconnected_drift_std(env.seconds_per_time_step)
@@ -1302,6 +1309,26 @@ class CityLearnRuntimeService:
                 stream = self.ev_drift_generator(ev.name, random_streams.EV_SUSPENDED_SOC_DRIFT)
                 variability = np.clip(stream.normal(1.0, drift_std), 0.6, 1.4)
                 battery.force_set_soc(float(np.clip(soc_after_standby * variability, 0.0, 1.0)))
+
+    def idle_electric_vehicles(self):
+        """The EVs of this episode that no charger schedule refers to, stepped together, or ``None``.
+
+        See :py:mod:`citylearn.internal.idle_evs`. If the env's EV list was replaced, the group is released and
+        every EV goes through the regular path again.
+        """
+
+        env = self.env
+        group = getattr(env, '_idle_electric_vehicles', None)
+
+        if group is None:
+            return None
+
+        if not group.is_valid():
+            group.release()
+            env._idle_electric_vehicles = None
+            return None
+
+        return group
 
     def ev_drift_generator(self, ev_name: str, purpose: str) -> np.random.Generator:
         """Persistent stream of one EV's away-from-charger SOC drift in this episode.
