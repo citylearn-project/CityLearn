@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from gymnasium import spaces
 import numpy as np
 
-from citylearn.internal import entity_layout, entity_observations
+from citylearn.internal import entity_layout, entity_observations, forecast_dataset
 from citylearn.internal.actions import building_action_kwargs
 from citylearn.internal.scalars import clip_action
 
@@ -390,17 +390,21 @@ class CityLearnEntityInterfaceService:
         self._layout_topology_version = -1
         self._observation_bundles = self._resolve_observation_bundles()
         self._action_feedback_series_cache: Dict[int, Dict[str, Any]] = {}
+        self._forecast_dataset_cache: Dict[int, Tuple[Any, Any, Any]] = {}
 
     def __getstate__(self) -> Dict[str, Any]:
         state = self.__dict__.copy()
-        # The feedback cache is keyed by object ids, which mean other objects in a copy (or in another process).
+        # The feedback and forecast caches are keyed by object ids, which mean other objects in a copy (or in
+        # another process).
         state['_action_feedback_series_cache'] = {}
+        state['_forecast_dataset_cache'] = {}
         return state
 
     def reset(self):
         """Rebuild specs and reusable buffers for the current episode layout."""
 
         self._action_feedback_series_cache = {}
+        self._forecast_dataset_cache = {}
         self._build_entity_layout()
         self._build_spaces()
         self._build_specs()
@@ -412,6 +416,7 @@ class CityLearnEntityInterfaceService:
 
         self._initialized = False
         self._action_feedback_series_cache = {}
+        self._forecast_dataset_cache = {}
 
     @property
     def observation_space(self) -> spaces.Dict:
@@ -1984,10 +1989,7 @@ class CityLearnEntityInterfaceService:
             dhw = self._safe_scalar(building.dhw_device.get_input_power(dhw_demand), 0.0)
         deferrable = 0.0
         if include_deferrable:
-            deferrable = sum(
-                self._safe_index(getattr(appliance, "electricity_consumption", []), step, 0.0)
-                for appliance in building.deferrable_appliances or []
-            )
+            deferrable = self._scheduled_deferrable_energy(building, step)
         load_energy = max(non_shiftable + cooling + heating + dhw + deferrable, 0.0)
         try:
             solar_generation = building._pv_generation_to_control_step([
@@ -2002,10 +2004,50 @@ class CityLearnEntityInterfaceService:
         net_kw = load_kw - pv_kw
         return load_kw, pv_kw, net_kw
 
+    def _scheduled_deferrable_energy(self, building, step: int) -> float:
+        """Scheduled deferrable-appliance consumption at `step`; it depends on the actions, so it is read per step."""
+
+        return sum(
+            self._safe_index(getattr(appliance, "electricity_consumption", []), step, 0.0)
+            for appliance in building.deferrable_appliances or []
+        )
+
+    def _forecast_dataset(self, building, step_hours: float):
+        """Dataset part of the forecasts of `building` over the episode (#494), or None to compute it per step.
+
+        The arrays are computed again whenever their key changes (see :py:mod:`citylearn.internal.forecast_dataset`),
+        and the cache is emptied on reset, on invalidation and so on every topology change.
+        """
+
+        found = forecast_dataset.dataset_key(building, step_hours)
+        if found is None:
+            return None
+
+        key, references = found
+        entry = self._forecast_dataset_cache.get(id(building))
+        if entry is None or entry[0] != key:
+            entry = (key, references, forecast_dataset.dataset_arrays(building, step_hours))
+            self._forecast_dataset_cache[id(building)] = entry
+
+        return entry[2]
+
+    def _forecast_components(self, building, step: int, dataset, step_hours: float, sources: Dict) -> Tuple[float, float, float]:
+        """Load, PV and net power forecast at `step`; the same values as :py:meth:`_building_forecast_components_at_step`."""
+
+        if dataset is None:
+            return self._building_forecast_components_at_step(building, step, include_deferrable=True, _sources=sources)
+
+        base_load, pv = dataset
+        load_kw = max(base_load.item(step) + self._scheduled_deferrable_energy(building, step), 0.0)/step_hours
+        pv_kw = pv.item(step)
+        return load_kw, pv_kw, load_kw - pv_kw
+
     def _build_derived_forecast_building_metrics(self, *, building, time_step: int) -> Mapping[str, float]:
         metrics: Dict[str, float] = {}
         length = len(getattr(building.energy_simulation, "non_shiftable_load", []))
         sources, components = {}, {}
+        step_hours = self._step_hours()
+        dataset = self._forecast_dataset(building, step_hours) if length > 0 else None
 
         for label, steps_ahead in self._forecast_step_offsets:
             point_index = self._derived_forecast_point_index_from_steps(
@@ -2015,9 +2057,7 @@ class CityLearnEntityInterfaceService:
             )
             if point_index not in components:
                 components[point_index] = (
-                    self._building_forecast_components_at_step(
-                        building, point_index, include_deferrable=True, _sources=sources,
-                    )
+                    self._forecast_components(building, point_index, dataset, step_hours, sources)
                     if point_index >= 0 else (0.0, 0.0, 0.0)
                 )
             load_kw, pv_kw, net_kw = components[point_index]
@@ -2037,6 +2077,15 @@ class CityLearnEntityInterfaceService:
         if len(self.env.buildings) == 0:
             return metrics
         first = self.env.buildings[0]
+        step_hours = self._step_hours()
+        datasets = (
+            [
+                self._forecast_dataset(building, step_hours)
+                if len(getattr(building.energy_simulation, "non_shiftable_load", [])) > 0 else None
+                for building in self.env.buildings
+            ]
+            if community_values is None else None
+        )
 
         for label, steps_ahead in self._forecast_step_offsets:
             metrics[f"forecast_price_next_{label}"] = self._derived_price_forecast_value(
@@ -2046,7 +2095,7 @@ class CityLearnEntityInterfaceService:
             )
             if community_values is None:
                 label_values = {signal: 0.0 for signal in self.DERIVED_FORECAST_DISTRICT_SIGNALS}
-                for building in self.env.buildings:
+                for building, dataset in zip(self.env.buildings, datasets):
                     length = len(getattr(building.energy_simulation, "non_shiftable_load", []))
                     point_index = self._derived_forecast_point_index_from_steps(
                         time_step,
@@ -2055,10 +2104,8 @@ class CityLearnEntityInterfaceService:
                     )
                     if point_index < 0:
                         continue
-                    load_kw, pv_kw, net_kw = self._building_forecast_components_at_step(
-                        building,
-                        point_index,
-                        include_deferrable=True,
+                    load_kw, pv_kw, net_kw = self._forecast_components(
+                        building, point_index, dataset, step_hours, {},
                     )
                     label_values["load"] += load_kw
                     label_values["pv"] += pv_kw
