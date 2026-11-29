@@ -50,7 +50,7 @@ def dataset_key(building, step_hours: float) -> Optional[Tuple[tuple, tuple]]:
     identities can be reused by another object while the key is kept.
     """
 
-    if isinstance(building, DynamicsBuilding) or (
+    if not isinstance(building, Building) or isinstance(building, DynamicsBuilding) or (
         type(building)._pv_generation_to_control_step is not Building._pv_generation_to_control_step
     ):
         return None
