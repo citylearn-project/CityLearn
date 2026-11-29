@@ -81,7 +81,7 @@ def reference_battery_one_way_efficiency(self, battery, power_kw, charging=True)
     return float(np.clip(efficiency, 1.0e-6, 1.0) ** 0.5)
 
 
-def reference_fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
+def reference_fill_charger_rows(entity: Entity, context: ObservationContext) -> None:
     env = entity.env
     t, endogenous_t, step_hours = context.time_step, context.endogenous_time_step, context.step_hours
     core_bundle_enabled, action_feedback_bundle_enabled = context.core, context.action_feedback
@@ -250,7 +250,7 @@ def reference_fill_charger_rows(entity: "CityLearnEntityInterfaceService", conte
             )
 
 
-def reference_fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
+def reference_fill_ev_rows(entity: Entity, context: ObservationContext) -> None:
     env = entity.env
     endogenous_t, core_bundle_enabled = context.endogenous_time_step, context.core
     for i, ev in enumerate(env.electric_vehicles):
@@ -275,7 +275,7 @@ def reference_fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: O
             entity._set_obs_value(row, entity._ev_feature_cols, "energy_to_full_kwh", energy_to_full)
 
 
-def reference_fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
+def reference_fill_storage_rows(entity: Entity, context: ObservationContext) -> None:
     env = entity.env
     endogenous_t, step_hours = context.endogenous_time_step, context.step_hours
     core_bundle_enabled, action_feedback_bundle_enabled = context.core, context.action_feedback
@@ -389,7 +389,7 @@ def reference_fill_storage_rows(entity: "CityLearnEntityInterfaceService", conte
             )
 
 
-def reference_fill_pv_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
+def reference_fill_pv_rows(entity: Entity, context: ObservationContext) -> None:
     env = entity.env
     endogenous_t, step_hours = context.endogenous_time_step, context.step_hours
     if entity._pv_features:
