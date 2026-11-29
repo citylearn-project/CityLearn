@@ -3,6 +3,12 @@
 Alterações, compatibilidade, validação e medições da versão atual do CityLearn.
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## Por publicar
+
+### Alterações
+
+- **`evaluate_v2()` mais rápido em datasets com carregadores de VE.** O sidecar do BAU, que dá à baseline dos KPIs o carregamento dos VE e às linhas BAU a sua execução, construía para o seu agente todo o payload de observações de entidades em cada passo, embora o motor de regras do BAU leia apenas parte dele, por isso as previsões derivadas, as características temporais, as capacidades flexíveis e o feedback das ações ocupavam cerca de um quinto do tempo do sidecar em 16 locais de uma biblioteca do gerador de datasets. O `BusinessAsUsualAgent` deixa agora de fora do payload que constrói ele próprio os grupos que o seu motor não lê: as previsões derivadas, as características temporais, as capacidades flexíveis dos edifícios e da comunidade e o feedback das ações dos carregadores e dos aparelhos flexíveis (`observation_payload(skip=...)` do serviço da interface de entidades). As suas colunas ficam a zero, os nomes das observações e todos os outros valores não mudam, e com eventos de robustez aplicados ao payload este é construído por completo. Os motores de regras resolvem os nomes das observações dos VE de cada carregador uma vez por disposição das observações em vez de em cada chamada, e uma estimativa do espaço de observações lê os horários dos aparelhos flexíveis uma vez por tipo de limite em vez de uma vez por característica, o que era a maior parte do tempo de construção do sidecar. As ações do BAU, as séries dos carregadores do sidecar e as tabelas do `evaluate_v2()` são idênticas valor a valor às da 3.8.2 em `pt_rec_4`, `citylearn_challenge_2022_phase_all_plus_evs` (flat e entidades), `citylearn_three_phase_electrical_service_demo` e na biblioteca do gerador, com e sem as linhas BAU. Na mesma máquina, o `evaluate_v2()` depois de um ano de `pt_rec_4` demora 107 s em vez de 162 s, depois de um ano de `citylearn_challenge_2022_phase_all_plus_evs` 103 s em vez de 136 s, e depois de 2000 passos de 16 locais da biblioteca do gerador 25,0 s em vez de 36,6 s ([#498](https://github.com/citylearn-project/CityLearn/issues/498)).
+
 ## v3.8.2 - 2026-11-28
 
 ### Novidades

@@ -126,6 +126,7 @@ class RulePolicyBase:
         ]
         self._storage_suffix_cache = {}
         self._deferrable_prefix_cache = {}
+        self._ev_name_cache = {}
         self._action_labels = [list(names) for names in action_names]
 
         self._action_bounds = []
@@ -912,6 +913,50 @@ class RulePolicyBase:
         generic_names: Sequence[str],
         default: float = 0.0,
     ) -> float:
+        name = self._ev_observation_name(obs_map, charger_id, building_name, feature, generic_names)
+        if name is None:
+            return default
+        return self._get_value(obs, obs_map, name, default=default)
+
+    def _ev_observation_name(
+        self,
+        obs_map: Dict[str, int],
+        charger_id: Optional[str],
+        building_name: Optional[str],
+        feature: str,
+        generic_names: Sequence[str],
+    ) -> Optional[str]:
+        """The first name of :py:meth:`_ev_observation_candidates` in `obs_map`, or None.
+
+        CityLearn: resolved once per observation layout, since the names do not change between steps; building the
+        candidate names at every call was a large part of the BAU engine's time (#498). The entry keeps `obs_map`
+        alive, so its id is not reused while the entry exists.
+        """
+
+        cache = self.__dict__.setdefault("_ev_name_cache", {})
+        entry = cache.get(id(obs_map))
+        if entry is None or entry[0] is not obs_map or entry[1] != len(obs_map):
+            entry = (obs_map, len(obs_map), {})
+            cache[id(obs_map)] = entry
+        key = (charger_id, building_name, feature, tuple(generic_names))
+        names = entry[2]
+        if key not in names:
+            names[key] = next(
+                (name for name in self._ev_observation_candidates(charger_id, building_name, feature, generic_names)
+                 if name in obs_map),
+                None,
+            )
+        return names[key]
+
+    @staticmethod
+    def _ev_observation_candidates(
+        charger_id: Optional[str],
+        building_name: Optional[str],
+        feature: str,
+        generic_names: Sequence[str],
+    ) -> List[str]:
+        """Observation names of an EV `feature` at a charger, in the order :py:meth:`_get_ev_value` tries them."""
+
         candidates: List[str] = []
         if charger_id and building_name:
             entity_prefix = f"charger::{building_name}/{charger_id}::"
@@ -945,11 +990,7 @@ class RulePolicyBase:
                 candidates.append(f"connected_electric_vehicle_at_charger_{charger_id}_{feature}")
                 candidates.append(f"incoming_electric_vehicle_at_charger_{charger_id}_{feature}")
         candidates.extend(generic_names)
-
-        for name in candidates:
-            if name in obs_map:
-                return self._get_value(obs, obs_map, name, default=default)
-        return default
+        return candidates
 
     def _get_ev_departure_hours(
         self,

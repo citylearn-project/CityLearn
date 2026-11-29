@@ -58,6 +58,14 @@ same actions. Under the flat interface the env corrupts only the flat vectors, s
 baseline reads, as the entity interface does. `predict([])`, which the native BAU
 reference of `evaluate_v2()` uses, reads them uncorrupted.
 
+When a baseline builds these entity observations itself (under the flat
+interface, or with `predict([])`), `BusinessAsUsualAgent` leaves out the groups
+its rule engine does not read: the derived forecasts, the temporal features, the
+building and community flexible capacities and the action feedback of the
+chargers and deferrable appliances. Their columns stay zero, the observation
+names and every other value are unchanged, and so are its actions. With
+robustness events applied to them, it builds them in full.
+
 ### HVAC and the baseline version
 
 In the datasets whose buildings have temperature dynamics (an LSTM model), the

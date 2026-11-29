@@ -8,7 +8,7 @@ observation contract and robustness services at their established outer stages.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, List, Mapping
+from typing import TYPE_CHECKING, Any, Collection, List, Mapping
 
 import numpy as np
 
@@ -29,20 +29,31 @@ class ObservationContext:
     action_feedback: bool
     demand_response: bool
     robustness: bool
+    flexible_capacity: bool = True
+    charger_action_feedback: bool = True
+    deferrable_action_feedback: bool = True
 
 
-def context_for(entity: "CityLearnEntityInterfaceService") -> ObservationContext:
+def context_for(entity: "CityLearnEntityInterfaceService", skip: Collection[str] = ()) -> ObservationContext:
+    """Context of this time boundary; the groups in `skip` (:py:attr:`OPTIONAL_OBSERVATION_GROUPS`) are not filled."""
+
+    unknown = sorted(set(skip) - set(entity.OPTIONAL_OBSERVATION_GROUPS))
+    if unknown:
+        raise ValueError(f'Unknown observation groups {unknown}; expected some of {list(entity.OPTIONAL_OBSERVATION_GROUPS)}.')
     t = int(entity.env.time_step)
     return ObservationContext(
         t, max(t - 1, 0), entity._step_hours(),
         entity._bundle_enabled(entity.CORE_BUNDLE),
         entity._bundle_enabled(entity.COMMUNITY_BUNDLE),
         entity._bundle_enabled(entity.FORECAST_BUNDLE),
-        entity._bundle_enabled(entity.DERIVED_FORECAST_BUNDLE),
-        entity._bundle_enabled(entity.TEMPORAL_BUNDLE),
+        entity._bundle_enabled(entity.DERIVED_FORECAST_BUNDLE) and 'derived_forecasts' not in skip,
+        entity._bundle_enabled(entity.TEMPORAL_BUNDLE) and 'temporal' not in skip,
         entity._bundle_enabled(entity.ACTION_FEEDBACK_BUNDLE),
         entity._bundle_enabled(entity.DEMAND_RESPONSE_BUNDLE),
         entity._bundle_enabled(entity.ROBUSTNESS_BUNDLE),
+        'flexible_capacity' not in skip,
+        'charger_action_feedback' not in skip,
+        'deferrable_action_feedback' not in skip,
     )
 
 
@@ -97,6 +108,7 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
                 endogenous_t=endogenous_t,
                 control_t=t,
                 step_hours=step_hours,
+                flexible_capacity=context.flexible_capacity,
             )
 
         if core_bundle_enabled and electrical_metrics is not None:
@@ -357,7 +369,7 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                     else -1.0
                 ),
             )
-        if action_feedback_bundle_enabled:
+        if action_feedback_bundle_enabled and context.charger_action_feedback:
             entity._fill_obs_row_sparse(
                 row,
                 entity._charger_feature_cols,
@@ -541,7 +553,7 @@ def fill_deferrable_rows(entity: "CityLearnEntityInterfaceService", context: Obs
             entity._deferrable_appliance_feature_cols,
             entity._deferrable_core_decision_metrics(appliance, values),
         )
-        if action_feedback_bundle_enabled:
+        if action_feedback_bundle_enabled and context.deferrable_action_feedback:
             entity._fill_obs_row_sparse(
                 row,
                 entity._deferrable_appliance_feature_cols,
