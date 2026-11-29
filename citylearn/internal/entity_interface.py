@@ -398,6 +398,7 @@ class CityLearnEntityInterfaceService:
         # another process).
         state['_action_feedback_series_cache'] = {}
         state['_forecast_dataset_cache'] = {}
+        state['_observation_forecast_config'] = None
         return state
 
     def reset(self):
@@ -450,6 +451,16 @@ class CityLearnEntityInterfaceService:
         reader that reads none of those features may skip them (the business-as-usual agent, #498).
         """
         self._ensure_initialized()
+        # Empty while this call has not read the derived forecast settings yet, None outside a call
+        # (:py:meth:`_derived_forecast_config`). A nested call restores the outer call's state when it ends.
+        previous = getattr(self, "_observation_forecast_config", None)
+        self._observation_forecast_config = {}
+        try:
+            return self._observation_payload(skip)
+        finally:
+            self._observation_forecast_config = previous
+
+    def _observation_payload(self, skip: Sequence[str]) -> Mapping[str, Any]:
         env = self.env
         context = entity_observations.context_for(self, skip)
         debug_timing = bool(getattr(env, "debug_timing", False))
@@ -919,6 +930,11 @@ class CityLearnEntityInterfaceService:
         }
 
     def _derived_forecast_config(self) -> Mapping[str, Any]:
+        # Within one observation_payload call the schema settings cannot change, so the first result of the call is
+        # reused by every building and horizon of that call (#495).
+        resolved = getattr(self, "_observation_forecast_config", None)
+        if resolved:
+            return resolved["config"]
         schema = getattr(self.env, "schema", {}) or {}
         raw = schema.get("derived_forecasts", {}) if isinstance(schema, Mapping) else {}
         raw = raw if isinstance(raw, Mapping) else {}
@@ -927,9 +943,12 @@ class CityLearnEntityInterfaceService:
         key = repr(sorted(raw.items(), key=lambda item: str(item[0])))
         cached = getattr(self, "_derived_forecast_config_cache", None)
         if cached is not None and cached[0] == key:
-            return cached[1]
-        config = self._validated_derived_forecast_config(raw)
-        self._derived_forecast_config_cache = (key, config)
+            config = cached[1]
+        else:
+            config = self._validated_derived_forecast_config(raw)
+            self._derived_forecast_config_cache = (key, config)
+        if resolved is not None:
+            resolved["config"] = config
         return config
 
     def _validated_derived_forecast_config(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -1079,7 +1098,7 @@ class CityLearnEntityInterfaceService:
         phase_export_headroom = constraint_state.get("phase_export_headroom_kw") or {}
         phase_power = constraint_state.get("phase_power_kw") or {}
         total_service_power = self._safe_scalar(constraint_state.get("total_power_kw"), np.nan)
-        if not np.isfinite(total_service_power):
+        if not isfinite(total_service_power):
             total_service_power = 0.0
         phase_headroom_sum = sum(
             self._safe_scalar(value, 0.0)
@@ -1215,7 +1234,7 @@ class CityLearnEntityInterfaceService:
             ("building_headroom_kw", ("charging_building_headroom_kw", "building_import_headroom_kw")),
             ("building_export_headroom_kw", ("charging_building_export_headroom_kw", "building_export_headroom_kw")),
         ):
-            if not np.isfinite(self._safe_scalar(state.get(key), np.nan)):
+            if not isfinite(self._safe_scalar(state.get(key), np.nan)):
                 values.update(dict.fromkeys(names, unlimited))
         for key, direction, aggregate in (
             ("phase_headroom_kw", "", "import_phase_headroom_kw"),
@@ -1224,7 +1243,7 @@ class CityLearnEntityInterfaceService:
             phases = state.get(key) or {}
             finite = {
                 name for name, value in phases.items()
-                if value is not None and np.isfinite(self._safe_scalar(value, np.nan))
+                if value is not None and isfinite(self._safe_scalar(value, np.nan))
             }
             for phase in self._phase_names:
                 if phase not in finite:
@@ -1240,7 +1259,7 @@ class CityLearnEntityInterfaceService:
         limits: List[float] = []
 
         total_headroom = self._safe_scalar(state.get(total_key), np.nan)
-        if np.isfinite(total_headroom):
+        if isfinite(total_headroom):
             limits.append(max(total_headroom, 0.0))
 
         phase_headrooms = state.get(phase_key) or {}
@@ -1248,7 +1267,7 @@ class CityLearnEntityInterfaceService:
             phase_names = [
                 str(name)
                 for name, value in phase_headrooms.items()
-                if value is not None and np.isfinite(self._safe_scalar(value, np.nan))
+                if value is not None and isfinite(self._safe_scalar(value, np.nan))
             ]
             connection = None if phase_connection is None else str(phase_connection)
 
@@ -1280,7 +1299,7 @@ class CityLearnEntityInterfaceService:
         """Convert remaining headroom into the admissible absolute setpoint for one asset."""
 
         headroom_limit_kw = self._safe_scalar(headroom_limit_kw, np.nan)
-        if not np.isfinite(headroom_limit_kw):
+        if not isfinite(headroom_limit_kw):
             return float("inf")
 
         current_signed_power_kw = self._safe_scalar(current_signed_power_kw, 0.0)
@@ -1362,9 +1381,9 @@ class CityLearnEntityInterfaceService:
         )
         charge_candidates = [max(max_charging_power, 0.0), charge_power_by_soc]
         discharge_candidates = [max(max_discharging_power, 0.0), discharge_power_by_soc]
-        if np.isfinite(import_limit):
+        if isfinite(import_limit):
             charge_candidates.append(import_limit)
-        if np.isfinite(export_limit):
+        if isfinite(export_limit):
             discharge_candidates.append(export_limit)
 
         available_charge_power = 0.0 if outage else max(min(charge_candidates), 0.0)
@@ -1380,7 +1399,7 @@ class CityLearnEntityInterfaceService:
         available_charge_request = available_charge_power
         minimum_charge_power = max(self._safe_scalar(getattr(charger, 'min_charging_power', 0.0), 0.0), 0.0)
         command_limit = max(max_charging_power, 0.0)
-        if np.isfinite(import_limit):
+        if isfinite(import_limit):
             command_limit = min(command_limit, max(import_limit, 0.0))
         if available_charge_power > 0.0:
             if command_limit + 1.0e-9 < minimum_charge_power:
@@ -1473,9 +1492,9 @@ class CityLearnEntityInterfaceService:
                 current_power_kw,
                 export=True,
             )
-            if np.isfinite(import_limit):
+            if isfinite(import_limit):
                 charge_candidates.append(import_limit)
-            if np.isfinite(export_limit):
+            if isfinite(export_limit):
                 discharge_candidates.append(export_limit)
 
         outage = bool(getattr(building, "power_outage", False))
@@ -3121,11 +3140,27 @@ class CityLearnEntityInterfaceService:
         one_way = fallback
         for _ in range(2):
             efficiency = self._safe_scalar(storage.get_current_efficiency(limited / step_hours), np.nan)
-            if not np.isfinite(efficiency) or efficiency <= 0.0:
+            if not isfinite(efficiency) or efficiency <= 0.0:
                 return fallback
-            one_way = float(np.clip(efficiency, 1.0e-6, 1.0) ** 0.5)
+            one_way = self._one_way_from_round_trip(efficiency)
             limited = min(max_energy, energy_kwh / one_way if charging else energy_kwh * one_way)
         return one_way
+
+    @staticmethod
+    def _clip_efficiency(value: float) -> float:
+        """`value` clipped to [1e-6, 1] for a finite float, as `float(np.clip(value, 1.0e-6, 1.0))` (#495).
+
+        NumPy's clip keeps the bound when it equals the value (`max(a, b)` is `a if a > b else b`); Python's `max`
+        and `min` keep their first argument on ties, so the bounds come first.
+        """
+
+        return min(1.0, max(1.0e-6, value))
+
+    @classmethod
+    def _one_way_from_round_trip(cls, efficiency: float) -> float:
+        """`float(np.clip(efficiency, 1.0e-6, 1.0) ** 0.5)` for a finite float, with the same float64 power."""
+
+        return float(np.float64(cls._clip_efficiency(efficiency)) ** 0.5)
 
     def _declared_one_way_efficiency(self, battery, charging: bool) -> Optional[float]:
         """The one-way efficiency a battery declares per direction (`InventoryBattery`), else None."""
@@ -3134,7 +3169,7 @@ class CityLearnEntityInterfaceService:
         if value is None:
             return None
         value = self._safe_scalar(value, np.nan)
-        return float(np.clip(value, 1.0e-6, 1.0)) if np.isfinite(value) and value > 0.0 else None
+        return self._clip_efficiency(value) if isfinite(value) and value > 0.0 else None
 
     def _battery_one_way_efficiency(self, battery, power_kw: float, charging: bool = True) -> float:
         """One-way efficiency of `battery` at terminal power `power_kw`: the square root of its round-trip curve."""
@@ -3145,11 +3180,11 @@ class CityLearnEntityInterfaceService:
         fallback = self._safe_scalar(getattr(battery, "one_way_efficiency", 1.0), 1.0)
         get_current_efficiency = getattr(battery, "get_current_efficiency", None)
         if not callable(get_current_efficiency):
-            return float(np.clip(fallback, 1.0e-6, 1.0))
+            return self._clip_efficiency(fallback)
         efficiency = self._safe_scalar(get_current_efficiency(max(self._safe_scalar(power_kw, 0.0), 0.0)), np.nan)
-        if not np.isfinite(efficiency) or efficiency <= 0.0:
-            return float(np.clip(fallback, 1.0e-6, 1.0))
-        return float(np.clip(efficiency, 1.0e-6, 1.0) ** 0.5)
+        if not isfinite(efficiency) or efficiency <= 0.0:
+            return self._clip_efficiency(fallback)
+        return self._one_way_from_round_trip(efficiency)
 
     def _energy_to_full_kwh(self, battery, soc: float, capacity: float, energy_to_full: float) -> float:
         """Cap the nominal `energy_to_full` at the energy `battery` still accepts after capacity fade.
@@ -3231,8 +3266,17 @@ class CityLearnEntityInterfaceService:
         feature_cols: Mapping[str, int],
         values: Mapping[str, Any],
     ) -> None:
+        # The same writes as one `_set_obs_value` call per item (names outside the table are skipped, a value the
+        # table cannot take is written as 0.0), in one loop without a method call per value (#495).
+        get = feature_cols.get
         for name, value in values.items():
-            cls._set_obs_value(row, feature_cols, name, value)
+            col = get(name)
+            if col is None:
+                continue
+            try:
+                row[col] = value
+            except (TypeError, ValueError):
+                row[col] = 0.0
 
     @staticmethod
     def _to_2d_array(value: Any, *, rows: int, cols: int) -> Optional[np.ndarray]:
