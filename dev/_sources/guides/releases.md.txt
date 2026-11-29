@@ -6,6 +6,12 @@ CityLearn release. Older notes are retained in the [release archive](releases_ar
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+### Changed
+
+- **Faster action-feedback recording in `Building.apply_actions`.** Recording per-step action feedback for electrical storage, EV chargers and deferrable appliances resolved the episode length and attribute dtype through repeated `_ensure_feedback_array` calls for each value and clip-reason array, recomputed unchanged charger and storage power requests, read applied consumption even when no power was commanded, and built the full 25-feature `DeferrableAppliance.observations()` mapping solely to check `can_start`. Each recording method now resolves the step index and expected episode length once, validates and writes the live attribute arrays directly without caching across steps, short-circuits unchanged power requests and zero-power post-apply checks, checks headroom exhaustion in plain Python, and evaluates deferrable start readiness directly on `DeferrableAppliance` while keeping the fallback path for subclasses and duck-typed objects. The entity payloads, flat observations, `action_feedback_*` arrays, histories, BAU sidecar charger series and `evaluate_v2()` tables are identical bit for bit to 3.8.3 across all 36 bundled datasets, dynamic topology events, outages, demand response, robustness scenarios, seeded random actions and the generator library. On the same machine, action-feedback recording falls from 1.04 ms to 0.38 ms per step on 16 sites of the generator library (step time 10.38 ms to 9.66 ms), from 0.12 ms to 0.06 ms on `pt_rec_4` (2.72 ms to 2.64 ms) and from 0.42 ms to 0.21 ms on `citylearn_three_phase_electrical_service_demo` (5.23 ms to 5.03 ms) ([#496](https://github.com/citylearn-project/CityLearn/issues/496)).
+
 ## v3.8.3 - 2026-11-29
 
 ### What's new
