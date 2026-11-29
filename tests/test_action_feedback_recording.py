@@ -616,3 +616,113 @@ def test_action_feedback_survives_copy_and_pickle(mode):
     finally:
         ref.close()
         orig.close()
+
+
+def test_action_feedback_proxies_subclasses_and_corrupted_arrays():
+    from citylearn.energy_model import Battery, ElectricDevice
+
+    def make_building():
+        return SimpleNamespace(
+            time_step=1,
+            episode_tracker=SimpleNamespace(episode_time_steps=5),
+            seconds_per_time_step=3600.0,
+            time_step_ratio=1.0,
+            power_outage=False,
+            _electrical_service_enabled=False,
+            _charger_phase_map={},
+            _charging_constraints_state={},
+            electrical_storage=SimpleNamespace(nominal_power=5.0, electricity_consumption=np.zeros(5, dtype=np.float32)),
+        )
+
+    # 1. __getattr__ proxy wrapping an inner charger that already holds feedback arrays.
+    class ProxyOwner:
+        def __init__(self, inner):
+            object.__setattr__(self, '_inner', inner)
+
+        def __getattr__(self, name):
+            return getattr(object.__getattribute__(self, '_inner'), name)
+
+        def __setattr__(self, name, value):
+            setattr(object.__getattribute__(self, '_inner'), name, value)
+
+    b = make_building()
+    ops = BuildingOpsService(b)
+    inner = SimpleNamespace(
+        charger_id='C1',
+        connected_electric_vehicle=None,
+        get_requested_power_kw=lambda action: float(action) * 7.0,
+        electricity_consumption=np.zeros(5, dtype=np.float32),
+    )
+    # Pre-populate on inner, then wrap with proxy so proxy.__dict__ has no feedback keys.
+    ops._record_charger_action_feedback(inner, 0.5, 0.5)
+    proxy = ProxyOwner(inner)
+    ops._record_charger_action_feedback(proxy, 1.0, 0.5)
+    assert bool(inner.action_feedback_clip_reason_availability[1]) is True
+    assert bool(inner.action_feedback_clip_reason_power_limit[1]) is True
+    inner.action_feedback_clip_reason_availability[1] = False
+    ops._record_charger_post_apply_feedback(proxy)
+    assert bool(inner.action_feedback_clip_reason_availability[1]) is True
+
+    # 2. Subclass of ElectricDevice overriding @property electricity_consumption without overriding electricity_consumption_at,
+    #    plus a slotted ElectricDevice subclass.
+    class CustomBattery(Battery):
+        @property
+        def electricity_consumption(self):
+            return np.full(5, 5.0, dtype=np.float32)
+
+    class SlottedDevice(ElectricDevice):
+        __slots__ = ()
+
+    b2 = make_building()
+    b2.electrical_storage = CustomBattery(capacity=10.0, nominal_power=5.0, seconds_per_time_step=3600.0)
+    b2.electrical_storage.episode_tracker = b2.episode_tracker
+    b2.electrical_storage.reset()
+    ops2 = BuildingOpsService(b2)
+    ops2._record_storage_action_feedback(1.0, 1.0)
+    ops2._record_storage_post_apply_feedback()
+    # CustomBattery reports 5.0 kWh (= 5.0 kW) matching limited_power=5.0 kW, so soc_limit must stay False.
+    assert bool(b2.action_feedback_electrical_storage_clip_reason_soc_limit[1]) is False
+
+    slotted_dev = SlottedDevice(nominal_power=5.0, seconds_per_time_step=3600.0)
+    slotted_dev.episode_tracker = b2.episode_tracker
+    slotted_dev.reset()
+    b2.electrical_storage = slotted_dev
+    ops2._record_storage_post_apply_feedback()
+    assert bool(b2.action_feedback_electrical_storage_clip_reason_soc_limit[1]) is True
+
+    # 3. Corrupted non-numeric 1D ndarrays in post-apply must not raise TypeError/ValueError.
+    b3 = make_building()
+    ops3 = BuildingOpsService(b3)
+    for bad_arr in (
+        np.array([None, 'bad', None, None, None], dtype=object),
+        np.array(['a', 'b', 'c', 'd', 'e'], dtype='<U3'),
+        np.array([1 + 2j] * 5, dtype=np.complex128),
+    ):
+        b3.action_feedback_electrical_storage_limited_power_kw = bad_arr
+        ops3._record_storage_post_apply_feedback()
+        ch = SimpleNamespace(
+            action_feedback_limited_power_kw=bad_arr,
+            electricity_consumption=np.zeros(5, dtype=np.float32),
+            connected_electric_vehicle=None,
+        )
+        ops3._record_charger_post_apply_feedback(ch)
+
+    # 4. Custom non-action_feedback_ prefix with a class descriptor must use getattr/setattr.
+    class CustomPrefixOwner:
+        def __init__(self):
+            self._store = {}
+
+        @property
+        def custom_clip_reason_outage(self):
+            return self._store.get('outage')
+
+        @custom_clip_reason_outage.setter
+        def custom_clip_reason_outage(self, value):
+            self._store['outage'] = value
+
+    cpo = CustomPrefixOwner()
+    ops3._set_feedback_reason(cpo, 'outage', prefix='custom_')
+    assert bool(cpo.custom_clip_reason_outage[1]) is True
+    ops3._clear_feedback_reasons(cpo, prefix='custom_')
+    assert bool(cpo.custom_clip_reason_outage[1]) is False
+

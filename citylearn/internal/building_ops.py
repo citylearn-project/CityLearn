@@ -39,8 +39,8 @@ _CHARGER_VALUE_ATTRS = (
     'action_feedback_requested_power_kw',
     'action_feedback_limited_power_kw',
 )
-_CHARGER_REASON_ATTRS = tuple(f'action_feedback_clip_reason_{reason}' for reason in _CLIP_REASONS)
-_CHARGER_REASON_MAP = {reason: f'action_feedback_clip_reason_{reason}' for reason in _CLIP_REASONS}
+_DEFAULT_REASON_ATTRS = tuple(f'action_feedback_clip_reason_{reason}' for reason in _CLIP_REASONS)
+_DEFAULT_REASON_MAP = {reason: f'action_feedback_clip_reason_{reason}' for reason in _CLIP_REASONS}
 _STORAGE_PREFIX = 'action_feedback_electrical_storage_'
 _STORAGE_VALUE_ATTRS = (
     f'{_STORAGE_PREFIX}requested_action_normalized',
@@ -57,8 +57,14 @@ _DEFERRABLE_VALUE_ATTRS = (
 )
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=256)
 def _has_feedback_class_attrs(owner_type: type) -> bool:
+    if (
+        owner_type.__getattribute__ is not object.__getattribute__
+        or owner_type.__setattr__ is not object.__setattr__
+        or hasattr(owner_type, '__getattr__')
+    ):
+        return True
     for cls in owner_type.__mro__:
         for attr_name in cls.__dict__:
             if attr_name.startswith('action_feedback_'):
@@ -910,7 +916,7 @@ class BuildingOpsService:
         # cached reference would keep writing into the previous episode's array.
         expected = self._feedback_expected_length()
         dtype = self._feedback_array_dtype(name)
-        if not _has_feedback_class_attrs(type(owner)):
+        if name.startswith('action_feedback_') and not _has_feedback_class_attrs(type(owner)):
             owner_dict = getattr(owner, '__dict__', None)
             if owner_dict is not None:
                 values = owner_dict.get(name)
@@ -948,11 +954,15 @@ class BuildingOpsService:
         expected = self._feedback_expected_length()
         in_bounds = 0 <= t < expected
         reason_names = (
-            _CHARGER_REASON_ATTRS if prefix == 'action_feedback_'
+            _DEFAULT_REASON_ATTRS if prefix == 'action_feedback_'
             else _STORAGE_REASON_ATTRS if prefix == _STORAGE_PREFIX
             else self._clip_reason_names(prefix)
         )
-        owner_dict = None if _has_feedback_class_attrs(type(owner)) else getattr(owner, '__dict__', None)
+        owner_dict = (
+            getattr(owner, '__dict__', None)
+            if prefix.startswith('action_feedback_') and not _has_feedback_class_attrs(type(owner))
+            else None
+        )
         ndarray = np.ndarray
         bool_dtype = _FEEDBACK_BOOL_DTYPE
 
@@ -974,7 +984,11 @@ class BuildingOpsService:
         t = int(self.building.time_step)
         expected = self._feedback_expected_length()
         name = f'{prefix}clip_reason_{reason}'
-        owner_dict = None if _has_feedback_class_attrs(type(owner)) else getattr(owner, '__dict__', None)
+        owner_dict = (
+            getattr(owner, '__dict__', None)
+            if prefix.startswith('action_feedback_') and not _has_feedback_class_attrs(type(owner))
+            else None
+        )
         if owner_dict is not None:
             values = owner_dict.get(name)
             if type(values) is not np.ndarray or len(values) != expected or values.dtype != _FEEDBACK_BOOL_DTYPE:
@@ -983,6 +997,37 @@ class BuildingOpsService:
             values = self._ensure_feedback_array_with(owner, name, expected, _FEEDBACK_BOOL_DTYPE)
         if 0 <= t < len(values):
             values[t] = True
+
+    def _read_feedback_float(self, owner, owner_dict: Optional[dict], name: str, t: int) -> float:
+        if owner_dict is not None:
+            arr = owner_dict.get(name)
+            if (
+                type(arr) is np.ndarray
+                and arr.ndim == 1
+                and arr.dtype == _FEEDBACK_FLOAT_DTYPE
+                and 0 <= t < len(arr)
+            ):
+                val = float(arr[t])
+                return val if isfinite(val) else 0.0
+            return self._safe_index(() if arr is None else arr, t, 0.0)
+        return self._safe_index(getattr(owner, name, ()), t, 0.0)
+
+    def _electric_device_consumption_at(self, device, t: int) -> float:
+        if t >= 0 and isinstance(device, ElectricDevice):
+            dev_type = type(device)
+            if (
+                dev_type.electricity_consumption is ElectricDevice.electricity_consumption
+                and dev_type.electricity_consumption_at is ElectricDevice.electricity_consumption_at
+            ):
+                dev_dict = getattr(device, '__dict__', None)
+                if dev_dict is None or (
+                    'electricity_consumption' not in dev_dict and 'electricity_consumption_at' not in dev_dict
+                ):
+                    try:
+                        return self._safe_scalar(device.electricity_consumption_at(t), 0.0)
+                    except Exception:
+                        return 0.0
+        return self._safe_index(device.electricity_consumption, t, 0.0)
 
     def _write_power_feedback(
         self,
@@ -1128,7 +1173,7 @@ class BuildingOpsService:
         t, expected, owner_dict = self._write_power_feedback(
             charger,
             _CHARGER_VALUE_ATTRS,
-            _CHARGER_REASON_ATTRS,
+            _DEFAULT_REASON_ATTRS,
             requested_action,
             limited_action,
             requested_power,
@@ -1151,7 +1196,7 @@ class BuildingOpsService:
         if abs(requested_power - limited_power) > 1.0e-6:
             phase_connection = getattr(self.building, '_charger_phase_map', {}).get(charger.charger_id)
             for reason in self._constraint_clip_reasons(requested_power, limited_power, phase_connection):
-                attr = _CHARGER_REASON_MAP.get(reason)
+                attr = _DEFAULT_REASON_MAP.get(reason)
                 if owner_dict is not None and attr is not None:
                     if in_bounds:
                         owner_dict[attr][t] = True
@@ -1161,15 +1206,7 @@ class BuildingOpsService:
     def _record_charger_post_apply_feedback(self, charger):
         t = int(self.building.time_step)
         owner_dict = None if _has_feedback_class_attrs(type(charger)) else getattr(charger, '__dict__', None)
-        if owner_dict is not None:
-            limited_arr = owner_dict.get('action_feedback_limited_power_kw')
-            if type(limited_arr) is np.ndarray and limited_arr.ndim == 1 and 0 <= t < len(limited_arr):
-                val = float(limited_arr[t])
-                limited_power = val if isfinite(val) else 0.0
-            else:
-                limited_power = self._safe_index(() if limited_arr is None else limited_arr, t, 0.0)
-        else:
-            limited_power = self._safe_index(getattr(charger, 'action_feedback_limited_power_kw', ()), t, 0.0)
+        limited_power = self._read_feedback_float(charger, owner_dict, 'action_feedback_limited_power_kw', t)
         if abs(limited_power) <= 1.0e-6:
             return
         applied_energy = self._safe_index(charger.electricity_consumption, t, 0.0)
@@ -1220,30 +1257,12 @@ class BuildingOpsService:
         building = self.building
         t = int(building.time_step)
         owner_dict = None if _has_feedback_class_attrs(type(building)) else getattr(building, '__dict__', None)
-        if owner_dict is not None:
-            limited_arr = owner_dict.get('action_feedback_electrical_storage_limited_power_kw')
-            if type(limited_arr) is np.ndarray and limited_arr.ndim == 1 and 0 <= t < len(limited_arr):
-                val = float(limited_arr[t])
-                limited_power = val if isfinite(val) else 0.0
-            else:
-                limited_power = self._safe_index(() if limited_arr is None else limited_arr, t, 0.0)
-        else:
-            limited_power = self._safe_index(getattr(building, f'{_STORAGE_PREFIX}limited_power_kw', ()), t, 0.0)
+        limited_power = self._read_feedback_float(
+            building, owner_dict, 'action_feedback_electrical_storage_limited_power_kw', t
+        )
         if abs(limited_power) <= 1.0e-6:
             return
-        storage = building.electrical_storage
-        if (
-            t >= 0
-            and isinstance(storage, ElectricDevice)
-            and 'electricity_consumption' not in storage.__dict__
-            and 'electricity_consumption_at' not in storage.__dict__
-        ):
-            try:
-                applied_energy = self._safe_scalar(storage.electricity_consumption_at(t), 0.0)
-            except Exception:
-                applied_energy = 0.0
-        else:
-            applied_energy = self._safe_index(storage.electricity_consumption, t, 0.0)
+        applied_energy = self._electric_device_consumption_at(building.electrical_storage, t)
         applied_power = self._control_step_energy_to_power_kw(applied_energy)
         if abs(applied_power - limited_power) > 1.0e-6:
             if building.power_outage and limited_power < 0.0:
@@ -1265,7 +1284,7 @@ class BuildingOpsService:
         else:
             is_start_fn = appliance._is_start_command
             requested_start = bool(is_start_fn(requested_action))
-            limited_start = requested_start if limited_action == requested_action else bool(is_start_fn(limited_action))
+            limited_start = bool(is_start_fn(limited_action))
 
         blocked = requested_start and not limited_start
         t = int(self.building.time_step)
@@ -1290,13 +1309,13 @@ class BuildingOpsService:
                 v0[t] = requested_start
                 v1[t] = False
                 v2[t] = blocked
-                for name in _CHARGER_REASON_ATTRS:
+                for name in _DEFAULT_REASON_ATTRS:
                     arr = owner_dict.get(name)
                     if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
                         arr = self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
                     arr[t] = False
             else:
-                for name in _CHARGER_REASON_ATTRS:
+                for name in _DEFAULT_REASON_ATTRS:
                     arr = owner_dict.get(name)
                     if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
                         self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
@@ -1305,14 +1324,14 @@ class BuildingOpsService:
                 arr = self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
                 if in_bounds:
                     arr[t] = val
-            for name in _CHARGER_REASON_ATTRS:
+            for name in _DEFAULT_REASON_ATTRS:
                 arr = self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
                 if in_bounds:
                     arr[t] = False
 
         if blocked:
             for reason in self._deferrable_block_reasons(appliance, requested_action):
-                attr = _CHARGER_REASON_MAP.get(reason)
+                attr = _DEFAULT_REASON_MAP.get(reason)
                 if owner_dict is not None and attr is not None:
                     if in_bounds:
                         owner_dict[attr][t] = True
@@ -1337,18 +1356,7 @@ class BuildingOpsService:
         elif self._safe_index(getattr(appliance, 'action_feedback_last_start_requested', ()), t, 0.0) <= 0.0:
             return
 
-        if (
-            t >= 0
-            and isinstance(appliance, ElectricDevice)
-            and 'electricity_consumption' not in appliance.__dict__
-            and 'electricity_consumption_at' not in appliance.__dict__
-        ):
-            try:
-                current_energy = self._safe_scalar(appliance.electricity_consumption_at(t), 0.0)
-            except Exception:
-                current_energy = 0.0
-        else:
-            current_energy = self._safe_index(appliance.electricity_consumption, t, 0.0)
+        current_energy = self._electric_device_consumption_at(appliance, t)
 
         applied = current_energy > 1.0e-9
         blocked = not applied
@@ -1376,7 +1384,7 @@ class BuildingOpsService:
 
         if blocked:
             for reason in self._deferrable_block_reasons(appliance, 1.0):
-                attr = _CHARGER_REASON_MAP.get(reason)
+                attr = _DEFAULT_REASON_MAP.get(reason)
                 if owner_dict is not None and attr is not None:
                     arr = owner_dict.get(attr)
                     if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
