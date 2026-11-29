@@ -398,6 +398,7 @@ class CityLearnEntityInterfaceService:
         # another process).
         state['_action_feedback_series_cache'] = {}
         state['_forecast_dataset_cache'] = {}
+        state['_observation_forecast_config'] = None
         return state
 
     def reset(self):
@@ -450,6 +451,15 @@ class CityLearnEntityInterfaceService:
         reader that reads none of those features may skip them (the business-as-usual agent, #498).
         """
         self._ensure_initialized()
+        # Empty while this call has not read the derived forecast settings yet, None outside a call
+        # (:py:meth:`_derived_forecast_config`).
+        self._observation_forecast_config = {}
+        try:
+            return self._observation_payload(skip)
+        finally:
+            self._observation_forecast_config = None
+
+    def _observation_payload(self, skip: Sequence[str]) -> Mapping[str, Any]:
         env = self.env
         context = entity_observations.context_for(self, skip)
         debug_timing = bool(getattr(env, "debug_timing", False))
@@ -919,6 +929,11 @@ class CityLearnEntityInterfaceService:
         }
 
     def _derived_forecast_config(self) -> Mapping[str, Any]:
+        # Within one observation_payload call the schema settings cannot change, so the first result of the call is
+        # reused by every building and horizon of that call (#495).
+        resolved = getattr(self, "_observation_forecast_config", None)
+        if resolved:
+            return resolved["config"]
         schema = getattr(self.env, "schema", {}) or {}
         raw = schema.get("derived_forecasts", {}) if isinstance(schema, Mapping) else {}
         raw = raw if isinstance(raw, Mapping) else {}
@@ -927,9 +942,12 @@ class CityLearnEntityInterfaceService:
         key = repr(sorted(raw.items(), key=lambda item: str(item[0])))
         cached = getattr(self, "_derived_forecast_config_cache", None)
         if cached is not None and cached[0] == key:
-            return cached[1]
-        config = self._validated_derived_forecast_config(raw)
-        self._derived_forecast_config_cache = (key, config)
+            config = cached[1]
+        else:
+            config = self._validated_derived_forecast_config(raw)
+            self._derived_forecast_config_cache = (key, config)
+        if resolved is not None:
+            resolved["config"] = config
         return config
 
     def _validated_derived_forecast_config(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
