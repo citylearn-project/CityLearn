@@ -1,4 +1,4 @@
-__version__ = '3.8.2'
+__version__ = '3.8.3'
 
 # CityLearn does not configure logging. Without application configuration, Python's last-resort handler
 # still prints WARNING and above to stderr; configure logging (e.g. logging.basicConfig) to see INFO.
