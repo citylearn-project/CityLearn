@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.agents.baseline module &mdash; CityLearn 3.8.2 documentation</title>
+  <title>citylearn.agents.baseline module &mdash; CityLearn 3.8.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=070f1fcc"></script>
+      <script src="../_static/documentation_options.js?v=a3779bd5"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -154,7 +154,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -259,6 +259,22 @@ without HVAC actions, which keeps the definition and identity of earlier release
 <dt class="sig sig-object py" id="citylearn.agents.baseline.BusinessAsUsualAgent.HVAC_DEFINITION_SUFFIX">
 <span class="sig-name descname"><span class="pre">HVAC_DEFINITION_SUFFIX</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'+hvac-dataset-demand-v1'</span></em><a class="headerlink" href="#citylearn.agents.baseline.BusinessAsUsualAgent.HVAC_DEFINITION_SUFFIX" title="Link to this definition"></a></dt>
 <dd><p>Suffix of the definition identifier when the BAU delivers the dataset HVAC demand.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="citylearn.agents.baseline.BusinessAsUsualAgent.UNREAD_OBSERVATION_GROUPS">
+<span class="sig-name descname"><span class="pre">UNREAD_OBSERVATION_GROUPS</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('derived_forecasts',</span> <span class="pre">'temporal',</span> <span class="pre">'flexible_capacity',</span> <span class="pre">'charger_action_feedback',</span> <span class="pre">'deferrable_action_feedback')</span></em><a class="headerlink" href="#citylearn.agents.baseline.BusinessAsUsualAgent.UNREAD_OBSERVATION_GROUPS" title="Link to this definition"></a></dt>
+<dd><p>attr:<cite>citylearn.internal.entity_interface.CityLearnEntityInterfaceService.
+OPTIONAL_OBSERVATION_GROUPS</cite>) whose features the engine never reads. The payload the agent builds itself leaves
+them out; the layout, and with it the observation names the engine sees, does not change.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Groups of entity observations (</p>
+</dd>
+<dt class="field-even">Type<span class="colon">:</span></dt>
+<dd class="field-even"><p>py</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">

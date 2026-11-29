@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.agents.baseline &mdash; CityLearn 3.8.2 documentation</title>
+  <title>citylearn.agents.baseline &mdash; CityLearn 3.8.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=070f1fcc"></script>
+      <script src="../../../_static/documentation_options.js?v=a3779bd5"></script>
       <script src="../../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -210,6 +210,10 @@
     <span class="n">_HVAC_ACTIONS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'heating_device'</span><span class="p">,</span> <span class="s1">'cooling_device'</span><span class="p">,</span> <span class="s1">'cooling_or_heating_device'</span><span class="p">)</span>
     <span class="c1">#: HVAC behaviour; subclasses set it before the base constructor runs.</span>
     <span class="n">hvac</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'off'</span>
+    <span class="c1">#: Groups of entity observations (:py:attr:`citylearn.internal.entity_interface.CityLearnEntityInterfaceService.</span>
+    <span class="c1">#: OPTIONAL_OBSERVATION_GROUPS`) whose features the engine never reads. The payload the agent builds itself leaves</span>
+    <span class="c1">#: them out; the layout, and with it the observation names the engine sees, does not change.</span>
+    <span class="n">UNREAD_OBSERVATION_GROUPS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">_use_current_step_load</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="c1"># Values the Algorithms configuration layer resolves for every rule policy;</span>
     <span class="c1"># without them the engines fall back to the BAU self-consumption threshold.</span>
@@ -319,13 +323,31 @@
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">observations</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="s1">'tables'</span> <span class="ow">in</span> <span class="n">observations</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">observations</span>
         <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
-        <span class="n">payload</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">observation_payload</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">observations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">corrupt</span> <span class="o">=</span> <span class="n">observations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="c1"># The groups the engine reads none of are left out of the payload the agent builds itself. With robustness</span>
+        <span class="c1"># events applied below, the payload is built in full, as the env builds it.</span>
+        <span class="n">robust</span> <span class="o">=</span> <span class="n">corrupt</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_robustness_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s1">'enabled'</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+        <span class="n">skip</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="n">robust</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unread_observation_groups</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+        <span class="n">payload</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">observation_payload</span><span class="p">(</span><span class="n">skip</span><span class="o">=</span><span class="n">skip</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">corrupt</span><span class="p">:</span>
             <span class="c1"># Flat interface: the env corrupts only the flat vectors, so apply</span>
             <span class="c1"># this step's robustness observation events as the entity interface</span>
             <span class="c1"># does. predict([]), used by the native BAU reference, stays uncorrupted.</span>
             <span class="n">payload</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">entity_observation_view</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">payload</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_unread_observation_groups</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">""":py:attr:`UNREAD_OBSERVATION_GROUPS` that `env`'s observation names keep apart from the ones the engine reads."""</span>
+
+        <span class="n">groups</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">UNREAD_OBSERVATION_GROUPS</span>
+        <span class="k">if</span> <span class="s1">'charger_action_feedback'</span> <span class="ow">in</span> <span class="n">groups</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">charger</span><span class="o">.</span><span class="n">charger_id</span><span class="p">)</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'electrical_storage'</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">buildings</span> <span class="k">for</span> <span class="n">charger</span> <span class="ow">in</span> <span class="n">building</span><span class="o">.</span><span class="n">electric_vehicle_chargers</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="p">):</span>
+            <span class="c1"># The engines read the storage action feedback by names that end in 'electrical_storage::&lt;feature&gt;',</span>
+            <span class="c1"># which the action feedback of a charger with such an id also ends in.</span>
+            <span class="n">groups</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">group</span> <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span> <span class="k">if</span> <span class="n">group</span> <span class="o">!=</span> <span class="s1">'charger_action_feedback'</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">groups</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observations</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">deterministic</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
         <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
@@ -507,6 +529,12 @@
     <span class="n">ENGINE_CLASS</span> <span class="o">=</span> <span class="n">engines</span><span class="o">.</span><span class="n">NormalPolicy</span>
     <span class="n">DEFINITION_VERSION</span> <span class="o">=</span> <span class="s1">'immediate-full-charge-v4'</span>
     <span class="n">_use_current_step_load</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="c1"># NormalPolicy and NormalTargetPolicy read no derived forecast, temporal or flexible-capacity feature and no action</span>
+    <span class="c1"># feedback of the chargers and appliances: building these features was the largest part of the BAU sidecar's</span>
+    <span class="c1"># observation time (#498). They read the storage action feedback, which stays.</span>
+    <span class="n">UNREAD_OBSERVATION_GROUPS</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s1">'derived_forecasts'</span><span class="p">,</span> <span class="s1">'temporal'</span><span class="p">,</span> <span class="s1">'flexible_capacity'</span><span class="p">,</span> <span class="s1">'charger_action_feedback'</span><span class="p">,</span> <span class="s1">'deferrable_action_feedback'</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">,</span> <span class="n">ev_charge_target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'full'</span><span class="p">,</span> <span class="n">hvac</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
                  <span class="o">**</span><span class="n">hyperparameters</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
