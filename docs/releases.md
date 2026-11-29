@@ -8,6 +8,12 @@ Portuguese version: [pt/releases.md](pt/releases.md).
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+### Changed
+
+- **Faster `evaluate_v2()` on datasets with EV chargers.** The BAU sidecar, which gives the KPI baseline its EV charging and the BAU rows their run, built for its agent the whole entity observation payload at every step, although the BAU rule engine reads only part of it, so the derived forecasts, the temporal features, the flexible capacities and the action feedback took about a fifth of the sidecar's time on 16 sites of a dataset-generator library. `BusinessAsUsualAgent` now leaves out of the payload it builds itself the groups its engine does not read: the derived forecasts, the temporal features, the building and community flexible capacities and the action feedback of the chargers and deferrable appliances (`observation_payload(skip=...)` of the entity interface service). Their columns stay zero, the observation names and every other value are unchanged, and with robustness events applied to the payload it is built in full. The rule engines resolve the EV observation names of each charger once per observation layout instead of at every call, and one observation-space estimate reads the deferrable schedules once per kind of bound instead of once per feature, which was most of the sidecar's construction time. The BAU actions, the sidecar charger series and the `evaluate_v2()` tables are identical value by value to 3.8.2 on `pt_rec_4`, `citylearn_challenge_2022_phase_all_plus_evs` (flat and entity), `citylearn_three_phase_electrical_service_demo` and the generator library, with and without the BAU rows. On the same machine, `evaluate_v2()` after one year of `pt_rec_4` takes 107 s instead of 162 s, after one year of `citylearn_challenge_2022_phase_all_plus_evs` 103 s instead of 136 s, and after 2,000 steps of 16 sites of the generator library 25.0 s instead of 36.6 s ([#498](https://github.com/citylearn-project/CityLearn/issues/498)).
+
 ## v3.8.2 - 2026-11-28
 
 ### What's new
