@@ -452,12 +452,13 @@ class CityLearnEntityInterfaceService:
         """
         self._ensure_initialized()
         # Empty while this call has not read the derived forecast settings yet, None outside a call
-        # (:py:meth:`_derived_forecast_config`).
+        # (:py:meth:`_derived_forecast_config`). A nested call restores the outer call's state when it ends.
+        previous = getattr(self, "_observation_forecast_config", None)
         self._observation_forecast_config = {}
         try:
             return self._observation_payload(skip)
         finally:
-            self._observation_forecast_config = None
+            self._observation_forecast_config = previous
 
     def _observation_payload(self, skip: Sequence[str]) -> Mapping[str, Any]:
         env = self.env

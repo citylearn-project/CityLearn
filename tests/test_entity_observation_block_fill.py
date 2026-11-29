@@ -540,6 +540,10 @@ def test_efficiency_clip_matches_numpy_clip_bit_for_bit():
     values = [1.0e-6, 1.0, 1.0e-6 * (1 + 2 ** -52), 1.0 - 2 ** -53, 1.0 + 2 ** -52, 5.0e-324, 1.0e-300, 1.0e300,
               0.5, 0.9, 0.95, 0.999999, 2.0, 1.0e-7]
     values += [float(v) for v in rng.uniform(0.0, 1.2, 2000)] + [float(v) for v in rng.uniform(1.0e-8, 1.0e-5, 500)]
+    # Zero, negative zero and negative values reach `_clip_efficiency` through the fallback efficiency.
+    values += [0.0, -0.0, -5.0e-324, -1.0e-7, -0.5, -1.0, -1.0e300]
+    # The old one-way power was a NumPy float64 scalar power; it would differ if np.clip returned an array.
+    assert type(np.clip(0.5, 1.0e-6, 1.0)) is np.float64
     for value in values:
         assert Entity._clip_efficiency(value).hex() == float(np.clip(value, 1.0e-6, 1.0)).hex()
         assert Entity._one_way_from_round_trip(value).hex() == float(np.clip(value, 1.0e-6, 1.0) ** 0.5).hex()
