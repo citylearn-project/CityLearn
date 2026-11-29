@@ -3249,8 +3249,17 @@ class CityLearnEntityInterfaceService:
         feature_cols: Mapping[str, int],
         values: Mapping[str, Any],
     ) -> None:
+        # The same writes as one `_set_obs_value` call per item (names outside the table are skipped, a value the
+        # table cannot take is written as 0.0), in one loop without a method call per value (#495).
+        get = feature_cols.get
         for name, value in values.items():
-            cls._set_obs_value(row, feature_cols, name, value)
+            col = get(name)
+            if col is None:
+                continue
+            try:
+                row[col] = value
+            except (TypeError, ValueError):
+                row[col] = 0.0
 
     @staticmethod
     def _to_2d_array(value: Any, *, rows: int, cols: int) -> Optional[np.ndarray]:

@@ -298,30 +298,23 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             charging_slack = 0.0
             charging_priority = 0.0
 
-        entity._set_obs_value(row, entity._charger_feature_cols, "connected_state", 1.0 if connected else 0.0)
-        entity._set_obs_value(row, entity._charger_feature_cols, "incoming_state", 1.0 if incoming else 0.0)
-        entity._set_obs_value(row, entity._charger_feature_cols, "connected_ev_soc", current_soc)
-        entity._set_obs_value(row, entity._charger_feature_cols, "connected_ev_required_soc_departure", required_soc if connected else -0.1)
-        entity._set_obs_value(row, entity._charger_feature_cols, "connected_ev_battery_capacity_kwh", battery_capacity)
-        entity._set_obs_value(
-            row,
-            entity._charger_feature_cols,
-            "connected_ev_departure_time_step",
-            entity._safe_index(sim.electric_vehicle_departure_time, t, -1.0) if connected else -1.0,
-        )
-        entity._set_obs_value(
-            row,
-            entity._charger_feature_cols,
-            "incoming_ev_estimated_soc_arrival",
-            entity._safe_index(sim.electric_vehicle_estimated_soc_arrival, t, -0.1) if incoming else -0.1,
-        )
-        entity._set_obs_value(
-            row,
-            entity._charger_feature_cols,
-            "incoming_ev_estimated_arrival_time_step",
-            entity._safe_index(sim.electric_vehicle_estimated_arrival_time, t, -1.0) if incoming else -1.0,
-        )
-        entity._set_obs_value(row, entity._charger_feature_cols, "last_charged_kwh", commanded_energy)
+        # The row's values in the order they were written one by one; one write per row (#495).
+        values = {
+            "connected_state": 1.0 if connected else 0.0,
+            "incoming_state": 1.0 if incoming else 0.0,
+            "connected_ev_soc": current_soc,
+            "connected_ev_required_soc_departure": required_soc if connected else -0.1,
+            "connected_ev_battery_capacity_kwh": battery_capacity,
+            # The same read as `departure_steps`.
+            "connected_ev_departure_time_step": departure_steps if connected else -1.0,
+            "incoming_ev_estimated_soc_arrival": (
+                entity._safe_index(sim.electric_vehicle_estimated_soc_arrival, t, -0.1) if incoming else -0.1
+            ),
+            "incoming_ev_estimated_arrival_time_step": (
+                entity._safe_index(sim.electric_vehicle_estimated_arrival_time, t, -1.0) if incoming else -1.0
+            ),
+            "last_charged_kwh": commanded_energy,
+        }
         if core_bundle_enabled:
             charger_decision_metrics = entity._charger_core_decision_metrics(
                 building=env.buildings[ref.building_index],
@@ -340,41 +333,30 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 step_hours=step_hours,
                 current_power_kw=applied_energy / step_hours,
             )
-            entity._set_obs_value(row, entity._charger_feature_cols, "commanded_power_kw", commanded_energy / step_hours)
-            entity._set_obs_value(row, entity._charger_feature_cols, "applied_power_kw", applied_energy / step_hours)
-            entity._set_obs_value(row, entity._charger_feature_cols, "applied_energy_kwh_step", applied_energy)
-            entity._set_obs_value(row, entity._charger_feature_cols, "hours_until_departure", hours_until_departure)
-            entity._set_obs_value(
-                row,
-                entity._charger_feature_cols,
-                "time_until_departure_ratio",
-                np.clip(hours_until_departure / 24.0, 0.0, 1.0) if connected and hours_until_departure >= 0.0 else -1.0,
+            values["commanded_power_kw"] = commanded_energy / step_hours
+            values["applied_power_kw"] = applied_energy / step_hours
+            values["applied_energy_kwh_step"] = applied_energy
+            values["hours_until_departure"] = hours_until_departure
+            values["time_until_departure_ratio"] = (
+                np.clip(hours_until_departure / 24.0, 0.0, 1.0) if connected and hours_until_departure >= 0.0 else -1.0
             )
-            entity._set_obs_value(row, entity._charger_feature_cols, "energy_to_required_soc_kwh", energy_to_required_soc)
-            entity._set_obs_value(row, entity._charger_feature_cols, "required_average_power_kw", required_average_power)
-            entity._set_obs_value(row, entity._charger_feature_cols, "avg_power_to_departure_kw", avg_power_to_departure)
-            entity._set_obs_value(row, entity._charger_feature_cols, "charging_slack_kw", charging_slack)
-            entity._set_obs_value(row, entity._charger_feature_cols, "charging_priority_ratio", charging_priority)
-            entity._fill_obs_row_sparse(row, entity._charger_feature_cols, charger_decision_metrics)
-            entity._set_obs_value(row, entity._charger_feature_cols, "incoming_ev_required_soc_departure", incoming_required_soc)
-            entity._set_obs_value(row, entity._charger_feature_cols, "incoming_ev_departure_time_step", incoming_departure_steps)
-            entity._set_obs_value(row, entity._charger_feature_cols, "incoming_ev_hours_until_departure", incoming_hours_until_departure)
-            entity._set_obs_value(
-                row,
-                entity._charger_feature_cols,
-                "incoming_ev_time_until_departure_ratio",
-                (
-                    np.clip(incoming_hours_until_departure / 24.0, 0.0, 1.0)
-                    if incoming and incoming_hours_until_departure >= 0.0
-                    else -1.0
-                ),
+            values["energy_to_required_soc_kwh"] = energy_to_required_soc
+            values["required_average_power_kw"] = required_average_power
+            values["avg_power_to_departure_kw"] = avg_power_to_departure
+            values["charging_slack_kw"] = charging_slack
+            values["charging_priority_ratio"] = charging_priority
+            values.update(charger_decision_metrics)
+            values["incoming_ev_required_soc_departure"] = incoming_required_soc
+            values["incoming_ev_departure_time_step"] = incoming_departure_steps
+            values["incoming_ev_hours_until_departure"] = incoming_hours_until_departure
+            values["incoming_ev_time_until_departure_ratio"] = (
+                np.clip(incoming_hours_until_departure / 24.0, 0.0, 1.0)
+                if incoming and incoming_hours_until_departure >= 0.0
+                else -1.0
             )
         if action_feedback_bundle_enabled and context.charger_action_feedback:
-            entity._fill_obs_row_sparse(
-                row,
-                entity._charger_feature_cols,
-                entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours),
-            )
+            values.update(entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours))
+        entity._fill_obs_row_sparse(row, entity._charger_feature_cols, values)
 
 
 def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
@@ -385,9 +367,7 @@ def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: Observation
         soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], 0.0)
         capacity = entity._safe_scalar(ev.battery.capacity, 0.0)
         depth_of_discharge = entity._safe_scalar(ev.battery.depth_of_discharge, 0.0)
-        entity._set_obs_value(row, entity._ev_feature_cols, "soc", soc)
-        entity._set_obs_value(row, entity._ev_feature_cols, "battery_capacity_kwh", capacity)
-        entity._set_obs_value(row, entity._ev_feature_cols, "depth_of_discharge_ratio", depth_of_discharge)
+        values = {"soc": soc, "battery_capacity_kwh": capacity, "depth_of_discharge_ratio": depth_of_discharge}
         if core_bundle_enabled:
             soc_min = max(1.0 - depth_of_discharge, 0.0)
             soc_max = entity._soc_max(ev.battery)
@@ -395,11 +375,12 @@ def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: Observation
             energy_to_full = entity._energy_to_full_kwh(
                 ev.battery, soc, max(capacity, 0.0), max((soc_max - soc) * max(capacity, 0.0), 0.0)
             )
-            entity._set_obs_value(row, entity._ev_feature_cols, "soc_ratio", soc)
-            entity._set_obs_value(row, entity._ev_feature_cols, "soc_min_ratio", soc_min)
-            entity._set_obs_value(row, entity._ev_feature_cols, "soc_max_ratio", soc_max)
-            entity._set_obs_value(row, entity._ev_feature_cols, "energy_available_kwh", energy_available)
-            entity._set_obs_value(row, entity._ev_feature_cols, "energy_to_full_kwh", energy_to_full)
+            values["soc_ratio"] = soc
+            values["soc_min_ratio"] = soc_min
+            values["soc_max_ratio"] = soc_max
+            values["energy_available_kwh"] = energy_available
+            values["energy_to_full_kwh"] = energy_to_full
+        entity._fill_obs_row_sparse(row, entity._ev_feature_cols, values)
 
 
 def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
@@ -424,29 +405,19 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             getattr(storage, "one_way_efficiency", base_efficiency ** 0.5),
             base_efficiency ** 0.5,
         )
-        entity._set_obs_value(row, entity._storage_feature_cols, "soc", soc)
-        entity._set_obs_value(row, entity._storage_feature_cols, "capacity_kwh", capacity)
-        entity._set_obs_value(row, entity._storage_feature_cols, "nominal_power_kw", nominal_power)
-        entity._set_obs_value(
-            row,
-            entity._storage_feature_cols,
-            "electricity_consumption_kwh",
-            entity._safe_scalar(building.electrical_storage_electricity_consumption[endogenous_t], 0.0),
-        )
-        entity._set_obs_value(
-            row,
-            entity._storage_feature_cols,
-            "min_charge_power_kw",
-            entity._safe_scalar(getattr(storage, "min_charge_power", 0.0), 0.0),
-        )
-        entity._set_obs_value(
-            row,
-            entity._storage_feature_cols,
-            "min_discharge_power_kw",
-            entity._safe_scalar(getattr(storage, "min_discharge_power", 0.0), 0.0),
-        )
-        entity._set_obs_value(row, entity._storage_feature_cols, "efficiency_ratio", base_efficiency)
-        entity._set_obs_value(row, entity._storage_feature_cols, "one_way_efficiency_ratio", one_way_efficiency)
+        # The row's values in the order they were written one by one; one write per row (#495).
+        values = {
+            "soc": soc,
+            "capacity_kwh": capacity,
+            "nominal_power_kw": nominal_power,
+            "electricity_consumption_kwh": entity._safe_scalar(
+                building.electrical_storage_electricity_consumption[endogenous_t], 0.0
+            ),
+            "min_charge_power_kw": entity._safe_scalar(getattr(storage, "min_charge_power", 0.0), 0.0),
+            "min_discharge_power_kw": entity._safe_scalar(getattr(storage, "min_discharge_power", 0.0), 0.0),
+            "efficiency_ratio": base_efficiency,
+            "one_way_efficiency_ratio": one_way_efficiency,
+        }
         if core_bundle_enabled:
             depth_of_discharge = entity._safe_scalar(getattr(storage, "depth_of_discharge", 1.0), 1.0)
             soc_min = max(1.0 - depth_of_discharge, 0.0)
@@ -489,31 +460,20 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 ) / step_hours,
                 soc_max=soc_max,
             )
-            entity._set_obs_value(row, entity._storage_feature_cols, "electrical_storage_soc_ratio", soc)
-            entity._set_obs_value(row, entity._storage_feature_cols, "max_charge_power_kw", max_charge_power)
-            entity._set_obs_value(row, entity._storage_feature_cols, "max_discharge_power_kw", max_discharge_power)
-            entity._set_obs_value(row, entity._storage_feature_cols, "energy_to_full_kwh", energy_to_full)
-            entity._set_obs_value(row, entity._storage_feature_cols, "energy_available_kwh", energy_available)
-            entity._fill_obs_row_sparse(row, entity._storage_feature_cols, decision_metrics)
-            entity._set_obs_value(
-                row,
-                entity._storage_feature_cols,
-                "current_efficiency_ratio",
-                entity._safe_scalar(getattr(storage, "efficiency", base_efficiency), base_efficiency),
+            values["electrical_storage_soc_ratio"] = soc
+            values["max_charge_power_kw"] = max_charge_power
+            values["max_discharge_power_kw"] = max_discharge_power
+            values["energy_to_full_kwh"] = energy_to_full
+            values["energy_available_kwh"] = energy_available
+            values.update(decision_metrics)
+            values["current_efficiency_ratio"] = entity._safe_scalar(
+                getattr(storage, "efficiency", base_efficiency), base_efficiency
             )
-            entity._set_obs_value(
-                row,
-                entity._storage_feature_cols,
-                "degraded_capacity_kwh",
-                entity._safe_scalar(getattr(storage, "degraded_capacity", capacity), capacity),
-            )
-            entity._set_obs_value(row, entity._storage_feature_cols, "soc_min_ratio", soc_min)
+            values["degraded_capacity_kwh"] = entity._safe_scalar(getattr(storage, "degraded_capacity", capacity), capacity)
+            values["soc_min_ratio"] = soc_min
         if action_feedback_bundle_enabled:
-            entity._fill_obs_row_sparse(
-                row,
-                entity._storage_feature_cols,
-                entity._storage_action_feedback_metrics(building, endogenous_t, step_hours),
-            )
+            values.update(entity._storage_action_feedback_metrics(building, endogenous_t, step_hours))
+        entity._fill_obs_row_sparse(row, entity._storage_feature_cols, values)
 
 
 def fill_pv_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
@@ -526,15 +486,12 @@ def fill_pv_rows(entity: "CityLearnEntityInterfaceService", context: Observation
             generation_energy = abs(entity._safe_index(building.solar_generation, endogenous_t, 0.0))
             installed_power = entity._safe_scalar(getattr(building.pv, "nominal_power", 0.0), 0.0)
             generation_power = generation_energy / step_hours
-            entity._set_obs_value(row, entity._pv_feature_cols, "generation_power_kw", generation_power)
-            entity._set_obs_value(row, entity._pv_feature_cols, "generation_energy_kwh_step", generation_energy)
-            entity._set_obs_value(row, entity._pv_feature_cols, "installed_power_kw", installed_power)
-            entity._set_obs_value(
-                row,
-                entity._pv_feature_cols,
-                "generation_capacity_factor_ratio",
-                generation_power / installed_power if installed_power > 0.0 else 0.0,
-            )
+            entity._fill_obs_row_sparse(row, entity._pv_feature_cols, {
+                "generation_power_kw": generation_power,
+                "generation_energy_kwh_step": generation_energy,
+                "installed_power_kw": installed_power,
+                "generation_capacity_factor_ratio": generation_power / installed_power if installed_power > 0.0 else 0.0,
+            })
 
 
 def fill_deferrable_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
