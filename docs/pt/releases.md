@@ -3,6 +3,12 @@
 Alterações, compatibilidade, validação e medições da versão atual do CityLearn.
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## Por publicar
+
+### Alterações
+
+- **Registo mais rápido do feedback das ações em `Building.apply_actions`.** O registo do feedback das ações em cada passo para o armazenamento elétrico, os carregadores de VE e os aparelhos deferíveis resolvia o comprimento do episódio e o dtype do atributo através de chamadas repetidas a `_ensure_feedback_array` para cada array de valor e de motivo de corte, recalculava pedidos de potência inalterados dos carregadores e do armazenamento, lia o consumo aplicado mesmo quando nenhuma potência tinha sido comandada e construía o mapeamento completo de 25 características de `DeferrableAppliance.observations()` apenas para verificar `can_start`. Cada método de registo resolve agora o índice do passo e o comprimento esperado do episódio uma só vez, valida e escreve diretamente nos arrays atuais dos atributos sem manter cache entre passos, evita recalcular pedidos de potência iguais e verificações pós-aplicação de potência nula, verifica o esgotamento de margem em Python simples e avalia diretamente a prontidão de arranque em `DeferrableAppliance`, mantendo o caminho de recurso para subclasses e objetos com tipagem dinâmica. Os payloads de entidades, as observações flat, os arrays `action_feedback_*`, os históricos, as séries dos carregadores do sidecar do BAU e as tabelas do `evaluate_v2()` são idênticos bit a bit à 3.8.3 em todos os 36 datasets incluídos, nos eventos de topologia dinâmica, em cortes de energia, em resposta da procura, em cenários de robustez, com ações aleatórias com semente e na biblioteca do gerador. Na mesma máquina, o registo do feedback das ações desce de 1,04 ms para 0,38 ms por passo em 16 locais da biblioteca do gerador (tempo do passo de 10,38 ms para 9,66 ms), de 0,12 ms para 0,06 ms em `pt_rec_4` (de 2,72 ms para 2,64 ms) e de 0,42 ms para 0,21 ms em `citylearn_three_phase_electrical_service_demo` (de 5,23 ms para 5,03 ms) ([#496](https://github.com/citylearn-project/CityLearn/issues/496)).
+
 ## v3.8.3 - 2026-11-29
 
 ### Novidades

@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import logging
 from functools import lru_cache
-from math import isfinite
+from math import isfinite, nan
 from typing import TYPE_CHECKING, Dict, Iterable, List, Mapping, Optional, Set, Tuple, Union
 
 import numpy as np
 from citylearn.internal.scalars import clip_scalar, numpy1_scalar
 from citylearn.internal.service_energy import unserved_energy
 
-from citylearn.energy_model import HeatPump
+from citylearn.electric_vehicle_charger import Charger
+from citylearn.energy_model import DeferrableAppliance, ElectricDevice, HeatPump
 from citylearn.preprocessing import Normalize, PeriodicNormalization
 from citylearn.internal.units import energy_kwh_to_power_kw, power_kw_to_energy_kwh, to_dataset_resolution_energy
 from citylearn.internal import grid_availability
@@ -19,6 +20,68 @@ if TYPE_CHECKING:
     from citylearn.building import Building
 
 LOGGER = logging.getLogger(__name__)
+
+_FEEDBACK_FLOAT_DTYPE = np.dtype(np.float32)
+_FEEDBACK_BOOL_DTYPE = np.dtype(np.bool_)
+_CLIP_REASONS = (
+    'availability',
+    'power_limit',
+    'soc_limit',
+    'building_headroom',
+    'phase_headroom',
+    'export_headroom',
+    'outage',
+    'deferrable_window',
+)
+_CHARGER_VALUE_ATTRS = (
+    'action_feedback_requested_action_normalized',
+    'action_feedback_limited_action_normalized',
+    'action_feedback_requested_power_kw',
+    'action_feedback_limited_power_kw',
+)
+_DEFAULT_REASON_ATTRS = tuple(f'action_feedback_clip_reason_{reason}' for reason in _CLIP_REASONS)
+_DEFAULT_REASON_MAP = {reason: f'action_feedback_clip_reason_{reason}' for reason in _CLIP_REASONS}
+_STORAGE_PREFIX = 'action_feedback_electrical_storage_'
+_STORAGE_VALUE_ATTRS = (
+    f'{_STORAGE_PREFIX}requested_action_normalized',
+    f'{_STORAGE_PREFIX}limited_action_normalized',
+    f'{_STORAGE_PREFIX}requested_power_kw',
+    f'{_STORAGE_PREFIX}limited_power_kw',
+)
+_STORAGE_REASON_ATTRS = tuple(f'{_STORAGE_PREFIX}clip_reason_{reason}' for reason in _CLIP_REASONS)
+_STORAGE_REASON_MAP = {reason: f'{_STORAGE_PREFIX}clip_reason_{reason}' for reason in _CLIP_REASONS}
+_DEFERRABLE_VALUE_ATTRS = (
+    'action_feedback_last_start_requested',
+    'action_feedback_last_start_applied',
+    'action_feedback_start_blocked',
+)
+
+
+@lru_cache(maxsize=256)
+def _has_feedback_class_attrs(owner_type: type) -> bool:
+    if (
+        owner_type.__getattribute__ is not object.__getattribute__
+        or owner_type.__setattr__ is not object.__setattr__
+        or hasattr(owner_type, '__getattr__')
+    ):
+        return True
+    for cls in owner_type.__mro__:
+        for attr_name in cls.__dict__:
+            if attr_name.startswith('action_feedback_'):
+                return True
+    return False
+
+
+def _is_headroom_exhausted(value) -> bool:
+    if value is None:
+        return False
+    if type(value) is float:
+        return isfinite(value) and value <= 1.0e-6
+    try:
+        scalar = float(value)
+    except (TypeError, ValueError):
+        return False
+    return isfinite(scalar) and scalar <= 1.0e-6
 
 
 class BuildingOpsService:
@@ -834,17 +897,33 @@ class BuildingOpsService:
         except Exception:
             return float(default)
 
-    def _ensure_feedback_array(self, owner, name: str):
-        # Always resolve the live attribute: ``reset()`` replaces these arrays, so a
-        # cached reference would keep writing into the previous episode's array.
-        expected = int(getattr(self.building.episode_tracker, 'episode_time_steps', 0) or 0)
-        dtype = self._feedback_array_dtype(name)
+    def _feedback_expected_length(self) -> int:
+        tracker = getattr(self.building, 'episode_tracker', None)
+        if tracker is None:
+            return 0
+        return int(getattr(tracker, 'episode_time_steps', 0) or 0)
+
+    def _ensure_feedback_array_with(self, owner, name: str, expected: int, dtype: np.dtype):
         values = getattr(owner, name, None)
         if values is None or len(values) != expected or getattr(values, 'dtype', None) != dtype:
             values = np.zeros(expected, dtype=dtype)
             setattr(owner, name, values)
 
         return values
+
+    def _ensure_feedback_array(self, owner, name: str):
+        # Always resolve the live attribute: ``reset()`` replaces these arrays, so a
+        # cached reference would keep writing into the previous episode's array.
+        expected = self._feedback_expected_length()
+        dtype = self._feedback_array_dtype(name)
+        if name.startswith('action_feedback_') and not _has_feedback_class_attrs(type(owner)):
+            owner_dict = getattr(owner, '__dict__', None)
+            if owner_dict is not None:
+                values = owner_dict.get(name)
+                if type(values) is np.ndarray and len(values) == expected and values.dtype == dtype:
+                    return values
+
+        return self._ensure_feedback_array_with(owner, name, expected, dtype)
 
     @staticmethod
     @lru_cache(maxsize=None)
@@ -855,9 +934,9 @@ class BuildingOpsService:
             or name.endswith('last_start_applied')
             or name.endswith('start_blocked')
         ):
-            return np.dtype(np.bool_)
+            return _FEEDBACK_BOOL_DTYPE
 
-        return np.dtype(np.float32)
+        return _FEEDBACK_FLOAT_DTYPE
 
     def _set_feedback_value(self, owner, name: str, value: float):
         t = int(self.building.time_step)
@@ -868,36 +947,166 @@ class BuildingOpsService:
     @staticmethod
     @lru_cache(maxsize=None)
     def _clip_reason_names(prefix: str) -> Tuple[str, ...]:
-        return tuple(
-            f'{prefix}clip_reason_{reason}'
-            for reason in (
-                'availability',
-                'power_limit',
-                'soc_limit',
-                'building_headroom',
-                'phase_headroom',
-                'export_headroom',
-                'outage',
-                'deferrable_window',
-            )
-        )
+        return tuple(f'{prefix}clip_reason_{reason}' for reason in _CLIP_REASONS)
 
     def _clear_feedback_reasons(self, owner, prefix: str = 'action_feedback_'):
         t = int(self.building.time_step)
+        expected = self._feedback_expected_length()
+        in_bounds = 0 <= t < expected
+        reason_names = (
+            _DEFAULT_REASON_ATTRS if prefix == 'action_feedback_'
+            else _STORAGE_REASON_ATTRS if prefix == _STORAGE_PREFIX
+            else self._clip_reason_names(prefix)
+        )
+        owner_dict = (
+            getattr(owner, '__dict__', None)
+            if prefix.startswith('action_feedback_') and not _has_feedback_class_attrs(type(owner))
+            else None
+        )
+        ndarray = np.ndarray
+        bool_dtype = _FEEDBACK_BOOL_DTYPE
 
-        for name in self._clip_reason_names(prefix):
-            values = self._ensure_feedback_array(owner, name)
-            if 0 <= t < len(values):
+        if owner_dict is not None:
+            for name in reason_names:
+                values = owner_dict.get(name)
+                if type(values) is not ndarray or len(values) != expected or values.dtype != bool_dtype:
+                    values = self._ensure_feedback_array_with(owner, name, expected, bool_dtype)
+                if in_bounds:
+                    values[t] = False
+            return
+
+        for name in reason_names:
+            values = self._ensure_feedback_array_with(owner, name, expected, bool_dtype)
+            if in_bounds:
                 values[t] = False
 
     def _set_feedback_reason(self, owner, reason: str, prefix: str = 'action_feedback_'):
-        self._set_feedback_value(owner, f'{prefix}clip_reason_{reason}', 1.0)
+        t = int(self.building.time_step)
+        expected = self._feedback_expected_length()
+        name = f'{prefix}clip_reason_{reason}'
+        owner_dict = (
+            getattr(owner, '__dict__', None)
+            if prefix.startswith('action_feedback_') and not _has_feedback_class_attrs(type(owner))
+            else None
+        )
+        if owner_dict is not None:
+            values = owner_dict.get(name)
+            if type(values) is not np.ndarray or len(values) != expected or values.dtype != _FEEDBACK_BOOL_DTYPE:
+                values = self._ensure_feedback_array_with(owner, name, expected, _FEEDBACK_BOOL_DTYPE)
+        else:
+            values = self._ensure_feedback_array_with(owner, name, expected, _FEEDBACK_BOOL_DTYPE)
+        if 0 <= t < len(values):
+            values[t] = True
+
+    def _read_feedback_float(self, owner, owner_dict: Optional[dict], name: str, t: int) -> float:
+        if owner_dict is not None:
+            arr = owner_dict.get(name)
+            if (
+                type(arr) is np.ndarray
+                and arr.ndim == 1
+                and arr.dtype == _FEEDBACK_FLOAT_DTYPE
+                and 0 <= t < len(arr)
+            ):
+                val = float(arr[t])
+                return val if isfinite(val) else 0.0
+            return self._safe_index(() if arr is None else arr, t, 0.0)
+        return self._safe_index(getattr(owner, name, ()), t, 0.0)
+
+    def _electric_device_consumption_at(self, device, t: int) -> float:
+        if t >= 0 and isinstance(device, ElectricDevice):
+            dev_type = type(device)
+            if (
+                dev_type.electricity_consumption is ElectricDevice.electricity_consumption
+                and dev_type.electricity_consumption_at is ElectricDevice.electricity_consumption_at
+            ):
+                dev_dict = getattr(device, '__dict__', None)
+                if dev_dict is None or (
+                    'electricity_consumption' not in dev_dict and 'electricity_consumption_at' not in dev_dict
+                ):
+                    try:
+                        return self._safe_scalar(device.electricity_consumption_at(t), 0.0)
+                    except Exception:
+                        return 0.0
+        return self._safe_index(device.electricity_consumption, t, 0.0)
+
+    def _write_power_feedback(
+        self,
+        owner,
+        value_attrs: Tuple[str, str, str, str],
+        reason_attrs: Tuple[str, ...],
+        requested_action: float,
+        limited_action: float,
+        requested_power: float,
+        limited_power: float,
+    ) -> Tuple[int, int, Optional[dict]]:
+        t = int(self.building.time_step)
+        expected = self._feedback_expected_length()
+        in_bounds = 0 <= t < expected
+        ndarray = np.ndarray
+        float_dtype = _FEEDBACK_FLOAT_DTYPE
+        bool_dtype = _FEEDBACK_BOOL_DTYPE
+        owner_dict = None if _has_feedback_class_attrs(type(owner)) else getattr(owner, '__dict__', None)
+
+        if owner_dict is not None:
+            a0, a1, a2, a3 = value_attrs
+            v0 = owner_dict.get(a0)
+            if type(v0) is not ndarray or len(v0) != expected or v0.dtype != float_dtype:
+                v0 = self._ensure_feedback_array_with(owner, a0, expected, float_dtype)
+            v1 = owner_dict.get(a1)
+            if type(v1) is not ndarray or len(v1) != expected or v1.dtype != float_dtype:
+                v1 = self._ensure_feedback_array_with(owner, a1, expected, float_dtype)
+            v2 = owner_dict.get(a2)
+            if type(v2) is not ndarray or len(v2) != expected or v2.dtype != float_dtype:
+                v2 = self._ensure_feedback_array_with(owner, a2, expected, float_dtype)
+            v3 = owner_dict.get(a3)
+            if type(v3) is not ndarray or len(v3) != expected or v3.dtype != float_dtype:
+                v3 = self._ensure_feedback_array_with(owner, a3, expected, float_dtype)
+            if in_bounds:
+                v0[t] = requested_action
+                v1[t] = limited_action
+                v2[t] = requested_power
+                v3[t] = limited_power
+                for name in reason_attrs:
+                    arr = owner_dict.get(name)
+                    if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
+                        arr = self._ensure_feedback_array_with(owner, name, expected, bool_dtype)
+                    arr[t] = False
+            else:
+                for name in reason_attrs:
+                    arr = owner_dict.get(name)
+                    if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
+                        self._ensure_feedback_array_with(owner, name, expected, bool_dtype)
+            return t, expected, owner_dict
+
+        for name, value in zip(value_attrs, (requested_action, limited_action, requested_power, limited_power)):
+            arr = self._ensure_feedback_array_with(owner, name, expected, float_dtype)
+            if in_bounds:
+                arr[t] = value
+        for name in reason_attrs:
+            arr = self._ensure_feedback_array_with(owner, name, expected, bool_dtype)
+            if in_bounds:
+                arr[t] = False
+        return t, expected, None
 
     def _connected_phase_names(self, phase_connection: Optional[str]) -> List[str]:
         """Phases that carry an asset's power: service phases from its connection, else its charging-constraint phase."""
 
-        if getattr(self.building, '_electrical_service_enabled', False):
-            return [phase for phase, share in self._split_power_by_connection(1.0, phase_connection).items() if share != 0.0]
+        building = self.building
+        if getattr(building, '_electrical_service_enabled', False):
+            if getattr(building, '_electrical_service_mode', 'single_phase') != 'three_phase':
+                return ['L1']
+            if phase_connection in ('L1', 'L2', 'L3'):
+                return [phase_connection]
+            if phase_connection == 'all_phases':
+                return ['L1', 'L2', 'L3']
+            split_mode = str(getattr(building, '_electrical_service_default_split', 'balanced')).strip().lower()
+            if split_mode == 'l1':
+                return ['L1']
+            if split_mode == 'l2':
+                return ['L2']
+            if split_mode == 'l3':
+                return ['L3']
+            return ['L1', 'L2', 'L3']
 
         return [] if phase_connection is None else [phase_connection]
 
@@ -914,53 +1123,95 @@ class BuildingOpsService:
 
         building = self.building
         state = getattr(building, '_charging_constraints_state', {}) or {}
-        phases = self._connected_phase_names(phase_connection)
-        exhausted = lambda value: np.isfinite(value) and value <= 1.0e-6
         reasons: List[str] = []
 
         if requested_power_kw > limited_power_kw:
-            phase_headroom = state.get('phase_headroom_kw') or {}
-            if exhausted(self._safe_scalar(state.get('building_headroom_kw'), np.nan)):
+            if _is_headroom_exhausted(state.get('building_headroom_kw')):
                 reasons.append('building_headroom')
-            if any(exhausted(self._safe_scalar(phase_headroom.get(phase), np.nan)) for phase in phases):
-                reasons.append('phase_headroom')
+            phase_headroom = state.get('phase_headroom_kw')
+            if phase_headroom:
+                for phase in self._connected_phase_names(phase_connection):
+                    if _is_headroom_exhausted(phase_headroom.get(phase)):
+                        reasons.append('phase_headroom')
+                        break
         else:
-            phase_export_headroom = state.get('phase_export_headroom_kw') or {}
-            if exhausted(self._safe_scalar(state.get('building_export_headroom_kw'), np.nan)) or any(
-                exhausted(self._safe_scalar(phase_export_headroom.get(phase), np.nan)) for phase in phases
-            ):
+            if _is_headroom_exhausted(state.get('building_export_headroom_kw')):
                 reasons.append('export_headroom')
+            else:
+                phase_export_headroom = state.get('phase_export_headroom_kw')
+                if phase_export_headroom:
+                    for phase in self._connected_phase_names(phase_connection):
+                        if _is_headroom_exhausted(phase_export_headroom.get(phase)):
+                            reasons.append('export_headroom')
+                            break
 
         if not reasons:
             reasons.append('power_limit')
         return reasons
 
     def _record_charger_action_feedback(self, charger, requested_action: float, limited_action: float):
+        raw_requested = requested_action
         requested_action = clip_scalar(self._safe_scalar(requested_action, 0.0), -1.0, 1.0)
-        limited_action = clip_scalar(self._safe_scalar(limited_action, 0.0), -1.0, 1.0)
-        requested_power = self._charger_requested_power_kw(charger, requested_action)
-        limited_power = self._charger_requested_power_kw(charger, limited_action)
+        limited_action = (
+            requested_action if limited_action is raw_requested
+            else clip_scalar(self._safe_scalar(limited_action, 0.0), -1.0, 1.0)
+        )
+        if (
+            type(charger) is Charger
+            and 'get_requested_power_kw' not in charger.__dict__
+            and '_signed_power_from_action' not in charger.__dict__
+        ):
+            requested_power = 0.0 if requested_action == 0.0 else self._charger_requested_power_kw(charger, requested_action)
+            if limited_action == requested_action:
+                limited_power = requested_power
+            else:
+                limited_power = 0.0 if limited_action == 0.0 else self._charger_requested_power_kw(charger, limited_action)
+        else:
+            requested_power = self._charger_requested_power_kw(charger, requested_action)
+            limited_power = self._charger_requested_power_kw(charger, limited_action)
 
-        self._set_feedback_value(charger, 'action_feedback_requested_action_normalized', requested_action)
-        self._set_feedback_value(charger, 'action_feedback_limited_action_normalized', limited_action)
-        self._set_feedback_value(charger, 'action_feedback_requested_power_kw', requested_power)
-        self._set_feedback_value(charger, 'action_feedback_limited_power_kw', limited_power)
-        self._clear_feedback_reasons(charger)
+        t, expected, owner_dict = self._write_power_feedback(
+            charger,
+            _CHARGER_VALUE_ATTRS,
+            _DEFAULT_REASON_ATTRS,
+            requested_action,
+            limited_action,
+            requested_power,
+            limited_power,
+        )
+        in_bounds = 0 <= t < expected
 
         if abs(requested_action) > 1.0e-9 and abs(requested_power) <= 1.0e-9:
-            self._set_feedback_reason(charger, 'power_limit')
+            if owner_dict is not None:
+                if in_bounds:
+                    owner_dict['action_feedback_clip_reason_power_limit'][t] = True
+            else:
+                self._set_feedback_reason(charger, 'power_limit')
         if abs(requested_power) > 1.0e-9 and charger.connected_electric_vehicle is None:
-            self._set_feedback_reason(charger, 'availability')
-        phase_connection = getattr(self.building, '_charger_phase_map', {}).get(charger.charger_id)
-        for reason in self._constraint_clip_reasons(requested_power, limited_power, phase_connection):
-            self._set_feedback_reason(charger, reason)
+            if owner_dict is not None:
+                if in_bounds:
+                    owner_dict['action_feedback_clip_reason_availability'][t] = True
+            else:
+                self._set_feedback_reason(charger, 'availability')
+        if abs(requested_power - limited_power) > 1.0e-6:
+            phase_connection = getattr(self.building, '_charger_phase_map', {}).get(charger.charger_id)
+            for reason in self._constraint_clip_reasons(requested_power, limited_power, phase_connection):
+                attr = _DEFAULT_REASON_MAP.get(reason)
+                if owner_dict is not None and attr is not None:
+                    if in_bounds:
+                        owner_dict[attr][t] = True
+                else:
+                    self._set_feedback_reason(charger, reason)
 
     def _record_charger_post_apply_feedback(self, charger):
         t = int(self.building.time_step)
-        limited_power = self._safe_index(getattr(charger, 'action_feedback_limited_power_kw', []), t, 0.0)
+        owner_dict = None if _has_feedback_class_attrs(type(charger)) else getattr(charger, '__dict__', None)
+        limited_power = self._read_feedback_float(charger, owner_dict, 'action_feedback_limited_power_kw', t)
+        if abs(limited_power) <= 1.0e-6:
+            return
         applied_energy = self._safe_index(charger.electricity_consumption, t, 0.0)
         applied_power = self._control_step_energy_to_power_kw(applied_energy)
-        if abs(limited_power) > 1.0e-6 and abs(applied_power - limited_power) > 1.0e-6:
+        if abs(applied_power - limited_power) > 1.0e-6:
             if charger.connected_electric_vehicle is None:
                 self._set_feedback_reason(charger, 'availability')
             else:
@@ -968,61 +1219,180 @@ class BuildingOpsService:
 
     def _record_storage_action_feedback(self, requested_action: float, limited_action: float):
         building = self.building
-        prefix = 'action_feedback_electrical_storage_'
+        raw_requested = requested_action
         requested_action = clip_scalar(self._safe_scalar(requested_action, 0.0), -1.0, 1.0)
-        limited_action = clip_scalar(self._safe_scalar(limited_action, 0.0), -1.0, 1.0)
-        requested_power = self._storage_requested_power_kw(requested_action)
-        limited_power = self._storage_requested_power_kw(limited_action)
+        limited_action = (
+            requested_action if limited_action is raw_requested
+            else clip_scalar(self._safe_scalar(limited_action, 0.0), -1.0, 1.0)
+        )
+        nominal_power = self._safe_scalar(getattr(building.electrical_storage, 'nominal_power', 0.0), 0.0)
+        if nominal_power > 0.0:
+            requested_power = requested_action * nominal_power
+            limited_power = limited_action * nominal_power
+        else:
+            requested_power = 0.0
+            limited_power = 0.0
 
-        self._set_feedback_value(building, f'{prefix}requested_action_normalized', requested_action)
-        self._set_feedback_value(building, f'{prefix}limited_action_normalized', limited_action)
-        self._set_feedback_value(building, f'{prefix}requested_power_kw', requested_power)
-        self._set_feedback_value(building, f'{prefix}limited_power_kw', limited_power)
-        self._clear_feedback_reasons(building, prefix=prefix)
-        phase_connection = building.electrical_storage_phase_connection if getattr(building, '_electrical_service_enabled', False) else None
-        for reason in self._constraint_clip_reasons(requested_power, limited_power, phase_connection):
-            self._set_feedback_reason(building, reason, prefix=prefix)
+        t, expected, owner_dict = self._write_power_feedback(
+            building,
+            _STORAGE_VALUE_ATTRS,
+            _STORAGE_REASON_ATTRS,
+            requested_action,
+            limited_action,
+            requested_power,
+            limited_power,
+        )
+        if abs(requested_power - limited_power) > 1.0e-6:
+            in_bounds = 0 <= t < expected
+            phase_connection = building.electrical_storage_phase_connection if getattr(building, '_electrical_service_enabled', False) else None
+            for reason in self._constraint_clip_reasons(requested_power, limited_power, phase_connection):
+                attr = _STORAGE_REASON_MAP.get(reason)
+                if owner_dict is not None and attr is not None:
+                    if in_bounds:
+                        owner_dict[attr][t] = True
+                else:
+                    self._set_feedback_reason(building, reason, prefix=_STORAGE_PREFIX)
 
     def _record_storage_post_apply_feedback(self):
         building = self.building
-        prefix = 'action_feedback_electrical_storage_'
         t = int(building.time_step)
-        limited_power = self._safe_index(getattr(building, f'{prefix}limited_power_kw', []), t, 0.0)
-        applied_energy = self._safe_index(building.electrical_storage.electricity_consumption, t, 0.0)
+        owner_dict = None if _has_feedback_class_attrs(type(building)) else getattr(building, '__dict__', None)
+        limited_power = self._read_feedback_float(
+            building, owner_dict, 'action_feedback_electrical_storage_limited_power_kw', t
+        )
+        if abs(limited_power) <= 1.0e-6:
+            return
+        applied_energy = self._electric_device_consumption_at(building.electrical_storage, t)
         applied_power = self._control_step_energy_to_power_kw(applied_energy)
-        if abs(limited_power) > 1.0e-6 and abs(applied_power - limited_power) > 1.0e-6:
+        if abs(applied_power - limited_power) > 1.0e-6:
             if building.power_outage and limited_power < 0.0:
-                self._set_feedback_reason(building, 'outage', prefix=prefix)
+                self._set_feedback_reason(building, 'outage', prefix=_STORAGE_PREFIX)
             else:
-                self._set_feedback_reason(building, 'soc_limit', prefix=prefix)
+                self._set_feedback_reason(building, 'soc_limit', prefix=_STORAGE_PREFIX)
 
     def _record_deferrable_action_feedback(self, appliance, requested_action: float, limited_action: float):
+        raw_requested = requested_action
         requested_action = self._safe_scalar(requested_action, 0.0)
-        limited_action = self._safe_scalar(limited_action, 0.0)
-        requested_start = 1.0 if getattr(appliance, '_is_start_command')(requested_action) else 0.0
-        limited_start = 1.0 if getattr(appliance, '_is_start_command')(limited_action) else 0.0
-        self._set_feedback_value(appliance, 'action_feedback_last_start_requested', requested_start)
-        self._set_feedback_value(appliance, 'action_feedback_last_start_applied', 0.0)
-        self._set_feedback_value(appliance, 'action_feedback_start_blocked', 1.0 if requested_start and not limited_start else 0.0)
-        self._clear_feedback_reasons(appliance)
+        limited_action = (
+            requested_action if limited_action is raw_requested
+            else self._safe_scalar(limited_action, 0.0)
+        )
+        if type(appliance) is DeferrableAppliance and '_is_start_command' not in appliance.__dict__:
+            threshold = appliance.trigger_threshold
+            requested_start = requested_action > threshold
+            limited_start = requested_start if limited_action == requested_action else (limited_action > threshold)
+        else:
+            is_start_fn = appliance._is_start_command
+            requested_start = bool(is_start_fn(requested_action))
+            limited_start = bool(is_start_fn(limited_action))
 
-        if requested_start and not limited_start:
-            reasons = self._deferrable_block_reasons(appliance, requested_action)
-            for reason in reasons:
-                self._set_feedback_reason(appliance, reason)
+        blocked = requested_start and not limited_start
+        t = int(self.building.time_step)
+        expected = self._feedback_expected_length()
+        in_bounds = 0 <= t < expected
+        ndarray = np.ndarray
+        bool_dtype = _FEEDBACK_BOOL_DTYPE
+        owner_dict = None if _has_feedback_class_attrs(type(appliance)) else getattr(appliance, '__dict__', None)
+
+        if owner_dict is not None:
+            a0, a1, a2 = _DEFERRABLE_VALUE_ATTRS
+            v0 = owner_dict.get(a0)
+            if type(v0) is not ndarray or len(v0) != expected or v0.dtype != bool_dtype:
+                v0 = self._ensure_feedback_array_with(appliance, a0, expected, bool_dtype)
+            v1 = owner_dict.get(a1)
+            if type(v1) is not ndarray or len(v1) != expected or v1.dtype != bool_dtype:
+                v1 = self._ensure_feedback_array_with(appliance, a1, expected, bool_dtype)
+            v2 = owner_dict.get(a2)
+            if type(v2) is not ndarray or len(v2) != expected or v2.dtype != bool_dtype:
+                v2 = self._ensure_feedback_array_with(appliance, a2, expected, bool_dtype)
+            if in_bounds:
+                v0[t] = requested_start
+                v1[t] = False
+                v2[t] = blocked
+                for name in _DEFAULT_REASON_ATTRS:
+                    arr = owner_dict.get(name)
+                    if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
+                        arr = self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
+                    arr[t] = False
+            else:
+                for name in _DEFAULT_REASON_ATTRS:
+                    arr = owner_dict.get(name)
+                    if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
+                        self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
+        else:
+            for name, val in zip(_DEFERRABLE_VALUE_ATTRS, (requested_start, False, blocked)):
+                arr = self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
+                if in_bounds:
+                    arr[t] = val
+            for name in _DEFAULT_REASON_ATTRS:
+                arr = self._ensure_feedback_array_with(appliance, name, expected, bool_dtype)
+                if in_bounds:
+                    arr[t] = False
+
+        if blocked:
+            for reason in self._deferrable_block_reasons(appliance, requested_action):
+                attr = _DEFAULT_REASON_MAP.get(reason)
+                if owner_dict is not None and attr is not None:
+                    if in_bounds:
+                        owner_dict[attr][t] = True
+                else:
+                    self._set_feedback_reason(appliance, reason)
 
     def _record_deferrable_post_apply_feedback(self, appliance):
         t = int(self.building.time_step)
-        requested = self._safe_index(getattr(appliance, 'action_feedback_last_start_requested', []), t, 0.0)
-        if requested <= 0.0:
+        owner_dict = None if _has_feedback_class_attrs(type(appliance)) else getattr(appliance, '__dict__', None)
+        if owner_dict is not None:
+            req_arr = owner_dict.get('action_feedback_last_start_requested')
+            if (
+                type(req_arr) is np.ndarray
+                and req_arr.ndim == 1
+                and req_arr.dtype == _FEEDBACK_BOOL_DTYPE
+                and 0 <= t < len(req_arr)
+            ):
+                if not req_arr[t]:
+                    return
+            elif self._safe_index(() if req_arr is None else req_arr, t, 0.0) <= 0.0:
+                return
+        elif self._safe_index(getattr(appliance, 'action_feedback_last_start_requested', ()), t, 0.0) <= 0.0:
             return
-        current_energy = self._safe_index(appliance.electricity_consumption, t, 0.0)
-        applied = 1.0 if current_energy > 1.0e-9 else 0.0
-        self._set_feedback_value(appliance, 'action_feedback_last_start_applied', applied)
-        self._set_feedback_value(appliance, 'action_feedback_start_blocked', 1.0 if applied <= 0.0 else 0.0)
-        if applied <= 0.0:
+
+        current_energy = self._electric_device_consumption_at(appliance, t)
+
+        applied = current_energy > 1.0e-9
+        blocked = not applied
+        expected = self._feedback_expected_length()
+        in_bounds = 0 <= t < expected
+        ndarray = np.ndarray
+        bool_dtype = _FEEDBACK_BOOL_DTYPE
+
+        if owner_dict is not None:
+            v1 = owner_dict.get('action_feedback_last_start_applied')
+            if type(v1) is not ndarray or len(v1) != expected or v1.dtype != bool_dtype:
+                v1 = self._ensure_feedback_array_with(appliance, 'action_feedback_last_start_applied', expected, bool_dtype)
+            v2 = owner_dict.get('action_feedback_start_blocked')
+            if type(v2) is not ndarray or len(v2) != expected or v2.dtype != bool_dtype:
+                v2 = self._ensure_feedback_array_with(appliance, 'action_feedback_start_blocked', expected, bool_dtype)
+            if in_bounds:
+                v1[t] = applied
+                v2[t] = blocked
+        else:
+            v1 = self._ensure_feedback_array_with(appliance, 'action_feedback_last_start_applied', expected, bool_dtype)
+            v2 = self._ensure_feedback_array_with(appliance, 'action_feedback_start_blocked', expected, bool_dtype)
+            if in_bounds:
+                v1[t] = applied
+                v2[t] = blocked
+
+        if blocked:
             for reason in self._deferrable_block_reasons(appliance, 1.0):
-                self._set_feedback_reason(appliance, reason)
+                attr = _DEFAULT_REASON_MAP.get(reason)
+                if owner_dict is not None and attr is not None:
+                    arr = owner_dict.get(attr)
+                    if type(arr) is not ndarray or len(arr) != expected or arr.dtype != bool_dtype:
+                        arr = self._ensure_feedback_array_with(appliance, attr, expected, bool_dtype)
+                    if in_bounds:
+                        arr[t] = True
+                else:
+                    self._set_feedback_reason(appliance, reason)
 
     def _dataset_energy_to_control_step(self, energy_kwh: float) -> float:
         ratio = getattr(self.building, 'time_step_ratio', None)
@@ -1447,21 +1817,40 @@ class BuildingOpsService:
         return True
 
     def _deferrable_block_reasons(self, appliance, action: float) -> List[str]:
-        try:
-            is_start = bool(appliance._is_start_command(action))
-        except Exception:
-            is_start = self._safe_scalar(action, 0.0) > 0.0
+        if type(appliance) is DeferrableAppliance and '_is_start_command' not in appliance.__dict__:
+            try:
+                scalar = self._safe_scalar(action, nan)
+                is_start = isfinite(scalar) and scalar > appliance.trigger_threshold
+            except Exception:
+                is_start = self._safe_scalar(action, 0.0) > 0.0
+        else:
+            try:
+                is_start = bool(appliance._is_start_command(action))
+            except Exception:
+                is_start = self._safe_scalar(action, 0.0) > 0.0
         if not is_start:
             return []
 
-        observations = {}
-        try:
-            observations = dict(appliance.observations())
-        except Exception:
+        if type(appliance) is DeferrableAppliance and 'observations' not in appliance.__dict__:
+            try:
+                appliance._update_cycle_states()
+                cycle = appliance._current_or_next_cycle()
+                can_start = cycle is not None and appliance._can_start_cycle(
+                    cycle, appliance._current_global_time_step()
+                )
+            except Exception:
+                can_start = False
+            if not can_start:
+                return ['deferrable_window']
+        else:
             observations = {}
+            try:
+                observations = dict(appliance.observations())
+            except Exception:
+                observations = {}
 
-        if self._safe_scalar(observations.get('can_start', 0.0), 0.0) <= 0.0:
-            return ['deferrable_window']
+            if self._safe_scalar(observations.get('can_start', 0.0), 0.0) <= 0.0:
+                return ['deferrable_window']
 
         profile = self._deferrable_start_profile_kwh(appliance, action)
         if profile.size <= 0:
