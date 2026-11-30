@@ -18,7 +18,12 @@ from citylearn.energy_model import (
     StorageDevice, StorageTank, WashingMachine,
 )
 from citylearn.internal import grid_availability
-from citylearn.internal.building_ops import BuildingOpsService
+from citylearn.internal.building_ops import (
+    BuildingOpsService,
+    _REALIZED_ADDITIONAL_OBSERVATIONS,
+    _REALIZED_ENERGY_SIMULATION_OBSERVATIONS,
+    _REALIZED_WEATHER_OBSERVATIONS,
+)
 from citylearn.internal.service_energy import SERVICE_ENERGY_COMPONENTS
 from citylearn.internal.units import (
     energy_kwh_to_power_kw,
@@ -217,6 +222,9 @@ class Building(Environment):
         self._weather_observation_sources: List[Tuple[str, np.ndarray]] = []
         self._pricing_observation_sources: List[Tuple[str, np.ndarray]] = []
         self._carbon_observation_sources: List[Tuple[str, np.ndarray]] = []
+        self._additional_observation_sources: List[Tuple[str, np.ndarray]] = []
+        self._decision_observation_sources: Tuple[Tuple[str, np.ndarray], ...] = ()
+        self._realized_observation_sources: Tuple[Tuple[str, np.ndarray], ...] = ()
         self._ops_service = BuildingOpsService(self)
         self.observation_space = self.estimate_observation_space(include_all=False, normalize=False)
         self.action_space = self.estimate_action_space()
@@ -1775,6 +1783,7 @@ class Building(Environment):
     _OBSERVATION_SOURCE_CACHES = (
         '_energy_simulation_observation_sources', '_weather_observation_sources', '_pricing_observation_sources',
         '_carbon_observation_sources', '_additional_observation_sources',
+        '_decision_observation_sources', '_realized_observation_sources',
     )
 
     def __getstate__(self) -> Dict[str, Any]:
@@ -1818,6 +1827,27 @@ class Building(Environment):
             for name, series in _collect(source)
             if name in self.observation_metadata
         ]
+        decision_sources: List[Tuple[str, np.ndarray]] = []
+        realized_sources: List[Tuple[str, np.ndarray]] = []
+        for name, series in self._energy_simulation_observation_sources:
+            if name in _REALIZED_ENERGY_SIMULATION_OBSERVATIONS:
+                realized_sources.append((name, series))
+            else:
+                decision_sources.append((name, series))
+        for name, series in self._weather_observation_sources:
+            if name in _REALIZED_WEATHER_OBSERVATIONS:
+                realized_sources.append((name, series))
+            else:
+                decision_sources.append((name, series))
+        decision_sources.extend(self._pricing_observation_sources)
+        realized_sources.extend(self._carbon_observation_sources)
+        for name, series in self._additional_observation_sources:
+            if name in _REALIZED_ADDITIONAL_OBSERVATIONS:
+                realized_sources.append((name, series))
+            else:
+                decision_sources.append((name, series))
+        self._decision_observation_sources = tuple(decision_sources)
+        self._realized_observation_sources = tuple(realized_sources)
         self._observation_source_cache_stale = False
 
     def _additional_observation_data_sources(self) -> List[Any]:
