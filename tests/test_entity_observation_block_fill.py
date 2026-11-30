@@ -278,6 +278,7 @@ def reference_fill_ev_rows(entity: Entity, context: ObservationContext) -> None:
 def reference_fill_storage_rows(entity: Entity, context: ObservationContext) -> None:
     env = entity.env
     endogenous_t, step_hours = context.endogenous_time_step, context.step_hours
+    settled = context.time_step > 0
     core_bundle_enabled, action_feedback_bundle_enabled = context.core, context.action_feedback
     for ref in entity._storage_refs:
         building = env.buildings[ref.building_index]
@@ -304,7 +305,7 @@ def reference_fill_storage_rows(entity: Entity, context: ObservationContext) -> 
             row,
             entity._storage_feature_cols,
             "electricity_consumption_kwh",
-            entity._safe_scalar(building.electrical_storage_electricity_consumption[endogenous_t], 0.0),
+            entity._safe_scalar(building.electrical_storage_electricity_consumption[endogenous_t], 0.0) if settled else 0.0,
         )
         entity._set_obs_value(
             row,
@@ -356,10 +357,13 @@ def reference_fill_storage_rows(entity: Entity, context: ObservationContext) -> 
                 ),
                 step_hours=step_hours,
                 include_headroom=True,
-                current_power_kw=entity._safe_scalar(
-                    building.electrical_storage_electricity_consumption[endogenous_t],
-                    0.0,
-                ) / step_hours,
+                current_power_kw=(
+                    entity._safe_scalar(
+                        building.electrical_storage_electricity_consumption[endogenous_t],
+                        0.0,
+                    ) / step_hours
+                    if settled else 0.0
+                ),
                 soc_max=soc_max,
             )
             entity._set_obs_value(row, entity._storage_feature_cols, "electrical_storage_soc_ratio", soc)
@@ -392,11 +396,12 @@ def reference_fill_storage_rows(entity: Entity, context: ObservationContext) -> 
 def reference_fill_pv_rows(entity: Entity, context: ObservationContext) -> None:
     env = entity.env
     endogenous_t, step_hours = context.endogenous_time_step, context.step_hours
+    settled = context.time_step > 0
     if entity._pv_features:
         for ref in entity._pv_refs:
             building = env.buildings[ref.building_index]
             row = entity._pv_obs[ref.row]
-            generation_energy = abs(entity._safe_index(building.solar_generation, endogenous_t, 0.0))
+            generation_energy = abs(entity._safe_index(building.solar_generation, endogenous_t, 0.0)) if settled else 0.0
             installed_power = entity._safe_scalar(getattr(building.pv, "nominal_power", 0.0), 0.0)
             generation_power = generation_energy / step_hours
             entity._set_obs_value(row, entity._pv_feature_cols, "generation_power_kw", generation_power)

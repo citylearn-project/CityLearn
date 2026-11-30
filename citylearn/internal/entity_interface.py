@@ -952,7 +952,7 @@ class CityLearnEntityInterfaceService:
         return config
 
     def _validated_derived_forecast_config(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
-        method = str(raw.get("load_pv_method", raw.get("method", "actual_future"))).strip().lower()
+        method = str(raw.get("load_pv_method", raw.get("method", "daily_persistence"))).strip().lower()
         if method not in {"actual_future", "daily_persistence"}:
             raise ValueError(
                 "derived_forecasts.load_pv_method must be one of "
@@ -963,9 +963,11 @@ class CityLearnEntityInterfaceService:
         if not np.isfinite(period_seconds) or period_seconds <= 0.0:
             raise ValueError("derived_forecasts.persistence_period_seconds must be > 0.")
 
-        cold_start = str(raw.get("cold_start", "current_step")).strip().lower()
-        if cold_start != "current_step":
-            raise ValueError("derived_forecasts.cold_start currently supports only 'current_step'.")
+        cold_start = str(raw.get("cold_start", "previous_step")).strip().lower()
+        if cold_start not in {"previous_step", "current_step"}:
+            raise ValueError(
+                "derived_forecasts.cold_start must be one of {'previous_step', 'current_step'}."
+            )
 
         price_source = str(
             raw.get("price_source", "known_future_market_input")
@@ -1077,19 +1079,30 @@ class CityLearnEntityInterfaceService:
         step_hours: float,
         flexible_capacity: bool = True,
     ) -> Mapping[str, float]:
-        net_energy = self._safe_index(building.net_electricity_consumption, endogenous_t, 0.0)
-        import_energy = max(net_energy, 0.0)
-        export_energy = max(-net_energy, 0.0)
-        pv_energy = abs(self._safe_index(building.solar_generation, endogenous_t, 0.0))
-        bess_energy = self._safe_index(building.electrical_storage_electricity_consumption, endogenous_t, 0.0)
-        ev_energy = self._safe_index(building.chargers_electricity_consumption, endogenous_t, 0.0)
-        cooling = self._safe_index(building.cooling_electricity_consumption, endogenous_t, 0.0)
-        heating = self._safe_index(building.heating_electricity_consumption, endogenous_t, 0.0)
-        dhw = self._safe_index(building.dhw_electricity_consumption, endogenous_t, 0.0)
-        non_shiftable = self._safe_index(building.non_shiftable_load_electricity_consumption, endogenous_t, 0.0)
-        deferrable = self._safe_index(building.deferrable_appliances_electricity_consumption, endogenous_t, 0.0)
-        load_energy = max(cooling + heating + dhw + non_shiftable + deferrable + ev_energy, 0.0)
-        pv_surplus_energy = max(pv_energy - load_energy, 0.0)
+        settled = int(control_t) > 0
+        if settled:
+            net_energy = self._safe_index(building.net_electricity_consumption, endogenous_t, 0.0)
+            import_energy = max(net_energy, 0.0)
+            export_energy = max(-net_energy, 0.0)
+            pv_energy = abs(self._safe_index(building.solar_generation, endogenous_t, 0.0))
+            bess_energy = self._safe_index(building.electrical_storage_electricity_consumption, endogenous_t, 0.0)
+            ev_energy = self._safe_index(building.chargers_electricity_consumption, endogenous_t, 0.0)
+            cooling = self._safe_index(building.cooling_electricity_consumption, endogenous_t, 0.0)
+            heating = self._safe_index(building.heating_electricity_consumption, endogenous_t, 0.0)
+            dhw = self._safe_index(building.dhw_electricity_consumption, endogenous_t, 0.0)
+            non_shiftable = self._safe_index(building.non_shiftable_load_electricity_consumption, endogenous_t, 0.0)
+            deferrable = self._safe_index(building.deferrable_appliances_electricity_consumption, endogenous_t, 0.0)
+            load_energy = max(cooling + heating + dhw + non_shiftable + deferrable + ev_energy, 0.0)
+            pv_surplus_energy = max(pv_energy - load_energy, 0.0)
+        else:
+            net_energy = 0.0
+            import_energy = 0.0
+            export_energy = 0.0
+            pv_energy = 0.0
+            bess_energy = 0.0
+            ev_energy = 0.0
+            load_energy = 0.0
+            pv_surplus_energy = 0.0
 
         constraint_state = getattr(building, "_charging_constraints_state", {}) or {}
         building_headroom = constraint_state.get("building_headroom_kw")
@@ -1158,7 +1171,20 @@ class CityLearnEntityInterfaceService:
             )
         return metrics
 
-    def _build_temporal_building_metrics(self, *, building, endogenous_t: int) -> Mapping[str, float]:
+    def _build_temporal_building_metrics(
+        self,
+        *,
+        building,
+        endogenous_t: int,
+        settled: bool = True,
+    ) -> Mapping[str, float]:
+        if not settled:
+            return {
+                "net_energy_prev_1_kwh_step": 0.0,
+                "net_energy_prev_3_mean_kwh_step": 0.0,
+                "import_energy_prev_1_kwh_step": 0.0,
+                "export_energy_prev_1_kwh_step": 0.0,
+            }
         prev_1 = max(endogenous_t, 0)
         net_prev_1 = self._safe_index(building.net_electricity_consumption, prev_1, 0.0)
         import_prev_1 = max(net_prev_1, 0.0)
@@ -1876,25 +1902,34 @@ class CityLearnEntityInterfaceService:
         steps_ahead: int,
         length: int,
     ) -> int:
-        """Resolve a load/PV forecast source without accidental future leakage."""
+        """Resolve a load/PV forecast source without accidental future or step-t leakage."""
 
-        target = self._forecast_point_index_from_steps(time_step, steps_ahead, length)
-        if target < 0:
-            return target
+        if length <= 0:
+            return -1
 
         config = self._derived_forecast_config()
         if config["method"] == "actual_future":
-            return target
+            return self._forecast_point_index_from_steps(time_step, steps_ahead, length)
+
+        max_causal = min(int(time_step) - 1, length - 1)
+        if max_causal < 0:
+            # At t = 0 no prior interval has settled, so derived load/PV forecasts emit 0.0.
+            return -1
 
         step_seconds = max(
             float(getattr(self.env, "seconds_per_time_step", 3600.0) or 3600.0),
             1.0,
         )
         period_steps = max(1, int(round(config["period_seconds"] / step_seconds)))
-        source = target - period_steps
-        current = min(max(int(time_step), 0), length - 1)
-        if source < 0 or source > current:
-            return current
+        raw_target = int(time_step) + int(steps_ahead)
+        diff = raw_target - max_causal
+        if diff > 0:
+            periods_back = (diff + period_steps - 1) // period_steps
+            source = raw_target - periods_back * period_steps
+        else:
+            source = raw_target
+        if source < 0:
+            return max_causal
 
         return source
 
@@ -2204,7 +2239,13 @@ class CityLearnEntityInterfaceService:
         self,
         *,
         endogenous_t: int,
+        settled: bool = True,
     ) -> Mapping[str, float]:
+        if not settled:
+            return {
+                "community_net_prev_1_kwh_step": 0.0,
+                "community_net_prev_3_mean_kwh_step": 0.0,
+            }
         prev_1 = max(endogenous_t, 0)
         community_net_prev_1 = sum(
             self._safe_index(building.net_electricity_consumption, prev_1, 0.0)

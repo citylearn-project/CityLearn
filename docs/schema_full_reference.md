@@ -291,9 +291,9 @@ These keys are read only with `"interface": "entity"`.
     "entity_robustness": false
   },
   "derived_forecasts": {
-    "load_pv_method": "actual_future",
+    "load_pv_method": "daily_persistence",
     "persistence_period_seconds": 86400,
-    "cold_start": "current_step",
+    "cold_start": "previous_step",
     "price_source": "known_future_market_input",
     "price_horizon_steps": [1, 2, 3]
   }
@@ -303,9 +303,9 @@ These keys are read only with `"interface": "entity"`.
 | Key | Here | Default | Notes and alternatives |
 |---|---|---|---|
 | `observation_bundles.<bundle>` | all `false` | `false` | Turn on the feature groups you need; `entity_base` is always on. |
-| `derived_forecasts.load_pv_method` | `"actual_future"` | `"actual_future"` | `"daily_persistence"` gives causal load and PV forecasts. |
+| `derived_forecasts.load_pv_method` | `"daily_persistence"` | `"daily_persistence"` | Causal daily persistence (`<= t - 1`); set `"actual_future"` explicitly for oracle load/PV forecasts. |
 | `derived_forecasts.persistence_period_seconds` | `86400` | `86400` | Persistence period. |
-| `derived_forecasts.cold_start` | `"current_step"` | `"current_step"` | The only value. |
+| `derived_forecasts.cold_start` | `"previous_step"` | `"previous_step"` | Causal Day 0 fallback (`t - 1` for `t > 0`, `0.0` at `t = 0`); legacy `"current_step"` is accepted as an alias. |
 | `derived_forecasts.price_source` | `"known_future_market_input"` | `"known_future_market_input"` | `"publication_aware_day_ahead_market_input"` or `"daily_persistence"` for causal prices. |
 | `derived_forecasts.price_horizon_steps` | `[1, 2, 3]` | `[1, 2, 3]` | Lead of the three `electricity_pricing_predicted_*` columns, in steps. |
 

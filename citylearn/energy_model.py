@@ -2708,12 +2708,23 @@ class DeferrableAppliance(ElectricDevice):
     def _next_pending_cycle(self) -> Optional[Mapping[str, Any]]:
         return self._get_cycle_index().first('pending')
 
+    @staticmethod
+    def _cycle_announced_time_step(cycle: Mapping[str, Any]) -> int:
+        announced = cycle.get('announced_time_step')
+        if announced is None:
+            return int(cycle['earliest_start_time_step'])
+        return int(announced)
+
     def _current_or_next_cycle(self) -> Optional[Mapping[str, Any]]:
         index = self._get_cycle_index()
+        current_global = self._current_global_time_step()
         for state in ('running', 'pending', 'missed'):
             cycle = index.first(state)
-            if cycle is not None:
-                return cycle
+            if cycle is None:
+                continue
+            if state == 'pending' and current_global < self._cycle_announced_time_step(cycle):
+                continue
+            return cycle
         return None
 
     def _can_start_cycle(self, cycle: Mapping[str, Any], current_global: int) -> bool:

@@ -90,9 +90,13 @@ def test_cold_start_repeated_points_compute_once_but_next_request_recomputes(mon
     def counted(*args, **kwargs):
         calls.append(args[1]); return original(*args, **kwargs)
     monkeypatch.setattr(service, '_building_forecast_components_at_step', counted)
+    # At t=0 no prior interval has settled so derived load/PV forecasts emit 0 without sampling.
     service._build_derived_forecast_building_metrics(building=building, time_step=0)
+    assert calls == []
+    # On Day 0 with t=1, all cold-start horizons map to t-1=0 and compute once per request.
+    service._build_derived_forecast_building_metrics(building=building, time_step=1)
     assert calls == [0]
-    service._build_derived_forecast_building_metrics(building=building, time_step=0)
+    service._build_derived_forecast_building_metrics(building=building, time_step=1)
     assert calls == [0, 0]
 
 

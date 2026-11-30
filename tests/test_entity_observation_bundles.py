@@ -419,6 +419,9 @@ def test_temporal_bundle_prev_1_uses_latest_settled_step():
 
 def test_derived_forecast_bundle_uses_physical_horizons(tmp_path: Path):
     schema_path = _minute_schema_with_bundles(tmp_path, derived_forecast=True)
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema["derived_forecasts"] = {"load_pv_method": "actual_future"}
+    schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
     env = CityLearnEnv(str(schema_path), interface="entity", central_agent=True, episode_time_steps=8, random_seed=0)
 
     try:
@@ -476,11 +479,13 @@ def test_daily_persistence_derived_forecast_never_reads_future_truth():
     }
 
     # At t=100, a 15-minute forecast uses the corresponding point on the
-    # previous day: (100 + 1) - 96 = 5.
+    # previous day: (100 + 1) - 96 = 5, and a 24h forecast uses t - 96 = 4 (never t=100).
     assert service._derived_forecast_point_index_from_steps(100, 1, 1000) == 5
-    # During the first day no causal daily reference exists, so cold start is
-    # the current observation, never the future target.
-    assert service._derived_forecast_point_index_from_steps(10, 24, 1000) == 10
+    assert service._derived_forecast_point_index_from_steps(100, 96, 1000) == 4
+    # During the first day no causal daily reference exists, so cold start uses
+    # the last settled interval (t - 1), or -1 (emitting 0.0) at t = 0 (#524).
+    assert service._derived_forecast_point_index_from_steps(10, 24, 1000) == 9
+    assert service._derived_forecast_point_index_from_steps(0, 1, 1000) == -1
     metadata = service._forecast_config_meta()
     assert metadata["source"] == "mixed_causal"
     assert metadata["load_pv_method"] == "daily_persistence"

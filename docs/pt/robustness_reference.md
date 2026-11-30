@@ -66,7 +66,7 @@ Ative o bundle de diagnóstico quando usar observações entity:
 }
 ```
 
-Isto acrescenta variáveis de distrito para o estado ativo, as contagens de corrupções do passo anterior e as falhas de ativos em curso. Também são expostos metadados leves em `observations["meta"]["robustness"]`.
+Isto acrescenta variáveis de distrito para o estado ativo, as contagens de corrupções do passo anterior e as falhas de ativos em curso. Também são expostos metadados leves em `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]`. Em modo `known_faults`, os registos de `runtime_status["active_events"]` expostos ao agente incluem `start_time_step` e `active_duration_steps`, mas omitem `end_time_step` para não revelar antecipadamente o passo futuro de recuperação da falha; o registo interno dos eventos mantém `end_time_step` para execução, histórico e auditorias.
 
 ## KPIs
 

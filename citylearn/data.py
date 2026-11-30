@@ -1813,6 +1813,7 @@ class DeferrableApplianceSimulation:
         self.source_label = source_label or 'deferrable_appliance'
         self.cycle_profiles = dict(cycle_profiles)
         self.flexibility_schedule = list(flexibility_schedule)
+        self._validate_announced_time_steps()
         self._validate_non_overlapping_schedule()
 
     @classmethod
@@ -1918,6 +1919,26 @@ class DeferrableApplianceSimulation:
                     f"started at latest_start_time_step."
                 )
 
+            raw_announced = row['announced_time_step'] if 'announced_time_step' in flexibility_schedule.columns else None
+            if raw_announced is None or pd.isna(raw_announced) or str(raw_announced).strip() == '':
+                announced = earliest
+            else:
+                try:
+                    announced = int(raw_announced)
+                except Exception as exc:
+                    raise ValueError(
+                        f"{source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be an integer."
+                    ) from exc
+                if announced < 0:
+                    raise ValueError(
+                        f"{source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be >= 0."
+                    )
+                if announced > earliest:
+                    raise ValueError(
+                        f"{source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step "
+                        f"cannot be greater than earliest_start_time_step."
+                    )
+
             try:
                 priority = float(row['priority'])
             except Exception as exc:
@@ -1928,6 +1949,7 @@ class DeferrableApplianceSimulation:
             schedule.append({
                 'cycle_id': cycle_id,
                 'profile_id': profile_id,
+                'announced_time_step': announced,
                 'earliest_start_time_step': earliest,
                 'latest_start_time_step': latest,
                 'deadline_time_step': deadline,
@@ -1974,6 +1996,29 @@ class DeferrableApplianceSimulation:
             return np.array([], dtype='float32')
 
         return values.astype('float32')
+
+    def _validate_announced_time_steps(self):
+        for cycle in self.flexibility_schedule:
+            raw_announced = cycle.get('announced_time_step')
+            if raw_announced is None:
+                continue
+            cycle_id = cycle.get('cycle_id', '?')
+            try:
+                announced = int(raw_announced)
+            except Exception as exc:
+                raise ValueError(
+                    f"{self.source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be an integer."
+                ) from exc
+            earliest = int(cycle['earliest_start_time_step'])
+            if announced < 0:
+                raise ValueError(
+                    f"{self.source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be >= 0."
+                )
+            if announced > earliest:
+                raise ValueError(
+                    f"{self.source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step "
+                    f"cannot be greater than earliest_start_time_step."
+                )
 
     def _validate_non_overlapping_schedule(self):
         previous = None

@@ -67,6 +67,23 @@ _BUILDING_SERIES_PROPS = (
     'solar_generation',
     'net_electricity_consumption',
 )
+_REALIZED_ENERGY_SIMULATION_OBSERVATIONS = frozenset((
+    'non_shiftable_load',
+    'non_shiftable_load_without_control',
+    'solar_generation',
+    'cooling_demand',
+    'cooling_demand_without_control',
+    'heating_demand',
+    'heating_demand_without_control',
+    'dhw_demand',
+    'dhw_demand_without_control',
+))
+_REALIZED_WEATHER_OBSERVATIONS = frozenset((
+    'outdoor_dry_bulb_temperature',
+    'outdoor_relative_humidity',
+    'diffuse_solar_irradiance',
+    'direct_solar_irradiance',
+))
 
 
 @lru_cache(maxsize=256)
@@ -412,14 +429,14 @@ class BuildingOpsService:
         return observations
 
     def deferrable_appliance_observations(self, appliance) -> Mapping[str, float]:
-        """Return deferrable observations with feasibility-aware start readiness."""
+        """Return deferrable observations with causal start readiness."""
 
         observations = dict(appliance.observations())
         if self._safe_scalar(observations.get('can_start', 0.0), 0.0) <= 0.0:
             return observations
 
         profile = self._deferrable_start_profile_kwh(appliance, 1.0)
-        if profile.size <= 0 or not self._deferrable_profile_feasible(profile):
+        if profile.size <= 0 or not self._deferrable_observation_start_feasible(profile):
             observations['can_start'] = 0.0
 
         return observations
@@ -524,16 +541,31 @@ class BuildingOpsService:
                 deferrable_appliances_dict[appliance.name] = dict(appliance.observations())
 
         observations = {}
+        settled = include_all or endogenous_t < t
         if building.__dict__.get('_observation_source_cache_stale'):
             # A copied building rebuilds the views of its own series (Building.__getstate__).
             building._refresh_observation_source_cache()
 
         for key, series in building._energy_simulation_observation_sources:
-            if wants(key) and t < len(series):
+            if not wants(key):
+                continue
+            if key in _REALIZED_ENERGY_SIMULATION_OBSERVATIONS:
+                if not settled:
+                    observations[key] = 0.0
+                elif endogenous_t < len(series):
+                    observations[key] = series[endogenous_t]
+            elif t < len(series):
                 observations[key] = series[t]
 
         for key, series in building._weather_observation_sources:
-            if wants(key) and t < len(series):
+            if not wants(key):
+                continue
+            if key in _REALIZED_WEATHER_OBSERVATIONS:
+                if not settled:
+                    observations[key] = 0.0
+                elif endogenous_t < len(series):
+                    observations[key] = series[endogenous_t]
+            elif t < len(series):
                 observations[key] = series[t]
 
         for key, series in building._pricing_observation_sources:
@@ -541,16 +573,20 @@ class BuildingOpsService:
                 observations[key] = series[t]
 
         for key, series in building._carbon_observation_sources:
-            if wants(key) and t < len(series):
-                observations[key] = series[t]
+            if not wants(key):
+                continue
+            if not settled:
+                observations[key] = 0.0
+            elif endogenous_t < len(series):
+                observations[key] = series[endogenous_t]
 
         for key, series in getattr(building, '_additional_observation_sources', ()):
             if wants(key) and t < len(series):
                 observations[key] = series[t]
 
-        # Full series: the terminal observation reads one row past the last executed interval.
+        # Realized interval measurements settle after the prior step; at t = 0 emit 0.0.
         if wants('solar_generation'):
-            observations['solar_generation'] = abs(building._Building__solar_generation[t])
+            observations['solar_generation'] = abs(building._Building__solar_generation[endogenous_t]) if settled else 0.0
         if wants('cooling_storage_soc'):
             observations['cooling_storage_soc'] = building.cooling_storage.soc[endogenous_t]
         if wants('heating_storage_soc'):
@@ -560,45 +596,64 @@ class BuildingOpsService:
         if wants('electrical_storage_soc'):
             observations['electrical_storage_soc'] = building.electrical_storage.soc[endogenous_t]
         if wants('cooling_demand'):
-            observations['cooling_demand'] = building.energy_from_cooling_device[endogenous_t] + numpy1_scalar(
-                self._storage_discharge_dataset_energy(building.cooling_storage, endogenous_t)
-            )
+            observations['cooling_demand'] = (
+                building.energy_from_cooling_device[endogenous_t] + numpy1_scalar(
+                    self._storage_discharge_dataset_energy(building.cooling_storage, endogenous_t)
+                )
+            ) if settled else 0.0
         if wants('heating_demand'):
-            observations['heating_demand'] = building.energy_from_heating_device[endogenous_t] + numpy1_scalar(
-                self._storage_discharge_dataset_energy(building.heating_storage, endogenous_t)
-            )
+            observations['heating_demand'] = (
+                building.energy_from_heating_device[endogenous_t] + numpy1_scalar(
+                    self._storage_discharge_dataset_energy(building.heating_storage, endogenous_t)
+                )
+            ) if settled else 0.0
         if wants('dhw_demand'):
-            observations['dhw_demand'] = building.energy_from_dhw_device[endogenous_t] + numpy1_scalar(
-                self._storage_discharge_dataset_energy(building.dhw_storage, endogenous_t)
-            )
+            observations['dhw_demand'] = (
+                building.energy_from_dhw_device[endogenous_t] + numpy1_scalar(
+                    self._storage_discharge_dataset_energy(building.dhw_storage, endogenous_t)
+                )
+            ) if settled else 0.0
         if wants('net_electricity_consumption'):
-            observations['net_electricity_consumption'] = building.net_electricity_consumption[endogenous_t]
+            observations['net_electricity_consumption'] = building.net_electricity_consumption[endogenous_t] if settled else 0.0
         if wants('cooling_electricity_consumption'):
-            observations['cooling_electricity_consumption'] = building.cooling_device.electricity_consumption_at(endogenous_t)
+            observations['cooling_electricity_consumption'] = building.cooling_device.electricity_consumption_at(endogenous_t) if settled else 0.0
         if wants('heating_electricity_consumption'):
-            observations['heating_electricity_consumption'] = building.heating_device.electricity_consumption_at(endogenous_t)
+            observations['heating_electricity_consumption'] = building.heating_device.electricity_consumption_at(endogenous_t) if settled else 0.0
         if wants('dhw_electricity_consumption'):
-            observations['dhw_electricity_consumption'] = building.dhw_device.electricity_consumption_at(endogenous_t)
+            observations['dhw_electricity_consumption'] = building.dhw_device.electricity_consumption_at(endogenous_t) if settled else 0.0
         if wants('cooling_storage_electricity_consumption'):
-            observations['cooling_storage_electricity_consumption'] = building.storage_electricity_consumption_at('cooling', endogenous_t)
+            observations['cooling_storage_electricity_consumption'] = building.storage_electricity_consumption_at('cooling', endogenous_t) if settled else 0.0
         if wants('heating_storage_electricity_consumption'):
-            observations['heating_storage_electricity_consumption'] = building.storage_electricity_consumption_at('heating', endogenous_t)
+            observations['heating_storage_electricity_consumption'] = building.storage_electricity_consumption_at('heating', endogenous_t) if settled else 0.0
         if wants('dhw_storage_electricity_consumption'):
-            observations['dhw_storage_electricity_consumption'] = building.storage_electricity_consumption_at('dhw', endogenous_t)
+            observations['dhw_storage_electricity_consumption'] = building.storage_electricity_consumption_at('dhw', endogenous_t) if settled else 0.0
         if wants('electrical_storage_electricity_consumption'):
-            observations['electrical_storage_electricity_consumption'] = building.storage_electricity_consumption_at('electrical', endogenous_t)
+            observations['electrical_storage_electricity_consumption'] = building.storage_electricity_consumption_at('electrical', endogenous_t) if settled else 0.0
         if wants('deferrable_appliance_electricity_consumption'):
-            observations['deferrable_appliance_electricity_consumption'] = building.deferrable_appliances_electricity_consumption[endogenous_t]
+            observations['deferrable_appliance_electricity_consumption'] = building.deferrable_appliances_electricity_consumption[endogenous_t] if settled else 0.0
         if wants('washing_machine_electricity_consumption'):
-            observations['washing_machine_electricity_consumption'] = building.deferrable_appliances_electricity_consumption[endogenous_t]
+            observations['washing_machine_electricity_consumption'] = building.deferrable_appliances_electricity_consumption[endogenous_t] if settled else 0.0
         if wants('cooling_device_efficiency'):
-            observations['cooling_device_efficiency'] = building.cooling_device.get_cop(building.weather.outdoor_dry_bulb_temperature[t], heating=False)
+            observations['cooling_device_efficiency'] = (
+                building.cooling_device.get_cop(building.weather.outdoor_dry_bulb_temperature[endogenous_t], heating=False)
+                if settled else 0.0
+            )
         if wants('heating_device_efficiency'):
-            observations['heating_device_efficiency'] = building.heating_device.get_cop(building.weather.outdoor_dry_bulb_temperature[t], heating=True) \
-                if isinstance(building.heating_device, HeatPump) else building.heating_device.efficiency
+            if isinstance(building.heating_device, HeatPump):
+                observations['heating_device_efficiency'] = (
+                    building.heating_device.get_cop(building.weather.outdoor_dry_bulb_temperature[endogenous_t], heating=True)
+                    if settled else 0.0
+                )
+            else:
+                observations['heating_device_efficiency'] = building.heating_device.efficiency
         if wants('dhw_device_efficiency'):
-            observations['dhw_device_efficiency'] = building.dhw_device.get_cop(building.weather.outdoor_dry_bulb_temperature[t], heating=True) \
-                if isinstance(building.dhw_device, HeatPump) else building.dhw_device.efficiency
+            if isinstance(building.dhw_device, HeatPump):
+                observations['dhw_device_efficiency'] = (
+                    building.dhw_device.get_cop(building.weather.outdoor_dry_bulb_temperature[endogenous_t], heating=True)
+                    if settled else 0.0
+                )
+            else:
+                observations['dhw_device_efficiency'] = building.dhw_device.efficiency
         if wants('indoor_dry_bulb_temperature_cooling_set_point'):
             observations['indoor_dry_bulb_temperature_cooling_set_point'] = building.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[t]
         if wants('indoor_dry_bulb_temperature_heating_set_point'):
@@ -615,7 +670,6 @@ class BuildingOpsService:
             observations['power_outage'] = building._Building__power_outage_signal[t]
         if wants('power_outage_unserved_energy'):
             # Agent observations read the last settled step; nothing has been served yet at the first step.
-            settled = include_all or endogenous_t < t
             observations['power_outage_unserved_energy'] = unserved_energy(building, endogenous_t) if settled else 0.0
         if getattr(building, '_expose_available_grid_power', False) and wants(grid_availability.OBSERVATION_NAME):
             # The terminal observation may follow the last row; it reports the last limit.
@@ -2639,6 +2693,54 @@ class BuildingOpsService:
                 return False
 
         return True
+
+    def _deferrable_observation_start_feasible(self, profile_kwh: np.ndarray) -> bool:
+        """Causal observation-time feasibility check for `deferrable_appliance.can_start`.
+
+        Uses only information known at the start of step `t`: episode horizon, active
+        outage signal at `t`, declared electrical limits (including `available_grid_power`
+        at `t`), and settled `t - 1` headroom (never step `t` load or PV).
+        """
+        if profile_kwh.size <= 0:
+            return False
+
+        building = self.building
+        t, _ = self._observation_time_steps(include_all=False)
+        episode_steps = int(getattr(building.episode_tracker, 'episode_time_steps', 0) or 0)
+        if t + int(profile_kwh.size) > episode_steps:
+            return False
+
+        start_energy_kwh = float(profile_kwh[0])
+        start_power_kw = self._control_step_energy_to_power_kw(start_energy_kwh)
+
+        if self._power_outage_at_step(t):
+            return start_power_kw <= 1.0e-9
+
+        if not getattr(building, '_electrical_service_enabled', False):
+            return True
+
+        extra_phase_kw = self._split_unassigned_power(start_power_kw)
+        tolerance = 1.0e-6
+        state = getattr(building, '_charging_constraints_state', None)
+        if isinstance(state, Mapping):
+            building_headroom = self._safe_scalar(state.get('building_headroom_kw'), nan)
+            if isfinite(building_headroom) and start_power_kw > building_headroom + tolerance:
+                return False
+
+            if getattr(building, '_available_grid_power', None) is not None:
+                import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, t), nan)
+                settled_total_kw = self._safe_scalar(state.get('total_power_kw'), 0.0) if t > 0 else 0.0
+                if isfinite(import_limit) and settled_total_kw + start_power_kw > import_limit + tolerance:
+                    return False
+
+            phase_headroom = state.get('phase_headroom_kw') or {}
+            for phase_name, extra_kw in extra_phase_kw.items():
+                phase_avail = self._safe_scalar(phase_headroom.get(phase_name), nan)
+                if isfinite(phase_avail) and extra_kw > phase_avail + tolerance:
+                    return False
+            return True
+
+        return self._electrical_service_allows(start_power_kw, extra_phase_kw, t)
 
     def _deferrable_profile_feasible(
         self,

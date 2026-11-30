@@ -156,9 +156,9 @@
     "entity_robustness": false
   },
   "derived_forecasts": {
-    "load_pv_method": "actual_future",
+    "load_pv_method": "daily_persistence",
     "persistence_period_seconds": 86400,
-    "cold_start": "current_step",
+    "cold_start": "previous_step",
     "price_source": "known_future_market_input",
     "price_horizon_steps": [1, 2, 3]
   },

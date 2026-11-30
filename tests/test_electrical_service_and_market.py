@@ -520,9 +520,9 @@ def test_headroom_bounds_include_zero_base_power_when_outages_are_simulated(tmp_
         finally:
             env.close()
 
-    # The smallest base load (3.2 kW) minus the 2 kW margin keeps the bound below the limit without outages;
-    # during an outage the base power is zero, so the headroom can reach the full 6 kW limit.
-    assert highs[False] < 6.0
+    # Under #523 t = 0 headroom starts at the declared 6 kW limit (zero base power) regardless of
+    # whether outages are simulated, so both bounds must include the full 6 kW limit.
+    assert highs[False] >= 6.0
     assert highs[True] >= 6.0
 
 

@@ -988,7 +988,7 @@ connection row sets the arriving EV's SOC. See [charger columns](dataset_referen
 | `attributes.trigger_threshold` | no | `0.5` | An action above it starts the next feasible cycle. Clipped to [0, 1]. |
 | `attributes.nominal_power` | no | `0` (no check) | kW. When positive, every cycle's peak power must be at or below it. |
 
-A cycle starts on current-step information only, and an outage suspends a running cycle.
+A cycle becomes visible in observations only once `current_global >= announced_time_step` (defaulting to `earliest_start_time_step`), `can_start` checks only the window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`), and an outage suspends a running cycle.
 
 ## Escalators
 
@@ -1285,7 +1285,7 @@ Root key (next to `observation_bundles`, not inside it) that configures the `ent
 {"derived_forecasts": {
   "load_pv_method": "daily_persistence",
   "persistence_period_seconds": 86400,
-  "cold_start": "current_step",
+  "cold_start": "previous_step",
   "price_source": "publication_aware_day_ahead_market_input",
   "price_horizon_steps": [4, 24, 96]
 }}
@@ -1293,13 +1293,13 @@ Root key (next to `observation_bundles`, not inside it) that configures the `ent
 
 | Key | Default | Values | Effect |
 |---|---|---|---|
-| `load_pv_method` | `actual_future` | `actual_future`, `daily_persistence` | `actual_future` gives the agent the real future load and PV. `daily_persistence` uses the value one period earlier (the current value when that is not available yet). Use it for causal benchmarks. `method` is an older name. |
+| `load_pv_method` | `daily_persistence` | `daily_persistence`, `actual_future` | `daily_persistence` steps back by whole persistence periods until the source index is strictly in the past (`<= t - 1`, so `24h` reads `t - steps_per_day`), falling back to `t - 1` on Day 0 and `0.0` at `t = 0`. `actual_future` gives the agent the real future load and PV (oracle mode). `method` is an older name. |
 | `persistence_period_seconds` | `86400` | number above 0 | Persistence period, rounded to whole steps. |
-| `cold_start` | `current_step` | `current_step` | Fallback when the history is too short. |
+| `cold_start` | `previous_step` | `previous_step`, `current_step` | Causal fallback when history is too short (`t - 1` for `t > 0`, `0.0` at `t = 0`; legacy `"current_step"` maps to the same causal fallback). |
 | `price_source` | `known_future_market_input` | `known_future_market_input`, `publication_aware_day_ahead_market_input`, `daily_persistence` | `known_future_market_input` reads the real future price. `publication_aware_day_ahead_market_input` uses the `electricity_pricing_predicted_*` columns as they were published, and daily persistence when a price is not published yet. |
 | `price_horizon_steps` | `[1, 2, 3]` | three increasing positive ints | Lead, in steps, of `electricity_pricing_predicted_1`, `_2` and `_3`. |
 
-Unknown keys are ignored: a misspelt `load_pv_method` falls back to `actual_future`. The keys
+Unknown keys are ignored: a misspelt `load_pv_method` falls back to `daily_persistence`. The keys
 `price_publication_time_local` and `price_unpublished_fallback`, written by some dataset generators, are not read.
 
 ## Dynamic topology

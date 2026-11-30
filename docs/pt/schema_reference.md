@@ -1002,8 +1002,7 @@ ligação define o SOC do VE que chega. Consulte as [colunas dos carregadores](d
 | `attributes.trigger_threshold` | não | `0.5` | Uma ação acima deste valor arranca o próximo ciclo viável. Limitado a [0, 1]. |
 | `attributes.nominal_power` | não | `0` (sem verificação) | kW. Quando é positivo, o pico de potência de cada ciclo tem de ficar igual ou abaixo dele. |
 
-Um ciclo arranca só com a informação do passo atual, e uma falha de energia suspende um ciclo em
-curso.
+Um ciclo só fica visível nas observações quando `current_global >= announced_time_step` (por omissão `earliest_start_time_step`), `can_start` verifica apenas a janela, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), e uma falha de energia suspende um ciclo em curso.
 
 ## Escadas rolantes
 
@@ -1300,7 +1299,7 @@ Chave da raiz (ao lado de `observation_bundles`, não dentro dela) que configura
 {"derived_forecasts": {
   "load_pv_method": "daily_persistence",
   "persistence_period_seconds": 86400,
-  "cold_start": "current_step",
+  "cold_start": "previous_step",
   "price_source": "publication_aware_day_ahead_market_input",
   "price_horizon_steps": [4, 24, 96]
 }}
@@ -1308,13 +1307,13 @@ Chave da raiz (ao lado de `observation_bundles`, não dentro dela) que configura
 
 | Chave | Predefinição | Valores | Efeito |
 |---|---|---|---|
-| `load_pv_method` | `actual_future` | `actual_future`, `daily_persistence` | `actual_future` dá ao agente a carga e a FV futuras reais. `daily_persistence` usa o valor de um período antes (o valor atual quando esse ainda não existe). Use-a em benchmarks causais. `method` é um nome antigo. |
+| `load_pv_method` | `daily_persistence` | `daily_persistence`, `actual_future` | `daily_persistence` recua múltiplos inteiros do período de persistência até o índice de origem estar estritamente no passado (`<= t - 1`, pelo que `24h` lê `t - steps_per_day`), usando `t - 1` no Dia 0 e `0.0` em `t = 0`. `actual_future` dá ao agente a carga e a FV futuras reais (modo oráculo). `method` é um nome antigo. |
 | `persistence_period_seconds` | `86400` | número acima de 0 | Período da persistência, arredondado a passos inteiros. |
-| `cold_start` | `current_step` | `current_step` | Recurso quando o histórico é curto demais. |
+| `cold_start` | `previous_step` | `previous_step`, `current_step` | Recurso causal quando o histórico é curto demais (`t - 1` para `t > 0`, `0.0` em `t = 0`; o valor legado `"current_step"` mapeia para o mesmo comportamento causal). |
 | `price_source` | `known_future_market_input` | `known_future_market_input`, `publication_aware_day_ahead_market_input`, `daily_persistence` | `known_future_market_input` lê o preço futuro real. `publication_aware_day_ahead_market_input` usa as colunas `electricity_pricing_predicted_*` tal como foram publicadas, e a persistência diária quando um preço ainda não foi publicado. |
 | `price_horizon_steps` | `[1, 2, 3]` | três inteiros positivos crescentes | Antecedência, em passos, de `electricity_pricing_predicted_1`, `_2` e `_3`. |
 
-As chaves desconhecidas são ignoradas: um `load_pv_method` mal escrito volta a `actual_future`. As chaves
+As chaves desconhecidas são ignoradas: um `load_pv_method` mal escrito volta a `daily_persistence`. As chaves
 `price_publication_time_local` e `price_unpublished_fallback`, escritas por alguns geradores de datasets, não são lidas.
 
 ## Topologia dinâmica
