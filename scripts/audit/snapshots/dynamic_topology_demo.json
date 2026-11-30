@@ -708,11 +708,6 @@
           "legacy": true,
           "unit": "time_step"
         },
-        "incoming_ev_estimated_soc_arrival": {
-          "bundle": "legacy",
-          "legacy": true,
-          "unit": "scalar"
-        },
         "incoming_ev_hours_until_departure": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -801,7 +796,6 @@
         "connected_ev_required_soc_departure",
         "connected_ev_battery_capacity_kwh",
         "connected_ev_departure_time_step",
-        "incoming_ev_estimated_soc_arrival",
         "incoming_ev_estimated_arrival_time_step",
         "last_charged_kwh",
         "max_charging_power_kw",
@@ -859,7 +853,6 @@
         "scalar",
         "kwh",
         "time_step",
-        "scalar",
         "time_step",
         "kwh",
         "kw",
@@ -1754,16 +1747,6 @@
           "legacy": false,
           "unit": "ratio"
         },
-        "current_efficiency_ratio": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "ratio"
-        },
-        "degraded_capacity_kwh": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh"
-        },
         "discharge_available_ratio": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -1814,25 +1797,10 @@
           "legacy": false,
           "unit": "kw"
         },
-        "min_charge_power_kw": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "kw"
-        },
-        "min_discharge_power_kw": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "kw"
-        },
         "nominal_power_kw": {
           "bundle": "legacy",
           "legacy": true,
           "unit": "kw"
-        },
-        "one_way_efficiency_ratio": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
         },
         "phase_connection_L1": {
           "bundle": "entity_base",
@@ -1870,10 +1838,7 @@
         "capacity_kwh",
         "nominal_power_kw",
         "electricity_consumption_kwh",
-        "min_charge_power_kw",
-        "min_discharge_power_kw",
         "efficiency_ratio",
-        "one_way_efficiency_ratio",
         "electrical_storage_soc_ratio",
         "max_charge_power_kw",
         "max_discharge_power_kw",
@@ -1892,8 +1857,6 @@
         "charge_headroom_ratio",
         "discharge_available_ratio",
         "usable_soc_ratio",
-        "current_efficiency_ratio",
-        "degraded_capacity_kwh",
         "soc_min_ratio",
         "phase_connection_L1",
         "phase_connection_L2",
@@ -1922,9 +1885,6 @@
         "kwh",
         "kw",
         "kwh",
-        "kw",
-        "kw",
-        "ratio",
         "ratio",
         "ratio",
         "kw",
@@ -1944,8 +1904,6 @@
         "ratio",
         "ratio",
         "ratio",
-        "ratio",
-        "kwh",
         "ratio",
         "scalar",
         "scalar",

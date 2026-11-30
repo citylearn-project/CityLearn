@@ -16,14 +16,27 @@ class ScanAppliance(DeferrableAppliance):
         return next((c for c in self.deferrable_appliance_simulation.flexibility_schedule
                      if self.cycle_state.get(c['cycle_id']) == 'pending'), None)
 
+    def _just_missed_cycle(self, current_global):
+        states = self.cycle_state
+        obs_steps = self._DeferrableAppliance__cycle_missed_observation_steps
+        for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
+            cycle_id = cycle['cycle_id']
+            if states.get(cycle_id) == 'missed' and obs_steps.get(cycle_id) == current_global:
+                return cycle
+        return None
+
     def _current_or_next_cycle(self):
         states = self.cycle_state
         current = self._current_global_time_step()
+        obs_steps = self._DeferrableAppliance__cycle_missed_observation_steps
         for state in ('running', 'pending', 'missed'):
             for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
-                if states.get(cycle['cycle_id']) != state:
+                cycle_id = cycle['cycle_id']
+                if states.get(cycle_id) != state:
                     continue
                 if state == 'pending' and current < self._cycle_announced_time_step(cycle):
+                    continue
+                if state == 'missed' and obs_steps.get(cycle_id) != current:
                     continue
                 return cycle
         return None
@@ -177,6 +190,20 @@ def test_repeated_reads_do_not_walk_a_two_year_calendar():
     for _ in range(100):
         a.observations(); a.preview_start_profile_kwh(1.)
     assert calendar.traversals == 0
+    # After a cycle misses its start window, repeated reads on the missed step and later
+    # steps must still resolve in O(1) without walking the calendar.
+    a.time_step = 3
+    missed_obs = a.observations()
+    assert missed_obs['deadline_missed'] == 1.0
+    for _ in range(50):
+        a.observations()
+    a.time_step = 4
+    later_obs = a.observations()
+    assert later_obs['deadline_missed'] == 0.0
+    for _ in range(50):
+        a.observations()
+    assert calendar.traversals == 0
+    a.time_step = 6
     a.start_cycle(1.)
     assert a.observations()['running'] == 1.
     a.cancel_pending_and_running()

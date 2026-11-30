@@ -895,6 +895,9 @@ class CityLearnRobustnessService:
                 feature_indices = list(range(len(features)))
             else:
                 feature_indices = self._matching_feature_indices(event, features)
+            if event.module == "asset" and event.target_feature in self.TELEMETRY_FEATURES:
+                self._mask_entity_edges_for_unavailable_asset(payload, table_name, row_indices)
+
             if not feature_indices:
                 continue
 
@@ -918,6 +921,54 @@ class CityLearnRobustnessService:
                         kind = "observation"
                         self._record_application(event, "asset", descriptor, mode="unavailable")
                     self._record_application(event, kind, descriptor, mode=event.mode)
+
+    @staticmethod
+    def _mask_entity_edges_for_unavailable_asset(
+        payload: Mapping[str, Any], table_name: str, row_indices: Sequence[int]
+    ) -> None:
+        """Clear dynamic charger-to-EV edges when an asset's telemetry is unavailable."""
+        edges = payload.get("edges") if isinstance(payload, Mapping) else None
+        if not isinstance(edges, Mapping) or not row_indices:
+            return
+        row_set = {int(r) for r in row_indices}
+
+        def _clear_charger_rows(charger_rows):
+            for pair_key, mask_key in (
+                ("charger_to_ev_connected", "charger_to_ev_connected_mask"),
+                ("charger_to_ev_incoming", "charger_to_ev_incoming_mask"),
+            ):
+                pairs = edges.get(pair_key)
+                mask = edges.get(mask_key)
+                if isinstance(pairs, np.ndarray) and pairs.ndim == 2:
+                    for row in charger_rows:
+                        if 0 <= row < pairs.shape[0]:
+                            pairs[row, :] = -1
+                if isinstance(mask, np.ndarray) and mask.ndim == 1:
+                    for row in charger_rows:
+                        if 0 <= row < mask.shape[0]:
+                            mask[row] = 0.0
+
+        if table_name == "charger":
+            _clear_charger_rows(row_set)
+        elif table_name == "ev":
+            for pair_key, mask_key in (
+                ("charger_to_ev_connected", "charger_to_ev_connected_mask"),
+                ("charger_to_ev_incoming", "charger_to_ev_incoming_mask"),
+            ):
+                pairs = edges.get(pair_key)
+                mask = edges.get(mask_key)
+                if isinstance(pairs, np.ndarray) and pairs.ndim == 2 and pairs.shape[1] >= 2:
+                    for idx in range(pairs.shape[0]):
+                        if int(pairs[idx, 1]) in row_set:
+                            pairs[idx, :] = -1
+                            if isinstance(mask, np.ndarray) and mask.ndim == 1 and idx < mask.shape[0]:
+                                mask[idx] = 0.0
+        elif table_name == "building":
+            b2c = edges.get("building_to_charger")
+            if isinstance(b2c, np.ndarray) and b2c.ndim == 2 and b2c.shape[1] >= 2:
+                charger_rows = {int(b2c[i, 1]) for i in range(b2c.shape[0]) if int(b2c[i, 0]) in row_set}
+                if charger_rows:
+                    _clear_charger_rows(charger_rows)
 
     def _apply_observation_value(
         self, event: RobustnessEvent, original: float, target_key: str, step: int,

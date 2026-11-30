@@ -110,8 +110,8 @@ Entity observations have this structure:
     "building_to_deferrable_appliance": np.ndarray,
     "charger_to_ev_connected": np.ndarray,
     "charger_to_ev_connected_mask": np.ndarray,
-    "charger_to_ev_incoming": np.ndarray,
-    "charger_to_ev_incoming_mask": np.ndarray
+    "charger_to_ev_incoming": np.ndarray,          # only when dataset has state == 2 and incoming EV obs are enabled
+    "charger_to_ev_incoming_mask": np.ndarray      # only when dataset has state == 2 and incoming EV obs are enabled
   },
   "meta": {
     "time_step": int,
@@ -119,7 +119,7 @@ Entity observations have this structure:
     "seconds_per_time_step": float,
     "spec_version": "entity_v1",
     "topology_version": int,
-    "runtime_status": {
+    "runtime_status": {                            # only when robustness or entity_robustness is enabled
       "version": "runtime_status_v1",
       "emits_health_state": false,
       "active_events": [],

@@ -1316,7 +1316,7 @@ class CityLearnTopologyService:
             return
 
         for key in list(building.observation_metadata.keys()):
-            if key.startswith('deferrable_appliance_'):
+            if key.startswith('deferrable_appliance_') and key != 'deferrable_appliance_electricity_consumption':
                 building.observation_metadata[key] = False
 
         for key in list(building.action_metadata.keys()):
@@ -1333,6 +1333,7 @@ class CityLearnTopologyService:
                 key: parse_bool(value.get('active', False), default=False, path=f'observations.{key}.active')
                 for key, value in (schema.get('observations', {}) or {}).items()
                 if str(key).startswith('deferrable_appliance_')
+                and str(key) != 'deferrable_appliance_electricity_consumption'
             }
         action_enabled = self._is_schema_action_active('deferrable_appliance')
         global_action_inactive = self._is_action_inactive_for_building(building, 'deferrable_appliance')

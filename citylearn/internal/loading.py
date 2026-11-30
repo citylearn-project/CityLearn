@@ -159,7 +159,7 @@ class CityLearnLoadingService:
 
         schema['deferrable_appliance_observations_helper'] = {
             key: value for key, value in schema["observations"].items()
-            if key.startswith("deferrable_appliance_")
+            if key.startswith("deferrable_appliance_") and key != "deferrable_appliance_electricity_consumption"
         }
         schema['deferrable_appliance_actions_helper'] = {
             key: value for key, value in schema["actions"].items()
@@ -200,7 +200,7 @@ class CityLearnLoadingService:
                 k
                 for k, v in schema['observations'].items()
                 if not k.startswith("electric_vehicle_")
-                and not k.startswith("deferrable_appliance_")
+                and (not k.startswith("deferrable_appliance_") or k == "deferrable_appliance_electricity_consumption")
                 and not k.startswith("escalator_")
                 and parse_bool(v.get('shared_in_central_agent', False), default=False, path=f'observations.{k}.shared_in_central_agent')
             ]
@@ -363,6 +363,16 @@ class CityLearnLoadingService:
                 electric_vehicles.append(
                     self.load_electric_vehicle(electric_vehicle_name, schema, electric_vehicle_schema, episode_tracker, time_step_ratio)
                 )
+
+        max_ev_capacity = max(
+            (float(getattr(getattr(ev, 'battery', None), 'capacity', 0.0) or 0.0) for ev in electric_vehicles),
+            default=0.0,
+        )
+        if max_ev_capacity > 0.0:
+            for building in buildings:
+                building._ev_fleet_max_capacity_kwh = max_ev_capacity
+                if max_ev_capacity > 100.0 and getattr(building, 'electric_vehicle_chargers', None):
+                    building.observation_space = building.estimate_observation_space(include_all=False, normalize=False)
 
         reward_schema = schema['reward_function']
         reward_type = reward_schema['type']

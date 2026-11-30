@@ -159,7 +159,7 @@ class CityLearnEntityInterfaceService:
         "incoming_ev_hours_until_departure",
         "incoming_ev_time_until_departure_ratio",
     ]
-    ACTION_FEEDBACK_FEATURES = [
+    CHARGER_ACTION_FEEDBACK_FEATURES = [
         "last_requested_action_normalized",
         "last_limited_action_normalized",
         "last_requested_power_kw",
@@ -176,21 +176,45 @@ class CityLearnEntityInterfaceService:
         "clip_reason_phase_headroom",
         "clip_reason_export_headroom",
         "clip_reason_outage",
-        "clip_reason_deferrable_window",
     ]
-    DEFERRABLE_ACTION_FEEDBACK_FEATURES = [
-        "last_start_requested",
-        "last_start_applied",
-        "start_blocked",
-        "clip_reason_availability",
+    STORAGE_ACTION_FEEDBACK_FEATURES = [
+        "last_requested_action_normalized",
+        "last_limited_action_normalized",
+        "last_requested_power_kw",
+        "last_limited_power_kw",
+        "last_applied_power_kw",
+        "last_projection_error_kw",
+        "applied_energy_prev_15m_kwh",
+        "applied_power_mean_prev_15m_kw",
+        "time_since_last_nonzero_action_hours",
         "clip_reason_power_limit",
         "clip_reason_soc_limit",
         "clip_reason_building_headroom",
         "clip_reason_phase_headroom",
         "clip_reason_export_headroom",
         "clip_reason_outage",
+    ]
+    ACTION_FEEDBACK_FEATURES = CHARGER_ACTION_FEEDBACK_FEATURES
+    DEFERRABLE_ACTION_FEEDBACK_FEATURES = [
+        "last_start_requested",
+        "last_start_applied",
+        "start_blocked",
+        "clip_reason_building_headroom",
+        "clip_reason_phase_headroom",
+        "clip_reason_outage",
         "clip_reason_deferrable_window",
     ]
+    INCOMING_CHARGER_LEGACY_FEATURES = {
+        "incoming_state": "electric_vehicle_charger_incoming_state",
+        "incoming_ev_estimated_soc_arrival": "incoming_electric_vehicle_at_charger_estimated_soc_arrival",
+        "incoming_ev_estimated_arrival_time_step": "incoming_electric_vehicle_at_charger_estimated_arrival_time",
+    }
+    INCOMING_CHARGER_CORE_FEATURES = (
+        "incoming_ev_required_soc_departure",
+        "incoming_ev_departure_time_step",
+        "incoming_ev_hours_until_departure",
+        "incoming_ev_time_until_departure_ratio",
+    )
     LEGACY_EV_FEATURES = [
         "soc",
         "battery_capacity_kwh",
@@ -228,15 +252,10 @@ class CityLearnEntityInterfaceService:
         "charge_headroom_ratio",
         "discharge_available_ratio",
         "usable_soc_ratio",
-        "current_efficiency_ratio",
-        "degraded_capacity_kwh",
         "soc_min_ratio",
     ]
     BASE_STORAGE_FEATURES = [
-        "min_charge_power_kw",
-        "min_discharge_power_kw",
         "efficiency_ratio",
-        "one_way_efficiency_ratio",
     ]
     PV_FEATURES = [
         "generation_power_kw",
@@ -481,9 +500,9 @@ class CityLearnEntityInterfaceService:
         finish_section("building")
         entity_observations.fill_district_row(self, context, building_data)
         finish_section("district")
-        entity_observations.fill_charger_rows(self, context)
+        connected_ev_names = entity_observations.fill_charger_rows(self, context)
         finish_section("charger")
-        entity_observations.fill_ev_rows(self, context)
+        entity_observations.fill_ev_rows(self, context, connected_ev_names=connected_ev_names)
         finish_section("ev")
         entity_observations.fill_storage_rows(self, context)
         finish_section("storage")
@@ -1094,7 +1113,9 @@ class CityLearnEntityInterfaceService:
             dhw = self._safe_index(building.dhw_electricity_consumption, endogenous_t, 0.0)
             non_shiftable = self._safe_index(building.non_shiftable_load_electricity_consumption, endogenous_t, 0.0)
             deferrable = self._safe_index(building.deferrable_appliances_electricity_consumption, endogenous_t, 0.0)
-            load_energy = max(cooling + heating + dhw + non_shiftable + deferrable + ev_energy, 0.0)
+            escalators = self._safe_index(getattr(building, "escalators_electricity_consumption", ()), endogenous_t, 0.0)
+            # Only positive EV charging counts as load; V2G discharge must not subtract from load or inflate PV surplus.
+            load_energy = max(cooling + heating + dhw + non_shiftable + deferrable + escalators + max(ev_energy, 0.0), 0.0)
             pv_surplus_energy = max(pv_energy - load_energy, 0.0)
         else:
             net_energy = 0.0
@@ -1106,7 +1127,11 @@ class CityLearnEntityInterfaceService:
             load_energy = 0.0
             pv_surplus_energy = 0.0
 
-        constraint_state = getattr(building, "_charging_constraints_state", {}) or {}
+        constraint_state = (
+            (getattr(building, "_charging_constraints_state", {}) or {})
+            if getattr(building, "_charging_constraints_enabled", False)
+            else {}
+        )
         building_headroom = constraint_state.get("building_headroom_kw")
         building_export_headroom = constraint_state.get("building_export_headroom_kw")
         phase_headroom = constraint_state.get("phase_headroom_kw") or {}
@@ -1115,16 +1140,26 @@ class CityLearnEntityInterfaceService:
         total_service_power = self._safe_scalar(constraint_state.get("total_power_kw"), np.nan)
         if not isfinite(total_service_power):
             total_service_power = 0.0
-        phase_headroom_sum = sum(
-            self._safe_scalar(value, 0.0)
-            for value in phase_headroom.values()
-            if value is not None
-        )
-        phase_export_headroom_sum = sum(
-            self._safe_scalar(value, 0.0)
-            for value in phase_export_headroom.values()
-            if value is not None
-        )
+        finite_phase_import = [
+            v for v in (
+                self._safe_scalar(value, np.nan)
+                for value in phase_headroom.values()
+                if value is not None
+            )
+            if isfinite(v)
+        ]
+        finite_phase_export = [
+            v for v in (
+                self._safe_scalar(value, np.nan)
+                for value in phase_export_headroom.values()
+                if value is not None
+            )
+            if isfinite(v)
+        ]
+        phase_headroom_sum = sum(finite_phase_import) if finite_phase_import else 0.0
+        phase_export_headroom_sum = sum(finite_phase_export) if finite_phase_export else 0.0
+        phase_headroom_community = sum(finite_phase_import) if finite_phase_import else np.nan
+        phase_export_headroom_community = sum(finite_phase_export) if finite_phase_export else np.nan
         flexible_metrics = self._building_flexible_capacity_metrics(
             building=building,
             control_t=control_t,
@@ -1162,8 +1197,8 @@ class CityLearnEntityInterfaceService:
             **flexible_metrics,
             "_building_headroom_kw": self._safe_scalar(building_headroom, np.nan),
             "_building_export_headroom_kw": self._safe_scalar(building_export_headroom, np.nan),
-            "_phase_headroom_kw": phase_headroom_sum,
-            "_phase_export_headroom_kw": phase_export_headroom_sum,
+            "_phase_headroom_kw": phase_headroom_community,
+            "_phase_export_headroom_kw": phase_export_headroom_community,
             "_control_time_step": float(control_t),
         }
         for phase_name in self._phase_names:
@@ -1338,6 +1373,31 @@ class CityLearnEntityInterfaceService:
         )
         return max(adjusted_limit, 0.0)
 
+    def _outage_causal_pv_charge_limit_kw(
+        self,
+        building,
+        *,
+        control_t: int,
+        endogenous_t: int,
+        step_hours: float,
+    ) -> float:
+        """Causal upper bound on local PV charging power during a grid outage (never peeks at step t)."""
+        installed_pv = self._safe_scalar(getattr(getattr(building, "pv", None), "nominal_power", 0.0), 0.0)
+        if installed_pv <= 0.0:
+            return 0.0
+        if int(control_t) <= 0:
+            return max(installed_pv, 0.0)
+        prev_pv = abs(self._safe_index(getattr(building, "solar_generation", ()), endogenous_t, 0.0))
+        prev_base_load = (
+            self._safe_index(getattr(building, "cooling_electricity_consumption", ()), endogenous_t, 0.0)
+            + self._safe_index(getattr(building, "heating_electricity_consumption", ()), endogenous_t, 0.0)
+            + self._safe_index(getattr(building, "dhw_electricity_consumption", ()), endogenous_t, 0.0)
+            + self._safe_index(getattr(building, "non_shiftable_load_electricity_consumption", ()), endogenous_t, 0.0)
+            + self._safe_index(getattr(building, "deferrable_appliances_electricity_consumption", ()), endogenous_t, 0.0)
+            + self._safe_index(getattr(building, "escalators_electricity_consumption", ()), endogenous_t, 0.0)
+        )
+        return max(prev_pv - max(prev_base_load, 0.0), 0.0) / max(step_hours, 1.0e-6)
+
     def _charger_core_decision_metrics(
         self,
         *,
@@ -1356,6 +1416,8 @@ class CityLearnEntityInterfaceService:
         discharge_conversion: float,
         step_hours: float,
         current_power_kw: float = 0.0,
+        control_t: Optional[int] = None,
+        endogenous_t: Optional[int] = None,
     ) -> Mapping[str, float]:
         """Charger feasibility features. Powers are AC-side, at the charger; energies are stored EV energy.
 
@@ -1379,6 +1441,8 @@ class CityLearnEntityInterfaceService:
                 "min_required_action_normalized": 0.0,
             }
 
+        resolved_control_t = int(getattr(self.env, "time_step", 0)) if control_t is None else int(control_t)
+        resolved_endogenous_t = max(resolved_control_t - 1, 0) if endogenous_t is None else int(endogenous_t)
         battery = getattr(charger.connected_electric_vehicle, "battery", None)
         depth_of_discharge = self._safe_scalar(getattr(battery, "depth_of_discharge", 1.0), 1.0)
         soc_min = float(np.clip(1.0 - depth_of_discharge, 0.0, 1.0))
@@ -1414,26 +1478,57 @@ class CityLearnEntityInterfaceService:
         if isfinite(export_limit):
             discharge_candidates.append(export_limit)
 
-        available_charge_power = 0.0 if outage else max(min(charge_candidates), 0.0)
-        available_discharge_power = 0.0 if outage else max(min(discharge_candidates), 0.0)
-        if outage and bool(getattr(building, "outage_vehicle_to_building", False)):
-            # Vehicle-to-building backup: the islanded building cannot export, so the grid headroom does not
-            # apply. The simulator further limits the discharge to the load that local supply leaves uncovered.
-            available_discharge_power = max(min(max(max_discharging_power, 0.0), discharge_power_by_soc), 0.0)
+        if outage:
+            outage_pv_limit = self._outage_causal_pv_charge_limit_kw(
+                building,
+                control_t=resolved_control_t,
+                endogenous_t=resolved_endogenous_t,
+                step_hours=step_hours,
+            )
+            available_charge_power = max(min(max(max_charging_power, 0.0), charge_power_by_soc, outage_pv_limit), 0.0)
+            command_limit = min(max(max_charging_power, 0.0), outage_pv_limit)
+            if bool(getattr(building, "outage_vehicle_to_building", False)):
+                # Vehicle-to-building backup: the islanded building cannot export, so grid headroom does not apply.
+                available_discharge_power = max(min(max(max_discharging_power, 0.0), discharge_power_by_soc), 0.0)
+                discharge_command_limit = max(max_discharging_power, 0.0)
+            else:
+                available_discharge_power = 0.0
+                discharge_command_limit = 0.0
+        else:
+            available_charge_power = max(min(charge_candidates), 0.0)
+            command_limit = max(max_charging_power, 0.0)
+            if isfinite(import_limit):
+                command_limit = min(command_limit, max(import_limit, 0.0))
+            available_discharge_power = max(min(discharge_candidates), 0.0)
+            discharge_command_limit = max(max_discharging_power, 0.0)
+            if isfinite(export_limit):
+                discharge_command_limit = min(discharge_command_limit, max(export_limit, 0.0))
+
         # Battery headroom limits energy actually accepted in the last interval,
         # not the minimum viable charger command. Below the charger deadband a
-        # positive command produces no energy at all. Permit the minimum command
-        # when the electrical envelope allows it; battery physics clips the fill.
-        available_charge_request = available_charge_power
+        # command produces no energy at all. Permit the minimum command when the
+        # electrical envelope allows it; otherwise both flag and power are 0.0.
+        available_charge_request = 0.0
         minimum_charge_power = max(self._safe_scalar(getattr(charger, 'min_charging_power', 0.0), 0.0), 0.0)
-        command_limit = max(max_charging_power, 0.0)
-        if isfinite(import_limit):
-            command_limit = min(command_limit, max(import_limit, 0.0))
         if available_charge_power > 0.0:
             if command_limit + 1.0e-9 < minimum_charge_power:
                 available_charge_request = 0.0
+                available_charge_power = 0.0
             else:
                 available_charge_request = min(max(available_charge_power, minimum_charge_power), command_limit)
+
+        available_discharge_request = 0.0
+        minimum_discharge_power = max(self._safe_scalar(getattr(charger, 'min_discharging_power', 0.0), 0.0), 0.0)
+        if available_discharge_power > 0.0:
+            if discharge_command_limit + 1.0e-9 < minimum_discharge_power:
+                available_discharge_request = 0.0
+                available_discharge_power = 0.0
+            else:
+                available_discharge_request = min(
+                    max(available_discharge_power, minimum_discharge_power),
+                    discharge_command_limit,
+                )
+
         max_deliverable = min(
             available_charge_power * max(hours_until_departure, 0.0) * charge_efficiency,
             energy_to_full,
@@ -1463,11 +1558,11 @@ class CityLearnEntityInterfaceService:
             "connected_ev_energy_available_kwh": energy_available,
             "connected_ev_energy_to_full_kwh": energy_to_full,
             "can_charge": 1.0 if available_charge_request > 1.0e-9 else 0.0,
-            "can_discharge": 1.0 if available_discharge_power > 1.0e-9 else 0.0,
+            "can_discharge": 1.0 if available_discharge_request > 1.0e-9 else 0.0,
             "available_charge_power_kw": available_charge_power,
             "available_discharge_power_kw": available_discharge_power,
             "available_charge_action_normalized": available_charge_request / max(max_charging_power, 1.0e-6),
-            "available_discharge_action_normalized": available_discharge_power / max(max_discharging_power, 1.0e-6),
+            "available_discharge_action_normalized": available_discharge_request / max(max_discharging_power, 1.0e-6),
             "max_deliverable_energy_until_departure_kwh": max_deliverable,
             "departure_energy_margin_kwh": departure_margin,
             "departure_feasibility_ratio": departure_feasibility,
@@ -1492,9 +1587,13 @@ class CityLearnEntityInterfaceService:
         include_headroom: bool = True,
         current_power_kw: float = 0.0,
         soc_max: float = 1.0,
+        control_t: Optional[int] = None,
+        endogenous_t: Optional[int] = None,
     ) -> Mapping[str, float]:
         # Each conversion keeps the one-way efficiency, the square root of the round-trip efficiency, read from
         # the battery's curve at the power it applies (#421).
+        resolved_control_t = int(getattr(self.env, "time_step", 0)) if control_t is None else int(control_t)
+        resolved_endogenous_t = max(resolved_control_t - 1, 0) if endogenous_t is None else int(endogenous_t)
         one_way_efficiency = max(self._safe_scalar(one_way_efficiency, 1.0), 1.0e-6)
         charge_efficiency = self._storage_limit_one_way_efficiency(
             storage, max_charge_power, energy_to_full, step_hours, charging=True, fallback=one_way_efficiency,
@@ -1526,12 +1625,19 @@ class CityLearnEntityInterfaceService:
                 discharge_candidates.append(export_limit)
 
         outage = bool(getattr(building, "power_outage", False))
-        available_charge_power = 0.0 if outage else max(min(charge_candidates), 0.0)
-        available_discharge_power = 0.0 if outage else max(min(discharge_candidates), 0.0)
         if outage:
-            # The battery can discharge into the islanded building, where the grid export headroom does not
-            # apply. The simulator further limits the discharge to the building's local load.
+            outage_pv_limit = self._outage_causal_pv_charge_limit_kw(
+                building,
+                control_t=resolved_control_t,
+                endogenous_t=resolved_endogenous_t,
+                step_hours=step_hours,
+            )
+            available_charge_power = max(min(max(max_charge_power, 0.0), charge_power_by_soc, outage_pv_limit), 0.0)
+            # The battery can discharge into the islanded building, where grid export headroom does not apply.
             available_discharge_power = max(min(max(max_discharge_power, 0.0), discharge_power_by_soc), 0.0)
+        else:
+            available_charge_power = max(min(charge_candidates), 0.0)
+            available_discharge_power = max(min(discharge_candidates), 0.0)
         usable_denominator = max(soc_max - soc_min, 1.0e-6)
 
         return {
@@ -1562,6 +1668,16 @@ class CityLearnEntityInterfaceService:
         discharge_power = 0.0
         energy_to_full = 0.0
         energy_available = 0.0
+        outage = bool(getattr(building, "power_outage", False))
+        outage_pv_limit = (
+            self._outage_causal_pv_charge_limit_kw(
+                building,
+                control_t=control_t,
+                endogenous_t=endogenous_t,
+                step_hours=step_hours,
+            )
+            if outage else float("inf")
+        )
 
         storage = getattr(building, "electrical_storage", None)
         if storage is not None:
@@ -1604,12 +1720,15 @@ class CityLearnEntityInterfaceService:
                 step_hours=step_hours,
                 include_headroom=False,
                 soc_max=soc_max,
+                control_t=control_t,
+                endogenous_t=endogenous_t,
             )
             charge_power += self._safe_scalar(storage_metrics.get("available_charge_power_kw", 0.0), 0.0)
             discharge_power += self._safe_scalar(storage_metrics.get("available_discharge_power_kw", 0.0), 0.0)
             energy_to_full += storage_energy_to_full
             energy_available += storage_energy_available
 
+        v2b_enabled = bool(getattr(building, "outage_vehicle_to_building", False))
         for charger in building.electric_vehicle_chargers or []:
             sim = getattr(charger, "charger_simulation", None)
             state = self._safe_index(getattr(sim, "electric_vehicle_charger_state", []), control_t, np.nan)
@@ -1619,7 +1738,7 @@ class CityLearnEntityInterfaceService:
             ev = charger.connected_electric_vehicle
             battery = getattr(ev, "battery", None)
             capacity = self._safe_scalar(getattr(battery, "capacity", 0.0), 0.0)
-            soc_index = ev.observation_soc_index(endogenous_t) if self.env.topology_mode == "dynamic" else endogenous_t
+            soc_index = ev.observation_soc_index(endogenous_t)
             soc = self._safe_index(getattr(battery, "soc", []), soc_index, 0.0)
             if capacity <= 0.0 or soc < 0.0:
                 continue
@@ -1630,24 +1749,47 @@ class CityLearnEntityInterfaceService:
                 battery, soc, capacity, max((self._soc_max(battery) - soc) * capacity, 0.0)
             )
             ev_energy_available = max((soc - soc_min) * capacity, 0.0)
-            max_charge_power = self._safe_scalar(getattr(charger, "max_charging_power", 0.0), 0.0)
-            max_discharge_power = self._safe_scalar(getattr(charger, "max_discharging_power", 0.0), 0.0)
-            charge_efficiency = self._safe_scalar(
+            max_charge_power = max(self._safe_scalar(getattr(charger, "max_charging_power", 0.0), 0.0), 0.0)
+            max_discharge_power = max(self._safe_scalar(getattr(charger, "max_discharging_power", 0.0), 0.0), 0.0)
+            min_charge_power = max(self._safe_scalar(getattr(charger, "min_charging_power", 0.0), 0.0), 0.0)
+            min_discharge_power = max(self._safe_scalar(getattr(charger, "min_discharging_power", 0.0), 0.0), 0.0)
+            charger_charge_eff = self._safe_scalar(
                 charger.get_efficiency(1.0, True) if hasattr(charger, "get_efficiency") else getattr(charger, "efficiency", 1.0),
                 1.0,
             )
-            discharge_efficiency = self._safe_scalar(
+            charger_discharge_eff = self._safe_scalar(
                 charger.get_efficiency(1.0, False) if hasattr(charger, "get_efficiency") else getattr(charger, "efficiency", 1.0),
                 1.0,
             )
-            charge_power += min(
-                max(max_charge_power, 0.0),
-                ev_energy_to_full / max(charge_efficiency * step_hours, 1.0e-6),
+            charge_conversion = max(
+                charger_charge_eff * self._battery_one_way_efficiency(
+                    battery, max_charge_power * charger_charge_eff, charging=True
+                ),
+                1.0e-6,
             )
-            discharge_power += min(
-                max(max_discharge_power, 0.0),
-                ev_energy_available * max(discharge_efficiency, 1.0e-6) / max(step_hours, 1.0e-6),
+            discharge_conversion = max(
+                charger_discharge_eff * self._battery_one_way_efficiency(
+                    battery, max_discharge_power / max(charger_discharge_eff, 1.0e-6), charging=False
+                ),
+                1.0e-6,
             )
+            ev_charge_limit = min(max_charge_power, outage_pv_limit) if outage else max_charge_power
+            ev_charge_kw = min(ev_charge_limit, ev_energy_to_full / max(charge_conversion * step_hours, 1.0e-6))
+            if ev_charge_limit + 1.0e-9 < min_charge_power:
+                ev_charge_kw = 0.0
+
+            if outage and not v2b_enabled:
+                ev_discharge_kw = 0.0
+            else:
+                ev_discharge_kw = min(
+                    max_discharge_power,
+                    ev_energy_available * discharge_conversion / max(step_hours, 1.0e-6),
+                )
+                if max_discharge_power + 1.0e-9 < min_discharge_power:
+                    ev_discharge_kw = 0.0
+
+            charge_power += max(ev_charge_kw, 0.0)
+            discharge_power += max(ev_discharge_kw, 0.0)
             energy_to_full += ev_energy_to_full
             energy_available += ev_energy_available
 
@@ -1694,18 +1836,33 @@ class CityLearnEntityInterfaceService:
             "must_start_now": must_start_now,
         }
 
-    def _feedback_reason_metrics(self, owner, index: int) -> Mapping[str, float]:
+    _CHARGER_CLIP_REASONS = (
+        "availability",
+        "power_limit",
+        "soc_limit",
+        "building_headroom",
+        "phase_headroom",
+        "export_headroom",
+        "outage",
+    )
+    _STORAGE_CLIP_REASONS = (
+        "power_limit",
+        "soc_limit",
+        "building_headroom",
+        "phase_headroom",
+        "export_headroom",
+        "outage",
+    )
+    _DEFERRABLE_CLIP_REASONS = (
+        "building_headroom",
+        "phase_headroom",
+        "outage",
+        "deferrable_window",
+    )
+
+    def _feedback_reason_metrics(self, owner, index: int, reasons: Sequence[str] = _CHARGER_CLIP_REASONS) -> Mapping[str, float]:
         metrics = {}
-        for reason in (
-            "availability",
-            "power_limit",
-            "soc_limit",
-            "building_headroom",
-            "phase_headroom",
-            "export_headroom",
-            "outage",
-            "deferrable_window",
-        ):
+        for reason in reasons:
             key = f"clip_reason_{reason}"
             values = getattr(owner, f"action_feedback_{key}", [])
             metrics[key] = self._safe_index(values, index, 0.0)
@@ -1840,16 +1997,7 @@ class CityLearnEntityInterfaceService:
             "applied_power_mean_prev_15m_kw": window_power_mean,
             "time_since_last_nonzero_action_hours": time_since_nonzero,
         }
-        for reason in (
-            "availability",
-            "power_limit",
-            "soc_limit",
-            "building_headroom",
-            "phase_headroom",
-            "export_headroom",
-            "outage",
-            "deferrable_window",
-        ):
+        for reason in self._STORAGE_CLIP_REASONS:
             key = f"clip_reason_{reason}"
             metrics[key] = self._safe_index(
                 getattr(building, f"action_feedback_electrical_storage_{key}", []),
@@ -1875,7 +2023,7 @@ class CityLearnEntityInterfaceService:
                 index,
                 0.0,
             ),
-            **self._feedback_reason_metrics(appliance, index),
+            **self._feedback_reason_metrics(appliance, index, self._DEFERRABLE_CLIP_REASONS),
         }
 
     def _dataset_energy_to_control_step_for_building(self, building, energy_kwh: float) -> float:
@@ -2181,8 +2329,9 @@ class CityLearnEntityInterfaceService:
     ) -> Mapping[str, float]:
         step_hours = self._step_hours()
         net_energy = sum(self._safe_scalar(m.get("net_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
-        import_energy = sum(self._safe_scalar(m.get("import_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
-        export_energy = sum(self._safe_scalar(m.get("export_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
+        # Feeder-level net import and export (local sharing offsets within the community).
+        import_energy = max(net_energy, 0.0)
+        export_energy = max(-net_energy, 0.0)
         pv_energy = sum(self._safe_scalar(m.get("pv_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
         bess_energy = sum(self._safe_scalar(m.get("bess_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
         ev_energy = sum(self._safe_scalar(m.get("ev_charging_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
@@ -2193,20 +2342,17 @@ class CityLearnEntityInterfaceService:
         flexible_energy_to_full = sum(self._safe_scalar(m.get("flexible_energy_to_full_kwh", 0.0), 0.0) for m in building_electrical_metrics)
         flexible_energy_available = sum(self._safe_scalar(m.get("flexible_energy_available_kwh", 0.0), 0.0) for m in building_electrical_metrics)
 
-        building_headroom = [
-            self._safe_scalar(m.get("_building_headroom_kw"), np.nan) for m in building_electrical_metrics
-        ]
-        building_export_headroom = [
-            self._safe_scalar(m.get("_building_export_headroom_kw"), np.nan) for m in building_electrical_metrics
-        ]
-        community_building_headroom = sum(v for v in building_headroom if np.isfinite(v))
-        community_building_export_headroom = sum(v for v in building_export_headroom if np.isfinite(v))
-        community_phase_headroom = sum(
-            self._safe_scalar(m.get("_phase_headroom_kw", 0.0), 0.0) for m in building_electrical_metrics
-        )
-        community_phase_export_headroom = sum(
-            self._safe_scalar(m.get("_phase_export_headroom_kw", 0.0), 0.0) for m in building_electrical_metrics
-        )
+        def _aggregate_headroom(metric_key: str) -> float:
+            finite = [
+                v for v in (self._safe_scalar(m.get(metric_key), np.nan) for m in building_electrical_metrics)
+                if np.isfinite(v)
+            ]
+            return float(sum(finite)) if finite else self.UNLIMITED_HEADROOM_KW
+
+        community_building_headroom = _aggregate_headroom("_building_headroom_kw")
+        community_building_export_headroom = _aggregate_headroom("_building_export_headroom_kw")
+        community_phase_headroom = _aggregate_headroom("_phase_headroom_kw")
+        community_phase_export_headroom = _aggregate_headroom("_phase_export_headroom_kw")
 
         return {
             "community_net_power_kw": net_energy / step_hours,
@@ -2479,12 +2625,23 @@ class CityLearnEntityInterfaceService:
                 self._table_feature_legacy["building"][name] = False
 
         if self._bundle_enabled(self.FORECAST_BUNDLE) and len(env.buildings) > 0:
-            current = env.buildings[0]._get_observations_data(include_all=False)
-            forecast_keys = [key for key in current if "_predicted_" in str(key)]
+            active_set = set(env.buildings[0].active_observations)
+            forecast_keys = [key for key in env.buildings[0].active_observations if "_predicted_" in str(key)]
+            for building in env.buildings[1:]:
+                for key in building.active_observations:
+                    if "_predicted_" in str(key) and key not in active_set:
+                        active_set.add(key)
+                        forecast_keys.append(key)
             self._append_unique(self._district_features, forecast_keys)
             for name in forecast_keys:
                 self._table_feature_bundle["district"][name] = self.FORECAST_BUNDLE
                 self._table_feature_legacy["district"][name] = True
+
+        self._dataset_has_incoming_ev = self._detect_dataset_incoming_ev()
+        self._incoming_ev_enabled = self._dataset_has_incoming_ev and any(
+            self._schema_observation_active(schema_key, default=False)
+            for schema_key in self.INCOMING_CHARGER_LEGACY_FEATURES.values()
+        )
 
         self._charger_features = list(self.LEGACY_CHARGER_FEATURES)
         for name in self.LEGACY_CHARGER_FEATURES:
@@ -2500,8 +2657,8 @@ class CityLearnEntityInterfaceService:
                 self._table_feature_bundle["charger"][name] = self.CORE_BUNDLE
                 self._table_feature_legacy["charger"][name] = False
         if self._bundle_enabled(self.ACTION_FEEDBACK_BUNDLE):
-            self._append_unique(self._charger_features, self.ACTION_FEEDBACK_FEATURES)
-            for name in self.ACTION_FEEDBACK_FEATURES:
+            self._append_unique(self._charger_features, self.CHARGER_ACTION_FEEDBACK_FEATURES)
+            for name in self.CHARGER_ACTION_FEEDBACK_FEATURES:
                 self._table_feature_bundle["charger"][name] = self.ACTION_FEEDBACK_BUNDLE
                 self._table_feature_legacy["charger"][name] = False
         self._charger_phase_features = [f"phase_connection_{phase_name}" for phase_name in self._charger_phase_names]
@@ -2534,8 +2691,8 @@ class CityLearnEntityInterfaceService:
                 self._table_feature_bundle["storage"][name] = self.CORE_BUNDLE
                 self._table_feature_legacy["storage"][name] = False
         if self._bundle_enabled(self.ACTION_FEEDBACK_BUNDLE):
-            self._append_unique(self._storage_features, self.ACTION_FEEDBACK_FEATURES)
-            for name in self.ACTION_FEEDBACK_FEATURES:
+            self._append_unique(self._storage_features, self.STORAGE_ACTION_FEEDBACK_FEATURES)
+            for name in self.STORAGE_ACTION_FEEDBACK_FEATURES:
                 self._table_feature_bundle["storage"][name] = self.ACTION_FEEDBACK_BUNDLE
                 self._table_feature_legacy["storage"][name] = False
         self._storage_phase_features = [f"phase_connection_{phase_name}" for phase_name in self._storage_phase_names]
@@ -2558,6 +2715,8 @@ class CityLearnEntityInterfaceService:
             for name in self.DEFERRABLE_ACTION_FEEDBACK_FEATURES:
                 self._table_feature_bundle["deferrable_appliance"][name] = self.ACTION_FEEDBACK_BUNDLE
                 self._table_feature_legacy["deferrable_appliance"][name] = False
+
+        self._apply_explicit_observation_filters()
 
         self._building_action_features = []
         self._charger_action_features = []
@@ -2648,6 +2807,339 @@ class CityLearnEntityInterfaceService:
         self._charger_to_ev_incoming = np.full((len(self._charger_refs), 2), -1, dtype=np.int32)
         self._charger_to_ev_incoming_mask = np.zeros((len(self._charger_refs),), dtype=np.float32)
 
+    def _detect_dataset_incoming_ev(self) -> bool:
+        """Return True iff any charger simulation in the dataset contains state == 2 (incoming EV)."""
+        for building in self.env.buildings:
+            for charger in getattr(building, "electric_vehicle_chargers", None) or []:
+                sim = getattr(charger, "charger_simulation", None)
+                if sim is None:
+                    continue
+                raw = getattr(sim, "_electric_vehicle_charger_state", None)
+                if raw is None:
+                    raw = getattr(sim, "electric_vehicle_charger_state", None)
+                if raw is None:
+                    continue
+                arr = np.asarray(raw, dtype="float64")
+                if arr.size > 0 and bool(np.any(arr == 2.0)):
+                    return True
+        return False
+
+    def _building_observation_override_sets(self) -> List[Tuple[Optional[set], set]]:
+        """Resolve per-building (active_observations, inactive_observations) override sets."""
+        overrides = getattr(self.env, "_constructor_overrides", None) or {}
+        env_active = overrides.get("active_observations")
+        if env_active is None:
+            env_active = getattr(self.env, "active_observations", None)
+        env_inactive = overrides.get("inactive_observations")
+        if env_inactive is None:
+            env_inactive = getattr(self.env, "inactive_observations", None)
+        schema = self.env.schema if isinstance(self.env.schema, Mapping) else {}
+        buildings_cfg = schema.get("buildings", {}) if isinstance(schema, Mapping) else {}
+        result: List[Tuple[Optional[set], set]] = []
+        for idx, building in enumerate(self.env.buildings or []):
+            b_active: Optional[set] = None
+            if env_active is not None:
+                if (
+                    isinstance(env_active, (list, tuple))
+                    and len(env_active) > 0
+                    and isinstance(env_active[0], (list, tuple, set))
+                ):
+                    b_active = set(env_active[idx]) if idx < len(env_active) else set()
+                else:
+                    b_active = set(env_active)
+            if env_inactive is not None:
+                if (
+                    isinstance(env_inactive, (list, tuple))
+                    and len(env_inactive) > 0
+                    and isinstance(env_inactive[0], (list, tuple, set))
+                ):
+                    b_inactive = set(env_inactive[idx]) if idx < len(env_inactive) else set()
+                else:
+                    b_inactive = set(env_inactive)
+            else:
+                b_schema = (
+                    buildings_cfg.get(getattr(building, "name", None), {})
+                    if isinstance(buildings_cfg, Mapping)
+                    else {}
+                )
+                raw_b_inactive = b_schema.get("inactive_observations") if isinstance(b_schema, Mapping) else None
+                if raw_b_inactive is None:
+                    raw_b_inactive = getattr(building, "inactive_observations", None)
+                b_inactive = set(raw_b_inactive or ())
+            result.append((b_active, b_inactive))
+        return result
+
+    @staticmethod
+    def _parse_schema_active_flag(entry: Any) -> bool:
+        raw_active = entry.get("active", False) if isinstance(entry, Mapping) else entry
+        if isinstance(raw_active, str):
+            return raw_active.strip().lower() in {"1", "true", "yes", "on"}
+        return bool(raw_active)
+
+    @staticmethod
+    def _observation_key_active_for_building(
+        building: Any,
+        key: str,
+        schema_active: Optional[bool],
+        b_active: Optional[set],
+        b_inactive: set,
+        *,
+        in_schema_obs: bool = False,
+    ) -> Optional[bool]:
+        if key in b_inactive:
+            return False
+        if b_active is not None:
+            return key in b_active
+        meta = getattr(building, "observation_metadata", None) or {}
+        if key in meta:
+            return bool(meta[key])
+        is_charger_helper = (
+            key.startswith("electric_vehicle_charger_")
+            or key.startswith("connected_electric_vehicle_at_charger_")
+            or key.startswith("incoming_electric_vehicle_at_charger_")
+        )
+        if is_charger_helper:
+            prefix_matches = [
+                bool(v) for k, v in meta.items()
+                if (
+                    key.startswith("electric_vehicle_charger_")
+                    and k.startswith("electric_vehicle_charger_")
+                    and k.endswith(key[len("electric_vehicle_charger"):])
+                ) or (
+                    key.startswith("connected_electric_vehicle_at_charger_")
+                    and k.startswith("connected_electric_vehicle_at_charger_")
+                    and k.endswith(key[len("connected_electric_vehicle_at_charger"):])
+                ) or (
+                    key.startswith("incoming_electric_vehicle_at_charger_")
+                    and k.startswith("incoming_electric_vehicle_at_charger_")
+                    and k.endswith(key[len("incoming_electric_vehicle_at_charger"):])
+                )
+            ]
+            if prefix_matches:
+                return any(prefix_matches)
+            if getattr(building, "electric_vehicle_chargers", None):
+                return False
+        is_deferrable_helper = (
+            key.startswith("deferrable_appliance_")
+            and key != "deferrable_appliance_electricity_consumption"
+        )
+        if is_deferrable_helper:
+            suffix = key[len("deferrable_appliance_"):]
+            matches = [
+                bool(v) for k, v in meta.items()
+                if k.startswith("deferrable_appliance_") and k.endswith(f"_{suffix}")
+            ]
+            if matches:
+                return any(matches)
+            if in_schema_obs and getattr(building, "deferrable_appliances", None):
+                return False
+        return schema_active
+
+    def _schema_observation_active(self, key: str, *, default: bool) -> bool:
+        """Return whether observation `key` is active according to schema['observations'], overrides, and metadata."""
+        schema = self.env.schema if isinstance(self.env.schema, Mapping) else {}
+        obs_cfg = schema.get("observations", {}) if isinstance(schema, Mapping) else {}
+        in_schema_obs = isinstance(obs_cfg, Mapping) and key in obs_cfg
+        schema_active = self._parse_schema_active_flag(obs_cfg[key]) if in_schema_obs else None
+
+        if self.env.buildings:
+            override_sets = self._building_observation_override_sets()
+            building_flags = []
+            for building, (b_active, b_inactive) in zip(self.env.buildings, override_sets):
+                flag = self._observation_key_active_for_building(
+                    building,
+                    key,
+                    schema_active,
+                    b_active,
+                    b_inactive,
+                    in_schema_obs=in_schema_obs,
+                )
+                if flag is not None:
+                    building_flags.append(flag)
+            if building_flags:
+                return any(building_flags)
+
+        if schema_active is not None:
+            return schema_active
+        return bool(default)
+
+    def _explicitly_disabled_schema_observations(self) -> set:
+        """Return observation names explicitly disabled via schema['observations'], overrides, or building metadata."""
+        disabled = set()
+        schema = self.env.schema if isinstance(self.env.schema, Mapping) else {}
+        obs_cfg = schema.get("observations", {}) if isinstance(schema, Mapping) else {}
+        candidate_keys = set()
+        schema_active_map: Dict[str, bool] = {}
+        if isinstance(obs_cfg, Mapping):
+            for key, entry in obs_cfg.items():
+                key_str = str(key)
+                candidate_keys.add(key_str)
+                is_active = self._parse_schema_active_flag(entry)
+                schema_active_map[key_str] = is_active
+                if not is_active:
+                    disabled.add(key_str)
+
+        if self.env.buildings:
+            override_sets = self._building_observation_override_sets()
+            for building, (_, b_inactive) in zip(self.env.buildings, override_sets):
+                candidate_keys.update(str(k) for k in (getattr(building, "observation_metadata", None) or {}).keys())
+                candidate_keys.update(str(k) for k in b_inactive)
+
+            for key in candidate_keys:
+                schema_active = schema_active_map.get(key)
+                in_schema_obs = key in schema_active_map
+                flags = []
+                for building, (b_active, b_inactive) in zip(self.env.buildings, override_sets):
+                    flag = self._observation_key_active_for_building(
+                        building,
+                        key,
+                        schema_active,
+                        b_active,
+                        b_inactive,
+                        in_schema_obs=in_schema_obs,
+                    )
+                    if flag is not None:
+                        flags.append(flag)
+                if flags and not any(flags):
+                    disabled.add(key)
+                elif flags and any(flags):
+                    disabled.discard(key)
+
+        return disabled
+
+    def _apply_explicit_observation_filters(self) -> None:
+        """Remove features explicitly disabled in schema['observations'] and gate incoming EV columns."""
+        disabled = self._explicitly_disabled_schema_observations()
+        table_disabled: Dict[str, set] = {
+            name: set(disabled)
+            for name in ("district", "building", "charger", "ev", "storage", "pv", "deferrable_appliance")
+        }
+
+        if "electrical_storage_soc" in disabled:
+            table_disabled["storage"].update({
+                "soc", "electrical_storage_soc_ratio", "energy_to_full_kwh", "energy_available_kwh",
+                "charge_headroom_ratio", "discharge_available_ratio", "usable_soc_ratio",
+            })
+            table_disabled["building"].update({"electrical_storage_soc", "electrical_storage_soc_ratio"})
+        if "electrical_storage_electricity_consumption" in disabled:
+            table_disabled["storage"].add("electricity_consumption_kwh")
+            table_disabled["building"].update({
+                "electrical_storage_electricity_consumption", "bess_power_kw", "bess_energy_kwh_step",
+            })
+            table_disabled["district"].update({
+                "community_bess_power_kw", "community_bess_energy_kwh_step",
+            })
+        if "solar_generation" in disabled:
+            table_disabled["building"].update({
+                "solar_generation", "pv_power_kw", "pv_energy_kwh_step",
+                "pv_surplus_power_kw", "pv_surplus_energy_kwh_step",
+            })
+            table_disabled["pv"].update({
+                "generation_power_kw", "generation_energy_kwh_step", "generation_capacity_factor_ratio",
+            })
+            table_disabled["district"].update({
+                "community_pv_power_kw", "community_pv_energy_kwh_step",
+            })
+        if "non_shiftable_load" in disabled:
+            table_disabled["building"].update({
+                "non_shiftable_load", "load_power_kw", "load_energy_kwh_step",
+                "pv_surplus_power_kw", "pv_surplus_energy_kwh_step",
+            })
+        if "net_electricity_consumption" in disabled:
+            table_disabled["building"].update({
+                "net_electricity_consumption", "net_power_kw", "net_energy_kwh_step",
+                "import_power_kw", "import_energy_kwh_step",
+                "export_power_kw", "export_energy_kwh_step",
+                "net_energy_prev_1_kwh_step", "net_energy_prev_3_mean_kwh_step",
+                "import_energy_prev_1_kwh_step", "export_energy_prev_1_kwh_step",
+                "charging_total_service_power_kw",
+            })
+            table_disabled["district"].update({
+                "community_net_power_kw", "community_net_energy_kwh_step",
+                "community_import_power_kw", "community_import_energy_kwh_step",
+                "community_export_power_kw", "community_export_energy_kwh_step",
+                "community_net_prev_1_kwh_step", "community_net_prev_3_mean_kwh_step",
+            })
+        if "hour" in disabled:
+            for tbl in ("district", "building"):
+                table_disabled[tbl].update({"hour_sin", "hour_cos", "seconds_of_day_sin", "seconds_of_day_cos"})
+        if "day_type" in disabled:
+            for tbl in ("district", "building"):
+                table_disabled[tbl].update({"day_type_sin", "day_type_cos", "is_weekend"})
+        if "month" in disabled:
+            for tbl in ("district", "building"):
+                table_disabled[tbl].update({"month_sin", "month_cos"})
+
+        if "electric_vehicle_charger_connected_state" in disabled:
+            table_disabled["charger"].add("connected_state")
+        if "connected_electric_vehicle_at_charger_soc" in disabled:
+            table_disabled["charger"].update({
+                "connected_ev_soc", "connected_ev_energy_available_kwh", "connected_ev_energy_to_full_kwh",
+                "energy_to_required_soc_kwh", "required_average_power_kw", "avg_power_to_departure_kw",
+                "charging_slack_kw", "charging_priority_ratio", "departure_energy_margin_kwh",
+                "departure_feasibility_ratio", "min_required_action_normalized",
+            })
+            table_disabled["ev"].update({"soc", "soc_ratio", "energy_available_kwh", "energy_to_full_kwh"})
+        if "connected_electric_vehicle_at_charger_required_soc_departure" in disabled:
+            table_disabled["charger"].update({
+                "connected_ev_required_soc_departure", "energy_to_required_soc_kwh",
+                "required_average_power_kw", "avg_power_to_departure_kw",
+                "charging_slack_kw", "charging_priority_ratio", "departure_energy_margin_kwh",
+                "departure_feasibility_ratio", "min_required_action_normalized",
+                "incoming_ev_required_soc_departure",
+            })
+        if "connected_electric_vehicle_at_charger_battery_capacity" in disabled:
+            table_disabled["charger"].add("connected_ev_battery_capacity_kwh")
+            table_disabled["ev"].add("battery_capacity_kwh")
+        if "connected_electric_vehicle_at_charger_departure_time" in disabled:
+            table_disabled["charger"].update({
+                "connected_ev_departure_time_step", "hours_until_departure", "time_until_departure_ratio",
+                "required_average_power_kw", "avg_power_to_departure_kw", "charging_slack_kw",
+                "charging_priority_ratio", "max_deliverable_energy_until_departure_kwh",
+                "departure_energy_margin_kwh", "departure_feasibility_ratio", "min_required_action_normalized",
+                "incoming_ev_departure_time_step", "incoming_ev_hours_until_departure",
+                "incoming_ev_time_until_departure_ratio",
+            })
+
+        # Incoming EV features appear ONLY when BOTH dataset has charger_state == 2 AND user config enables them.
+        for feat, schema_key in self.INCOMING_CHARGER_LEGACY_FEATURES.items():
+            if not self._dataset_has_incoming_ev or not self._schema_observation_active(schema_key, default=False):
+                table_disabled["charger"].add(feat)
+        if not self._incoming_ev_enabled:
+            table_disabled["charger"].update(self.INCOMING_CHARGER_CORE_FEATURES)
+
+        for feat in list(self._deferrable_appliance_features):
+            if f"deferrable_appliance_{feat}" in disabled:
+                table_disabled["deferrable_appliance"].add(feat)
+        if "deferrable_appliance_earliest_start_time_step" in disabled:
+            table_disabled["deferrable_appliance"].update({"hours_until_earliest_start", "start_window_width_hours"})
+        if "deferrable_appliance_latest_start_time_step" in disabled:
+            table_disabled["deferrable_appliance"].update({
+                "hours_until_latest_start", "start_window_width_hours", "must_start_now",
+            })
+
+        for table_name, attr_name in (
+            ("district", "_district_features"),
+            ("building", "_building_features"),
+            ("charger", "_charger_features"),
+            ("ev", "_ev_features"),
+            ("storage", "_storage_features"),
+            ("pv", "_pv_features"),
+            ("deferrable_appliance", "_deferrable_appliance_features"),
+        ):
+            blocked = table_disabled[table_name]
+            if not blocked:
+                continue
+            kept = [f for f in getattr(self, attr_name) if f not in blocked]
+            setattr(self, attr_name, kept)
+            kept_set = set(kept)
+            self._table_feature_bundle[table_name] = {
+                k: v for k, v in self._table_feature_bundle[table_name].items() if k in kept_set
+            }
+            self._table_feature_legacy[table_name] = {
+                k: v for k, v in self._table_feature_legacy[table_name].items() if k in kept_set
+            }
+
     def _build_static_observation_rows(self):
         entity_layout.build_static_observation_rows(self)
 
@@ -2670,6 +3162,7 @@ class CityLearnEntityInterfaceService:
             "can_discharge",
             "must_start_now",
             "dr_active",
+            "robustness_active",
         }:
             return 0.0, 1.0
         if key == "dr_direction":
@@ -2692,6 +3185,10 @@ class CityLearnEntityInterfaceService:
             return 0.0, 1.0
         if key.endswith("_time_step"):
             return -1.0, float(max(self.env.time_steps, 1))
+        if key == "robustness_asset_unavailable_count" or (
+            key.startswith("robustness_") and key.endswith("_count_previous")
+        ):
+            return 0.0, 1.0e6
         if key.endswith("_count"):
             upper = float(max(len(self._building_ids), len(self._charger_refs), len(self._ev_ids), 1))
             return 0.0, upper
@@ -2907,8 +3404,8 @@ class CityLearnEntityInterfaceService:
         max_capacity = max([self._safe_scalar(ev.battery.capacity, 0.0) for ev in self.env.electric_vehicles] + [0.0])
 
         bounds = {
-            "soc": (0.0, 1.0),
-            "soc_ratio": (0.0, 1.0),
+            "soc": (-0.1, 1.0),
+            "soc_ratio": (-0.1, 1.0),
             "soc_min_ratio": (0.0, 1.0),
             "soc_max_ratio": (0.0, 1.0),
             "battery_capacity_kwh": (0.0, max(max_capacity, 1.0)),
@@ -2948,7 +3445,7 @@ class CityLearnEntityInterfaceService:
                     feature_low, feature_high = 0.0, 1.0
                 elif feature in {"capacity_kwh", "energy_to_full_kwh", "energy_available_kwh"}:
                     feature_low, feature_high = 0.0, max(capacity, 1.0)
-                elif feature in {"nominal_power_kw", "max_charge_power_kw", "max_discharge_power_kw", "min_charge_power_kw", "min_discharge_power_kw"}:
+                elif feature in {"nominal_power_kw", "max_charge_power_kw", "max_discharge_power_kw"}:
                     feature_low, feature_high = 0.0, max(nominal_power, 1.0)
                 elif feature in {"available_charge_power_kw", "available_discharge_power_kw"}:
                     feature_low, feature_high = 0.0, max(nominal_power, 1.0)
@@ -2965,10 +3462,8 @@ class CityLearnEntityInterfaceService:
                     feature_low, feature_high = 0.0, 1.0
                 elif feature == "electricity_consumption_kwh":
                     feature_low, feature_high = -energy_limit, energy_limit
-                elif feature in {"efficiency_ratio", "one_way_efficiency_ratio", "current_efficiency_ratio", "soc_min_ratio"}:
+                elif feature in {"efficiency_ratio", "soc_min_ratio"}:
                     feature_low, feature_high = 0.0, 1.0
-                elif feature == "degraded_capacity_kwh":
-                    feature_low, feature_high = 0.0, max(capacity, 1.0)
                 elif str(feature).startswith("phase_connection_"):
                     feature_low, feature_high = 0.0, 1.0
                 low[row, col] = feature_low
@@ -2988,20 +3483,35 @@ class CityLearnEntityInterfaceService:
         for ref in self._pv_refs:
             building = self.env.buildings[ref.building_index]
             installed_power = self._safe_scalar(getattr(building.pv, "nominal_power", 0.0), 0.0)
+            max_generation_energy = installed_power * step_hours
+            try:
+                sim_solar = building._pv_generation_to_control_step(
+                    building.energy_simulation.__getattr__(
+                        "solar_generation",
+                        start_time_step=building.episode_tracker.simulation_start_time_step,
+                        end_time_step=building.episode_tracker.simulation_end_time_step,
+                    )
+                )
+                peak_energy = float(np.nanmax(np.abs(sim_solar)))
+                if np.isfinite(peak_energy):
+                    max_generation_energy = max(max_generation_energy, peak_energy)
+            except Exception:
+                try:
+                    peak_energy = float(np.nanmax(np.abs(building.solar_generation)))
+                    if np.isfinite(peak_energy):
+                        max_generation_energy = max(max_generation_energy, peak_energy)
+                except Exception:
+                    pass
+            max_generation_power = max(installed_power, max_generation_energy / step_hours)
             row = ref.row
             for col, feature in enumerate(self._pv_features):
                 if feature == "generation_power_kw":
-                    low[row, col], high[row, col] = 0.0, max(installed_power, 1.0)
+                    low[row, col], high[row, col] = 0.0, max(max_generation_power, 1.0)
                 elif feature == "generation_energy_kwh_step":
-                    low[row, col], high[row, col] = 0.0, max(installed_power * step_hours, 1.0)
+                    low[row, col], high[row, col] = 0.0, max(max_generation_energy, 1.0)
                 elif feature == "installed_power_kw":
                     low[row, col], high[row, col] = 0.0, max(installed_power, 1.0)
                 elif feature == "generation_capacity_factor_ratio":
-                    max_generation_power = 0.0
-                    try:
-                        max_generation_power = float(np.nanmax(np.abs(building.solar_generation))) / step_hours
-                    except Exception:
-                        max_generation_power = installed_power
                     high_ratio = max_generation_power / installed_power if installed_power > 0.0 else 1.0
                     low[row, col], high[row, col] = 0.0, max(high_ratio, 1.0)
                 else:
@@ -3359,7 +3869,7 @@ class CityLearnEntityInterfaceService:
             or key.startswith("connected_electric_vehicle_at_charger_")
             or key.startswith("incoming_electric_vehicle_at_charger_")
             or key.startswith("charging_phase_one_hot_")
-            or key.startswith("deferrable_appliance_")
+            or (key.startswith("deferrable_appliance_") and key != "deferrable_appliance_electricity_consumption")
         )
 
     @staticmethod

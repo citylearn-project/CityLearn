@@ -125,6 +125,73 @@ def build_spaces(entity: "CityLearnEntityInterfaceService") -> None:
     pv_low, pv_high = entity._pv_observation_bounds()
     deferrable_appliance_low, deferrable_appliance_high = entity._deferrable_appliance_observation_bounds()
 
+    edge_spaces = {
+        "district_to_building": spaces.Box(
+            low=np.zeros((len(entity._building_ids), 2), dtype=np.int32),
+            high=np.maximum(np.array([[0, max(len(entity._building_ids) - 1, 0)]], dtype=np.int32), 0).repeat(len(entity._building_ids), axis=0),
+            dtype=np.int32,
+        ),
+        "building_to_charger": spaces.Box(
+            low=np.full((len(entity._charger_refs), 2), -1, dtype=np.int32),
+            high=np.array(
+                [[max(len(entity._building_ids) - 1, 0), max(len(entity._charger_refs) - 1, 0)]],
+                dtype=np.int32,
+            ).repeat(len(entity._charger_refs), axis=0),
+            dtype=np.int32,
+        ),
+        "building_to_storage": spaces.Box(
+            low=np.full((len(entity._storage_refs), 2), -1, dtype=np.int32),
+            high=np.array(
+                [[max(len(entity._building_ids) - 1, 0), max(len(entity._storage_refs) - 1, 0)]],
+                dtype=np.int32,
+            ).repeat(len(entity._storage_refs), axis=0),
+            dtype=np.int32,
+        ),
+        "building_to_pv": spaces.Box(
+            low=np.full((len(entity._pv_refs), 2), -1, dtype=np.int32),
+            high=np.array(
+                [[max(len(entity._building_ids) - 1, 0), max(len(entity._pv_refs) - 1, 0)]],
+                dtype=np.int32,
+            ).repeat(len(entity._pv_refs), axis=0),
+            dtype=np.int32,
+        ),
+        "building_to_deferrable_appliance": spaces.Box(
+            low=np.full((len(entity._deferrable_appliance_refs), 2), -1, dtype=np.int32),
+            high=np.array(
+                [[max(len(entity._building_ids) - 1, 0), max(len(entity._deferrable_appliance_refs) - 1, 0)]],
+                dtype=np.int32,
+            ).repeat(len(entity._deferrable_appliance_refs), axis=0),
+            dtype=np.int32,
+        ),
+        "charger_to_ev_connected": spaces.Box(
+            low=np.full((len(entity._charger_refs), 2), -1, dtype=np.int32),
+            high=np.array(
+                [[max(len(entity._charger_refs) - 1, 0), max(len(entity._ev_ids) - 1, 0)]],
+                dtype=np.int32,
+            ).repeat(len(entity._charger_refs), axis=0),
+            dtype=np.int32,
+        ),
+        "charger_to_ev_connected_mask": spaces.Box(
+            low=np.zeros((len(entity._charger_refs),), dtype=np.float32),
+            high=np.ones((len(entity._charger_refs),), dtype=np.float32),
+            dtype=np.float32,
+        ),
+    }
+    if getattr(entity, "_incoming_ev_enabled", False):
+        edge_spaces["charger_to_ev_incoming"] = spaces.Box(
+            low=np.full((len(entity._charger_refs), 2), -1, dtype=np.int32),
+            high=np.array(
+                [[max(len(entity._charger_refs) - 1, 0), max(len(entity._ev_ids) - 1, 0)]],
+                dtype=np.int32,
+            ).repeat(len(entity._charger_refs), axis=0),
+            dtype=np.int32,
+        )
+        edge_spaces["charger_to_ev_incoming_mask"] = spaces.Box(
+            low=np.zeros((len(entity._charger_refs),), dtype=np.float32),
+            high=np.ones((len(entity._charger_refs),), dtype=np.float32),
+            dtype=np.float32,
+        )
+
     entity._observation_space = spaces.Dict(
         {
             "tables": spaces.Dict(
@@ -138,73 +205,7 @@ def build_spaces(entity: "CityLearnEntityInterfaceService") -> None:
                     "deferrable_appliance": spaces.Box(low=deferrable_appliance_low, high=deferrable_appliance_high, dtype=np.float32),
                 }
             ),
-            "edges": spaces.Dict(
-                {
-                    "district_to_building": spaces.Box(
-                        low=np.zeros((len(entity._building_ids), 2), dtype=np.int32),
-                        high=np.maximum(np.array([[0, max(len(entity._building_ids) - 1, 0)]], dtype=np.int32), 0).repeat(len(entity._building_ids), axis=0),
-                        dtype=np.int32,
-                    ),
-                    "building_to_charger": spaces.Box(
-                        low=np.full((len(entity._charger_refs), 2), -1, dtype=np.int32),
-                        high=np.array(
-                            [[max(len(entity._building_ids) - 1, 0), max(len(entity._charger_refs) - 1, 0)]],
-                            dtype=np.int32,
-                        ).repeat(len(entity._charger_refs), axis=0),
-                        dtype=np.int32,
-                    ),
-                    "building_to_storage": spaces.Box(
-                        low=np.full((len(entity._storage_refs), 2), -1, dtype=np.int32),
-                        high=np.array(
-                            [[max(len(entity._building_ids) - 1, 0), max(len(entity._storage_refs) - 1, 0)]],
-                            dtype=np.int32,
-                        ).repeat(len(entity._storage_refs), axis=0),
-                        dtype=np.int32,
-                    ),
-                    "building_to_pv": spaces.Box(
-                        low=np.full((len(entity._pv_refs), 2), -1, dtype=np.int32),
-                        high=np.array(
-                            [[max(len(entity._building_ids) - 1, 0), max(len(entity._pv_refs) - 1, 0)]],
-                            dtype=np.int32,
-                        ).repeat(len(entity._pv_refs), axis=0),
-                        dtype=np.int32,
-                    ),
-                    "building_to_deferrable_appliance": spaces.Box(
-                        low=np.full((len(entity._deferrable_appliance_refs), 2), -1, dtype=np.int32),
-                        high=np.array(
-                            [[max(len(entity._building_ids) - 1, 0), max(len(entity._deferrable_appliance_refs) - 1, 0)]],
-                            dtype=np.int32,
-                        ).repeat(len(entity._deferrable_appliance_refs), axis=0),
-                        dtype=np.int32,
-                    ),
-                    "charger_to_ev_connected": spaces.Box(
-                        low=np.full((len(entity._charger_refs), 2), -1, dtype=np.int32),
-                        high=np.array(
-                            [[max(len(entity._charger_refs) - 1, 0), max(len(entity._ev_ids) - 1, 0)]],
-                            dtype=np.int32,
-                        ).repeat(len(entity._charger_refs), axis=0),
-                        dtype=np.int32,
-                    ),
-                    "charger_to_ev_connected_mask": spaces.Box(
-                        low=np.zeros((len(entity._charger_refs),), dtype=np.float32),
-                        high=np.ones((len(entity._charger_refs),), dtype=np.float32),
-                        dtype=np.float32,
-                    ),
-                    "charger_to_ev_incoming": spaces.Box(
-                        low=np.full((len(entity._charger_refs), 2), -1, dtype=np.int32),
-                        high=np.array(
-                            [[max(len(entity._charger_refs) - 1, 0), max(len(entity._ev_ids) - 1, 0)]],
-                            dtype=np.int32,
-                        ).repeat(len(entity._charger_refs), axis=0),
-                        dtype=np.int32,
-                    ),
-                    "charger_to_ev_incoming_mask": spaces.Box(
-                        low=np.zeros((len(entity._charger_refs),), dtype=np.float32),
-                        high=np.ones((len(entity._charger_refs),), dtype=np.float32),
-                        dtype=np.float32,
-                    ),
-                }
-            ),
+            "edges": spaces.Dict(edge_spaces),
             "meta": EntityMetaSpace(
                 seconds_per_time_step=float(getattr(entity.env, "seconds_per_time_step", 3600.0)),
             ),
@@ -302,10 +303,11 @@ def build_specs(entity: "CityLearnEntityInterfaceService") -> None:
             "dynamic_topology": {
                 "variable_size_tables": bool(getattr(entity.env, "topology_mode", "static") == "dynamic"),
                 "stable_ids": True,
-                "relation_masks": [
-                    "charger_to_ev_connected_mask",
-                    "charger_to_ev_incoming_mask",
-                ],
+                "relation_masks": (
+                    ["charger_to_ev_connected_mask", "charger_to_ev_incoming_mask"]
+                    if getattr(entity, "_incoming_ev_enabled", False)
+                    else ["charger_to_ev_connected_mask"]
+                ),
                 "running_stats_recommendation": "maintain_per_feature_stats_externally_and_ignore_inactive_ids",
             },
         },
@@ -371,10 +373,16 @@ def build_specs(entity: "CityLearnEntityInterfaceService") -> None:
                 "source": "charger",
                 "target": "ev",
             },
-            "charger_to_ev_incoming": {
-                "source": "charger",
-                "target": "ev",
-            },
+            **(
+                {
+                    "charger_to_ev_incoming": {
+                        "source": "charger",
+                        "target": "ev",
+                    },
+                }
+                if getattr(entity, "_incoming_ev_enabled", False)
+                else {}
+            ),
         },
         "topology": {
             "mode": getattr(entity.env, "topology_mode", "static"),
