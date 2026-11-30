@@ -107,6 +107,7 @@ def test_demand_response_csv_request_appears_in_entity_observations(tmp_path: Pa
         assert row[features.index("dr_issuer_code")] == pytest.approx(1.0)
         assert row[features.index("dr_direction")] == pytest.approx(-1.0)
         assert row[features.index("dr_target_power_kw")] == pytest.approx(1.0)
+        assert row[features.index("dr_baseline_valid")] == pytest.approx(1.0)
         assert row[features.index("dr_baseline_power_kw")] > 0.0
         assert obs["meta"]["demand_response"]["active_request_id"] == "dr_1"
         assert obs["meta"]["demand_response"]["baseline_valid"] is True
@@ -219,7 +220,10 @@ def test_demand_response_invalid_baseline_is_counted_without_settlement_economic
     env = CityLearnEnv(_clean_schema(schema), central_agent=True, episode_time_steps=8, random_seed=0)
 
     try:
-        env.reset(seed=0)
+        obs0, _ = env.reset(seed=0)
+        features = env.entity_specs["tables"]["district"]["features"]
+        assert obs0["tables"]["district"][0, features.index("dr_baseline_valid")] == pytest.approx(0.0)
+        assert obs0["tables"]["district"][0, features.index("dr_baseline_power_kw")] == pytest.approx(0.0)
         env.step(_zero_entity_actions(env))
         row = demand_response_service(env).settlement_history[-1]
 

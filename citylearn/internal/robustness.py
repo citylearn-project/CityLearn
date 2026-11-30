@@ -92,8 +92,6 @@ class CityLearnRobustnessService:
             "deadline_time_step",
             "cycle_peak_step_offset_ratio",
         }),
-        "district": frozenset({"dr_baseline_power_kw"}),
-        "building": frozenset({"dr_baseline_power_kw"}),
     }
     _FLAT_EV_SENTINEL_PREFIXES = (
         "connected_electric_vehicle_at_charger_",

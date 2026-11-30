@@ -224,7 +224,9 @@ def test_core_bundle_adds_ev_charging_flexibility_features():
         else:
             expected_priority = np.clip(expected_required_power / max(max_charging_power, 1.0e-6), 0.0, 1.0)
 
-        assert hours == pytest.approx(departure_steps * step_hours)
+        # plus_evs uses 0-based departure countdowns (0 on the last connected step), so usable remaining
+        # charging steps include the current step (departure_steps + 1).
+        assert hours == pytest.approx((departure_steps + 1.0) * step_hours)
         assert value("time_until_departure_ratio") == pytest.approx(np.clip(hours / 24.0, 0.0, 1.0))
         assert value("energy_to_required_soc_kwh") == pytest.approx(expected_energy)
         assert value("required_average_power_kw") == pytest.approx(expected_required_power)
@@ -325,7 +327,9 @@ def test_core_bundle_exposes_incoming_ev_departure_requirements():
             assert hours == pytest.approx(-1.0)
             assert value("incoming_ev_time_until_departure_ratio") == pytest.approx(-1.0)
         else:
-            assert hours == pytest.approx(departure_steps * step_hours)
+            # plus_evs uses 0-based departure countdowns (0 on the last connected step), so usable remaining
+            # charging steps include the current step (departure_steps + 1).
+            assert hours == pytest.approx((departure_steps + 1.0) * step_hours)
             assert value("incoming_ev_time_until_departure_ratio") == pytest.approx(np.clip(hours / 24.0, 0.0, 1.0))
     finally:
         env.close()

@@ -173,7 +173,7 @@ O modo entity devolve `tables`, `edges` e `meta`. As features disponíveis depen
 | Observações flat partilhadas | legacy | varia | Observações partilhadas do primeiro edifício. |
 | Previsões `*_predicted_*` | `entity_forecasts_existing` | varia | Previsões do dataset. |
 | `community_*_power_kw` | `entity_community_operational` | kW | Agregados de potência do distrito/comunidade (`net`, `import`, `export`, `pv`, `bess`, `ev`); `community_import_power_kw` e `community_export_power_kw` reportam a importação (`max(community_net, 0)`) e exportação (`max(-community_net, 0)`) líquidas do alimentador. |
-| `community_*_headroom_kw` | `entity_community_operational` | kW | Agregados da margem de importação/exportação (`1e6` quando ilimitada, alinhado com a margem do edifício). |
+| `community_*_headroom_kw` | `entity_community_operational` | kW | Agregados da margem de importação/exportação (`1e6` quando qualquer membro ou fase ativa é ilimitada, alinhado com a margem do edifício). |
 | `community_flexible_*_power_capacity_kw`, `community_flexible_energy_*_kwh` | `entity_community_operational` | misto | Capacidade agregada de potência flexível de carregamento/descarga e folga de energia armazenada. |
 | `active_buildings_count`, `active_chargers_count`, `active_evs_count` | `entity_community_operational` | contagem | Contagens da topologia ativa. |
 | `topology_version` | `entity_community_operational` | índice | Versão atual da topologia. |
@@ -181,7 +181,8 @@ O modo entity devolve `tables`, `edges` e `meta`. As features disponíveis depen
 | `dr_issuer_code` | `entity_demand_response` | enum | Código do emissor do pedido: `1=dso`, `2=tso`, `0=none/unknown`. |
 | `dr_direction` | `entity_demand_response` | enum | Direção na perspetiva da carga: `1=up`, `-1=down`, `0=none`. |
 | `dr_target_power_kw` | `entity_demand_response` | kW | Potência alvo ativa do distrito. |
-| `dr_baseline_power_kw` | `entity_demand_response` | kW | Potência líquida de referência congelada para o pedido ativo, quando válida (sentinela `-1.0` quando ativo com referência inválida, `0.0` quando inativo). |
+| `dr_baseline_power_kw` | `entity_demand_response` | kW | Potência líquida de referência (com sinal) congelada para o pedido ativo quando `dr_baseline_valid == 1.0` (`0.0` quando inativo ou inválido). |
+| `dr_baseline_valid` | `entity_demand_response` | binário | Indicador explícito de validade de `dr_baseline_power_kw` (`1.0` quando ativo com referência válida, `0.0` quando inativo ou inválido), evitando colisões de sentinela com referências negativas de exportação líquida. |
 | `dr_time_remaining_hours` | `entity_demand_response` | horas | Tempo restante na janela de ativação inclusiva. |
 | `dr_activation_price_eur_per_kwh` | `entity_demand_response` | EUR/kWh | Preço creditado pela energia entregue. |
 | `dr_shortfall_penalty_eur_per_kwh` | `entity_demand_response` | EUR/kWh | Preço de penalização pela energia em falta (shortfall). |
@@ -191,7 +192,7 @@ O modo entity devolve `tables`, `edges` e `meta`. As features disponíveis depen
 | `hour_sin/cos`, `day_type_sin/cos`, `month_sin/cos`, `is_weekend` | `entity_temporal_derived` | adimensional/flag | Features cíclicas de calendário (emitidas apenas em `district`; `hour_sin/cos` usam a hora fracionária incluindo minutos e segundos; `day_type == 8` mapeia para domingo com `is_weekend = 1.0`). O `time_step` em bruto fica apenas no `meta` do payload. |
 | `forecast_price_next_*`, `forecast_community_{load,pv,net}_next_*` | `entity_forecasts_derived` | misto | Previsões pontuais em horizontes `>= seconds_per_time_step` (por exemplo 15m/1h/3h/6h/24h em dados de 15 minutos, 1h/3h/6h/24h em dados horários); a sua origem é declarada em `meta.forecast_config`. |
 
-O `request_id` da resposta à procura e a validade da referência são expostos em `observations["meta"]["demand_response"]` apenas quando a resposta à procura ou `entity_demand_response` está ativa, e não como colunas numéricas da tabela. Do mesmo modo, `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` só são incluídos quando a robustez ou `entity_robustness` está ativa (e são omitidos em `hidden_faults`). As definições explícitas `active: false` em `schema["observations"]` são respeitadas em todas as tabelas flat, legacy, base, diferíveis e bundles.
+O `request_id` da resposta à procura e os metadados estruturados do pedido são expostos em `observations["meta"]["demand_response"]` apenas quando a resposta à procura ou `entity_demand_response` está ativa, enquanto a validade numérica da referência é emitida diretamente como `dr_baseline_valid` em `district`. Do mesmo modo, `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` só são incluídos quando a robustez ou `entity_robustness` está ativa (e são omitidos em `hidden_faults`). As definições explícitas `active: false` em `schema["observations"]` são respeitadas em todas as tabelas flat, legacy, base, diferíveis e bundles.
 
 ### `building`
 
@@ -202,7 +203,7 @@ O `request_id` da resposta à procura e a validade da referência são expostos 
 | `charging_total_service_power_kw` | `entity_core_electrical` | kW | Potência total do serviço de carregamento. |
 | `charging_phase_{L}_power_kw` | `entity_core_electrical` | kW | Potência de carregamento atual por fase. |
 | `pv_surplus_power_kw` | `entity_core_electrical` | kW | Excedente de potência FV local depois da carga não flexível. |
-| `building_import/export_headroom_kw`, `import/export_phase_headroom_kw` | `entity_core_electrical` | kW | Margem elétrica local atual (`1e6` quando ilimitada). |
+| `building_import/export_headroom_kw`, `import/export_phase_headroom_kw` | `entity_core_electrical` | kW | Margem elétrica local atual (`1e6` quando ilimitada ou quando alguma fase ativa é ilimitada; reflete `available_grid_power` do passo `t` quando configurada). |
 | `flexible_*_power_capacity_kw`, `flexible_energy_*_kwh` | `entity_core_electrical` | misto | Capacidade agregada de potência flexível de carregamento/descarga e folga de energia do BESS e dos VE ligados. |
 | `net_energy_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Média móvel de 3 passos da energia líquida do edifício. |
 | `forecast_{load,pv,net}_next_*` | `entity_forecasts_derived` | kW | Previsões pontuais do edifício em horizontes `>= seconds_per_time_step`. |
@@ -222,11 +223,11 @@ O `request_id` da resposta à procura e a validade da referência são expostos 
 | `charger_efficiency_ratio` | `entity_base` | rácio | Eficiência fixa/predefinida. |
 | `phase_connection_L1/L2/L3` | `entity_base` | flag | Ligação de fase; `all_phases` marca todas as fases. |
 | `commanded_power_kw`, `applied_power_kw` | `entity_core_electrical` | kW | Potência comandada e aplicada canónica do carregador (liquidada em `t - 1`). |
-| `hours_until_departure`, `time_until_departure_ratio` | `entity_core_electrical` | horas/rácio | Pressão temporal do VE ligado (`-1.0` quando indisponível). |
+| `hours_until_departure`, `time_until_departure_ratio` | `entity_core_electrical` | horas/rácio | Tempo utilizável restante de carregamento do VE ligado até à partida, incluindo o passo atual tanto em agendas de base 0 como de base 1 (`-1.0` quando indisponível). |
 | `energy_to_required_soc_kwh`, `required_average_power_kw` | `entity_core_electrical` | kWh/kW | Energia armazenada ainda necessária para atingir o SOC de partida, e a potência média AC do carregador que a armazena até à partida (eficiência do carregador vezes eficiência num sentido da bateria do VE, à potência máxima do carregador). |
 | `charging_slack_kw`, `charging_priority_ratio` | `entity_core_electrical` | kW/rácio | Descritores da urgência de carregamento, a partir de `required_average_power_kw` (AC) e da potência do carregador. |
 | `connected_ev_soc_min_ratio` | `entity_core_electrical` | rácio | SOC mínimo permitido do VE ligado (`-1.0` quando desligado); a folga de energia armazenada do VE (`energy_available_kwh`, `energy_to_full_kwh`) fica na tabela `ev`. |
-| `can_charge`, `can_discharge`, `available_charge/discharge_power_kw`, `available_charge/discharge_action_normalized` | `entity_core_electrical` | misto | Capacidade de ação viável atual do carregador depois dos limites de SOC, disponibilidade, corte de energia e margem. As potências são do lado AC, no carregador. |
+| `can_charge`, `can_discharge`, `available_charge/discharge_power_kw`, `available_charge/discharge_action_normalized` | `entity_core_electrical` | misto | Capacidade de ação viável atual do carregador depois das curvas de potência da bateria do VE, limites de SOC, disponibilidade, corte de energia e margem. As potências são do lado AC, no carregador. |
 | `max_deliverable_energy_until_departure_kwh`, `departure_energy_margin_kwh` | `entity_core_electrical` | kWh | Energia armazenada ainda entregável até à partida com os limites atuais (potência AC vezes as eficiências do carregador e da bateria do VE) e a sua margem sobre a energia exigida. |
 | `departure_feasibility_ratio`, `min_required_action_normalized` | `entity_core_electrical` | rácio | Pressão do prazo; valores acima de `1` indicam que o alvo precisa de mais do que a ação viável/máxima atual. `min_required_action_normalized` é `required_average_power_kw / max_charging_power_kw`. |
 | `charge_efficiency_at_max_ratio`, `discharge_efficiency_at_max_ratio` | `entity_core_electrical` | rácio | Valores da curva de eficiência à potência máxima. |
