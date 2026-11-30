@@ -581,7 +581,14 @@ class BuildingOpsService:
                 observations[key] = series[endogenous_t]
 
         for key, series in getattr(building, '_additional_observation_sources', ()):
-            if wants(key) and t < len(series):
+            if not wants(key):
+                continue
+            if key == 'occupant_interaction_indoor_dry_bulb_temperature_set_point_delta':
+                if not settled:
+                    observations[key] = 0.0
+                elif endogenous_t < len(series):
+                    observations[key] = series[endogenous_t]
+            elif t < len(series):
                 observations[key] = series[t]
 
         # Realized interval measurements settle after the prior step; at t = 0 emit 0.0.

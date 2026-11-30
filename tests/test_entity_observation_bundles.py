@@ -291,10 +291,12 @@ def test_base_entity_features_add_static_asset_capabilities_without_core_bundle(
 
         storage_features = env.entity_specs["tables"]["storage"]["features"]
         storage_meta = env.entity_specs["tables"]["storage"]["feature_metadata"]
-        for feature in ["min_charge_power_kw", "min_discharge_power_kw", "efficiency_ratio", "one_way_efficiency_ratio"]:
+        for feature in ["efficiency_ratio"]:
             assert feature in storage_features
             assert storage_meta[feature]["bundle"] == "entity_base"
             assert storage_meta[feature]["legacy"] is False
+        for removed in ["min_charge_power_kw", "min_discharge_power_kw", "one_way_efficiency_ratio"]:
+            assert removed not in storage_features
     finally:
         env.close()
 
@@ -610,11 +612,12 @@ def test_near_full_ev_availability_allows_viable_command_only_inside_headroom(tm
         row = obs['tables']['charger'][0]
         available_kw = row[names.index('available_charge_power_kw')]
         action = row[names.index('available_charge_action_normalized')]
-        assert 0.0 < available_kw < charger.min_charging_power
         if headroom < charger.min_charging_power:
+            assert available_kw == 0.0
             assert action == 0.0
             assert row[names.index('can_charge')] == 0.0
         else:
+            assert 0.0 < available_kw < charger.min_charging_power
             assert action * charger.max_charging_power == pytest.approx(charger.min_charging_power)
             charger.update_connected_electric_vehicle_soc(float(action))
             assert ev.battery.soc[0] == pytest.approx(1.0, abs=1e-6)
@@ -685,7 +688,7 @@ def test_faded_storage_battery_reports_no_charge_headroom_when_full(tmp_path):
         payload = entity_service(env).observation_payload()
 
         assert storage.preview_charge(1.0) == 0.0
-        assert _payload_value(env, payload, "storage", "degraded_capacity_kwh") == pytest.approx(0.98 * storage.capacity)
+        assert "degraded_capacity_kwh" not in env.entity_specs["tables"]["storage"]["features"]
         for name in (
             "energy_to_full_kwh",
             "available_charge_power_kw",
@@ -814,8 +817,6 @@ def test_core_bundle_exposes_storage_pv_and_phase_power_descriptors():
         storage_features = env.entity_specs["tables"]["storage"]["features"]
         storage_meta = env.entity_specs["tables"]["storage"]["feature_metadata"]
         for feature in [
-            "current_efficiency_ratio",
-            "degraded_capacity_kwh",
             "soc_min_ratio",
             "can_charge",
             "can_discharge",

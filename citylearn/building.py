@@ -1391,7 +1391,10 @@ class Building(Environment):
 
         violation_key = 'charging_constraint_violation_kwh'
         if hasattr(self, 'observation_metadata'):
-            self.observation_metadata[violation_key] = self._expose_charging_violation
+            if violation_key not in self.observation_metadata:
+                self.observation_metadata[violation_key] = self._expose_charging_violation
+            elif not self._expose_charging_violation:
+                self.observation_metadata[violation_key] = False
 
         if self._include_phase_encoding:
             for key in self._phase_encoding_observations.keys():
@@ -2690,7 +2693,9 @@ class Building(Environment):
             self._deferrable_appliance_step_energy_limit(appliance) for appliance in self.deferrable_appliances or []
         )
         total_storage_power_kw = float(getattr(self.electrical_storage, 'nominal_power', 0.0) or 0.0)
-        max_violation_energy = power_kw_to_energy_kwh(total_charger_power_kw + total_storage_power_kw, self.seconds_per_time_step)
+        ratio = 1.0 if self.time_step_ratio in (None, 0) else float(self.time_step_ratio)
+        non_shiftable_load_control = np.asarray(data['non_shiftable_load'], dtype='float64') * ratio
+        solar_generation_control = np.asarray(data['solar_generation'], dtype='float64')
         cooling_device_energy_limit = power_kw_to_energy_kwh(self.cooling_device.nominal_power, self.seconds_per_time_step)
         heating_device_energy_limit = power_kw_to_energy_kwh(self.heating_device.nominal_power, self.seconds_per_time_step)
         dhw_device_energy_limit = power_kw_to_energy_kwh(self.dhw_device.nominal_power, self.seconds_per_time_step)
@@ -2698,6 +2703,20 @@ class Building(Environment):
         escalators_energy_limit = sum(
             power_kw_to_energy_kwh(escalator.normal_power, self.seconds_per_time_step)
             for escalator in self.escalators or []
+        )
+        base_import_energy_max = (
+            max(self._series_bound(non_shiftable_load_control, upper=True), 0.0)
+            + cooling_device_energy_limit
+            + heating_device_energy_limit
+            + dhw_device_energy_limit
+            + deferrable_appliances_energy_limit
+            + escalators_energy_limit
+        )
+        base_export_energy_max = max(self._series_bound(solar_generation_control, upper=True), 0.0)
+        max_violation_energy = (
+            power_kw_to_energy_kwh(total_charger_power_kw + total_storage_power_kw, self.seconds_per_time_step)
+            + base_import_energy_max
+            + base_export_energy_max
         )
         deferrable_energy_high_limits = None
         # The deferrable bounds read every cycle of the appliances' schedules and are the same for every feature of a
@@ -2726,12 +2745,12 @@ class Building(Environment):
             if key == 'net_electricity_consumption':
                 # assumes devices and storages have been sized; EV chargers draw (or, with V2G, export)
                 # on top of the building loads, so their power widens both limits.
-                low_limits = data['non_shiftable_load'] - (
+                low_limits = non_shiftable_load_control - (
                     + electrical_storage_energy_limit
                     + charger_discharging_energy_limit
-                    + data['solar_generation']
+                    + solar_generation_control
                 )
-                high_limits = data['non_shiftable_load'] \
+                high_limits = non_shiftable_load_control \
                     + cooling_device_energy_limit \
                                 + heating_device_energy_limit \
                                     + dhw_device_energy_limit \
@@ -2739,9 +2758,9 @@ class Building(Environment):
                                             + charger_charging_energy_limit \
                                             + deferrable_appliances_energy_limit \
                                             + escalators_energy_limit \
-                                            - data['solar_generation']
-                low_limit[key] = min(low_limits.min(), 0.0)
-                high_limit[key] = high_limits.max()
+                                            - solar_generation_control
+                low_limit[key] = min(as_float(low_limits.min()), 0.0)
+                high_limit[key] = max(as_float(high_limits.max()), 0.0)
 
             elif key == 'net_electricity_consumption_without_storage':
                 low_limit[key] = min(as_float(low_limit['net_electricity_consumption']) + electrical_storage_energy_limit, 0.0)
@@ -2753,11 +2772,11 @@ class Building(Environment):
 
             elif key == 'net_electricity_consumption_without_storage_and_partial_load_and_pv':
                 low_limit[key] = 0.0
-                high_limits = data['non_shiftable_load'] \
+                high_limits = non_shiftable_load_control \
                                 + cooling_device_energy_limit \
                                     + heating_device_energy_limit \
                                         + dhw_device_energy_limit
-                high_limit[key] = high_limits.max()
+                high_limit[key] = max(as_float(high_limits.max()), 0.0)
 
             elif key in ['cooling_storage_soc', 'heating_storage_soc', 'dhw_storage_soc',
                 'electrical_storage_soc']:
@@ -2809,8 +2828,16 @@ class Building(Environment):
                             low_limit[key] = -0.1
                             high_limit[key] = 1.0
                         elif any(value in key for value in [f'connected_electric_vehicle_at_charger_{charger.charger_id}_battery_capacity']):
+                            ev_capacities = [
+                                100.0,
+                                float(getattr(self, '_ev_fleet_max_capacity_kwh', 0.0) or 0.0),
+                            ]
+                            for c in self.electric_vehicle_chargers:
+                                for ev_obj in (c.connected_electric_vehicle, c.incoming_electric_vehicle):
+                                    if ev_obj is not None and getattr(ev_obj, 'battery', None) is not None:
+                                        ev_capacities.append(float(getattr(ev_obj.battery, 'capacity', 0.0) or 0.0))
                             low_limit[key] = -1
-                            high_limit[key] = 100
+                            high_limit[key] = max(ev_capacities)
 
             elif key.startswith('escalator_'):
                 low_limit[key] = 0.0
@@ -2820,6 +2847,14 @@ class Building(Environment):
                     high_limit[key] = 1.0
                 elif key.endswith('_power_kw'):
                     high_limit[key] = max((e.normal_power for e in self.escalators or []), default=0.0)
+                elif key.endswith('passing_trains'):
+                    values = [
+                        float(np.max(getattr(e.escalator_simulation, attr)))
+                        for e in self.escalators or []
+                        for attr in ('arriving_trains', 'departing_trains')
+                        if getattr(e.escalator_simulation, attr, None) is not None
+                    ]
+                    high_limit[key] = max(values or [1.0])
                 else:
                     source = 'minutes_to_next_train'
                     if 'passengers_from_trains' in key:
@@ -2828,8 +2863,6 @@ class Building(Environment):
                         source = 'background_pedestrians_15min'
                     elif 'passengers_expected' in key or 'unserved_passengers' in key:
                         source = 'passengers_expected_15min'
-                    elif key.endswith('passing_trains'):
-                        source = 'arriving_trains'
                     values = [
                         np.max(getattr(e.escalator_simulation, source))
                         for e in self.escalators or []
@@ -2837,9 +2870,16 @@ class Building(Environment):
                     ]
                     high_limit[key] = max([float(v) for v in values] or [1.0])
 
+            elif key in {'deferrable_appliance_electricity_consumption', 'washing_machine_electricity_consumption'}:
+                low_limit[key] = 0.0
+                high_limit[key] = max(deferrable_appliances_energy_limit, 0.0)
+
             elif 'deferrable_appliance' in key:
                 low_limit[key] = -1.0
-                if key.endswith('_ratio') or key.endswith(('pending', 'running', 'can_start', 'deadline_missed')):
+                if key.endswith(('pending', 'running', 'can_start', 'deadline_missed', 'priority', 'must_run')):
+                    low_limit[key] = 0.0
+                    high_limit[key] = 1.0
+                elif key.endswith('_ratio'):
                     high_limit[key] = 1.0
                 elif key.endswith('_kwh'):
                     # Energies are never negative (0 without a cycle); the bound is the largest value the
@@ -2873,8 +2913,16 @@ class Building(Environment):
                 high_limit[key] = as_float(data['indoor_dry_bulb_temperature'].max()) + self.maximum_temperature_delta
 
             elif key in ['indoor_dry_bulb_temperature_cooling_delta', 'indoor_dry_bulb_temperature_heating_delta']:
-                low_limit[key] = -self.maximum_temperature_delta
-                high_limit[key] = self.maximum_temperature_delta
+                temp_low = self._series_bound(data['indoor_dry_bulb_temperature'], upper=False) - self.maximum_temperature_delta
+                temp_high = self._series_bound(data['indoor_dry_bulb_temperature'], upper=True) + self.maximum_temperature_delta
+                sp_key = (
+                    'indoor_dry_bulb_temperature_cooling_set_point'
+                    if key == 'indoor_dry_bulb_temperature_cooling_delta'
+                    else 'indoor_dry_bulb_temperature_heating_set_point'
+                )
+                sp_low, sp_high = self._set_point_observation_limits(sp_key, data)
+                low_limit[key] = min(-self.maximum_temperature_delta, temp_low - sp_high)
+                high_limit[key] = max(self.maximum_temperature_delta, temp_high - sp_low)
 
             elif key in ['indoor_dry_bulb_temperature_cooling_set_point', 'indoor_dry_bulb_temperature_heating_set_point']:
                 low_limit[key], high_limit[key] = self._set_point_observation_limits(key, data)
@@ -2904,32 +2952,32 @@ class Building(Environment):
                 high_limit[key] = dhw_device_energy_limit
 
             elif key == 'cooling_storage_electricity_consumption':
-                demand = self.energy_simulation.__getattr__(
+                demand = np.asarray(self.energy_simulation.__getattr__(
                     f'cooling_demand',
                     start_time_step=self.episode_tracker.simulation_start_time_step,
                     end_time_step=self.episode_tracker.simulation_end_time_step
-                )
+                ), dtype='float64') * ratio
                 electricity_consumption = self.cooling_device.get_input_power(demand, data['outdoor_dry_bulb_temperature'], False)
                 low_limit[key] = -self._series_bound(electricity_consumption, upper=True)
                 high_limit[key] = cooling_device_energy_limit
 
             elif key == 'heating_storage_electricity_consumption':
-                demand = self.energy_simulation.__getattr__(
+                demand = np.asarray(self.energy_simulation.__getattr__(
                     f'heating_demand',
                     start_time_step=self.episode_tracker.simulation_start_time_step,
                     end_time_step=self.episode_tracker.simulation_end_time_step
-                )
+                ), dtype='float64') * ratio
                 electricity_consumption = self.heating_device.get_input_power(demand, data['outdoor_dry_bulb_temperature'], True) \
                     if isinstance(self.heating_device, HeatPump) else self.heating_device.get_input_power(demand)
                 low_limit[key] = -self._series_bound(electricity_consumption, upper=True)
                 high_limit[key] = heating_device_energy_limit
 
             elif key == 'dhw_storage_electricity_consumption':
-                demand = self.energy_simulation.__getattr__(
+                demand = np.asarray(self.energy_simulation.__getattr__(
                     f'dhw_demand',
                     start_time_step=self.episode_tracker.simulation_start_time_step,
                     end_time_step=self.episode_tracker.simulation_end_time_step
-                )
+                ), dtype='float64') * ratio
                 electricity_consumption = self.dhw_device.get_input_power(demand, data['outdoor_dry_bulb_temperature'], True) \
                     if isinstance(self.dhw_device, HeatPump) else self.dhw_device.get_input_power(demand)
                 low_limit[key] = -self._series_bound(electricity_consumption, upper=True)
@@ -3097,7 +3145,14 @@ class Building(Environment):
                             key = f"charging_phase_{phase['name']}_export_headroom_kw"
                             data[key] = _headroom_bounds(export_limit, export=True, phase=True)
 
-            max_violation_energy = power_kw_to_energy_kwh(total_charger_power_kw + total_storage_power_kw, self.seconds_per_time_step)
+            base_power_max_kw += sum(float(getattr(e, 'normal_power', 0.0) or 0.0) for e in self.escalators or [])
+            max_violation_power_kw = (
+                total_charger_power_kw
+                + total_storage_power_kw
+                + max(base_power_max_kw, 0.0)
+                + max(-base_power_min_kw, 0.0)
+            )
+            max_violation_energy = power_kw_to_energy_kwh(max_violation_power_kw, self.seconds_per_time_step)
             data['charging_constraint_violation_kwh'] = np.array([0.0, max_violation_energy], dtype='float32')
 
             phase_one_hot_keys = getattr(self, '_phase_encoding_observation_keys', []) or []

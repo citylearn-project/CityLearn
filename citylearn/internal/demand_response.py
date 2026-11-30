@@ -51,6 +51,7 @@ class CityLearnDemandResponseService:
     DIRECTION_CODES = {"up": 1.0, "down": -1.0}
     DEFAULT_BASELINE_METHOD = "rolling_pre_event_average"
     DEFAULT_BASELINE_WINDOW_SECONDS = 3600.0
+    INVALID_BASELINE_SENTINEL = -1.0
 
     def __init__(self, env: "CityLearnEnv"):
         self.env = env
@@ -132,12 +133,21 @@ class CityLearnDemandResponseService:
     def observation_values(self) -> Mapping[str, float]:
         """Return current active DR fields for entity district observations."""
 
-        request = self._active_request_for_current_time()
-        if request is None:
+        if not self.enabled:
             return self._zero_observation_values()
 
-        baseline = self._ensure_baseline(request)
         previous = self._previous_settlement()
+        prev_delivered = float(previous.get("delivered_power_kw", 0.0)) if previous else 0.0
+        prev_shortfall = float(previous.get("shortfall_power_kw", 0.0)) if previous else 0.0
+
+        request = self._active_request_for_current_time()
+        if request is None:
+            values = dict(self._zero_observation_values())
+            values["dr_previous_delivered_power_kw"] = prev_delivered
+            values["dr_previous_shortfall_power_kw"] = prev_shortfall
+            return values
+
+        baseline = self._ensure_baseline(request)
         step_hours = self._step_hours()
         global_time_step = self._global_time_step()
         time_remaining_hours = max(request.end_time_step - global_time_step + 1, 0) * step_hours
@@ -147,12 +157,16 @@ class CityLearnDemandResponseService:
             "dr_issuer_code": float(self.ISSUER_CODES.get(request.issuer, 0.0)),
             "dr_direction": float(self.DIRECTION_CODES.get(request.direction, 0.0)),
             "dr_target_power_kw": float(request.target_power_kw),
-            "dr_baseline_power_kw": float(baseline.get("baseline_power_kw", 0.0)) if baseline.get("valid") else 0.0,
+            "dr_baseline_power_kw": (
+                float(baseline.get("baseline_power_kw", 0.0))
+                if baseline.get("valid")
+                else float(self.INVALID_BASELINE_SENTINEL)
+            ),
             "dr_time_remaining_hours": float(time_remaining_hours),
             "dr_activation_price_eur_per_kwh": float(request.activation_price_eur_per_kwh),
             "dr_shortfall_penalty_eur_per_kwh": float(request.shortfall_penalty_eur_per_kwh),
-            "dr_previous_delivered_power_kw": float(previous.get("delivered_power_kw", 0.0)) if previous else 0.0,
-            "dr_previous_shortfall_power_kw": float(previous.get("shortfall_power_kw", 0.0)) if previous else 0.0,
+            "dr_previous_delivered_power_kw": prev_delivered,
+            "dr_previous_shortfall_power_kw": prev_shortfall,
         }
 
     def observation_meta(self) -> Mapping[str, Any]:

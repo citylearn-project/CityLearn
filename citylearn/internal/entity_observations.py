@@ -8,7 +8,7 @@ observation contract and robustness services at their established outer stages.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Collection, List, Mapping
+from typing import TYPE_CHECKING, Any, Collection, Dict, List, Mapping
 
 import numpy as np
 
@@ -96,6 +96,12 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
             include_all=False,
             observation_names=observation_names,
         )
+        if getattr(building, "escalators", None):
+            building._ops_service.update_escalator_observations(
+                data,
+                observation_names,
+                building.escalators,
+            )
 
         if i == 0:
             first_building_data = data
@@ -153,18 +159,11 @@ def fill_district_row(entity: "CityLearnEntityInterfaceService", context: Observ
     env = entity.env
     t, endogenous_t = context.time_step, context.endogenous_time_step
     first_building_data, building_electrical_metrics, derived_forecast_community_values = building_data
-    forecast_bundle_enabled, derived_forecast_bundle_enabled = context.forecast, context.derived_forecast
+    derived_forecast_bundle_enabled = context.derived_forecast
     community_bundle_enabled, temporal_bundle_enabled = context.community, context.temporal
     demand_response_bundle_enabled, robustness_bundle_enabled = context.demand_response, context.robustness
     district_row = entity._district_obs[0]
     entity._fill_obs_row_sparse(district_row, entity._district_feature_cols, first_building_data)
-
-    if forecast_bundle_enabled:
-        entity._fill_obs_row_sparse(
-            district_row,
-            entity._district_feature_cols,
-            entity._build_forecast_district_metrics(first_building_data),
-        )
 
     if derived_forecast_bundle_enabled:
         entity._fill_obs_row_sparse(
@@ -334,6 +333,8 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 discharge_conversion=discharge_conversion,
                 step_hours=step_hours,
                 current_power_kw=applied_energy / step_hours,
+                control_t=t,
+                endogenous_t=endogenous_t,
             )
             values["commanded_power_kw"] = commanded_energy / step_hours
             values["applied_power_kw"] = applied_energy / step_hours
@@ -363,20 +364,36 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
 
 def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
     env = entity.env
-    endogenous_t, core_bundle_enabled = context.endogenous_time_step, context.core
+    t, endogenous_t, core_bundle_enabled = context.time_step, context.endogenous_time_step, context.core
+    connected_ev_names = set()
+    for ref in entity._charger_refs:
+        charger = env.buildings[ref.building_index]._charger_lookup[ref.charger_id]
+        sim = charger.charger_simulation
+        state = entity._safe_index(sim.electric_vehicle_charger_state, t, np.nan)
+        if state == 1 and charger.connected_electric_vehicle is not None:
+            connected_ev_names.add(charger.connected_electric_vehicle.name)
+
     for i, ev in enumerate(env.electric_vehicles):
         row = entity._ev_obs[i]
-        soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], 0.0)
         capacity = entity._safe_scalar(ev.battery.capacity, 0.0)
         depth_of_discharge = entity._safe_scalar(ev.battery.depth_of_discharge, 0.0)
+        is_connected = ev.name in connected_ev_names
+        if is_connected:
+            soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], -0.1)
+        else:
+            soc = -0.1
         values = {"soc": soc, "battery_capacity_kwh": capacity, "depth_of_discharge_ratio": depth_of_discharge}
         if core_bundle_enabled:
             soc_min = max(1.0 - depth_of_discharge, 0.0)
             soc_max = entity._soc_max(ev.battery)
-            energy_available = max((soc - soc_min) * max(capacity, 0.0), 0.0)
-            energy_to_full = entity._energy_to_full_kwh(
-                ev.battery, soc, max(capacity, 0.0), max((soc_max - soc) * max(capacity, 0.0), 0.0)
-            )
+            if is_connected:
+                energy_available = max((soc - soc_min) * max(capacity, 0.0), 0.0)
+                energy_to_full = entity._energy_to_full_kwh(
+                    ev.battery, soc, max(capacity, 0.0), max((soc_max - soc) * max(capacity, 0.0), 0.0)
+                )
+            else:
+                energy_available = 0.0
+                energy_to_full = 0.0
             values["soc_ratio"] = soc
             values["soc_min_ratio"] = soc_min
             values["soc_max_ratio"] = soc_max
@@ -387,8 +404,8 @@ def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: Observation
 
 def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
     env = entity.env
-    endogenous_t, step_hours = context.endogenous_time_step, context.step_hours
-    settled = context.time_step > 0
+    t, endogenous_t, step_hours = context.time_step, context.endogenous_time_step, context.step_hours
+    settled = t > 0
     core_bundle_enabled, action_feedback_bundle_enabled = context.core, context.action_feedback
     for ref in entity._storage_refs:
         building = env.buildings[ref.building_index]
@@ -402,12 +419,6 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             base_efficiency = entity._safe_scalar(efficiency_history[0], 1.0)
         else:
             base_efficiency = entity._safe_scalar(getattr(storage, "efficiency", 1.0), 1.0)
-        # `one_way_efficiency_ratio` is the one-way efficiency, the square root of the current round-trip
-        # efficiency.
-        one_way_efficiency = entity._safe_scalar(
-            getattr(storage, "one_way_efficiency", base_efficiency ** 0.5),
-            base_efficiency ** 0.5,
-        )
         # The row's values in the order they were written one by one; one write per row (#495).
         values = {
             "soc": soc,
@@ -419,10 +430,7 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 )
                 if settled else 0.0
             ),
-            "min_charge_power_kw": entity._safe_scalar(getattr(storage, "min_charge_power", 0.0), 0.0),
-            "min_discharge_power_kw": entity._safe_scalar(getattr(storage, "min_discharge_power", 0.0), 0.0),
             "efficiency_ratio": base_efficiency,
-            "one_way_efficiency_ratio": one_way_efficiency,
         }
         if core_bundle_enabled:
             depth_of_discharge = entity._safe_scalar(getattr(storage, "depth_of_discharge", 1.0), 1.0)
@@ -468,6 +476,8 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                     if settled else 0.0
                 ),
                 soc_max=soc_max,
+                control_t=t,
+                endogenous_t=endogenous_t,
             )
             values["electrical_storage_soc_ratio"] = soc
             values["max_charge_power_kw"] = max_charge_power
@@ -475,10 +485,6 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             values["energy_to_full_kwh"] = energy_to_full
             values["energy_available_kwh"] = energy_available
             values.update(decision_metrics)
-            values["current_efficiency_ratio"] = entity._safe_scalar(
-                getattr(storage, "efficiency", base_efficiency), base_efficiency
-            )
-            values["degraded_capacity_kwh"] = entity._safe_scalar(getattr(storage, "degraded_capacity", capacity), capacity)
             values["soc_min_ratio"] = soc_min
         if action_feedback_bundle_enabled:
             values.update(entity._storage_action_feedback_metrics(building, endogenous_t, step_hours))
@@ -545,7 +551,7 @@ def fill_relation_masks(entity: "CityLearnEntityInterfaceService", context: Obse
                 entity._charger_to_ev_connected[ref.row, 1] = ev_row
                 entity._charger_to_ev_connected_mask[ref.row] = 1.0
 
-        if state == 2 and charger.incoming_electric_vehicle is not None:
+        if entity._incoming_ev_enabled and state == 2 and charger.incoming_electric_vehicle is not None:
             ev_row = entity._ev_row_by_name.get(charger.incoming_electric_vehicle.name)
             if ev_row is not None:
                 entity._charger_to_ev_incoming[ref.row, 0] = ref.row
@@ -569,6 +575,52 @@ def sanitize_tables(entity: "CityLearnEntityInterfaceService") -> None:
 def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> Mapping[str, Any]:
     env = entity.env
     t, endogenous_t = context.time_step, context.endogenous_time_step
+    edges = {
+        "district_to_building": entity._district_to_building.copy(),
+        "building_to_charger": entity._building_to_charger.copy(),
+        "building_to_storage": entity._building_to_storage.copy(),
+        "building_to_pv": entity._building_to_pv.copy(),
+        "building_to_deferrable_appliance": entity._building_to_deferrable_appliance.copy(),
+        "charger_to_ev_connected": entity._charger_to_ev_connected.copy(),
+        "charger_to_ev_connected_mask": entity._charger_to_ev_connected_mask.copy(),
+    }
+    if entity._incoming_ev_enabled:
+        edges["charger_to_ev_incoming"] = entity._charger_to_ev_incoming.copy()
+        edges["charger_to_ev_incoming_mask"] = entity._charger_to_ev_incoming_mask.copy()
+
+    meta: Dict[str, Any] = {
+        "time_step": t,
+        "endogenous_time_step": endogenous_t,
+        "seconds_per_time_step": float(getattr(env, "seconds_per_time_step", 3600.0)),
+        "spec_version": "entity_v1",
+        "temporal_semantics": {
+            "decision_time_inputs": "t",
+            "realized_measurements": "t_minus_1_settled",
+            "initial_realized_value": 0.0,
+            "exogenous": "t_decision_inputs_and_t_minus_1_realized",
+            "endogenous": "t_minus_1_settled",
+        },
+        "forecast_config": entity._forecast_config_meta(),
+        "topology_version": int(getattr(env, "topology_version", 0)),
+    }
+
+    dr_service = getattr(env, "_demand_response_service", None)
+    if context.demand_response or (dr_service is not None and getattr(dr_service, "enabled", False)):
+        meta["demand_response"] = (
+            dr_service.observation_meta()
+            if dr_service is not None
+            else {"enabled": False, "active_request_id": None}
+        )
+
+    rob_service = getattr(env, "_robustness_service", None)
+    if context.robustness or (rob_service is not None and getattr(rob_service, "enabled", False)):
+        meta["robustness"] = (
+            rob_service.observation_meta()
+            if rob_service is not None
+            else {"enabled": False, "active_event_ids": []}
+        )
+        meta["runtime_status"] = entity._runtime_status_payload()
+
     payload = {
         "tables": {
             "district": entity._district_obs.copy(),
@@ -579,42 +631,7 @@ def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: Observa
             "pv": entity._pv_obs.copy(),
             "deferrable_appliance": entity._deferrable_appliance_obs.copy(),
         },
-        "edges": {
-            "district_to_building": entity._district_to_building.copy(),
-            "building_to_charger": entity._building_to_charger.copy(),
-            "building_to_storage": entity._building_to_storage.copy(),
-            "building_to_pv": entity._building_to_pv.copy(),
-            "building_to_deferrable_appliance": entity._building_to_deferrable_appliance.copy(),
-            "charger_to_ev_connected": entity._charger_to_ev_connected.copy(),
-            "charger_to_ev_connected_mask": entity._charger_to_ev_connected_mask.copy(),
-            "charger_to_ev_incoming": entity._charger_to_ev_incoming.copy(),
-            "charger_to_ev_incoming_mask": entity._charger_to_ev_incoming_mask.copy(),
-        },
-        "meta": {
-            "time_step": t,
-            "endogenous_time_step": endogenous_t,
-            "seconds_per_time_step": float(getattr(env, "seconds_per_time_step", 3600.0)),
-            "spec_version": "entity_v1",
-            "temporal_semantics": {
-                "decision_time_inputs": "t",
-                "realized_measurements": "t_minus_1_settled",
-                "initial_realized_value": 0.0,
-                "exogenous": "t_decision_inputs_and_t_minus_1_realized",
-                "endogenous": "t_minus_1_settled",
-            },
-            "forecast_config": entity._forecast_config_meta(),
-            "topology_version": int(getattr(env, "topology_version", 0)),
-            "demand_response": (
-                env._demand_response_service.observation_meta()
-                if getattr(env, "_demand_response_service", None) is not None
-                else {"enabled": False, "active_request_id": None}
-            ),
-            "robustness": (
-                env._robustness_service.observation_meta()
-                if getattr(env, "_robustness_service", None) is not None
-                else {"enabled": False, "active_event_ids": []}
-            ),
-            "runtime_status": entity._runtime_status_payload(),
-        },
+        "edges": edges,
+        "meta": meta,
     }
     return payload

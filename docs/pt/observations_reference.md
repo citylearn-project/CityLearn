@@ -167,9 +167,9 @@ O modo entity devolve `tables`, `edges` e `meta`. As features disponíveis depen
 |---|---|---:|---|
 | Observações flat partilhadas | legacy | varia | Observações partilhadas do primeiro edifício. |
 | Previsões `*_predicted_*` | `entity_forecasts_existing` | varia | Previsões do dataset. |
-| `community_*_power_kw` | `entity_community_operational` | kW | Agregados de potência do distrito/comunidade. |
+| `community_*_power_kw` | `entity_community_operational` | kW | Agregados de potência do distrito/comunidade; `community_import_*` e `community_export_*` reportam a importação (`max(community_net, 0)`) e exportação (`max(-community_net, 0)`) líquidas do alimentador. |
 | `community_*_energy_kwh_step` | `entity_community_operational` | kWh/step | Agregados de energia por passo do distrito/comunidade. |
-| `community_*_headroom_kw` | `entity_community_operational` | kW | Agregados da margem de importação/exportação. |
+| `community_*_headroom_kw` | `entity_community_operational` | kW | Agregados da margem de importação/exportação (`1e6` quando ilimitada, alinhado com a margem do edifício). |
 | `community_flexible_*_capacity_kw`, `community_flexible_*_capacity_kwh_step`, `community_flexible_energy_*_kwh` | `entity_community_operational` | misto | Potência flexível agregada de carregamento/descarga e folga de energia. |
 | `active_buildings_count`, `active_chargers_count`, `active_evs_count` | `entity_community_operational` | contagem | Contagens da topologia ativa. |
 | `topology_version` | `entity_community_operational` | contagem | Versão atual da topologia. |
@@ -177,17 +177,17 @@ O modo entity devolve `tables`, `edges` e `meta`. As features disponíveis depen
 | `dr_issuer_code` | `entity_demand_response` | enum | Código do emissor do pedido: `1=dso`, `2=tso`, `0=none/unknown`. |
 | `dr_direction` | `entity_demand_response` | enum | Direção na perspetiva da carga: `1=up`, `-1=down`, `0=none`. |
 | `dr_target_power_kw` | `entity_demand_response` | kW | Potência alvo ativa do distrito. |
-| `dr_baseline_power_kw` | `entity_demand_response` | kW | Potência líquida de referência congelada para o pedido ativo, quando válida. |
+| `dr_baseline_power_kw` | `entity_demand_response` | kW | Potência líquida de referência congelada para o pedido ativo, quando válida (sentinela `-1.0` quando ativo com referência inválida, `0.0` quando inativo). |
 | `dr_time_remaining_hours` | `entity_demand_response` | horas | Tempo restante na janela de ativação inclusiva. |
 | `dr_activation_price_eur_per_kwh` | `entity_demand_response` | moeda/kWh | Preço creditado pela energia entregue. |
 | `dr_shortfall_penalty_eur_per_kwh` | `entity_demand_response` | moeda/kWh | Preço de penalização pela energia em falta (shortfall). |
-| `dr_previous_delivered_power_kw` | `entity_demand_response` | kW | Potência entregue liquidada no passo DR ativo anterior. |
-| `dr_previous_shortfall_power_kw` | `entity_demand_response` | kW | Potência em falta liquidada no passo DR ativo anterior. |
+| `dr_previous_delivered_power_kw` | `entity_demand_response` | kW | Potência entregue liquidada no passo DR ativo anterior (mantida em `t_end + 1`, depois `0.0`). |
+| `dr_previous_shortfall_power_kw` | `entity_demand_response` | kW | Potência em falta liquidada no passo DR ativo anterior (mantida em `t_end + 1`, depois `0.0`). |
 | `community_net_prev_1_kwh_step`, `community_net_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Features de desfasamento (lag) do distrito. |
 | `hour_sin/cos`, `day_type_sin/cos`, `month_sin/cos`, `seconds_of_day_sin/cos`, `is_weekend` | `entity_temporal_derived` | rácio/binário | Features de calendário; o `time_step` em bruto fica apenas no `meta` do payload. |
 | `forecast_price_next_*`, `forecast_community_{load,pv,net}_next_*` | `entity_forecasts_derived` | misto | Previsões pontuais a 15m/1h/3h/6h/24h; a sua origem é declarada em `meta.forecast_config`. |
 
-O `request_id` da resposta à procura e a validade da referência são expostos em `observations["meta"]["demand_response"]`, e não como colunas numéricas da tabela.
+O `request_id` da resposta à procura e a validade da referência são expostos em `observations["meta"]["demand_response"]` apenas quando a resposta à procura ou `entity_demand_response` está ativa, e não como colunas numéricas da tabela. Do mesmo modo, `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` só são incluídos quando a robustez ou `entity_robustness` está ativa (e são omitidos em `hidden_faults`). As definições explícitas `active: false` em `schema["observations"]` são respeitadas em todas as tabelas flat, legacy, base, diferíveis e bundles.
 
 ### `building`
 
@@ -236,55 +236,53 @@ O `request_id` da resposta à procura e a validade da referência são expostos 
 | `incoming_ev_hours_until_departure`, `incoming_ev_time_until_departure_ratio` | `entity_core_electrical` | horas/rácio | Pressão temporal do VE que vai chegar. |
 | `last_requested_*`, `last_limited_*`, `last_applied_power_kw`, `last_projection_error_kw` | `entity_action_feedback` | misto | Pedido bruto anterior da política, comando depois das restrições e potência do carregador fisicamente aplicada. |
 | `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | misto | Histórico curto de ações e da sua aplicação. |
-| `clip_reason_*` | `entity_action_feedback` | binário | Causas de corte (clipping) em one-hot: disponibilidade, potência/banda morta, SOC, margem do edifício/fase/exportação, corte de energia ou janela do aparelho diferível. |
+| `clip_reason_*` | `entity_action_feedback` | binário | Causas de corte (clipping) aplicáveis a carregadores: disponibilidade, potência/banda morta, SOC, margem do edifício/fase/exportação ou corte de energia. |
 
 ### `ev`
 
+A telemetria dinâmica dos VE (`soc`, `soc_ratio`, `energy_available_kwh`, `energy_to_full_kwh`) é mascarada (`-0.1` no SOC, `0.0` nas energias) sempre que o veículo não está ligado (`charger_state != 1`) a um carregador ativo, preservando os metadados estáticos de placa.
+
 | Feature | Bundle | Unidade | Significado |
 |---|---|---:|---|
-| `soc` | legacy | rácio | SOC do VE. |
+| `soc` | legacy | rácio | SOC do VE ligado (`-0.1` quando desligado). |
 | `battery_capacity_kwh` | legacy | kWh | Capacidade da bateria do VE. |
 | `depth_of_discharge_ratio` | legacy | rácio | Profundidade de descarga permitida. |
-| `soc_ratio`, `soc_min_ratio`, `soc_max_ratio` | `entity_core_electrical` | rácio | Limites canónicos de SOC. |
-| `energy_available_kwh`, `energy_to_full_kwh` | `entity_core_electrical` | kWh | Energia utilizável e [energia até à carga completa](#energia-até-à-carga-completa). |
+| `soc_ratio`, `soc_min_ratio`, `soc_max_ratio` | `entity_core_electrical` | rácio | SOC do VE ligado (`-0.1` quando desligado) e limites estáticos canónicos de SOC. |
+| `energy_available_kwh`, `energy_to_full_kwh` | `entity_core_electrical` | kWh | Energia utilizável do VE ligado e [energia até à carga completa](#energia-até-à-carga-completa) (`0.0` quando desligado). |
 
 ### `storage`
 
 | Feature | Bundle | Unidade | Significado |
 |---|---|---:|---|
-| `soc`, `capacity_kwh`, `nominal_power_kw`, `electricity_consumption_kwh` | legacy | misto | Estado do BESS e consumo liquidado. |
-| `min_charge_power_kw`, `min_discharge_power_kw` | `entity_base` | kW | Potências mínimas técnicas. |
-| `efficiency_ratio` | `entity_base` | rácio | Eficiência nominal de ida e volta (round-trip). |
-| `one_way_efficiency_ratio` | `entity_base` | rácio | Eficiência num sentido na última operação, a raiz quadrada da eficiência de ida e volta atual. Chamava-se `round_trip_efficiency_ratio` antes do CityLearn 3.8.1. |
+| `soc`, `capacity_kwh`, `nominal_power_kw`, `electricity_consumption_kwh` | legacy | misto | Estado do BESS, capacidade/potência nominal estática e consumo liquidado. |
+| `efficiency_ratio` | `entity_base` | rácio | Eficiência nominal estática de ida e volta (round-trip). |
 | `phase_connection_L1/L2/L3` | `entity_base` | one-hot | Ligação de fase do armazenamento. |
 | `electrical_storage_soc_ratio` | `entity_core_electrical` | rácio | SOC canónico do BESS. |
 | `max_charge_power_kw`, `max_discharge_power_kw` | `entity_core_electrical` | kW | Potências máximas atuais. |
 | `energy_to_full_kwh`, `energy_available_kwh` | `entity_core_electrical` | kWh | Margem de energia ([energia até à carga completa](#energia-até-à-carga-completa)) e energia disponível. |
-| `can_charge`, `can_discharge`, `available_charge/discharge_power_kw`, `available_charge/discharge_action_normalized` | `entity_core_electrical` | misto | Capacidade de ação viável atual do BESS depois dos limites de SOC, corte de energia e margem, nos terminais da bateria. O limite de SOC usa a eficiência num sentido (a raiz quadrada do valor de ida e volta da `power_efficiency_curve` à potência aplicada). |
+| `can_charge`, `can_discharge`, `available_charge/discharge_power_kw`, `available_charge/discharge_action_normalized` | `entity_core_electrical` | misto | Capacidade de ação viável atual do BESS depois dos limites de SOC, corte de energia e margem, nos terminais da bateria. Durante uma falha de energia, o carregamento usa disponibilidade FV local causal a partir do excedente FV liquidado em `t - 1` (ou potência FV instalada em `t = 0`). |
 | `available_charge_energy_kwh_step`, `available_discharge_energy_kwh_step` | `entity_core_electrical` | kWh/step | Energia viável do BESS neste passo depois dos limites de SOC/margem/corte de energia. |
 | `max_charge_energy_kwh_step`, `max_discharge_energy_kwh_step` | `entity_core_electrical` | kWh/step | Limite de potência atual do BESS (`max_charge_power_kw`, `max_discharge_power_kw`: `nominal_power` vezes a `capacity_power_curve` ou a `discharge_power_curve`, que dependem do SOC) convertido para a duração deste passo. |
 | `charge_headroom_ratio`, `discharge_available_ratio`, `usable_soc_ratio` | `entity_core_electrical` | rácio | Margem de carregamento, energia de descarga e SOC dentro da gama utilizável do BESS, normalizados. |
-| `current_efficiency_ratio`, `degraded_capacity_kwh`, `soc_min_ratio` | `entity_core_electrical` | misto | Eficiência atual, capacidade degradada e SOC mínimo. |
-| `last_requested_*`, `last_limited_*`, `last_applied_power_kw`, `last_projection_error_kw`, `clip_reason_*` | `entity_action_feedback` | misto | Pedido de ação anterior do BESS, comando limitado, potência aplicada e causas de corte. |
+| `soc_min_ratio` | `entity_core_electrical` | rácio | SOC mínimo permitido pela profundidade de descarga estática. |
+| `last_requested_*`, `last_limited_*`, `last_applied_power_kw`, `last_projection_error_kw`, `clip_reason_*` | `entity_action_feedback` | misto | Pedido de ação anterior do BESS, comando limitado, potência aplicada e causas de corte aplicáveis (limite de potência, limite de SOC, margem do edifício/fase/exportação ou corte de energia). |
 
 ### Energia até à carga completa
 
 O SOC é relativo à capacidade nominal (`capacity_kwh`, `battery_capacity_kwh`).
-A perda de capacidade reduz a capacidade degradada de uma bateria
-(`degraded_capacity_kwh` no armazenamento), onde `Battery.charge` para, pelo
-que uma bateria degradada fica cheia abaixo de um SOC de 1. Na versão 2 da
-física, a predefinida, `energy_to_full_kwh`, `connected_ev_energy_to_full_kwh`
-e `flexible_energy_to_full_kwh` são a energia que a bateria ainda aceita: o
-menor entre `soc_max_ratio` vezes a capacidade e a capacidade degradada, menos
-a energia armazenada. As features de carregamento derivadas delas (`can_charge`,
-`available_charge_power_kw`, `available_charge_action_normalized`,
-`available_charge_energy_kwh_step`, `charge_headroom_ratio`,
-`max_deliverable_energy_until_departure_kwh`, `departure_energy_margin_kwh`,
-`departure_feasibility_ratio` e as somas `flexible_charge_*` e
-`community_flexible_*`) acompanham-nas. O CityLearn 3.6.0 calculava-as a partir
-da capacidade nominal e indicava que uma bateria degradada cheia ainda podia
-carregar; as baterias sem perda de capacidade (`capacity_loss_coefficient` 0)
-dão os mesmos valores que na 3.6.0.
+A perda de capacidade reduz a capacidade degradada interna onde `Battery.charge`
+para, pelo que uma bateria degradada fica cheia abaixo de um SOC de 1. Na versão
+2 da física, a predefinida, `energy_to_full_kwh`,
+`connected_ev_energy_to_full_kwh` e `flexible_energy_to_full_kwh` refletem a
+energia que a bateria ainda aceita. As features de carregamento derivadas delas
+(`can_charge`, `available_charge_power_kw`,
+`available_charge_action_normalized`, `available_charge_energy_kwh_step`,
+`charge_headroom_ratio`, `max_deliverable_energy_until_departure_kwh`,
+`departure_energy_margin_kwh`, `departure_feasibility_ratio` e as somas
+`flexible_charge_*` e `community_flexible_*`) acompanham-nas. Escalares internos
+de degradação e curvas variáveis por passo (`degraded_capacity_kwh`,
+`current_efficiency_ratio` e `one_way_efficiency_ratio`) não são expostos como
+observações diretas ao agente.
 
 ### `pv`
 
@@ -326,5 +324,5 @@ preencher campos equivalentes a partir de previsões operacionais.
 | `building_to_deferrable_appliance` | `(n_appliances, 2)` | Edifício ao aparelho diferível. |
 | `charger_to_ev_connected` | `(n_chargers, 2)` | Carregador ao VE ligado; linha `-1` quando ausente. |
 | `charger_to_ev_connected_mask` | `(n_chargers,)` | Máscara das arestas de ligação válidas. |
-| `charger_to_ev_incoming` | `(n_chargers, 2)` | Carregador ao VE que vai chegar. |
-| `charger_to_ev_incoming_mask` | `(n_chargers,)` | Máscara das arestas de chegada válidas. |
+| `charger_to_ev_incoming` | `(n_chargers, 2)` | Carregador ao VE que vai chegar (emitida apenas quando o dataset tem `charger_state == 2` e observações incoming ativas). |
+| `charger_to_ev_incoming_mask` | `(n_chargers,)` | Máscara das arestas de chegada válidas (emitida apenas com `charger_to_ev_incoming`). |

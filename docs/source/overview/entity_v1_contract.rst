@@ -32,6 +32,7 @@ At each step, ``reset()`` and ``step()`` return:
            "building_to_deferrable_appliance": np.ndarray,  # [n_deferrable_appliances, 2]
            "charger_to_ev_connected": np.ndarray,           # [n_chargers, 2]
            "charger_to_ev_connected_mask": np.ndarray,
+           # Present only when dataset has charger_state == 2 and incoming EV observations are enabled:
            "charger_to_ev_incoming": np.ndarray,            # [n_chargers, 2]
            "charger_to_ev_incoming_mask": np.ndarray,
        },
@@ -48,6 +49,7 @@ At each step, ``reset()`` and ``step()`` return:
                "endogenous": "t_minus_1_settled",
            },
            "topology_version": int,
+           # Included only when robustness or entity_robustness is enabled (and not hidden_faults):
            "runtime_status": {
                "version": "runtime_status_v1",
                "emits_health_state": False,

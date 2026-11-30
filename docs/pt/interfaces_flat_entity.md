@@ -110,8 +110,8 @@ As observações entity têm esta estrutura:
     "building_to_deferrable_appliance": np.ndarray,
     "charger_to_ev_connected": np.ndarray,
     "charger_to_ev_connected_mask": np.ndarray,
-    "charger_to_ev_incoming": np.ndarray,
-    "charger_to_ev_incoming_mask": np.ndarray
+    "charger_to_ev_incoming": np.ndarray,          # apenas quando o dataset tem state == 2 e observações incoming ativas
+    "charger_to_ev_incoming_mask": np.ndarray      # apenas quando o dataset tem state == 2 e observações incoming ativas
   },
   "meta": {
     "time_step": int,
@@ -119,7 +119,7 @@ As observações entity têm esta estrutura:
     "seconds_per_time_step": float,
     "spec_version": "entity_v1",
     "topology_version": int,
-    "runtime_status": {
+    "runtime_status": {                            # apenas quando robustness ou entity_robustness está ativo
       "version": "runtime_status_v1",
       "emits_health_state": false,
       "active_events": [],
