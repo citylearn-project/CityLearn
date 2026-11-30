@@ -161,6 +161,42 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.building</span><span class="w"> </span><span class="kn">import</span> <span class="n">Building</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.building_ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">BuildingOpsService</span>
+
+<span class="n">_BASE_BUILDING_OBSERVATIONS</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">observations</span>
+<span class="n">_BASE_BUILDING_FLAT_OBSERVATION_ORDER</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">flat_observation_order</span>
+<span class="n">_BASE_BUILDING_OPS_OBSERVATIONS</span> <span class="o">=</span> <span class="n">BuildingOpsService</span><span class="o">.</span><span class="n">observations</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_raw_observation_names</span><span class="p">(</span><span class="n">building</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return a building's flat raw observation keys without recomputing values when safe."""</span>
+
+    <span class="n">b_cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">building</span><span class="p">)</span>
+    <span class="n">b_dict</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="n">Building</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">b_cls</span><span class="o">.</span><span class="fm">__getattribute__</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">b_cls</span><span class="p">,</span> <span class="s1">'__getattr__'</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="n">b_cls</span><span class="o">.</span><span class="n">observations</span> <span class="ow">is</span> <span class="n">_BASE_BUILDING_OBSERVATIONS</span>
+        <span class="ow">and</span> <span class="n">b_cls</span><span class="o">.</span><span class="n">flat_observation_order</span> <span class="ow">is</span> <span class="n">_BASE_BUILDING_FLAT_OBSERVATION_ORDER</span>
+        <span class="ow">and</span> <span class="s1">'observations'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+        <span class="ow">and</span> <span class="s1">'flat_observation_order'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+    <span class="p">):</span>
+        <span class="n">ops</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'_ops_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">ops_cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">ops</span><span class="p">)</span> <span class="k">if</span> <span class="n">ops</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">ops_dict</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ops</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">ops</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">ops</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">ops_cls</span> <span class="ow">is</span> <span class="n">BuildingOpsService</span>
+            <span class="ow">and</span> <span class="n">ops_cls</span><span class="o">.</span><span class="fm">__getattribute__</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span>
+            <span class="ow">and</span> <span class="n">ops_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">ops_cls</span><span class="o">.</span><span class="n">observations</span> <span class="ow">is</span> <span class="n">_BASE_BUILDING_OPS_OBSERVATIONS</span>
+            <span class="ow">and</span> <span class="s1">'observations'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ops_dict</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">flat_observation_order</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">observations</span><span class="p">(</span><span class="n">normalize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">periodic_normalization</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_observation_space_key</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_robustness</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
@@ -483,7 +519,7 @@
 
         <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
         <span class="n">buildings</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">buildings</span>
-        <span class="n">raw_names</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">observations</span><span class="p">(</span><span class="n">normalize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">periodic_normalization</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">buildings</span><span class="p">]</span>
+        <span class="n">raw_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">_raw_observation_names</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">buildings</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">central_agent</span><span class="p">:</span>
             <span class="n">values</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">observations</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -525,15 +561,16 @@
 
         <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">central_agent</span><span class="p">:</span>
             <span class="n">norm_observations</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="n">shared_observations</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">wrapper_shared_observations</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shared_observations</span><span class="p">)</span>
+            <span class="n">seen_shared_observations</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 
             <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">building_values</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">normalized</span><span class="p">):</span>
                 <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">building_values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                    <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">shared_observations</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared_observations</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wrapper_shared_observations</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_shared_observations</span><span class="p">:</span>
                         <span class="n">norm_observations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
 
-                    <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">shared_observations</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared_observations</span><span class="p">:</span>
-                        <span class="n">shared_observations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">wrapper_shared_observations</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_shared_observations</span><span class="p">:</span>
+                        <span class="n">seen_shared_observations</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
 
             <span class="n">norm_observations</span> <span class="o">=</span> <span class="p">[</span><span class="n">norm_observations</span><span class="p">]</span>
 
