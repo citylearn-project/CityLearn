@@ -262,6 +262,7 @@ Dynamic EV telemetry (`soc`, `energy_available_kwh`, `energy_to_full_kwh`) is ma
 | `charge_headroom_ratio`, `discharge_available_ratio`, `usable_soc_ratio` | `entity_core_electrical` | ratio | Normalized BESS charge room, discharge energy and SOC within usable range. |
 | `soc_min_ratio` | `entity_core_electrical` | ratio | Minimum allowed SOC from static depth of discharge. |
 | `last_requested_*`, `last_limited_*`, `last_applied_power_kw`, `last_projection_error_kw`, `clip_reason_*` | `entity_action_feedback` | mixed | Previous BESS action request, limited command, applied power and applicable clipping causes (power limit, SOC limit, building/phase/export headroom or outage). |
+| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | mixed | Short BESS action/application history (`applied_energy_prev_15m_kwh` and `applied_power_mean_prev_15m_kw` are emitted only when `seconds_per_time_step <= 900`, and are omitted on hourly schemas). |
 
 ### Energy to full
 

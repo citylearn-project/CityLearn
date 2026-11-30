@@ -1068,8 +1068,8 @@ bateria e os VE descarregam depois do armazenamento térmico e antes de as carga
 O carregamento usa apenas a alimentação que as cargas deixam. Primeiro, os equipamentos de arrefecimento,
 aquecimento e AQS servem a sua procura e é servida a carga não deslocável; depois são servidos os ciclos
 diferíveis em curso e os novos arranques diferíveis viáveis a partir da alimentação em ilha restante
-(incluindo descarga de apoio da bateria e `vehicle_to_building`); a seguir carregam os armazenamentos
-térmicos, a bateria e os VE, seguidos das escadas rolantes, cada um com o que sobra. Durante uma falha,
+(incluindo descarga de apoio da bateria e `vehicle_to_building`), seguidos de imediato pelas escadas
+rolantes; por fim carregam os armazenamentos térmicos, a bateria e os VE, cada um com o que sobra. Durante uma falha,
 uma escada rolante ignora `minimum_state_steps` sempre que a alimentação em ilha restante não consiga
 sustentar o estado mantido, limita o consumo à alimentação em ilha disponível e regista os passageiros
 como não servidos quando fica sem alimentação. Até ao CityLearn 3.8.0, um armazenamento térmico a

@@ -262,6 +262,7 @@ A telemetria dinâmica dos VE (`soc`, `energy_available_kwh`, `energy_to_full_kw
 | `charge_headroom_ratio`, `discharge_available_ratio`, `usable_soc_ratio` | `entity_core_electrical` | rácio | Margem de carregamento, energia de descarga e SOC dentro da gama utilizável do BESS, normalizados. |
 | `soc_min_ratio` | `entity_core_electrical` | rácio | SOC mínimo permitido pela profundidade de descarga estática. |
 | `last_requested_*`, `last_limited_*`, `last_applied_power_kw`, `last_projection_error_kw`, `clip_reason_*` | `entity_action_feedback` | misto | Pedido de ação anterior do BESS, comando limitado, potência aplicada e causas de corte aplicáveis (limite de potência, limite de SOC, margem do edifício/fase/exportação ou corte de energia). |
+| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | misto | Histórico curto de ações e aplicação do BESS (`applied_energy_prev_15m_kwh` e `applied_power_mean_prev_15m_kw` só são emitidas quando `seconds_per_time_step <= 900`, sendo omitidas em schemas horários). |
 
 ### Energia até à carga completa
 
