@@ -558,6 +558,77 @@ def test_nearly_full_ev_shed_cleanly_when_headroom_below_topoff_and_v2g_near_min
     assert alloc_v2g.residual_violation_kw == pytest.approx(0.0)
 
 
+def test_apply_electrical_service_constraints_preserves_boundary_min_power_charger():
+    """Review High #1: _charger_action_from_power_kw matches allocate_electrical_service 1e-9 tolerance."""
+    from citylearn.internal.building_ops import BuildingOpsService
+
+    # 7.4 * (2.0 / 7.4) rounds to 1.9999999999999998 in float64 (< 2.0 by 2.2e-16).
+    c1 = SimpleNamespace(
+        max_charging_power=7.4, min_charging_power=2.0,
+        max_discharging_power=7.4, min_discharging_power=2.0,
+    )
+    c2 = SimpleNamespace(
+        max_charging_power=7.4, min_charging_power=0.0,
+        max_discharging_power=7.4, min_discharging_power=0.0,
+    )
+    building = SimpleNamespace(
+        _electrical_service_enabled=True,
+        _electrical_service_mode='single_phase',
+        _electrical_service_default_split='balanced',
+        _charger_lookup={'c1': c1, 'c2': c2},
+        _charger_phase_map={'c1': 'L1', 'c2': 'L1'},
+        electrical_storage=SimpleNamespace(nominal_power=0.0),
+        electrical_storage_phase_connection='L1',
+        seconds_per_time_step=900,
+        _electrical_service_limits={'total': {'import_kw': 4.0, 'export_kw': 4.0}, 'per_phase': {}},
+        _record_charging_constraint_state=lambda **kwargs: None,
+    )
+    ops = BuildingOpsService(building)
+    ops._estimate_non_controllable_base_power = lambda actions, escalator_actions=None: (0.0, {'L1': 0.0})
+    building._ops_service = ops
+
+    actions, _ = ops._apply_electrical_service_constraints({'c1': 1.0, 'c2': 1.0}, None)
+    assert actions['c1'] * 7.4 == pytest.approx(2.0, abs=1e-9)
+    assert Charger._deadband_power_kw(actions['c1'], 7.4, 2.0) == pytest.approx(2.0)
+    assert actions['c2'] * 7.4 == pytest.approx(2.0, abs=1e-9)
+
+    # Symmetric V2G discharge boundary check.
+    dis_actions, _ = ops._apply_electrical_service_constraints({'c1': -1.0, 'c2': -1.0}, None)
+    assert dis_actions['c1'] * 7.4 == pytest.approx(-2.0, abs=1e-9)
+    assert Charger._deadband_power_kw(dis_actions['c1'], 7.4, 2.0) == pytest.approx(2.0)
+    assert dis_actions['c2'] * 7.4 == pytest.approx(-2.0, abs=1e-9)
+
+
+def test_infeasible_non_scalable_control_pre_shed_does_not_shed_feasible_peer_on_other_phase():
+    """Review Low #3: individually phase-infeasible non_scalable control is pre-shed so a feasible peer stays active."""
+    # c_l1 requests 3.5 kW non-scalable on L1 (limit 3.0 kW -> individually infeasible).
+    # c_l2 requests 4.5 kW (min 4.0 kW) on L2 (limit 5.0 kW, total limit 5.0 kW -> completely feasible alone).
+    # Without pre-shedding, total scaling pushes c_l2 to 1.5 kW (< 3.0 kW for c_l1), wrongly shedding c_l2 first.
+    alloc = allocate_electrical_service(
+        0.0,
+        {'L1': 0.0, 'L2': 0.0, 'L3': 0.0},
+        {
+            'c_l1': {
+                'request_total_kw': 3.5,
+                'request_phase_kw': {'L1': 3.5, 'L2': 0.0, 'L3': 0.0},
+                'min_power_kw': 3.5,
+                'non_scalable': True,
+            },
+            'c_l2': {
+                'request_total_kw': 4.5,
+                'request_phase_kw': {'L1': 0.0, 'L2': 4.5, 'L3': 0.0},
+                'min_power_kw': 4.0,
+            },
+        },
+        {'import_kw': 5.0},
+        {'L1': {'import_kw': 3.0}, 'L2': {'import_kw': 5.0}, 'L3': {'import_kw': 5.0}},
+        ['L1', 'L2', 'L3'],
+    )
+    assert alloc.scales == pytest.approx({'c_l1': 0.0, 'c_l2': 1.0})
+    assert alloc.total_kw == pytest.approx(4.5)
+    assert alloc.residual_violation_kw == pytest.approx(0.0)
+
+
 # ---------------------------------------------------------------------------
 # 4. Deferrable terminal-step service_summary & deferrable_appliances_dict (02 M1 & M2)
 # ---------------------------------------------------------------------------
@@ -718,6 +789,8 @@ def test_evaluate_v2_at_t0_does_not_leak_passive_load_into_shape_or_bess_kpis():
             'district_energy_grid_shape_quality_load_factor_penalty_daily_average_control_ratio',
             'district_energy_grid_shape_quality_load_factor_penalty_monthly_average_control_ratio',
             'district_energy_grid_shape_quality_ramping_average_control_kw',
+            'district_battery_health_equivalent_full_cycles_count',
+            'district_battery_health_capacity_fade_ratio',
         ):
             assert pd.isna(val('District', metric)), f'{metric} leaked non-NaN at t=0: {val("District", metric)}'
 

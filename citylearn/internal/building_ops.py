@@ -3145,8 +3145,11 @@ class BuildingOpsService:
                 return 0.0
             raw_min = getattr(charger, 'min_charging_power', 0.0)
             min_power = (raw_min if isfinite(raw_min) else 0.0) if type(raw_min) is float else self._safe_scalar(raw_min, 0.0)
-            if min_power > 0.0 and target_power_kw < min_power:
-                return 0.0
+            if min_power > 0.0:
+                if target_power_kw < min_power - 1.0e-9:
+                    return 0.0
+                if target_power_kw < min_power:
+                    target_power_kw = min_power
             ratio = target_power_kw / max_power
             return 1.0 if ratio > 1.0 else (0.0 if ratio <= 0.0 else ratio)
 
@@ -3157,8 +3160,11 @@ class BuildingOpsService:
         raw_min = getattr(charger, 'min_discharging_power', 0.0)
         min_power = (raw_min if isfinite(raw_min) else 0.0) if type(raw_min) is float else self._safe_scalar(raw_min, 0.0)
         requested = -target_power_kw
-        if min_power > 0.0 and requested < min_power:
-            return 0.0
+        if min_power > 0.0:
+            if requested < min_power - 1.0e-9:
+                return 0.0
+            if requested < min_power:
+                requested = min_power
         ratio = requested / max_power
         return -(1.0 if ratio > 1.0 else (0.0 if ratio <= 0.0 else ratio))
 

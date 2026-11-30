@@ -414,6 +414,7 @@ class EquipmentKPIAccumulator:
         self.bess_discharge_total = 0.0
         self.bess_throughput_total = 0.0
         self.bess_capacity_total = 0.0
+        self.bess_health_capacity_total = 0.0
         self.bess_capacity_loss_total = 0.0
 
         self.phase_violation_total = 0.0
@@ -494,7 +495,14 @@ class EquipmentKPIAccumulator:
         self.bess_discharge_total += bess_metrics['bess_discharge_total_kwh']
         self.bess_throughput_total += bess_metrics['bess_throughput_total_kwh']
         self.bess_capacity_total += bess_metrics['_bess_capacity_kwh']
-        self.bess_capacity_loss_total += max(bess_metrics['_bess_capacity_kwh'] - bess_metrics['_bess_degraded_capacity_kwh'], 0.0)
+        if (
+            bess_metrics['bess_equivalent_full_cycles'] is not None
+            or bess_metrics['bess_capacity_fade_ratio'] is not None
+        ):
+            self.bess_health_capacity_total += bess_metrics['_bess_capacity_kwh']
+            self.bess_capacity_loss_total += max(
+                bess_metrics['_bess_capacity_kwh'] - bess_metrics['_bess_degraded_capacity_kwh'], 0.0
+            )
 
         pv_metrics = run(progress, 'solar', kpi._compute_pv_metrics, building, t_start=t_start, t_final=t_end)
         extended_building_rows.extend([
@@ -581,8 +589,14 @@ class EquipmentKPIAccumulator:
             kpi._metric('ev_energy_accounting_shortfall_kwh', self.ev_energy_accounting_shortfall_total, 'District', 'district'),
         ])
 
-        district_bess_cycles = None if self.bess_capacity_total <= 0.0 else self.bess_throughput_total / (2.0 * self.bess_capacity_total)
-        district_bess_fade = None if self.bess_capacity_total <= 0.0 else self.bess_capacity_loss_total / self.bess_capacity_total
+        district_bess_cycles = (
+            None if self.bess_health_capacity_total <= 0.0
+            else self.bess_throughput_total / (2.0 * self.bess_health_capacity_total)
+        )
+        district_bess_fade = (
+            None if self.bess_health_capacity_total <= 0.0
+            else self.bess_capacity_loss_total / self.bess_health_capacity_total
+        )
         extended_district_rows.extend([
             kpi._metric('bess_charge_total_kwh', self.bess_charge_total, 'District', 'district'),
             kpi._metric('bess_discharge_total_kwh', self.bess_discharge_total, 'District', 'district'),
