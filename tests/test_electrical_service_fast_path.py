@@ -845,6 +845,10 @@ def test_trajectories_match_pre_pr2_reference_bit_for_bit(dataset, steps, start_
                 _patch_ops_to_ref(env_ref)
             assert te_new == te_ref and tr_new == tr_ref
             np.testing.assert_array_equal(np.asarray(r_new), np.asarray(r_ref))
+            for group in ('tables', 'edges'):
+                assert list(obs_new[group].keys()) == list(obs_ref[group].keys())
+                for k in obs_new[group]:
+                    np.testing.assert_array_equal(obs_new[group][k], obs_ref[group][k])
             _assert_building_states_identical(env_new, env_ref, step)
             if te_new or tr_new:
                 break
@@ -974,9 +978,17 @@ def test_subclasses_proxies_slotted_and_copy_pickle():
                 sb = SimpleNamespace(_electrical_service_mode=mode, _electrical_service_default_split=split)
                 sops = BuildingOpsService(sb)
                 for pkw in (-5.5, -0.0, 0.0, 7.25):
-                    assert sops._split_unassigned_power(pkw) == _ref_split_unassigned_power(sops, pkw)
+                    got_u = sops._split_unassigned_power(pkw)
+                    ref_u = _ref_split_unassigned_power(sops, pkw)
+                    assert list(got_u.keys()) == list(ref_u.keys())
+                    for k in got_u:
+                        _assert_same_float_bits(got_u[k], ref_u[k], f'unassigned {mode}/{split}/{pkw}/{k}')
                     for conn in (None, 'L1', 'L2', 'L3', 'all_phases', 'other'):
-                        assert sops._split_power_by_connection(pkw, conn) == _ref_split_power_by_connection(sops, pkw, conn)
+                        got_c = sops._split_power_by_connection(pkw, conn)
+                        ref_c = _ref_split_power_by_connection(sops, pkw, conn)
+                        assert list(got_c.keys()) == list(ref_c.keys())
+                        for k in got_c:
+                            _assert_same_float_bits(got_c[k], ref_c[k], f'conn {mode}/{split}/{pkw}/{conn}/{k}')
 
         # 5. Deepcopy and pickle produce identical trajectories.
         env_dc = copy.deepcopy(env)
@@ -995,3 +1007,28 @@ def test_subclasses_proxies_slotted_and_copy_pickle():
         env_pk.close()
     finally:
         env.close()
+
+
+def test_electric_device_consumption_and_deferrable_cycle_state_edge_cases():
+    from citylearn.energy_model import ElectricDevice
+
+    class CustomGetAttrDevice(ElectricDevice):
+        def __getattribute__(self, name):
+            if name == 'electricity_consumption':
+                return np.full(5, 3.5, dtype=np.float32)
+            return super().__getattribute__(name)
+
+    tracker = SimpleNamespace(episode_time_steps=5)
+    b = SimpleNamespace(
+        time_step=1,
+        episode_tracker=tracker,
+        seconds_per_time_step=3600.0,
+        time_step_ratio=1.0,
+    )
+    ops = BuildingOpsService(b)
+    dev = CustomGetAttrDevice(nominal_power=5.0, seconds_per_time_step=3600.0)
+    dev.episode_tracker = tracker
+    dev.reset()
+    assert ops._electric_device_consumption_at(dev, 1) == 3.5
+    assert ops._electric_device_consumption_at(dev, None) == 0.0
+

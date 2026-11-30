@@ -1044,10 +1044,12 @@ class BuildingOpsService:
         return self._safe_index(getattr(owner, name, ()), t, 0.0)
 
     def _electric_device_consumption_at(self, device, t: int) -> float:
-        if t >= 0 and isinstance(device, ElectricDevice):
+        if type(t) is int and t >= 0 and isinstance(device, ElectricDevice):
             dev_type = type(device)
             if (
-                dev_type.electricity_consumption is ElectricDevice.electricity_consumption
+                dev_type.__getattribute__ is object.__getattribute__
+                and not hasattr(dev_type, '__getattr__')
+                and dev_type.electricity_consumption is ElectricDevice.electricity_consumption
                 and dev_type.electricity_consumption_at is ElectricDevice.electricity_consumption_at
             ):
                 dev_dict = getattr(device, '__dict__', None)
@@ -1977,9 +1979,11 @@ class BuildingOpsService:
                 and 'preview_start_energy_kwh' not in appliance.__dict__
                 and 'preview_start_profile_kwh' not in appliance.__dict__
                 and '_is_start_command' not in appliance.__dict__
+                and '_update_cycle_states' not in appliance.__dict__
             ):
                 scalar = self._safe_scalar(action, nan)
                 if not (isfinite(scalar) and scalar > appliance.trigger_threshold):
+                    appliance._update_cycle_states()
                     continue
             prospective_energy_kwh += self._safe_scalar(appliance.preview_start_energy_kwh(action), 0.0)
 
@@ -2444,7 +2448,7 @@ class BuildingOpsService:
         charger_lookup = building._charger_lookup
 
         if actions:
-            charger_phase_map = building._charger_phase_map
+            charger_phase_map = None
             for charger_id, action in actions.items():
                 charger = charger_lookup.get(charger_id)
                 if charger is None:
@@ -2457,6 +2461,8 @@ class BuildingOpsService:
                 if abs(request_total_kw) <= 1e-9:
                     continue
 
+                if charger_phase_map is None:
+                    charger_phase_map = building._charger_phase_map
                 phase_connection = charger_phase_map.get(charger_id)
                 request_phase_kw = self._split_power_by_connection(request_total_kw, phase_connection)
                 controls[charger_id] = {
@@ -2655,7 +2661,7 @@ class BuildingOpsService:
         step_hours = self._step_hours()
         b_dict = (
             getattr(building, '__dict__', None)
-            if (t >= 0 and _is_standard_building_series(type(building)))
+            if (type(building.time_step) is int and t >= 0 and _is_standard_building_series(type(building)))
             else None
         )
         total_kw = self._read_building_series_at(
