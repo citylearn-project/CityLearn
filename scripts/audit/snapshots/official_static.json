@@ -408,18 +408,8 @@
     },
     "charger": {
       "feature_metadata": {
-        "applied_energy_prev_15m_kwh": {
-          "bundle": "entity_action_feedback",
-          "legacy": false,
-          "unit": "kwh"
-        },
         "applied_power_kw": {
           "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kw"
-        },
-        "applied_power_mean_prev_15m_kw": {
-          "bundle": "entity_action_feedback",
           "legacy": false,
           "unit": "kw"
         },
@@ -712,8 +702,6 @@
         "last_requested_power_kw",
         "last_limited_power_kw",
         "last_projection_error_kw",
-        "applied_energy_prev_15m_kwh",
-        "applied_power_mean_prev_15m_kw",
         "time_since_last_nonzero_action_hours",
         "clip_reason_availability",
         "clip_reason_power_limit",
@@ -775,8 +763,6 @@
         "ratio",
         "kw",
         "kw",
-        "kw",
-        "kwh",
         "kw",
         "h",
         "flag",
@@ -1585,16 +1571,6 @@
     },
     "storage": {
       "feature_metadata": {
-        "applied_energy_prev_15m_kwh": {
-          "bundle": "entity_action_feedback",
-          "legacy": false,
-          "unit": "kwh"
-        },
-        "applied_power_mean_prev_15m_kw": {
-          "bundle": "entity_action_feedback",
-          "legacy": false,
-          "unit": "kw"
-        },
         "available_charge_action_normalized": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -1782,8 +1758,6 @@
         "last_limited_power_kw",
         "last_applied_power_kw",
         "last_projection_error_kw",
-        "applied_energy_prev_15m_kwh",
-        "applied_power_mean_prev_15m_kw",
         "time_since_last_nonzero_action_hours",
         "clip_reason_power_limit",
         "clip_reason_soc_limit",
@@ -1836,8 +1810,6 @@
         "kw",
         "kw",
         "kw",
-        "kw",
-        "kwh",
         "kw",
         "h",
         "flag",

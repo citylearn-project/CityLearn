@@ -125,7 +125,7 @@ def reference_fill_charger_rows(entity: Entity, context: ObservationContext) -> 
         discharge_conversion = discharge_efficiency_at_max
         if connected:
             connected_ev = charger.connected_electric_vehicle
-            current_soc = entity._safe_scalar(connected_ev.battery.soc[connected_ev.observation_soc_index(endogenous_t)], unavailable)
+            current_soc = entity._current_storage_soc(connected_ev.battery, endogenous_t, fallback=unavailable)
             battery_capacity = entity._safe_scalar(connected_ev.battery.capacity, unavailable)
             usable_departure_steps = (
                 departure_steps + (1.0 if (departure_offset > 0.0 or departure_steps == 0.0) else 0.0)
@@ -147,17 +147,12 @@ def reference_fill_charger_rows(entity: Entity, context: ObservationContext) -> 
                     if energy_to_required_soc > 0.0 else 0.0
                 )
                 charging_slack = max_charging_power - required_average_power
-                if hours_until_departure == 0.0 and energy_to_required_soc > 0.0:
-                    required_average_power = max(
-                        max(battery_capacity, 0.0) / (max(step_hours, 1.0e-6) * charge_conversion), max_charging_power
-                    )
-                    charging_slack = -required_average_power
                 if hours_until_departure < 0.0:
                     required_average_power = 0.0
                     charging_slack = charging_priority = 0.0
                 elif energy_to_required_soc <= 0.0:
                     charging_priority = 0.0
-                elif hours_until_departure <= 0.0 or max_charging_power <= 0.0:
+                elif max_charging_power <= 0.0:
                     charging_priority = 1.0
                 else:
                     charging_priority = np.clip(required_average_power / max(max_charging_power, 1.0e-6), 0.0, 1.0)
@@ -249,7 +244,7 @@ def reference_fill_charger_rows(entity: Entity, context: ObservationContext) -> 
             entity._fill_obs_row_sparse(
                 row,
                 entity._charger_feature_cols,
-                entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours),
+                entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours, settled=t > 0),
             )
 
 
@@ -270,7 +265,7 @@ def reference_fill_ev_rows(entity: Entity, context: ObservationContext) -> None:
         capacity = entity._safe_scalar(ev.battery.capacity, 0.0)
         depth_of_discharge = entity._safe_scalar(ev.battery.depth_of_discharge, 0.0)
         is_connected = ev.name in connected_ev_names
-        soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], unavailable) if is_connected else unavailable
+        soc = entity._current_storage_soc(ev.battery, endogenous_t, fallback=unavailable) if is_connected else unavailable
         entity._set_obs_value(row, entity._ev_feature_cols, "soc", soc)
         entity._set_obs_value(row, entity._ev_feature_cols, "battery_capacity_kwh", capacity)
         entity._set_obs_value(row, entity._ev_feature_cols, "depth_of_discharge_ratio", depth_of_discharge)
@@ -375,7 +370,7 @@ def reference_fill_storage_rows(entity: Entity, context: ObservationContext) -> 
             entity._fill_obs_row_sparse(
                 row,
                 entity._storage_feature_cols,
-                entity._storage_action_feedback_metrics(building, endogenous_t, step_hours),
+                entity._storage_action_feedback_metrics(building, endogenous_t, step_hours, settled=settled),
             )
 
 

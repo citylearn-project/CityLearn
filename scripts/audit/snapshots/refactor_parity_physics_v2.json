@@ -9977,7 +9977,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": -1.1007821559906006,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "soc_limit"
+                ],
                 "limited_value": -0.4000000059604645,
                 "owner_module_id": "Building_1/electrical_storage",
                 "post_channel_value": -0.4000000059604645,
@@ -10553,7 +10555,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -11153,7 +11157,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -11753,7 +11759,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -22913,7 +22921,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -23519,7 +23529,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -24125,7 +24137,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -35269,7 +35283,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -35872,7 +35888,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -36473,7 +36491,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -52948,7 +52968,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -53517,7 +53539,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -54153,7 +54177,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -63802,8 +63828,8 @@
                   {
                     "id": "Building_1",
                     "values": {
-                      "charging_building_export_headroom_kw": 53.36666488647461,
-                      "charging_building_headroom_kw": 0.6333334445953369,
+                      "charging_building_export_headroom_kw": 0.0,
+                      "charging_building_headroom_kw": 0.0,
                       "charging_constraint_violation_kwh": 0.16277778148651123,
                       "charging_phase_L1_export_headroom_kw": 21.5,
                       "charging_phase_L1_headroom_kw": 2.9802322387695312e-08,
@@ -63820,8 +63846,8 @@
                   {
                     "id": "Building_2",
                     "values": {
-                      "charging_building_export_headroom_kw": 60.79999923706055,
-                      "charging_building_headroom_kw": -6.799999713897705,
+                      "charging_building_export_headroom_kw": 0.0,
+                      "charging_building_headroom_kw": 0.0,
                       "charging_constraint_violation_kwh": 0.7333333492279053,
                       "charging_phase_L1_export_headroom_kw": 23.600000381469727,
                       "charging_phase_L1_headroom_kw": -2.0999999046325684,
@@ -64187,7 +64213,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "soc_limit"
+                ],
                 "limited_value": 0.5,
                 "owner_module_id": "Building_1/electrical_storage",
                 "post_channel_value": 0.5,
@@ -64199,7 +64227,9 @@
                 "agent_id": "Building_2",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "outage"
+                ],
                 "limited_value": -0.20000000298023224,
                 "owner_module_id": "Building_2/electrical_storage",
                 "post_channel_value": -0.20000000298023224,
@@ -64405,8 +64435,8 @@
                   {
                     "id": "Building_1",
                     "values": {
-                      "charging_building_export_headroom_kw": 50.0,
-                      "charging_building_headroom_kw": 4.0,
+                      "charging_building_export_headroom_kw": 0.0,
+                      "charging_building_headroom_kw": 0.0,
                       "charging_constraint_violation_kwh": 0.0,
                       "charging_phase_L1_export_headroom_kw": 20.0,
                       "charging_phase_L1_headroom_kw": 1.5,
@@ -64423,8 +64453,8 @@
                   {
                     "id": "Building_2",
                     "values": {
-                      "charging_building_export_headroom_kw": 50.0,
-                      "charging_building_headroom_kw": 4.0,
+                      "charging_building_export_headroom_kw": 0.0,
+                      "charging_building_headroom_kw": 0.0,
                       "charging_constraint_violation_kwh": 0.0,
                       "charging_phase_L1_export_headroom_kw": 20.0,
                       "charging_phase_L1_headroom_kw": 1.5,
@@ -64788,7 +64818,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "outage"
+                ],
                 "limited_value": -0.4000000059604645,
                 "owner_module_id": "Building_1/electrical_storage",
                 "post_channel_value": -0.4000000059604645,
@@ -64800,7 +64832,9 @@
                 "agent_id": "Building_2",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "soc_limit"
+                ],
                 "limited_value": 0.4000000059604645,
                 "owner_module_id": "Building_2/electrical_storage",
                 "post_channel_value": 0.4000000059604645,
@@ -65365,7 +65399,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -65969,7 +66005,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,
@@ -66573,7 +66611,9 @@
                 "agent_id": "Building_1",
                 "applied_power_kw": 0.0,
                 "applied_value": null,
-                "limitation_reasons": [],
+                "limitation_reasons": [
+                  "availability"
+                ],
                 "limited_value": 0.3499999940395355,
                 "owner_module_id": "Building_1/charger_1_1",
                 "post_channel_value": 0.3499999940395355,

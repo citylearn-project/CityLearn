@@ -564,6 +564,27 @@ class CityLearnRuntimeService:
                         'global_id': f'{building_id}/{appliance_id}',
                         'value': self._optional_float(value),
                     }
+
+            escalator_actions = action_dict.get('escalator_actions', {})
+            if isinstance(escalator_actions, Mapping):
+                for action_name, value in escalator_actions.items():
+                    feature = str(action_name)
+                    escalator_id = (
+                        feature[len('escalator_'):]
+                        if feature.startswith('escalator_')
+                        else feature
+                    )
+                    target_key = f'building:{building_id}:{feature}'
+                    records[target_key] = {
+                        'target_key': target_key,
+                        'target_type': 'building',
+                        'target_id': building_id,
+                        'target_feature': feature,
+                        'building': building_id,
+                        'raw_id': escalator_id,
+                        'global_id': f'{building_id}/{escalator_id}',
+                        'value': self._optional_float(value),
+                    }
         return records
 
     @staticmethod
@@ -654,13 +675,70 @@ class CityLearnRuntimeService:
                     time_step,
                 )
                 limited_value = applied_value
+        elif target_type == 'building' and str(descriptor.get('target_feature') or '').startswith('escalator_'):
+            escalator = next(
+                (
+                    esc
+                    for esc in (getattr(building, 'escalators', None) or [])
+                    if str(getattr(esc, 'name', '')) == str(descriptor.get('raw_id') or '')
+                ),
+                None,
+            )
+            if escalator is not None:
+                applied_energy = self._series_value(
+                    getattr(escalator, 'electricity_consumption', None),
+                    time_step,
+                )
+                applied_power_kw = self._energy_to_power(applied_energy)
+                applied_state = self._series_value(
+                    getattr(escalator, 'state_history', None),
+                    time_step,
+                )
+                requested_state = self._series_value(
+                    getattr(escalator, 'requested_state_history', None),
+                    time_step,
+                )
+                limited_value = post_channel_value
+                applied_value = None if applied_state is None else float(applied_state) / 2.0
+                unavailable = hasattr(escalator, '_available') and not escalator._available()
+                state_differs = (
+                    applied_state is not None
+                    and requested_state is not None
+                    and int(round(applied_state)) != int(round(requested_state))
+                )
+                if unavailable and state_differs:
+                    reasons.append('availability')
+                if bool(getattr(building, 'power_outage', False)) and applied_state is not None:
+                    applied_int = int(round(applied_state))
+                    requested_int = None if requested_state is None else int(round(requested_state))
+                    held_by_dwell = False
+                    min_steps = int(getattr(escalator, 'minimum_state_steps', 1) or 1)
+                    if time_step > 0 and min_steps > 1 and state_differs:
+                        prev_state = self._series_value(getattr(escalator, 'state_history', None), time_step - 1)
+                        state_changes = getattr(escalator, 'state_changes', None)
+                        if prev_state is not None and int(round(prev_state)) == applied_int and state_changes is not None:
+                            last_change = -min_steps
+                            for idx in range(time_step - 1, -1, -1):
+                                if bool(state_changes[idx]):
+                                    last_change = idx
+                                    break
+                            if (time_step - last_change) < min_steps:
+                                held_by_dwell = True
+                    state_power = escalator._power_for_state(applied_int) if hasattr(escalator, '_power_for_state') else None
+                    power_curtailed = (
+                        state_power is not None
+                        and applied_power_kw is not None
+                        and applied_power_kw < float(state_power) - 1.0e-6
+                    )
+                    if (
+                        not unavailable
+                        and requested_int is not None
+                        and applied_int < requested_int
+                        and not held_by_dwell
+                    ) or power_curtailed:
+                        reasons.append('outage')
 
-        action_was_limited = (
-            limited_value is None
-            or post_channel_value is None
-            or abs(float(limited_value) - float(post_channel_value)) > 1.0e-12
-        )
-        if owner is not None and action_was_limited:
+        if owner is not None:
             for reason in (
                 'availability',
                 'power_limit',
@@ -1218,6 +1296,13 @@ class CityLearnRuntimeService:
                         if soc_value is not None:
                             ev.battery.force_set_soc(soc_value)
                             ev._arrival_soc_time_step = env.time_step
+                            # Record the pre-action arrival SOC at this connection boundary so
+                            # observations, rewards, and departure audits never read the prior
+                            # disconnected step's SOC (ev.battery.soc[t - 1]).
+                            boundary_soc = getattr(charger, '_topology_connection_soc', None)
+                            if boundary_soc is None:
+                                boundary_soc = charger._topology_connection_soc = {}
+                            boundary_soc[env.time_step] = float(ev.battery.soc[env.time_step])
                         # An EV that arrives on the first row of a carried episode without an arrival SOC in
                         # the file keeps its simulated SOC, which is the carried one, as in one run.
                         kept_carried = (
@@ -1299,13 +1384,10 @@ class CityLearnRuntimeService:
                 if not is_connecting or next_id in charger_event_by_ev_id:
                     continue
 
-                # The same estimate the connection at t + 1 starts from.
-                soc_index = ChargerSimulation.arrival_soc_index(
-                    sim.electric_vehicle_charger_state, sim.electric_vehicle_id,
-                    sim.electric_vehicle_estimated_soc_arrival, t + 1, getattr(sim, 'electric_vehicle_session_id', None),
-                )
-                soc = np.nan if soc_index is None else sim.electric_vehicle_estimated_soc_arrival[soc_index]
-                charger_event_by_ev_id[next_id] = ('connecting', soc)
+                # Skip away-from-home drift on the step before arrival; arrival SOC is
+                # applied at t + 1 in associate_chargers_to_electric_vehicles() without
+                # pre-mutating ev.battery.soc[t].
+                charger_event_by_ev_id[next_id] = ('connecting', None)
 
         for ev in env.electric_vehicles:
             if continuing_evs is not None and ev not in continuing_evs:
@@ -1313,13 +1395,6 @@ class CityLearnRuntimeService:
             ev_id = ev.name
             event = charger_event_by_ev_id.get(ev_id)
             if event is not None:
-                event_type, soc = event
-                try:
-                    soc_value = float(soc)
-                except (TypeError, ValueError):
-                    soc_value = np.nan
-                if event_type == 'connecting' and 0 <= soc_value <= 1:
-                    ev.battery.force_set_soc(soc_value)
                 continue
 
             if t > 0:
