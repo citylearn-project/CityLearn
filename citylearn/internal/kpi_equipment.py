@@ -19,9 +19,11 @@ if TYPE_CHECKING:
 
 
 def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
-    upper = kpi._last_executed_step(building)
     t_start = int(max(t_start, 0))
-    t_final = upper if t_final is None else int(min(t_final, upper))
+    if t_final is None:
+        t_final = kpi._last_executed_step(building)
+    else:
+        t_final = int(min(max(t_final, 0), int(max(building.time_step, 0))))
     if t_final < t_start:
         capacity = kpi._to_scalar(getattr(getattr(building, 'electrical_storage', None), 'capacity', 0.0), 0.0)
         return {
