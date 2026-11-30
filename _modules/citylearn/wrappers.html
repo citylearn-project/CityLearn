@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.wrappers &mdash; CityLearn 3.8.4 documentation</title>
+  <title>citylearn.wrappers &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -159,15 +159,62 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.building</span><span class="w"> </span><span class="kn">import</span> <span class="n">Building</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.building_ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">BuildingOpsService</span>
+
+<span class="n">_BASE_BUILDING_OBSERVATIONS</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">observations</span>
+<span class="n">_BASE_BUILDING_FLAT_OBSERVATION_ORDER</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">flat_observation_order</span>
+<span class="n">_BASE_BUILDING_OPS_OBSERVATIONS</span> <span class="o">=</span> <span class="n">BuildingOpsService</span><span class="o">.</span><span class="n">observations</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_observation_space_key</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""What the flat observation spaces derived by the wrappers depend on: the buildings and their active observations."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_raw_observation_names</span><span class="p">(</span><span class="n">building</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return a building's flat raw observation keys without recomputing values when safe."""</span>
+
+    <span class="n">b_cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">building</span><span class="p">)</span>
+    <span class="n">b_dict</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="n">Building</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">b_cls</span><span class="o">.</span><span class="fm">__getattribute__</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">b_cls</span><span class="p">,</span> <span class="s1">'__getattr__'</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="n">b_cls</span><span class="o">.</span><span class="n">observations</span> <span class="ow">is</span> <span class="n">_BASE_BUILDING_OBSERVATIONS</span>
+        <span class="ow">and</span> <span class="n">b_cls</span><span class="o">.</span><span class="n">flat_observation_order</span> <span class="ow">is</span> <span class="n">_BASE_BUILDING_FLAT_OBSERVATION_ORDER</span>
+        <span class="ow">and</span> <span class="s1">'observations'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+        <span class="ow">and</span> <span class="s1">'flat_observation_order'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+    <span class="p">):</span>
+        <span class="n">ops</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'_ops_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">ops_cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">ops</span><span class="p">)</span> <span class="k">if</span> <span class="n">ops</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">ops_dict</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ops</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">ops</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">ops</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">ops_cls</span> <span class="ow">is</span> <span class="n">BuildingOpsService</span>
+            <span class="ow">and</span> <span class="n">ops_cls</span><span class="o">.</span><span class="fm">__getattribute__</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span>
+            <span class="ow">and</span> <span class="n">ops_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">ops_cls</span><span class="o">.</span><span class="n">observations</span> <span class="ow">is</span> <span class="n">_BASE_BUILDING_OPS_OBSERVATIONS</span>
+            <span class="ow">and</span> <span class="s1">'observations'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ops_dict</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">flat_observation_order</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">observations</span><span class="p">(</span><span class="n">normalize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">periodic_normalization</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_observation_space_key</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_robustness</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What the flat observation spaces derived by the wrappers depend on: buildings, active observations and robustness."""</span>
+
+    <span class="n">robustness_key</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">include_robustness</span><span class="p">:</span>
+        <span class="n">robustness</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_robustness_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">robustness</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">robustness</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
+            <span class="n">robustness_key</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">robustness</span><span class="o">.</span><span class="n">missing_replacement_value</span><span class="p">),</span>
+                <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">robustness</span><span class="o">.</span><span class="n">modules_enabled</span><span class="o">.</span><span class="n">items</span><span class="p">())),</span>
+                <span class="nb">tuple</span><span class="p">(</span><span class="n">robustness</span><span class="o">.</span><span class="n">events</span><span class="p">),</span>
+            <span class="p">)</span>
 
     <span class="k">return</span> <span class="p">(</span>
         <span class="nb">bool</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">central_agent</span><span class="p">),</span>
         <span class="nb">tuple</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">shared_observations</span><span class="p">),</span>
-        <span class="nb">tuple</span><span class="p">((</span><span class="nb">id</span><span class="p">(</span><span class="n">b</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">active_observations</span><span class="p">))</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">buildings</span><span class="p">),</span>
+        <span class="nb">tuple</span><span class="p">((</span><span class="nb">id</span><span class="p">(</span><span class="n">b</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">active_observations</span><span class="p">),</span> <span class="nb">id</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">periodic_normalized_observation_space_limits</span><span class="p">))</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">buildings</span><span class="p">),</span>
+        <span class="n">robustness_key</span><span class="p">,</span>
     <span class="p">)</span>
 
 
@@ -397,8 +444,8 @@
 <span class="w">        </span><span class="sd">"""Returns observation space for normalized observations.</span>
 
 <span class="sd">        The space is cached: estimating it reads every building's data window, which is too slow to repeat each</span>
-<span class="sd">        step. Normalized limits are always 0 and 1, so the space only changes with the building set and the active</span>
-<span class="sd">        observations, which form the cache key.</span>
+<span class="sd">        step. Nominal normalized limits are 0 and 1, widened when robustness telemetry faults are active, so the</span>
+<span class="sd">        space only changes with the building set, active observations and robustness configuration.</span>
 <span class="sd">        """</span>
 
         <span class="n">key</span> <span class="o">=</span> <span class="n">_observation_space_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">)</span>
@@ -410,7 +457,19 @@
 
         <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">cache</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_estimate_normalized_observation_space</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">spaces</span><span class="o">.</span><span class="n">Box</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_nominal_observation_space</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">spaces</span><span class="o">.</span><span class="n">Box</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Returns finite nominal [0, 1] normalized observation spaces without robustness widening."""</span>
+
+        <span class="n">key</span> <span class="o">=</span> <span class="n">_observation_space_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">,</span> <span class="n">include_robustness</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_nominal_normalized_observation_space_cache'</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">cache</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">key</span><span class="p">:</span>
+            <span class="n">cache</span> <span class="o">=</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_estimate_normalized_observation_space</span><span class="p">(</span><span class="n">include_robustness</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_nominal_normalized_observation_space_cache</span> <span class="o">=</span> <span class="n">cache</span>
+
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">cache</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_estimate_normalized_observation_space</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_robustness</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">spaces</span><span class="o">.</span><span class="n">Box</span><span class="p">]:</span>
         <span class="n">low_limit</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">high_limit</span> <span class="o">=</span> <span class="p">[]</span>
 
@@ -439,7 +498,12 @@
 
         <span class="k">else</span><span class="p">:</span>
             <span class="n">observation_space</span> <span class="o">=</span> <span class="p">[</span><span class="n">b</span><span class="o">.</span><span class="n">estimate_observation_space</span><span class="p">(</span><span class="n">normalize</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">buildings</span><span class="p">]</span>
-        
+
+        <span class="k">if</span> <span class="n">include_robustness</span><span class="p">:</span>
+            <span class="n">robustness</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">,</span> <span class="s1">'_robustness_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">robustness</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">robustness</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
+                <span class="n">observation_space</span> <span class="o">=</span> <span class="n">robustness</span><span class="o">.</span><span class="n">adjust_normalized_observation_space</span><span class="p">(</span><span class="n">observation_space</span><span class="p">)</span>
+
         <span class="k">return</span> <span class="n">observation_space</span>
 
 <div class="viewcode-block" id="NormalizedObservationWrapper.observation">
@@ -453,7 +517,7 @@
 
         <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
         <span class="n">buildings</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">buildings</span>
-        <span class="n">raw_names</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">observations</span><span class="p">(</span><span class="n">normalize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">periodic_normalization</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">buildings</span><span class="p">]</span>
+        <span class="n">raw_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">_raw_observation_names</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">buildings</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">central_agent</span><span class="p">:</span>
             <span class="n">values</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">observations</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -495,15 +559,16 @@
 
         <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">central_agent</span><span class="p">:</span>
             <span class="n">norm_observations</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="n">shared_observations</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">wrapper_shared_observations</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shared_observations</span><span class="p">)</span>
+            <span class="n">seen_shared_observations</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 
             <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">building_values</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">normalized</span><span class="p">):</span>
                 <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">building_values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                    <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">shared_observations</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared_observations</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wrapper_shared_observations</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_shared_observations</span><span class="p">:</span>
                         <span class="n">norm_observations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
 
-                    <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">shared_observations</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared_observations</span><span class="p">:</span>
-                        <span class="n">shared_observations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">wrapper_shared_observations</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_shared_observations</span><span class="p">:</span>
+                        <span class="n">seen_shared_observations</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
 
             <span class="n">norm_observations</span> <span class="o">=</span> <span class="p">[</span><span class="n">norm_observations</span><span class="p">]</span>
 
@@ -653,21 +718,58 @@
 
         <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_nominal_observation_space</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">spaces</span><span class="o">.</span><span class="n">Box</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Finite nominal observation spaces matching the wrapped env's observation layout."""</span>
+
+        <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span>
+
+        <span class="k">while</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">Wrapper</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">NormalizedObservationWrapper</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">env</span><span class="o">.</span><span class="n">_nominal_observation_space</span><span class="p">()</span>
+
+            <span class="n">env</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">env</span>
+
+        <span class="k">return</span> <span class="n">env</span><span class="o">.</span><span class="n">_get_flat_observation_space</span><span class="p">()</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_bin_edges</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]]:</span>
         <span class="c1"># Bin edges for every observation, rebuilt only when the wrapped limits or the bin sizes change.</span>
         <span class="n">wrapped_space</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">observation_space</span>
         <span class="n">discrete_space</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_observation_space</span><span class="p">()</span>
+        <span class="n">has_nonfinite</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">cs</span><span class="o">.</span><span class="n">low</span><span class="p">))</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">cs</span><span class="o">.</span><span class="n">high</span><span class="p">)))</span>
+            <span class="k">for</span> <span class="n">cs</span> <span class="ow">in</span> <span class="n">wrapped_space</span>
+        <span class="p">)</span>
+        <span class="n">nominal_space</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nominal_observation_space</span><span class="p">()</span> <span class="k">if</span> <span class="n">has_nonfinite</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">key</span> <span class="o">=</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_discrete_observation_space_cache</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
             <span class="nb">tuple</span><span class="p">((</span><span class="n">cs</span><span class="o">.</span><span class="n">low</span><span class="o">.</span><span class="n">tobytes</span><span class="p">(),</span> <span class="n">cs</span><span class="o">.</span><span class="n">high</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span> <span class="k">for</span> <span class="n">cs</span> <span class="ow">in</span> <span class="n">wrapped_space</span><span class="p">),</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">nominal_space</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">((</span><span class="n">ns</span><span class="o">.</span><span class="n">low</span><span class="o">.</span><span class="n">tobytes</span><span class="p">(),</span> <span class="n">ns</span><span class="o">.</span><span class="n">high</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span> <span class="k">for</span> <span class="n">ns</span> <span class="ow">in</span> <span class="n">nominal_space</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_bin_edges_cache'</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">cache</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">key</span><span class="p">:</span>
-            <span class="n">edges</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="p">[(</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">ll</span><span class="p">,</span> <span class="n">hl</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">n</span><span class="p">),</span> <span class="n">b</span><span class="o">.</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">ll</span><span class="p">,</span> <span class="n">hl</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">cs</span><span class="o">.</span><span class="n">low</span><span class="p">,</span> <span class="n">cs</span><span class="o">.</span><span class="n">high</span><span class="p">,</span> <span class="n">ds</span><span class="p">)]</span>
-                <span class="k">for</span> <span class="n">cs</span><span class="p">,</span> <span class="n">ds</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">wrapped_space</span><span class="p">,</span> <span class="n">discrete_space</span><span class="p">)</span>
-            <span class="p">]</span>
+            <span class="n">edges</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">cs</span><span class="p">,</span> <span class="n">ds</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">wrapped_space</span><span class="p">,</span> <span class="n">discrete_space</span><span class="p">)):</span>
+                <span class="n">ns</span> <span class="o">=</span> <span class="n">nominal_space</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="k">if</span> <span class="n">nominal_space</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+                <span class="n">building_edges</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="k">for</span> <span class="n">feat_idx</span><span class="p">,</span> <span class="p">(</span><span class="n">ll</span><span class="p">,</span> <span class="n">hl</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">cs</span><span class="o">.</span><span class="n">low</span><span class="p">,</span> <span class="n">cs</span><span class="o">.</span><span class="n">high</span><span class="p">,</span> <span class="n">ds</span><span class="p">)):</span>
+                    <span class="n">low</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ll</span><span class="p">)</span>
+                    <span class="n">high</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hl</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">low</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">high</span><span class="p">):</span>
+                        <span class="n">nom_low</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">low</span><span class="p">[</span><span class="n">feat_idx</span><span class="p">])</span>
+                        <span class="n">nom_high</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">high</span><span class="p">[</span><span class="n">feat_idx</span><span class="p">])</span>
+                        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">low</span><span class="p">):</span>
+                            <span class="n">low</span> <span class="o">=</span> <span class="n">nom_low</span>
+                        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">high</span><span class="p">):</span>
+                            <span class="n">high</span> <span class="o">=</span> <span class="n">nom_high</span>
+                        <span class="k">if</span> <span class="n">low</span> <span class="o">&gt;</span> <span class="n">high</span><span class="p">:</span>
+                            <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">nom_low</span><span class="p">,</span> <span class="n">nom_high</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">low</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">high</span><span class="p">)):</span>
+                        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                            <span class="sa">f</span><span class="s1">'DiscreteObservationWrapper requires finite bounds for discretization, got [</span><span class="si">{</span><span class="n">low</span><span class="si">}</span><span class="s1">, </span><span class="si">{</span><span class="n">high</span><span class="si">}</span><span class="s1">].'</span>
+                        <span class="p">)</span>
+                    <span class="n">building_edges</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">n</span><span class="p">),</span> <span class="n">b</span><span class="o">.</span><span class="n">n</span><span class="p">))</span>
+                <span class="n">edges</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">building_edges</span><span class="p">)</span>
             <span class="n">cache</span> <span class="o">=</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">edges</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_bin_edges_cache</span> <span class="o">=</span> <span class="n">cache</span>
 
@@ -1134,7 +1236,7 @@
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env_config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]):</span>
-        <span class="n">env_kwargs</span> <span class="o">=</span> <span class="n">env_config</span><span class="p">[</span><span class="s1">'env_kwargs'</span><span class="p">]</span>
+        <span class="n">env_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">env_config</span><span class="p">[</span><span class="s1">'env_kwargs'</span><span class="p">])</span>
         <span class="n">env_kwargs</span><span class="p">[</span><span class="s1">'central_agent'</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">assert</span> <span class="s1">'schema'</span> <span class="ow">in</span> <span class="n">env_kwargs</span><span class="p">,</span> <span class="s1">'missing schema key in env_kwargs.'</span>
         <span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span><span class="o">**</span><span class="n">env_kwargs</span><span class="p">)</span>
@@ -1307,7 +1409,7 @@
             <span class="k">pass</span>
 
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="n">env_kwargs</span> <span class="o">=</span> <span class="n">env_config</span><span class="p">[</span><span class="s1">'env_kwargs'</span><span class="p">]</span>
+        <span class="n">env_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">env_config</span><span class="p">[</span><span class="s1">'env_kwargs'</span><span class="p">])</span>
         <span class="n">env_kwargs</span><span class="p">[</span><span class="s1">'central_agent'</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">assert</span> <span class="s1">'schema'</span> <span class="ow">in</span> <span class="n">env_kwargs</span><span class="p">,</span> <span class="s1">'missing schema key in env_kwargs.'</span>
         <span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span><span class="o">**</span><span class="n">env_kwargs</span><span class="p">)</span>

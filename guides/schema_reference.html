@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Schema Reference &mdash; CityLearn 3.8.4 documentation</title>
+  <title>Schema Reference &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -233,7 +233,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -1460,7 +1460,7 @@ entity-interface only; see <a class="reference internal" href="#entity-interface
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">heating_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code></p></td>
 <td><p>same</p></td>
-<td><p>[-limit, limit], limit = <code class="docutils literal notranslate"><span class="pre">min(device</span> <span class="pre">nominal_power</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[-discharge_limit,</span> <span class="pre">charge_limit]</span></code>, where <code class="docutils literal notranslate"><span class="pre">charge_limit</span> <span class="pre">=</span> <span class="pre">min(max</span> <span class="pre">thermal</span> <span class="pre">output</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code> and <code class="docutils literal notranslate"><span class="pre">discharge_limit</span> <span class="pre">=</span> <span class="pre">min(peak</span> <span class="pre">thermal</span> <span class="pre">demand</span> <span class="pre">power</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code> (using thermal output too for dynamic HVAC control)</p></td>
 <td><p>charge one full capacity per hour</p></td>
 <td><p>the storage and its device</p></td>
 </tr>
@@ -2250,8 +2250,11 @@ active power in kW; a missing key means no limit (<code class="docutils literal 
 </table>
 <p>Chargers and the battery are placed on a phase with <code class="docutils literal notranslate"><span class="pre">phase_connection</span></code> in their <code class="docutils literal notranslate"><span class="pre">attributes</span></code> (<code class="docutils literal notranslate"><span class="pre">L1</span></code>, <code class="docutils literal notranslate"><span class="pre">L2</span></code>, <code class="docutils literal notranslate"><span class="pre">L3</span></code> or
 <code class="docutils literal notranslate"><span class="pre">all_phases</span></code>; default <code class="docutils literal notranslate"><span class="pre">L1</span></code> for single-phase and <code class="docutils literal notranslate"><span class="pre">all_phases</span></code> for three-phase services). Headroom observations describe the
-last executed interval. The headroom is shared among the powers the devices can actually draw, after thermal and
-non-shiftable loads.</p>
+last executed interval. The headroom is shared proportionally among the powers the devices can actually draw, after thermal
+and non-shiftable loads. When proportional scaling pushes a charger below <code class="docutils literal notranslate"><span class="pre">min_charging_power</span></code> (or <code class="docutils literal notranslate"><span class="pre">min_discharging_power</span></code>
+for V2G discharge), the lowest-allocated deadband charger is shed to 0 kW deterministically and the freed headroom is
+re-allocated among the remaining active chargers and battery. During a <code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, grid connection limits are bypassed
+with 0 kW grid power and 0 kWh violation so islanded supply limits govern backup discharge and local solar charging.</p>
 <section id="available-grid-power">
 <h3>Available grid power<a class="headerlink" href="#available-grid-power" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">available_grid_power</span></code> names a CSV or Parquet file with one row per time step, aligned with
@@ -2789,10 +2792,14 @@ rows from 0.</p>
 battery and EVs discharge after the thermal storage and before the loads are served; see
 <a class="reference internal" href="#what-each-version-changes"><span class="std std-ref">What each version changes</span></a>.</p>
 <p>Charging takes only the supply that the loads leave. The cooling, heating and DHW devices serve
-their demand and the non-shiftable load is served first; then the thermal storages charge, then the
-battery, the EVs and the deferrable appliances, each from what is left. Until CityLearn 3.8.0 a
-charging thermal storage ran before the heating and DHW devices and the non-shiftable load, and
-could leave them unserved.</p>
+their demand and the non-shiftable load is served first; then running deferrable cycles and
+feasible new deferrable starts are served from the remaining islanded supply (including battery
+and <code class="docutils literal notranslate"><span class="pre">vehicle_to_building</span></code> backup discharge); then the thermal storages, the battery and the EVs
+charge, followed by escalators, each from what is left. During an outage an escalator bypasses
+<code class="docutils literal notranslate"><span class="pre">minimum_state_steps</span></code> whenever the remaining islanded supply cannot sustain its held state, clips
+its consumption to the available islanded supply and records passengers as unserved when
+unpowered. Until CityLearn 3.8.0 a charging thermal storage ran before the heating and DHW devices
+and the non-shiftable load, and could leave them unserved.</p>
 </section>
 <section id="community-market-and-settlement">
 <h2>Community market and settlement<a class="headerlink" href="#community-market-and-settlement" title="Link to this heading"></a></h2>

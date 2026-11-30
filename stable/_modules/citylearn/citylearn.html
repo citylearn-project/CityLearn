@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.citylearn &mdash; CityLearn 3.8.4 documentation</title>
+  <title>citylearn.citylearn &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -1213,7 +1213,7 @@
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">apply_observations</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">observation_payload</span><span class="p">())</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache_time_step</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache</span>
+            <span class="k">return</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache</span><span class="p">]</span>
 
         <span class="n">building_observations</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">b</span><span class="o">.</span><span class="n">observations</span><span class="p">(</span>
@@ -1241,10 +1241,11 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">observations</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">building_observations</span><span class="p">]</span>
 
+        <span class="n">observations</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">apply_observations</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache</span> <span class="o">=</span> <span class="n">observations</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache_time_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
 
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">apply_observations</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">observations</span><span class="p">]</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">observation_names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
@@ -1920,8 +1921,30 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">random_seed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
         <span class="n">Environment</span><span class="o">.</span><span class="n">random_seed</span><span class="o">.</span><span class="n">fset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">buildings</span><span class="p">:</span>
-            <span class="n">b</span><span class="o">.</span><span class="n">random_seed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">random_seed</span>
+        <span class="n">topology</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_topology_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">member_pool</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">topology</span><span class="p">,</span> <span class="s1">'member_pool'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">initial_member_pool</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">topology</span><span class="p">,</span> <span class="s1">'_initial_member_pool'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">seen_buildings</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="o">*</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="o">*</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="o">*</span><span class="n">member_pool</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span>
+            <span class="o">*</span><span class="n">initial_member_pool</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">b</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">id</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_buildings</span><span class="p">:</span>
+                <span class="n">seen_buildings</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">b</span><span class="p">))</span>
+                <span class="n">b</span><span class="o">.</span><span class="n">random_seed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">random_seed</span>
+
+        <span class="n">ev_pool</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">topology</span><span class="p">,</span> <span class="s1">'ev_pool'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">seen_evs</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="o">*</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'electric_vehicles'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="o">*</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_electric_vehicles'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="o">*</span><span class="n">ev_pool</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">ev</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">id</span><span class="p">(</span><span class="n">ev</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_evs</span><span class="p">:</span>
+                <span class="n">seen_evs</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">ev</span><span class="p">))</span>
+                <span class="n">ev</span><span class="o">.</span><span class="n">random_seed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">random_seed</span>
 
     <span class="nd">@Environment</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">time_step_ratio</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">time_step_ratio</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
@@ -2512,6 +2535,8 @@
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">topology_mode</span> <span class="o">==</span> <span class="s1">'dynamic'</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_topology_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">random_seed</span> <span class="o">=</span> <span class="n">seed</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">buildings</span><span class="p">:</span>
                 <span class="n">building</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
@@ -2575,6 +2600,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_render_buffer</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_action_cache</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">update_variables</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_physics_invariant_service'</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_physics_invariant_service</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_physics_invariant_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'physics_invariant_checks'</span><span class="p">,</span> <span class="kc">False</span><span class="p">)):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_physics_invariant_service</span><span class="o">.</span><span class="n">assert_step_invariants</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
@@ -2680,10 +2707,26 @@
                         <span class="n">sim</span> <span class="o">=</span> <span class="n">charger</span><span class="o">.</span><span class="n">charger_simulation</span>
                         <span class="k">if</span> <span class="n">kpi</span><span class="o">.</span><span class="n">_ev_session_connected_before_window</span><span class="p">(</span><span class="n">sim</span><span class="p">):</span>
                             <span class="n">continuing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sim</span><span class="o">.</span><span class="n">electric_vehicle_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+            <span class="n">carried_soc</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">if</span> <span class="n">carried</span><span class="p">:</span>
+                <span class="n">raw_soc</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'soc'</span><span class="p">]</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_split_boundary</span> <span class="o">==</span> <span class="s1">'shared'</span><span class="p">:</span>
+                    <span class="c1"># The previous episode stopped before `ev.next_time_step()` on its terminal transition,</span>
+                    <span class="c1"># so apply the one boundary standby-loss step to match a single continuous run (#511).</span>
+                    <span class="n">ev_by_name</span> <span class="o">=</span> <span class="p">{</span>
+                        <span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">ev</span>
+                        <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_electric_vehicles'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">electric_vehicles</span> <span class="ow">or</span> <span class="p">[])</span>
+                    <span class="p">}</span>
+                    <span class="k">for</span> <span class="n">ev_name</span><span class="p">,</span> <span class="n">soc_val</span> <span class="ow">in</span> <span class="n">raw_soc</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                        <span class="n">ev</span> <span class="o">=</span> <span class="n">ev_by_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ev_name</span><span class="p">)</span>
+                        <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">step_loss_fraction</span><span class="p">)</span> <span class="k">if</span> <span class="n">ev</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span>
+                        <span class="n">carried_soc</span><span class="p">[</span><span class="n">ev_name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">soc_val</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">loss</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">))</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">carried_soc</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">raw_soc</span><span class="p">)</span>
             <span class="n">next_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ev_soc_carryover_next_start</span><span class="p">()</span>
             <span class="n">context</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
                 <span class="n">carried_in</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">carried</span><span class="p">),</span>
-                <span class="n">soc</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'soc'</span><span class="p">])</span> <span class="k">if</span> <span class="n">carried</span> <span class="k">else</span> <span class="p">{},</span>
+                <span class="n">soc</span><span class="o">=</span><span class="n">carried_soc</span><span class="p">,</span>
                 <span class="n">continuing</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">continuing</span><span class="p">),</span>
                 <span class="c1"># A session still connected on the next episode's first row is scored there, with the</span>
                 <span class="c1"># carried SOC, so the last step only counts those that leave before that row.</span>

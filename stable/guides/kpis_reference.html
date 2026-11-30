@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KPIs Reference &mdash; CityLearn 3.8.4 documentation</title>
+  <title>KPIs Reference &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -184,7 +184,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -809,13 +809,15 @@ P_t = applied power on the checked quantity (total, or one phase), in kW
 import excess_t = max(P_t − limit_import, 0)
 export excess_t = max(−P_t − limit_export, 0)
 excess ≤ 1e-5 kW is set to 0
-v_t = sum of the excesses over all declared limits (total import, total export, each phase's import and export)
+v_total,t = total import excess_t + total export excess_t
+v_phases,t = Σ_ph (phase import excess_ph,t + phase export excess_ph,t)
+v_t = max(v_total,t, v_phases,t)
 
 violation energy = Σ_t Δh · v_t
 violation count  = number of steps with Δh · v_t &gt; 1e-9 kWh
 </pre></div>
 </div>
-<p>The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. Requested pressure <code class="docutils literal notranslate"><span class="pre">r_t</span></code> is the energy by which the controller’s request, before it is projected onto the limits, would have exceeded them:</p>
+<p>Taking <code class="docutils literal notranslate"><span class="pre">max(v_total,t,</span> <span class="pre">v_phases,t)</span></code> ensures that a single physical overload crossing both a phase limit and the site total limit is not counted twice. The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. During a <code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, grid connection limits do not apply and both grid power and grid exceedance are recorded as 0. Requested pressure <code class="docutils literal notranslate"><span class="pre">r_t</span></code> uses the same <code class="docutils literal notranslate"><span class="pre">max(total,</span> <span class="pre">sum</span> <span class="pre">of</span> <span class="pre">phases)</span></code> rule on the controller’s request before projection onto the limits:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>requested pressure energy = Σ_t max(r_t, 0)
 requested pressure count  = number of steps with r_t &gt; 1e-9 kWh
 </pre></div>

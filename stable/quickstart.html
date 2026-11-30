@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Your first simulation &mdash; CityLearn 3.8.4 documentation</title>
+  <title>Your first simulation &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="_static/documentation_options.js?v=cc868f01"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -149,7 +149,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -186,7 +186,7 @@ the first dataset download. Install CityLearn as described in
 <span class="n">selected</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"district_cost_total_control_eur"</span><span class="p">,</span>
     <span class="s2">"district_energy_grid_total_import_control_kwh"</span><span class="p">,</span>
-    <span class="s2">"district_ev_performance_departure_min_acceptable_feasible_ratio"</span><span class="p">,</span>
+    <span class="s2">"district_ev_departure_audit_min_acceptable_service_feasible_ratio"</span><span class="p">,</span>
     <span class="s2">"district_electrical_service_phase_violations_energy_total_kwh"</span><span class="p">,</span>
 <span class="p">]</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">kpis</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span>
@@ -197,11 +197,11 @@ the first dataset download. Install CityLearn as described in
 </pre></div>
 </div>
 <p>Expected output:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>                                                  cost_function      value
-                                district_cost_total_control_eur 124.753286
-  district_electrical_service_phase_violations_energy_total_kwh   0.000000
-                  district_energy_grid_total_import_control_kwh 739.823959
-district_ev_performance_departure_min_acceptable_feasible_ratio   1.000000
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>                                                    cost_function      value
+                                  district_cost_total_control_eur 124.753286
+    district_electrical_service_phase_violations_energy_total_kwh   0.000000
+                    district_energy_grid_total_import_control_kwh 739.823959
+district_ev_departure_audit_min_acceptable_service_feasible_ratio   1.000000
 </pre></div>
 </div>
 <p>Values may differ in the last digits on other platforms.</p>
@@ -222,7 +222,8 @@ self-consumption.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">step</span></code> returns observations, rewards, termination, truncation and information,
 in that order. The loop stops when either termination flag is true.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> returns the KPI table with <code class="docutils literal notranslate"><span class="pre">cost_function</span></code>, <code class="docutils literal notranslate"><span class="pre">value</span></code>,
-<code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">unit</span></code> and <code class="docutils literal notranslate"><span class="pre">description</span></code>. The example prints four
+<code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">unit</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code> and
+<code class="docutils literal notranslate"><span class="pre">replacement</span></code>. The example prints four
 district indicators covering cost, imported energy, feasible EV minimum
 service and residual phase-limit violation energy.</p></li>
 </ol>

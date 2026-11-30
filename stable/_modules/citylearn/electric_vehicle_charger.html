@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.electric_vehicle_charger &mdash; CityLearn 3.8.4 documentation</title>
+  <title>citylearn.electric_vehicle_charger &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -157,6 +157,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.units</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">energy_kwh_to_power_kw</span><span class="p">,</span>
     <span class="n">normalized_power_action_to_energy_kwh</span><span class="p">,</span>
+    <span class="n">power_kw_to_energy_kwh</span><span class="p">,</span>
     <span class="n">to_dataset_resolution_energy</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -626,15 +627,15 @@
 <span class="w">        </span><span class="sd">"""Charger efficiency and AC energy, in control-step kWh, for the energy the EV battery accepted.</span>
 
 <span class="sd">        When the battery limits the transfer, the efficiency curve is evaluated at the applied AC power instead</span>
-<span class="sd">        of at the commanded power, by fixed-point iteration until the AC energy times the efficiency at its power</span>
-<span class="sd">        equals the accepted energy (#424). A constant efficiency, or a transfer the battery does not limit, is</span>
-<span class="sd">        unchanged.</span>
+<span class="sd">        of at the commanded power, by bracketed root-finding clamped to the charger's rated power until the AC</span>
+<span class="sd">        energy and efficiency at its power match the accepted battery energy (#424, #511). A constant efficiency,</span>
+<span class="sd">        or a transfer the battery does not limit, is unchanged.</span>
 <span class="sd">        """</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">to_ac</span><span class="p">(</span><span class="n">efficiency</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">to_ac</span><span class="p">(</span><span class="n">eff</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">(</span>
-                <span class="n">battery_energy_kwh</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">efficiency</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">battery_energy_kwh</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">battery_energy_kwh</span> <span class="o">*</span> <span class="n">efficiency</span>
+                <span class="n">battery_energy_kwh</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">eff</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">battery_energy_kwh</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">battery_energy_kwh</span> <span class="o">*</span> <span class="n">eff</span>
             <span class="p">)</span>
 
         <span class="n">ac_energy</span> <span class="o">=</span> <span class="n">to_ac</span><span class="p">(</span><span class="n">efficiency</span><span class="p">)</span>
@@ -643,16 +644,56 @@
         <span class="k">if</span> <span class="n">curve</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">limited</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">efficiency</span><span class="p">,</span> <span class="n">ac_energy</span>
 
-        <span class="n">max_power_kw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_charging_power</span> <span class="k">if</span> <span class="n">charging</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_discharging_power</span>
-        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">50</span><span class="p">):</span>
-            <span class="n">normalized_power</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">energy_kwh_to_power_kw</span><span class="p">(</span><span class="n">ac_energy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">))</span>\
-                <span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="n">max_power_kw</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
-            <span class="n">efficiency</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_efficiency</span><span class="p">(</span><span class="n">normalized_power</span><span class="p">,</span> <span class="n">charging</span><span class="p">))</span>
-            <span class="n">previous</span><span class="p">,</span> <span class="n">ac_energy</span> <span class="o">=</span> <span class="n">ac_energy</span><span class="p">,</span> <span class="n">to_ac</span><span class="p">(</span><span class="n">efficiency</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">ac_energy</span> <span class="o">-</span> <span class="n">previous</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1.0e-12</span><span class="o">*</span><span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">ac_energy</span><span class="p">)):</span>
-                <span class="k">break</span>
+        <span class="k">if</span> <span class="n">battery_energy_kwh</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_efficiency</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">charging</span><span class="p">)),</span> <span class="mf">0.0</span>
 
-        <span class="k">return</span> <span class="n">efficiency</span><span class="p">,</span> <span class="n">ac_energy</span>
+        <span class="n">max_power_kw</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_charging_power</span> <span class="k">if</span> <span class="n">charging</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_discharging_power</span><span class="p">)</span>
+        <span class="n">max_ac_energy</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">max_power_kw</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">max_ac_energy</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_efficiency</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">charging</span><span class="p">)),</span> <span class="mf">0.0</span>
+
+        <span class="n">sign</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">battery_energy_kwh</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="o">-</span><span class="mf">1.0</span>
+        <span class="n">target_dc</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">battery_energy_kwh</span><span class="p">))</span>
+        <span class="n">power_denom</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_power_kw</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">eff_at</span><span class="p">(</span><span class="n">ac_mag</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="n">normalized_power</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">energy_kwh_to_power_kw</span><span class="p">(</span><span class="n">ac_mag</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">))</span> <span class="o">/</span> <span class="n">power_denom</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_efficiency</span><span class="p">(</span><span class="n">normalized_power</span><span class="p">,</span> <span class="n">charging</span><span class="p">))</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">residual</span><span class="p">(</span><span class="n">ac_mag</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+            <span class="n">eff_val</span> <span class="o">=</span> <span class="n">eff_at</span><span class="p">(</span><span class="n">ac_mag</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">charging</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">ac_mag</span> <span class="o">*</span> <span class="n">eff_val</span> <span class="o">-</span> <span class="n">target_dc</span><span class="p">,</span> <span class="n">eff_val</span>
+            <span class="k">return</span> <span class="n">ac_mag</span> <span class="o">-</span> <span class="n">target_dc</span> <span class="o">*</span> <span class="n">eff_val</span><span class="p">,</span> <span class="n">eff_val</span>
+
+        <span class="c1"># Bracket within [0, commanded_ac_mag] &lt;= [0, max_ac_energy]: residual(0) &lt;= 0 and</span>
+        <span class="c1"># residual(upper) &gt;= 0 whenever target_dc is within the charger's rated transfer.</span>
+        <span class="n">commanded_ac_mag</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">abs</span><span class="p">(</span><span class="n">commanded_battery_energy_kwh</span><span class="p">)</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">efficiency</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">charging</span> <span class="k">else</span> <span class="nb">abs</span><span class="p">(</span><span class="n">commanded_battery_energy_kwh</span><span class="p">)</span> <span class="o">*</span> <span class="n">efficiency</span>
+        <span class="p">)</span>
+        <span class="n">hi</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">commanded_ac_mag</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">max_ac_energy</span><span class="p">)</span>
+        <span class="n">res_hi</span><span class="p">,</span> <span class="n">eff_hi</span> <span class="o">=</span> <span class="n">residual</span><span class="p">(</span><span class="n">hi</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">res_hi</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="n">hi</span> <span class="o">=</span> <span class="n">max_ac_energy</span>
+            <span class="n">res_hi</span><span class="p">,</span> <span class="n">eff_hi</span> <span class="o">=</span> <span class="n">residual</span><span class="p">(</span><span class="n">hi</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">res_hi</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">eff_hi</span><span class="p">,</span> <span class="n">sign</span> <span class="o">*</span> <span class="n">hi</span>
+
+        <span class="n">lo</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">mid</span> <span class="o">=</span> <span class="n">hi</span>
+        <span class="n">eff_mid</span> <span class="o">=</span> <span class="n">eff_hi</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">):</span>
+            <span class="n">mid</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">hi</span><span class="p">)</span>
+            <span class="n">res_mid</span><span class="p">,</span> <span class="n">eff_mid</span> <span class="o">=</span> <span class="n">residual</span><span class="p">(</span><span class="n">mid</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">res_mid</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1.0e-12</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">target_dc</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1.0e-12</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">hi</span><span class="p">):</span>
+                <span class="k">break</span>
+            <span class="k">if</span> <span class="n">res_mid</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="n">lo</span> <span class="o">=</span> <span class="n">mid</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">hi</span> <span class="o">=</span> <span class="n">mid</span>
+
+        <span class="k">return</span> <span class="n">eff_mid</span><span class="p">,</span> <span class="n">sign</span> <span class="o">*</span> <span class="n">mid</span>
 
 <div class="viewcode-block" id="Charger.preview_power_kw">
 <a class="viewcode-back" href="../../api/citylearn.electric_vehicle_charger.html#citylearn.electric_vehicle_charger.Charger.preview_power_kw">[docs]</a>

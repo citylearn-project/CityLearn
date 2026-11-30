@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.building module &mdash; CityLearn 3.8.4 documentation</title>
+  <title>citylearn.building module &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -153,7 +153,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -639,10 +639,12 @@ current episode time steps for reading observations from data files.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The lower and upper bounds for the <cite>cooling_storage</cite>, <cite>heating_storage</cite> and <cite>dhw_storage</cite> actions are set to (+/-) 1/maximum_demand for each respective end use,
-as the energy storage device can’t provide the building with more energy than it will ever need for a given time step. .
-For example, if <cite>cooling_storage</cite> capacity is 20 kWh and the maximum <cite>cooling_demand</cite> is 5 kWh, its actions will be bounded between -5/20 and 5/20.
-These boundaries should speed up the learning process of the agents and make them more stable compared to setting them to -1 and 1.</p>
+<p>Thermal storage actions (<cite>cooling_storage</cite>, <cite>heating_storage</cite>, <cite>dhw_storage</cite>) are expressed as a
+fraction of tank thermal capacity per hour. Their upper bound is set from the charging device’s
+maximum thermal output power over the simulation window divided by tank capacity (capped at <cite>1.0</cite>),
+and their lower bound from the peak thermal demand power divided by tank capacity (capped at <cite>1.0</cite>).
+For dynamic buildings whose HVAC device action controls space demand, the lower bound also allows
+discharging up to the device’s maximum thermal output.</p>
 </dd></dl>
 
 <dl class="py method">

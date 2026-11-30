@@ -22,9 +22,9 @@ Actions are normalized for the agent. The simulator converts them to physical po
 | `cooling_or_heating_device` | `[-1, 1]` | building | Negative controls cooling, positive controls heating. Mutually exclusive with separate cooling/heating actions. |
 | `cooling_device` | `[0, 1]` | building | Controls cooling demand/setpoint in dynamic buildings. |
 | `heating_device` | `[0, 1]` | building | Controls heating demand/setpoint in dynamic buildings. |
-| `cooling_storage` | `[-limit, limit]` | building | Charge/discharge cooling thermal storage. |
-| `heating_storage` | `[-limit, limit]` | building | Charge/discharge heating thermal storage. |
-| `dhw_storage` | `[-limit, limit]` | building | Charge/discharge domestic hot water storage. |
+| `cooling_storage` | `[-discharge_limit, charge_limit]` | building | Charge/discharge cooling thermal storage (bounded in thermal units by device maximum thermal output and peak demand relative to tank capacity, capped at `1.0`). |
+| `heating_storage` | `[-discharge_limit, charge_limit]` | building | Charge/discharge heating thermal storage (bounded in thermal units by device maximum thermal output and peak demand relative to tank capacity, capped at `1.0`). |
+| `dhw_storage` | `[-discharge_limit, charge_limit]` | building | Charge/discharge domestic hot water storage (bounded in thermal units by device maximum thermal output and peak demand relative to tank capacity, capped at `1.0`). |
 | `electrical_storage` | `[-1, 1]` | building | Controls the building BESS. |
 | `electric_vehicle_storage_{charger_id}` | `[-1, 1]` or `[0, 1]` | charger | Controls the EV connected to a charger. Negative bound depends on `max_discharging_power`. |
 | `deferrable_appliance_{appliance_id}` | `[0, 1]` | appliance | Binary start command (`0` off, `1` on) for the next feasible cycle. |

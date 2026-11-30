@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Index &mdash; CityLearn 3.8.4 documentation</title>
+  <title>Index &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="_static/documentation_options.js?v=cc868f01"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -571,6 +571,13 @@
 </li>
       </ul></li>
       <li>
+    citylearn.comparison
+
+      <ul>
+        <li><a href="api/citylearn.comparison.html#module-citylearn.comparison">module</a>
+</li>
+      </ul></li>
+      <li>
     citylearn.cost_function
 
       <ul>
@@ -801,6 +808,10 @@
       <li><a href="glossary.html#term-Community"><strong>Community</strong></a>
 </li>
       <li><a href="api/citylearn.multi_community.html#citylearn.multi_community.MultiCommunityEnv.community_ids">community_ids (citylearn.multi_community.MultiCommunityEnv property)</a>
+</li>
+      <li><a href="api/citylearn.comparison.html#citylearn.comparison.compare_exports">compare_exports() (in module citylearn.comparison)</a>
+</li>
+      <li><a href="api/citylearn.comparison.html#citylearn.comparison.compare_manifests">compare_manifests() (in module citylearn.comparison)</a>
 </li>
       <li><a href="api/citylearn.community_dataset.html#citylearn.community_dataset.configure_tariffs">configure_tariffs() (in module citylearn.community_dataset)</a>
 </li>
@@ -1166,6 +1177,8 @@
         <li><a href="api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCSmartPolicy.ENGINE_CLASS">(citylearn.agents.baseline.RBCSmartPolicy attribute)</a>
 </li>
       </ul></li>
+      <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.MultiBuildingRewardFunction.ensure_building">ensure_building() (citylearn.reward_function.MultiBuildingRewardFunction method)</a>
+</li>
       <li><a href="api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.ensure_output_dir">ensure_output_dir() (citylearn.exporter.EpisodeExporter method)</a>
 </li>
       <li><a href="glossary.html#term-Entity-interface"><strong>Entity interface</strong></a>
@@ -1840,6 +1853,8 @@
 </li>
         <li><a href="api/citylearn.community_dataset.html#module-citylearn.community_dataset">citylearn.community_dataset</a>
 </li>
+        <li><a href="api/citylearn.comparison.html#module-citylearn.comparison">citylearn.comparison</a>
+</li>
         <li><a href="api/citylearn.cost_function.html#module-citylearn.cost_function">citylearn.cost_function</a>
 </li>
         <li><a href="api/citylearn.data.html#module-citylearn.data">citylearn.data</a>
@@ -2267,8 +2282,6 @@
 </li>
       <li><a href="api/citylearn.power_outage.html#citylearn.power_outage.PowerOutage">PowerOutage (class in citylearn.power_outage)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.Agent.predict">predict() (citylearn.agents.base.Agent method)</a>
 
       <ul>
@@ -2287,6 +2300,8 @@
         <li><a href="api/citylearn.occupant.html#citylearn.occupant.Occupant.predict">(citylearn.occupant.Occupant method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.marlisa.html#citylearn.agents.marlisa.MARLISA.predict_demand">predict_demand() (citylearn.agents.marlisa.MARLISA method)</a>
 </li>
       <li><a href="api/citylearn.end_use_load_profiles.lstm_model.preprocessing.html#citylearn.end_use_load_profiles.lstm_model.preprocessing.preprocess_df">preprocess_df() (in module citylearn.end_use_load_profiles.lstm_model.preprocessing)</a>
@@ -2320,6 +2335,8 @@
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.process_metadata">process_metadata() (citylearn.citylearn.CityLearnEnv method)</a>
 </li>
       <li><a href="api/citylearn.data.html#citylearn.data.DeferrableApplianceSimulation.PROFILE_REQUIRED_COLUMNS">PROFILE_REQUIRED_COLUMNS (citylearn.data.DeferrableApplianceSimulation attribute)</a>
+</li>
+      <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.MultiBuildingRewardFunction.prune_dynamic_buildings">prune_dynamic_buildings() (citylearn.reward_function.MultiBuildingRewardFunction method)</a>
 </li>
       <li><a href="api/citylearn.rl.html#citylearn.rl.RegressionBuffer.push">push() (citylearn.rl.RegressionBuffer method)</a>
 
@@ -2371,6 +2388,8 @@
         <li><a href="api/citylearn.building.html#citylearn.building.OccupantInteractionBuilding.random_seed">(citylearn.building.OccupantInteractionBuilding property)</a>
 </li>
         <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.random_seed">(citylearn.citylearn.CityLearnEnv property)</a>
+</li>
+        <li><a href="api/citylearn.electric_vehicle.html#citylearn.electric_vehicle.ElectricVehicle.random_seed">(citylearn.electric_vehicle.ElectricVehicle property)</a>
 </li>
         <li><a href="api/citylearn.end_use_load_profiles.clustering.html#citylearn.end_use_load_profiles.clustering.Clustering.random_seed">(citylearn.end_use_load_profiles.clustering.Clustering property)</a>
 </li>
@@ -2479,10 +2498,10 @@
 </li>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.require_flat_interface">require_flat_interface() (in module citylearn.agents.base)</a>
 </li>
-      <li><a href="api/citylearn.data.html#citylearn.data.EscalatorSimulation.REQUIRED_COLUMNS">REQUIRED_COLUMNS (citylearn.data.EscalatorSimulation attribute)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/citylearn.data.html#citylearn.data.EscalatorSimulation.REQUIRED_COLUMNS">REQUIRED_COLUMNS (citylearn.data.EscalatorSimulation attribute)</a>
+</li>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.Agent.reset">reset() (citylearn.agents.base.Agent method)</a>
 
       <ul>

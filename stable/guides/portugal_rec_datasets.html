@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portugal REC Datasets &mdash; CityLearn 3.8.4 documentation</title>
+  <title>Portugal REC Datasets &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -151,7 +151,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -172,8 +172,12 @@ be tested on whether they keep delivering the requested services, on identical
 and reproducible inputs.</p>
 <p>The datasets are edition v3.4 of <em>Synthetic electricity demand and flexibility
 datasets for Portuguese energy communities</em> (Fonseca et al.), distributed with
-CityLearn from 3.5.0. Their time series are Parquet files, so install CityLearn
-with the <code class="docutils literal notranslate"><span class="pre">parquet</span></code> extra, <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;citylearn[parquet]&quot;</span></code>, which adds pyarrow.</p>
+CityLearn from 3.5.0. The <code class="docutils literal notranslate"><span class="pre">dataset_contract_version</span></code> field in each scenario
+schema remains <code class="docutils literal notranslate"><span class="pre">&quot;portugal-native-2023-2024-v3.3&quot;</span></code> because it identifies the
+schema and data contract, which did not change between dataset editions v3.3
+and v3.4 or with the Lisbon-weekday <code class="docutils literal notranslate"><span class="pre">day_type</span></code> update shipped in CityLearn
+3.8.1. Their time series are Parquet files, so install CityLearn with the
+<code class="docutils literal notranslate"><span class="pre">parquet</span></code> extra, <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;citylearn[parquet]&quot;</span></code>, which adds pyarrow.</p>
 <section id="datasets">
 <h2>Datasets<a class="headerlink" href="#datasets" title="Link to this heading"></a></h2>
 <p>REC-4 and REC-15 are residential. REC-30 and REC-100 add commercial members,

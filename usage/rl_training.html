@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Train and evaluate a reinforcement learning controller &mdash; CityLearn 3.8.4 documentation</title>
+  <title>Train and evaluate a reinforcement learning controller &mdash; CityLearn 3.8.5 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -19,7 +19,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=68fe0b18"></script>
+      <script src="../_static/documentation_options.js?v=cc868f01"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -161,7 +161,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -246,8 +246,8 @@
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-11-30 06:44:02,677 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-11-30 06:44:04,384 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-11-30 10:40:01,638 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-11-30 10:40:03,135 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -304,7 +304,7 @@ observations: (77,) actions: (7,)
     <span class="s1">'district_cost_total_business_as_usual_eur'</span><span class="p">:</span> <span class="s1">'Cost, BAU (EUR)'</span><span class="p">,</span>
     <span class="s1">'district_energy_grid_total_import_control_kwh'</span><span class="p">:</span> <span class="s1">'Grid import, SAC (kWh)'</span><span class="p">,</span>
     <span class="s1">'district_energy_grid_total_import_business_as_usual_kwh'</span><span class="p">:</span> <span class="s1">'Grid import, BAU (kWh)'</span><span class="p">,</span>
-    <span class="s1">'district_ev_performance_departure_min_acceptable_feasible_ratio'</span><span class="p">:</span> <span class="s1">'EVs leaving with enough charge (ratio)'</span><span class="p">,</span>
+    <span class="s1">'district_ev_departure_audit_min_acceptable_service_feasible_ratio'</span><span class="p">:</span> <span class="s1">'EVs leaving with enough charge (ratio)'</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">scorecard</span> <span class="o">=</span> <span class="n">kpis</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">kpis</span><span class="p">[</span><span class="s1">'level'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'district'</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">kpis</span><span class="p">[</span><span class="s1">'cost_function'</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">selected</span><span class="p">),</span> <span class="p">[</span><span class="s1">'cost_function'</span><span class="p">,</span> <span class="s1">'value'</span><span class="p">]]</span>
 <span class="n">scorecard</span> <span class="o">=</span> <span class="n">scorecard</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">indicator</span><span class="o">=</span><span class="n">scorecard</span><span class="p">[</span><span class="s1">'cost_function'</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">selected</span><span class="p">))</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s1">'indicator'</span><span class="p">)[</span><span class="s1">'value'</span><span class="p">]</span>
@@ -319,10 +319,10 @@ observations: (77,) actions: (7,)
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 indicator
-Cost, BAU (EUR)                           151.952
-Cost, SAC (EUR)                            39.271
-Grid import, BAU (kWh)                    984.952
-Grid import, SAC (kWh)                    166.775
+Cost, BAU (EUR)                           151.951
+Cost, SAC (EUR)                            39.274
+Grid import, BAU (kWh)                    984.946
+Grid import, SAC (kWh)                    166.808
 EVs leaving with enough charge (ratio)      0.000
 Name: value, dtype: float64
 </pre></div></div>

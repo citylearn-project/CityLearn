@@ -26,6 +26,7 @@ Submodules
    citylearn.building
    citylearn.citylearn
    citylearn.community_dataset
+   citylearn.comparison
    citylearn.cost_function
    citylearn.data
    citylearn.dynamics
