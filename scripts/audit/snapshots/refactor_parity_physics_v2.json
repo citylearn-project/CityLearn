@@ -64213,7 +64213,7 @@
                 "applied_power_kw": 0.0,
                 "applied_value": null,
                 "limitation_reasons": [
-                  "soc_limit"
+                  "outage"
                 ],
                 "limited_value": 0.5,
                 "owner_module_id": "Building_1/electrical_storage",
@@ -64832,7 +64832,7 @@
                 "applied_power_kw": 0.0,
                 "applied_value": null,
                 "limitation_reasons": [
-                  "soc_limit"
+                  "outage"
                 ],
                 "limited_value": 0.4000000059604645,
                 "owner_module_id": "Building_2/electrical_storage",
