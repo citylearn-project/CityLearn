@@ -446,7 +446,7 @@ entity-interface only; see [observation bundles](#entity-interface-observation-b
 | Action | Expanded name | Range | 1.0 means | Needs |
 |---|---|---|---|---|
 | `electrical_storage` | same | [-1, 1] | charge `nominal_power` for one step (negative discharges) | a battery with `capacity` and `nominal_power` above 0, otherwise `ValueError` unless the building lists the action in `inactive_actions` |
-| `cooling_storage`, `heating_storage`, `dhw_storage` | same | [-limit, limit], limit = `min(device nominal_power / storage capacity, 1)` | charge one full capacity per hour | the storage and its device |
+| `cooling_storage`, `heating_storage`, `dhw_storage` | same | `[-discharge_limit, charge_limit]`, where `charge_limit = min(max thermal output / storage capacity, 1)` and `discharge_limit = min(peak thermal demand power / storage capacity, 1)` (using thermal output too for dynamic HVAC control) | charge one full capacity per hour | the storage and its device |
 | `cooling_device`, `heating_device` | same | [0, 1] | the device at its nominal power | a dynamics building type; on `Building` the action has no effect |
 | `cooling_or_heating_device` | same | [-1, 1] | negative cools, positive heats | a dynamics building type; do not combine with `cooling_device`/`heating_device` |
 | `electric_vehicle_storage` | `electric_vehicle_storage_<charger>` | [-1, 1], or [0, 1] when `max_discharging_power` is 0 | `max_charging_power` (negative: `max_discharging_power`) | chargers |

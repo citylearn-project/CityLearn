@@ -226,19 +226,19 @@
 <td><p>Controls heating demand/setpoint in dynamic buildings.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code></p></td>
-<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-limit,</span> <span class="pre">limit]</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-discharge_limit,</span> <span class="pre">charge_limit]</span></code></p></td>
 <td><p>building</p></td>
-<td><p>Charge/discharge cooling thermal storage.</p></td>
+<td><p>Charge/discharge cooling thermal storage (bounded in thermal units by device maximum thermal output and peak demand relative to tank capacity, capped at <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">heating_storage</span></code></p></td>
-<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-limit,</span> <span class="pre">limit]</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-discharge_limit,</span> <span class="pre">charge_limit]</span></code></p></td>
 <td><p>building</p></td>
-<td><p>Charge/discharge heating thermal storage.</p></td>
+<td><p>Charge/discharge heating thermal storage (bounded in thermal units by device maximum thermal output and peak demand relative to tank capacity, capped at <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code></p></td>
-<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-limit,</span> <span class="pre">limit]</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-discharge_limit,</span> <span class="pre">charge_limit]</span></code></p></td>
 <td><p>building</p></td>
-<td><p>Charge/discharge domestic hot water storage.</p></td>
+<td><p>Charge/discharge domestic hot water storage (bounded in thermal units by device maximum thermal output and peak demand relative to tank capacity, capped at <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_storage</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code></p></td>

@@ -1462,7 +1462,7 @@ entity-interface only; see <a class="reference internal" href="#entity-interface
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">heating_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code></p></td>
 <td><p>same</p></td>
-<td><p>[-limit, limit], limit = <code class="docutils literal notranslate"><span class="pre">min(device</span> <span class="pre">nominal_power</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[-discharge_limit,</span> <span class="pre">charge_limit]</span></code>, where <code class="docutils literal notranslate"><span class="pre">charge_limit</span> <span class="pre">=</span> <span class="pre">min(max</span> <span class="pre">thermal</span> <span class="pre">output</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code> and <code class="docutils literal notranslate"><span class="pre">discharge_limit</span> <span class="pre">=</span> <span class="pre">min(peak</span> <span class="pre">thermal</span> <span class="pre">demand</span> <span class="pre">power</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code> (using thermal output too for dynamic HVAC control)</p></td>
 <td><p>charge one full capacity per hour</p></td>
 <td><p>the storage and its device</p></td>
 </tr>

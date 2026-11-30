@@ -641,10 +641,12 @@ current episode time steps for reading observations from data files.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The lower and upper bounds for the <cite>cooling_storage</cite>, <cite>heating_storage</cite> and <cite>dhw_storage</cite> actions are set to (+/-) 1/maximum_demand for each respective end use,
-as the energy storage device can’t provide the building with more energy than it will ever need for a given time step. .
-For example, if <cite>cooling_storage</cite> capacity is 20 kWh and the maximum <cite>cooling_demand</cite> is 5 kWh, its actions will be bounded between -5/20 and 5/20.
-These boundaries should speed up the learning process of the agents and make them more stable compared to setting them to -1 and 1.</p>
+<p>Thermal storage actions (<cite>cooling_storage</cite>, <cite>heating_storage</cite>, <cite>dhw_storage</cite>) are expressed as a
+fraction of tank thermal capacity per hour. Their upper bound is set from the charging device’s
+maximum thermal output power over the simulation window divided by tank capacity (capped at <cite>1.0</cite>),
+and their lower bound from the peak thermal demand power divided by tank capacity (capped at <cite>1.0</cite>).
+For dynamic buildings whose HVAC device action controls space demand, the lower bound also allows
+discharging up to the device’s maximum thermal output.</p>
 </dd></dl>
 
 <dl class="py method">
