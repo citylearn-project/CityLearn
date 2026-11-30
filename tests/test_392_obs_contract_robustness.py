@@ -1068,8 +1068,16 @@ def test_m19_simulate_unconnected_ev_soc_does_not_premutate_step_t(tmp_path: Pat
         # Advance to t=3: EV connects and NOW receives arrival SOC 0.77.
         env.step(_zero_entity_actions(env))
         assert env.time_step == 3
-        assert env.buildings[0].electric_vehicle_chargers[0].connected_electric_vehicle is ev
+        charger = env.buildings[0].electric_vehicle_chargers[0]
+        assert charger.connected_electric_vehicle is ev
         assert float(ev.battery.soc[3]) == pytest.approx(0.77, abs=1e-5)
+        assert charger._topology_connection_soc[3] == pytest.approx(0.77, abs=1e-5)
+
+        # Advance to t=4: reward/observation previous_battery_soc for step 3 reads arrival boundary 0.77,
+        # never the prior disconnected step's ev.battery.soc[2].
+        env.step(_zero_entity_actions(env))
+        charger_dict = env.buildings[0].observations(include_all=True)["electric_vehicles_chargers_dict"]["charger_1_1"]
+        assert charger_dict["previous_battery_soc"] == pytest.approx(0.77, abs=1e-5)
     finally:
         env.close()
 

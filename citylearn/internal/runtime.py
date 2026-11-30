@@ -1296,6 +1296,13 @@ class CityLearnRuntimeService:
                         if soc_value is not None:
                             ev.battery.force_set_soc(soc_value)
                             ev._arrival_soc_time_step = env.time_step
+                            # Record the pre-action arrival SOC at this connection boundary so
+                            # observations, rewards, and departure audits never read the prior
+                            # disconnected step's SOC (ev.battery.soc[t - 1]).
+                            boundary_soc = getattr(charger, '_topology_connection_soc', None)
+                            if boundary_soc is None:
+                                boundary_soc = charger._topology_connection_soc = {}
+                            boundary_soc[env.time_step] = float(ev.battery.soc[env.time_step])
                         # An EV that arrives on the first row of a carried episode without an arrival SOC in
                         # the file keeps its simulated SOC, which is the carried one, as in one run.
                         kept_carried = (
