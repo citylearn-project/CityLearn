@@ -806,21 +806,6 @@ class CityLearnPhysicsInvariantService:
         unassigned_kw = total_kw - assigned_kw
         _add_connection(phase_kw, unassigned_kw, None)
 
-        # Thermal storage charging runs outside the electrical-service allocation (see BuildingOpsService).
-        thermal_charge_kwh = 0.0
-        for attr in (
-            'cooling_storage_electricity_consumption',
-            'heating_storage_electricity_consumption',
-            'dhw_storage_electricity_consumption',
-        ):
-            val = self._safe_index(getattr(building, attr, []), t, 0.0)
-            if val > 0.0:
-                thermal_charge_kwh += val
-        thermal_charge_kw = thermal_charge_kwh / step_hours
-        thermal_phase_kw = {phase: 0.0 for phase in phase_names}
-        if thermal_charge_kw > 0.0:
-            _add_connection(thermal_phase_kw, thermal_charge_kw, None)
-
         def _power_tol(*values: float) -> float:
             return self._energy_tolerance(*(v * step_hours for v in values), owner=building) / step_hours
 
@@ -840,7 +825,7 @@ class CityLearnPhysicsInvariantService:
         scopes = [
             (
                 'total',
-                total_kw - thermal_charge_kw,
+                total_kw,
                 ctrl_import_total,
                 ctrl_export_total,
                 total_limits.get('import_kw'),
@@ -851,7 +836,7 @@ class CityLearnPhysicsInvariantService:
             limits = per_phase_limits.get(phase, {}) or {}
             scopes.append((
                 f'phase {phase}',
-                phase_kw[phase] - thermal_phase_kw[phase],
+                phase_kw[phase],
                 ctrl_import_phase[phase],
                 ctrl_export_phase[phase],
                 limits.get('import_kw'),

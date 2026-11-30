@@ -564,8 +564,13 @@ class IndependentBalanceAudit:
                 elif event["kind"] == "transfer":
                     term = float(event["terminal"])
                     transferred += term
-                    expected_after = current + (term * one_way if term >= 0.0 else term / one_way)
-                    self.check(f"{label} transfer energy", after, expected_after, scale=cap)
+                    expected_delta = term * one_way if term >= 0.0 else term / one_way
+                    self.check(
+                        f"{label} transfer energy",
+                        after - current,
+                        expected_delta,
+                        scale=max(cap, abs(expected_delta)),
+                    )
                     current = after
                 else:
                     loss = float(getattr(storage, "step_loss_fraction", 0.0) or 0.0)
@@ -641,19 +646,6 @@ class IndependentBalanceAudit:
 
         _add_conn(phase_kw, total_kw - assigned_kw, None)
 
-        thermal_charge_kw = sum(
-            max(float(getattr(b, attr)[t]), 0.0)
-            for attr in (
-                "cooling_storage_electricity_consumption",
-                "heating_storage_electricity_consumption",
-                "dhw_storage_electricity_consumption",
-            )
-            if hasattr(b, attr) and t < len(getattr(b, attr))
-        ) / step_hours
-        thermal_phase_kw = {p: 0.0 for p in phase_names}
-        if thermal_charge_kw > 0.0:
-            _add_conn(thermal_phase_kw, thermal_charge_kw, None)
-
         self.check(
             "electrical service phase sum " + b.name,
             sum(phase_kw.values()),
@@ -670,7 +662,7 @@ class IndependentBalanceAudit:
         scopes = [
             (
                 "total",
-                total_kw - thermal_charge_kw,
+                total_kw,
                 ctrl_imp_total,
                 ctrl_exp_total,
                 total_limits.get("import_kw"),
@@ -681,7 +673,7 @@ class IndependentBalanceAudit:
             limits = per_phase_limits.get(phase, {}) or {}
             scopes.append((
                 "phase " + phase,
-                phase_kw[phase] - thermal_phase_kw[phase],
+                phase_kw[phase],
                 ctrl_imp_phase[phase],
                 ctrl_exp_phase[phase],
                 limits.get("import_kw"),

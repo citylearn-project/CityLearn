@@ -801,3 +801,169 @@ def test_issue_511_lstm_controlled_demand_high_limit_and_zero_range_guard():
     building._update_dynamics_input()
     assert np.isfinite(fake_dynamics._model_input[1][-1])
     assert fake_dynamics._model_input[1][-1] == 0.0
+
+
+def test_issue_510_electrical_service_with_thermal_charging_and_export_limit(tmp_path):
+    """Thermal storage charging is part of base power before allocation, so valid export-limited steps
+    with simultaneous DHW charging and battery discharge must pass both PhysicsInvariantService and
+    IndependentBalanceAudit, while an artificial limit breach must fail IndependentBalanceAudit too.
+    """
+    dataset = _copy_minute_env(tmp_path, 'es_thermal_510')
+    frame = pd.read_csv(dataset / 'Building_1.csv')
+    frame['solar_generation'] = 1000.0  # 1000 W/kW * 10 kW PV = 10 kW (2.5 kWh per 900 s)
+    frame['non_shiftable_load'] = 0.25  # 1 kW load at 900 s
+    frame['dhw_demand'] = 0.0
+    frame.to_csv(dataset / 'Building_1.csv', index=False)
+
+    schema = json.loads((dataset / 'schema.json').read_text(encoding='utf-8'))
+    schema['root_directory'] = str(dataset)
+    schema['physics_invariant_checks'] = True
+    schema['actions']['dhw_storage'] = {'active': True}
+    schema['actions']['electrical_storage'] = {'active': True}
+    bcfg = schema['buildings']['Building_1']
+    bcfg['pv'] = {
+        'type': 'citylearn.energy_model.PV',
+        'autosize': False,
+        'attributes': {'nominal_power': 10.0},
+    }
+    bcfg['dhw_device'] = {
+        'type': 'citylearn.energy_model.ElectricHeater',
+        'autosize': False,
+        'attributes': {'nominal_power': 4.0, 'efficiency': 1.0},
+    }
+    bcfg['dhw_storage'] = {
+        'type': 'citylearn.energy_model.StorageTank',
+        'autosize': False,
+        'attributes': {'capacity': 20.0, 'efficiency': 1.0, 'loss_coefficient': 0.0, 'initial_soc': 0.0},
+    }
+    bcfg['electrical_storage'] = {
+        'type': 'citylearn.energy_model.Battery',
+        'autosize': False,
+        'attributes': {
+            'capacity': 20.0,
+            'nominal_power': 6.0,
+            'efficiency': 1.0,
+            'loss_coefficient': 0.0,
+            'initial_soc': 0.8,
+            'depth_of_discharge': 1.0,
+        },
+    }
+    bcfg['electrical_service'] = {
+        'mode': 'single_phase',
+        'limits': {'total': {'import_kw': 10.0, 'export_kw': 8.0}},
+    }
+    schema_path = dataset / 'schema.json'
+    schema_path.write_text(json.dumps(schema), encoding='utf-8')
+
+    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
+                       physics_invariant_checks=True)
+    try:
+        env.reset(seed=0)
+        names = env.action_names[0]
+        action = [0.0] * len(names)
+        action[names.index('dhw_storage')] = 1.0         # charges 4 kW
+        action[names.index('electrical_storage')] = -1.0  # discharges up to export_kw = 8 kW
+        with IndependentBalanceAudit(env) as audit:
+            env.step([action])
+            b = env.buildings[0]
+            assert float(b.net_electricity_consumption[0]) / 0.25 == pytest.approx(-8.0, abs=1e-4)
+            # Artificial export limit breach must also be caught by IndependentBalanceAudit.
+            b._Building__net_electricity_consumption[0] = -12.0 * 0.25
+            with pytest.raises(BalanceAuditError, match='electrical service'):
+                audit._check_electrical_service_limits(b, 0)
+    finally:
+        env.close()
+
+
+def test_issue_510_large_thermal_tank_discharge_to_empty_passes_balance_audit(tmp_path):
+    """Large thermal tank discharging to empty must not false-fail IndependentBalanceAudit from float32 cancellation."""
+    dataset = _copy_minute_env(tmp_path, 'large_tank_510')
+    frame = pd.read_csv(dataset / 'Building_1.csv')
+    frame['dhw_demand'] = 6000.0  # exceeds 5000 kWh tank capacity
+    frame.to_csv(dataset / 'Building_1.csv', index=False)
+
+    schema = json.loads((dataset / 'schema.json').read_text(encoding='utf-8'))
+    schema['root_directory'] = str(dataset)
+    schema['physics_invariant_checks'] = True
+    schema['actions']['dhw_storage'] = {'active': True}
+    bcfg = schema['buildings']['Building_1']
+    bcfg['dhw_device'] = {
+        'type': 'citylearn.energy_model.ElectricHeater',
+        'autosize': False,
+        'attributes': {'nominal_power': 10000.0, 'efficiency': 1.0},
+    }
+    bcfg['dhw_storage'] = {
+        'type': 'citylearn.energy_model.StorageTank',
+        'autosize': False,
+        'attributes': {'capacity': 5000.0, 'efficiency': 0.81, 'loss_coefficient': 0.0, 'initial_soc': 0.9999},
+    }
+    schema_path = dataset / 'schema.json'
+    schema_path.write_text(json.dumps(schema), encoding='utf-8')
+
+    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=5, random_seed=0,
+                       physics_invariant_checks=True)
+    try:
+        env.reset(seed=0)
+        names = env.action_names[0]
+        action = [0.0] * len(names)
+        action[names.index('dhw_storage')] = -1.0
+        with IndependentBalanceAudit(env):
+            for _ in range(4):
+                env.step([action])
+        assert float(env.buildings[0].dhw_storage.soc[3]) == pytest.approx(0.0, abs=1e-6)
+    finally:
+        env.close()
+
+
+def test_issue_509_dynamics_building_max_input_power_does_not_throttle_discharge_limit():
+    """On a DynamicsBuilding, storage.max_input_power must only bound charge_limit, not discharge_limit."""
+    tracker = EpisodeTracker(0, 3)
+    tracker.next_episode(4, False, False, 0)
+    n = 4
+    energy_sim = EnergySimulation(
+        month=np.full(n, 7), hour=np.arange(n), day_type=np.full(n, 1),
+        daylight_savings_status=np.zeros(n), indoor_dry_bulb_temperature=np.full(n, 24.0),
+        average_unmet_cooling_setpoint_difference=np.zeros(n),
+        indoor_relative_humidity=np.full(n, 50.0), non_shiftable_load=np.full(n, 1.0),
+        dhw_demand=np.zeros(n), cooling_demand=np.zeros(n), heating_demand=np.zeros(n),
+        solar_generation=np.zeros(n),
+    )
+    weather = Weather(
+        outdoor_dry_bulb_temperature=np.full(n, 30.0), outdoor_relative_humidity=np.full(n, 50.0),
+        diffuse_solar_irradiance=np.zeros(n), direct_solar_irradiance=np.zeros(n),
+        outdoor_dry_bulb_temperature_predicted_1=np.full(n, 30.0),
+        outdoor_dry_bulb_temperature_predicted_2=np.full(n, 30.0),
+        outdoor_dry_bulb_temperature_predicted_3=np.full(n, 30.0),
+        outdoor_relative_humidity_predicted_1=np.full(n, 50.0),
+        outdoor_relative_humidity_predicted_2=np.full(n, 50.0),
+        outdoor_relative_humidity_predicted_3=np.full(n, 50.0),
+        diffuse_solar_irradiance_predicted_1=np.zeros(n),
+        diffuse_solar_irradiance_predicted_2=np.zeros(n),
+        diffuse_solar_irradiance_predicted_3=np.zeros(n),
+        direct_solar_irradiance_predicted_1=np.zeros(n),
+        direct_solar_irradiance_predicted_2=np.zeros(n),
+        direct_solar_irradiance_predicted_3=np.zeros(n),
+    )
+    cooling_hp = HeatPump(
+        nominal_power=4.0, efficiency=0.2825, target_cooling_temperature=10.0,
+        target_heating_temperature=45.0, episode_tracker=tracker, seconds_per_time_step=3600,
+    )
+    tank = StorageTank(
+        capacity=20.0, efficiency=1.0, loss_coefficient=0.0,
+        max_input_power=2.0, max_output_power=10.0, episode_tracker=tracker,
+    )
+    fake_dynamics = SimpleNamespace(
+        lookback=2, input_observation_names=[], input_normalization_minimum=[],
+        input_normalization_maximum=[], _model_input=[], reset=lambda: None,
+    )
+    building = LSTMDynamicsBuilding(
+        energy_simulation=energy_sim, weather=weather,
+        observation_metadata={'net_electricity_consumption': True},
+        action_metadata={'cooling_device': True, 'cooling_storage': True},
+        episode_tracker=tracker, name='Dyn_509',
+        cooling_device=cooling_hp, cooling_storage=tank,
+        dynamics=fake_dynamics, ignore_dynamics=False, seconds_per_time_step=3600,
+    )
+    idx = building.active_actions.index('cooling_storage')
+    assert float(building.action_space.high[idx]) == pytest.approx(2.0 / 20.0, abs=1e-6)
+    assert float(building.action_space.low[idx]) == pytest.approx(-10.0 / 20.0, abs=1e-6)

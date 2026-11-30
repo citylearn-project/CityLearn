@@ -3173,8 +3173,10 @@ class Building(Environment):
 
             elif key in thermal_storage_specs:
                 storage, device, demand_key, heating, dynamic_actions = thermal_storage_specs[key]
-                capacity = as_float(storage.capacity)
-                nominal_power = max(as_float(getattr(device, 'nominal_power', 0.0)), 0.0)
+                raw_capacity = as_float(storage.capacity)
+                capacity = raw_capacity if np.isfinite(raw_capacity) else 0.0
+                raw_nominal_power = as_float(getattr(device, 'nominal_power', 0.0))
+                nominal_power = max(raw_nominal_power, 0.0) if np.isfinite(raw_nominal_power) else 0.0
 
                 if isinstance(device, HeatPump):
                     if outdoor_temperature is None:
@@ -3185,13 +3187,17 @@ class Building(Environment):
                         )
                     cop = np.atleast_1d(np.asarray(device.get_cop(outdoor_temperature, heating), dtype='float64'))
                     max_cop = max(self._series_bound(cop, upper=True), 0.0)
-                    max_charge_power = nominal_power * max_cop
+                    device_max_thermal_power = nominal_power * max_cop
                 else:
                     efficiency = as_float(getattr(device, 'efficiency', 1.0))
-                    max_charge_power = nominal_power * max(efficiency if np.isfinite(efficiency) else 1.0, 0.0)
+                    device_max_thermal_power = nominal_power * max(efficiency if np.isfinite(efficiency) else 1.0, 0.0)
 
-                if getattr(storage, 'max_input_power', None) is not None:
-                    max_charge_power = min(max_charge_power, max(as_float(storage.max_input_power), 0.0))
+                max_charge_power = device_max_thermal_power
+                raw_max_input = getattr(storage, 'max_input_power', None)
+                if raw_max_input is not None:
+                    max_input = as_float(raw_max_input)
+                    if np.isfinite(max_input):
+                        max_charge_power = min(max_charge_power, max(max_input, 0.0))
 
                 demand_series = self.energy_simulation.__getattr__(
                     demand_key,
@@ -3207,10 +3213,13 @@ class Building(Environment):
                     and not getattr(self, 'ignore_dynamics', True)
                     and any(a in self.active_actions for a in dynamic_actions)
                 ):
-                    max_discharge_power = max(max_discharge_power, max_charge_power)
+                    max_discharge_power = max(max_discharge_power, device_max_thermal_power)
 
-                if getattr(storage, 'max_output_power', None) is not None:
-                    max_discharge_power = min(max_discharge_power, max(as_float(storage.max_output_power), 0.0))
+                raw_max_output = getattr(storage, 'max_output_power', None)
+                if raw_max_output is not None:
+                    max_output = as_float(raw_max_output)
+                    if np.isfinite(max_output):
+                        max_discharge_power = min(max_discharge_power, max(max_output, 0.0))
 
                 denom = max(capacity, ZERO_DIVISION_PLACEHOLDER)
                 charge_limit = min(max(max_charge_power, 0.0) / denom, 1.0)
