@@ -12,7 +12,7 @@ from citylearn.internal.service_energy import unserved_energy
 from citylearn.electric_vehicle_charger import Charger
 from citylearn.energy_model import DeferrableAppliance, ElectricDevice, HeatPump
 from citylearn.preprocessing import Normalize, PeriodicNormalization
-from citylearn.internal.units import energy_kwh_to_power_kw, power_kw_to_energy_kwh, to_dataset_resolution_energy
+from citylearn.internal.units import power_kw_to_energy_kwh, to_dataset_resolution_energy
 from citylearn.internal import grid_availability
 from citylearn.internal.electrical_limits import allocate_electrical_service, electrical_service_violation_kw
 
@@ -55,6 +55,35 @@ _DEFERRABLE_VALUE_ATTRS = (
     'action_feedback_last_start_applied',
     'action_feedback_start_blocked',
 )
+_SINGLE_PHASE = ('L1',)
+_THREE_PHASES = ('L1', 'L2', 'L3')
+_FLOAT32_EPS = float(np.finfo(np.float32).eps)
+_NUMERIC_KINDS = frozenset(('f', 'i', 'u'))
+_BUILDING_SERIES_PROPS = (
+    'energy_from_cooling_device',
+    'energy_from_heating_device',
+    'energy_from_dhw_device',
+    'energy_to_non_shiftable_load',
+    'solar_generation',
+    'net_electricity_consumption',
+)
+
+
+@lru_cache(maxsize=256)
+def _is_standard_building_series(building_type: type) -> bool:
+    from citylearn.building import Building
+
+    if (
+        not issubclass(building_type, Building)
+        or building_type.__getattribute__ is not object.__getattribute__
+        or hasattr(building_type, '__getattr__')
+        or building_type.time_step is not Building.time_step
+    ):
+        return False
+    for prop in _BUILDING_SERIES_PROPS:
+        if getattr(building_type, prop, None) is not getattr(Building, prop):
+            return False
+    return True
 
 
 @lru_cache(maxsize=256)
@@ -860,15 +889,17 @@ class BuildingOpsService:
 
     def _safe_scalar(self, value, default: float = 0.0) -> float:
         if type(value) is float:
-            return value if isfinite(value) else float(default)
+            return value if isfinite(value) else (default if type(default) is float else float(default))
+        if value is None:
+            return default if type(default) is float else float(default)
 
         try:
             scalar = float(value)
         except (TypeError, ValueError):
-            return float(default)
+            return default if type(default) is float else float(default)
 
         if not isfinite(scalar):
-            return float(default)
+            return default if type(default) is float else float(default)
 
         return scalar
 
@@ -1013,10 +1044,12 @@ class BuildingOpsService:
         return self._safe_index(getattr(owner, name, ()), t, 0.0)
 
     def _electric_device_consumption_at(self, device, t: int) -> float:
-        if t >= 0 and isinstance(device, ElectricDevice):
+        if type(t) is int and t >= 0 and isinstance(device, ElectricDevice):
             dev_type = type(device)
             if (
-                dev_type.electricity_consumption is ElectricDevice.electricity_consumption
+                dev_type.__getattribute__ is object.__getattribute__
+                and not hasattr(dev_type, '__getattr__')
+                and dev_type.electricity_consumption is ElectricDevice.electricity_consumption
                 and dev_type.electricity_consumption_at is ElectricDevice.electricity_consumption_at
             ):
                 dev_dict = getattr(device, '__dict__', None)
@@ -1399,8 +1432,19 @@ class BuildingOpsService:
         ratio = 1.0 if ratio in (None, 0) else float(ratio)
         return float(energy_kwh) * ratio
 
+    def _step_hours(self) -> float:
+        seconds = float(self.building.seconds_per_time_step)
+        if seconds < 0.0:
+            seconds = 0.0
+        hours = seconds / 3600.0
+        return 1.0e-12 if hours < 1.0e-12 else hours
+
     def _control_step_energy_to_power_kw(self, energy_kwh: float) -> float:
-        return energy_kwh_to_power_kw(energy_kwh, self.building.seconds_per_time_step)
+        seconds = float(self.building.seconds_per_time_step)
+        if seconds < 0.0:
+            seconds = 0.0
+        hours = seconds / 3600.0
+        return float(energy_kwh) / (1.0e-12 if hours < 1.0e-12 else hours)
 
     def _limit_outage_control_action(self, action_key: str, func, args: Tuple) -> Tuple:
         building = self.building
@@ -1578,32 +1622,42 @@ class BuildingOpsService:
 
     def _split_unassigned_power(self, power_kw: float) -> Dict[str, float]:
         building = self.building
-        phase_names = self._current_phase_names()
+        power_f = float(power_kw)
+        if getattr(building, '_electrical_service_mode', 'single_phase') != 'three_phase':
+            return {'L1': power_f}
 
-        if len(phase_names) == 1:
-            return {'L1': float(power_kw)}
+        split_mode = getattr(building, '_electrical_service_default_split', 'balanced')
+        if split_mode == 'balanced':
+            share = power_f / 3.0
+            return {'L1': share, 'L2': share, 'L3': share}
 
-        split_mode = str(getattr(building, '_electrical_service_default_split', 'balanced')).strip().lower()
-        if split_mode in {'l1', 'l2', 'l3'}:
-            return {phase: float(power_kw if phase.lower() == split_mode else 0.0) for phase in phase_names}
+        split_mode = str(split_mode).strip().lower()
+        if split_mode == 'l1':
+            return {'L1': power_f, 'L2': 0.0, 'L3': 0.0}
+        if split_mode == 'l2':
+            return {'L1': 0.0, 'L2': power_f, 'L3': 0.0}
+        if split_mode == 'l3':
+            return {'L1': 0.0, 'L2': 0.0, 'L3': power_f}
 
-        share = float(power_kw) / len(phase_names)
-        return {phase: share for phase in phase_names}
+        share = power_f / 3.0
+        return {'L1': share, 'L2': share, 'L3': share}
 
     def _split_power_by_connection(self, power_kw: float, phase_connection: Optional[str]) -> Dict[str, float]:
-        phase_names = self._current_phase_names()
+        power_f = float(power_kw)
+        if getattr(self.building, '_electrical_service_mode', 'single_phase') != 'three_phase':
+            return {'L1': power_f}
 
-        if len(phase_names) == 1:
-            return {'L1': float(power_kw)}
-
-        if phase_connection in {'L1', 'L2', 'L3'}:
-            return {phase: float(power_kw if phase == phase_connection else 0.0) for phase in phase_names}
-
+        if phase_connection == 'L1':
+            return {'L1': power_f, 'L2': 0.0, 'L3': 0.0}
+        if phase_connection == 'L2':
+            return {'L1': 0.0, 'L2': power_f, 'L3': 0.0}
+        if phase_connection == 'L3':
+            return {'L1': 0.0, 'L2': 0.0, 'L3': power_f}
         if phase_connection == 'all_phases':
-            share = float(power_kw) / len(phase_names)
-            return {phase: share for phase in phase_names}
+            share = power_f / 3.0
+            return {'L1': share, 'L2': share, 'L3': share}
 
-        return self._split_unassigned_power(power_kw)
+        return self._split_unassigned_power(power_f)
 
     def _find_deferrable_appliance(self, action_name: str):
         return self._get_apply_action_cache()['deferrable_appliance_by_action'].get(str(action_name))
@@ -1675,6 +1729,16 @@ class BuildingOpsService:
         ratio = self.building.time_step_ratio
         return discharge if ratio in (None, 0, 1) else to_dataset_resolution_energy(discharge, ratio)
 
+    def _read_building_series_at(self, b_dict: Optional[dict], private_key: str, public_name: str, t: int) -> float:
+        if b_dict is not None and public_name not in b_dict:
+            arr = b_dict.get(private_key)
+            if type(arr) is np.ndarray and arr.ndim == 1 and arr.dtype.kind in _NUMERIC_KINDS:
+                if t < len(arr):
+                    val = float(arr[t])
+                    return val if isfinite(val) else 0.0
+                return 0.0
+        return self._safe_index(getattr(self.building, public_name), t, 0.0)
+
     def _storage_charging_energy(self, storage, step: int) -> float:
         """Thermal energy in control-step kWh that the device delivers to charge `storage` at `step`.
 
@@ -1682,25 +1746,49 @@ class BuildingOpsService:
         adding a negative balance would subtract the discharge a second time.
         """
 
-        return max(self._safe_index(storage.energy_balance, step, 0.0), 0.0)
+        eb = storage.energy_balance
+        if (
+            type(eb) is np.ndarray
+            and eb.ndim == 1
+            and eb.dtype.kind in _NUMERIC_KINDS
+            and type(step) is int
+            and 0 <= step < len(eb)
+        ):
+            val = float(eb[step])
+            if not isfinite(val):
+                return 0.0
+            return 0.0 if val < 0.0 else val
+        return max(self._safe_index(eb, step, 0.0), 0.0)
 
     def _escalator_power_kw(self, step: int, escalator_actions: Optional[Mapping[str, float]] = None) -> float:
         """Escalator power at `step`: recorded consumption, or the preview of a requested action not yet applied."""
 
         building = self.building
-        escalator_by_action = self._get_apply_action_cache()['escalator_by_action']
-        pending = {
-            escalator_by_action[name].name: action
-            for name, action in (escalator_actions or {}).items()
-            if name in escalator_by_action
-        }
-        total_kw = 0.0
+        escalators = building.escalators
+        if not escalators:
+            return 0.0
 
-        for escalator in building.escalators or []:
-            if escalator.name in pending:
+        pending = None
+        if escalator_actions:
+            escalator_by_action = {}
+            for escalator in escalators:
+                name = escalator.name
+                escalator_by_action[name] = escalator
+                escalator_by_action[f'escalator_{name}'] = escalator
+            pending = {
+                escalator_by_action[name].name: action
+                for name, action in escalator_actions.items()
+                if name in escalator_by_action
+            }
+
+        total_kw = 0.0
+        step_hours = self._step_hours()
+
+        for escalator in escalators:
+            if pending and escalator.name in pending:
                 total_kw += self._safe_scalar(escalator.preview_power_kw(pending[escalator.name]), 0.0)
             else:
-                total_kw += self._control_step_energy_to_power_kw(self._safe_index(escalator.electricity_consumption, step, 0.0))
+                total_kw += self._electric_device_consumption_at(escalator, step) / step_hours
 
         return total_kw
 
@@ -1869,14 +1957,37 @@ class BuildingOpsService:
         if not deferrable_appliance_actions:
             return 0.0
 
+        appliances = self.building.deferrable_appliances
+        if not appliances:
+            return 0.0
+
+        appliance_by_action = {}
+        for appliance in appliances:
+            name = appliance.name
+            appliance_by_action[name] = appliance
+            appliance_by_action[f'deferrable_appliance_{name}'] = appliance
+
         prospective_energy_kwh = 0.0
 
         for action_name, action in deferrable_appliance_actions.items():
-            appliance = self._find_deferrable_appliance(action_name)
-            if appliance is not None:
-                prospective_energy_kwh += self._safe_scalar(appliance.preview_start_energy_kwh(action), 0.0)
+            key = action_name if type(action_name) is str else str(action_name)
+            appliance = appliance_by_action.get(key)
+            if appliance is None:
+                continue
+            if (
+                type(appliance) is DeferrableAppliance
+                and 'preview_start_energy_kwh' not in appliance.__dict__
+                and 'preview_start_profile_kwh' not in appliance.__dict__
+                and '_is_start_command' not in appliance.__dict__
+                and '_update_cycle_states' not in appliance.__dict__
+            ):
+                scalar = self._safe_scalar(action, nan)
+                if not (isfinite(scalar) and scalar > appliance.trigger_threshold):
+                    appliance._update_cycle_states()
+                    continue
+            prospective_energy_kwh += self._safe_scalar(appliance.preview_start_energy_kwh(action), 0.0)
 
-        return self._control_step_energy_to_power_kw(prospective_energy_kwh)
+        return prospective_energy_kwh / self._step_hours()
 
     def _estimate_non_controllable_base_power(
         self,
@@ -1884,55 +1995,96 @@ class BuildingOpsService:
         escalator_actions: Optional[Mapping[str, float]] = None,
     ) -> Tuple[float, Dict[str, float]]:
         building = self.building
-        t = building.time_step
-        phase_names = self._current_phase_names()
 
         if building.power_outage:
-            return 0.0, {phase: 0.0 for phase in phase_names}
+            if getattr(building, '_electrical_service_mode', 'single_phase') == 'three_phase':
+                return 0.0, {'L1': 0.0, 'L2': 0.0, 'L3': 0.0}
+            return 0.0, {'L1': 0.0}
 
-        temperature = self._safe_index(building.weather.outdoor_dry_bulb_temperature, t, 0.0)
+        t = building.time_step
+        int_t = type(t) is int and t >= 0
+        b_dict = getattr(building, '__dict__', None) if (int_t and _is_standard_building_series(type(building))) else None
 
-        cooling_demand = self._dataset_energy_to_control_step(
-            self._safe_index(building.energy_from_cooling_device, t, 0.0)
-        ) + self._storage_charging_energy(building.cooling_storage, t)
+        ratio = getattr(building, 'time_step_ratio', None)
+        ratio = 1.0 if ratio in (None, 0) else float(ratio)
+        step_hours = self._step_hours()
+
+        temp_series = building.weather.outdoor_dry_bulb_temperature
+        if (
+            int_t
+            and type(temp_series) is np.ndarray
+            and temp_series.ndim == 1
+            and temp_series.dtype.kind in _NUMERIC_KINDS
+            and t < len(temp_series)
+        ):
+            temp_val = float(temp_series[t])
+            temperature = temp_val if isfinite(temp_val) else 0.0
+        else:
+            temperature = self._safe_index(temp_series, t, 0.0)
+
+        cooling_demand = (
+            self._read_building_series_at(
+                b_dict, '_Building__energy_from_cooling_device', 'energy_from_cooling_device', t
+            ) * ratio
+            + self._storage_charging_energy(building.cooling_storage, t)
+        )
         cooling_energy = self._safe_scalar(
             building.cooling_device.get_input_power(cooling_demand, temperature, heating=False),
             0.0,
         )
-        cooling_kw = self._control_step_energy_to_power_kw(cooling_energy)
+        cooling_kw = cooling_energy / step_hours
 
-        heating_demand = self._dataset_energy_to_control_step(
-            self._safe_index(building.energy_from_heating_device, t, 0.0)
-        ) + self._storage_charging_energy(building.heating_storage, t)
-        if isinstance(building.heating_device, HeatPump):
+        heating_demand = (
+            self._read_building_series_at(
+                b_dict, '_Building__energy_from_heating_device', 'energy_from_heating_device', t
+            ) * ratio
+            + self._storage_charging_energy(building.heating_storage, t)
+        )
+        heating_device = building.heating_device
+        if isinstance(heating_device, HeatPump):
             heating_energy = self._safe_scalar(
-                building.heating_device.get_input_power(heating_demand, temperature, heating=True),
+                heating_device.get_input_power(heating_demand, temperature, heating=True),
                 0.0,
             )
         else:
-            heating_energy = self._safe_scalar(building.heating_device.get_input_power(heating_demand), 0.0)
-        heating_kw = self._control_step_energy_to_power_kw(heating_energy)
+            heating_energy = self._safe_scalar(heating_device.get_input_power(heating_demand), 0.0)
+        heating_kw = heating_energy / step_hours
 
-        dhw_demand = self._dataset_energy_to_control_step(
-            self._safe_index(building.energy_from_dhw_device, t, 0.0)
-        ) + self._storage_charging_energy(building.dhw_storage, t)
-        if isinstance(building.dhw_device, HeatPump):
-            dhw_energy = self._safe_scalar(building.dhw_device.get_input_power(dhw_demand, temperature, heating=True), 0.0)
+        dhw_demand = (
+            self._read_building_series_at(
+                b_dict, '_Building__energy_from_dhw_device', 'energy_from_dhw_device', t
+            ) * ratio
+            + self._storage_charging_energy(building.dhw_storage, t)
+        )
+        dhw_device = building.dhw_device
+        if isinstance(dhw_device, HeatPump):
+            dhw_energy = self._safe_scalar(dhw_device.get_input_power(dhw_demand, temperature, heating=True), 0.0)
         else:
-            dhw_energy = self._safe_scalar(building.dhw_device.get_input_power(dhw_demand), 0.0)
-        dhw_kw = self._control_step_energy_to_power_kw(dhw_energy)
+            dhw_energy = self._safe_scalar(dhw_device.get_input_power(dhw_demand), 0.0)
+        dhw_kw = dhw_energy / step_hours
 
-        non_shiftable_energy = self._dataset_energy_to_control_step(
-            self._safe_index(building.energy_to_non_shiftable_load, t, 0.0)
+        non_shiftable_energy = (
+            self._read_building_series_at(
+                b_dict, '_Building__energy_to_non_shiftable_load', 'energy_to_non_shiftable_load', t
+            ) * ratio
         )
-        non_shiftable_kw = self._control_step_energy_to_power_kw(non_shiftable_energy)
-        solar_kw = self._control_step_energy_to_power_kw(self._safe_index(building.solar_generation, t, 0.0))
-        deferrable_kw = sum(
-            self._control_step_energy_to_power_kw(self._safe_index(appliance.electricity_consumption, t, 0.0))
-            for appliance in building.deferrable_appliances or []
-        )
-        deferrable_kw += self._prospective_deferrable_start_power_kw(deferrable_appliance_actions)
-        escalator_kw = self._escalator_power_kw(t, escalator_actions)
+        non_shiftable_kw = non_shiftable_energy / step_hours
+        solar_kw = self._read_building_series_at(b_dict, '_Building__solar_generation', 'solar_generation', t) / step_hours
+
+        deferrable_kw = 0
+        appliances = building.deferrable_appliances
+        if appliances:
+            for appliance in appliances:
+                deferrable_kw += self._electric_device_consumption_at(appliance, t) / step_hours
+        if deferrable_appliance_actions or '_prospective_deferrable_start_power_kw' in self.__dict__:
+            deferrable_kw += self._prospective_deferrable_start_power_kw(deferrable_appliance_actions)
+        else:
+            deferrable_kw += 0.0
+
+        if building.escalators or '_escalator_power_kw' in self.__dict__:
+            escalator_kw = self._escalator_power_kw(t, escalator_actions)
+        else:
+            escalator_kw = 0.0
 
         base_total_kw = cooling_kw + heating_kw + dhw_kw + non_shiftable_kw + solar_kw + deferrable_kw + escalator_kw
         base_phase_kw = self._split_unassigned_power(base_total_kw)
@@ -1941,6 +2093,44 @@ class BuildingOpsService:
 
     def _charger_requested_power_kw(self, charger, action: float) -> float:
         if action is None:
+            return 0.0
+
+        if (
+            type(charger) is Charger
+            and 'get_requested_power_kw' not in charger.__dict__
+            and '_signed_power_from_action' not in charger.__dict__
+            and '_deadband_power_kw' not in charger.__dict__
+        ):
+            try:
+                action_val = float(action)
+            except (TypeError, ValueError):
+                return 0.0
+            if action_val > 1.0:
+                action_val = 1.0
+            elif action_val < -1.0:
+                action_val = -1.0
+            if not isfinite(action_val):
+                return 0.0
+            if action_val > 0.0:
+                max_p = max(float(charger.max_charging_power), 0.0)
+                min_p = max(min(float(charger.min_charging_power), max_p), 0.0)
+                if max_p <= 0.0:
+                    return 0.0
+                req = action_val * max_p
+                if req + _FLOAT32_EPS * max_p < min_p:
+                    return 0.0
+                res = min(max(req, min_p), max_p)
+                return res if isfinite(res) else 0.0
+            if action_val < 0.0:
+                max_p = max(float(charger.max_discharging_power), 0.0)
+                min_p = max(min(float(charger.min_discharging_power), max_p), 0.0)
+                if max_p <= 0.0:
+                    return -0.0
+                req = (-action_val) * max_p
+                if req + _FLOAT32_EPS * max_p < min_p:
+                    return -0.0
+                res = -min(max(req, min_p), max_p)
+                return res if isfinite(res) else 0.0
             return 0.0
 
         charger_request = getattr(charger, 'get_requested_power_kw', None)
@@ -1964,6 +2154,17 @@ class BuildingOpsService:
         """`requested_power_kw` limited to what the charger can draw at this step: zero without an EV, and the
         connected EV battery's energy to full or available energy otherwise."""
 
+        if (
+            type(charger) is Charger
+            and 'preview_power_kw' not in charger.__dict__
+            and '_signed_power_from_action' not in charger.__dict__
+            and '_deadband_power_kw' not in charger.__dict__
+        ):
+            if requested_power_kw == 0.0:
+                return requested_power_kw
+            if charger.connected_electric_vehicle is None:
+                return 0.0
+
         preview = getattr(charger, 'preview_power_kw', None)
         if not callable(preview):
             return requested_power_kw
@@ -1973,17 +2174,25 @@ class BuildingOpsService:
     def _feasible_storage_power_kw(self, requested_power_kw: float) -> float:
         """`requested_power_kw` limited by the battery's power curves, capacity and depth of discharge."""
 
+        if requested_power_kw == 0.0:
+            return requested_power_kw
+
         building = self.building
         storage = building.electrical_storage
         preview = getattr(storage, 'preview_charge', None)
         if not callable(preview) or abs(requested_power_kw) <= 0.0:
             return requested_power_kw
 
-        energy_kwh = power_kw_to_energy_kwh(requested_power_kw, building.seconds_per_time_step)
+        seconds = float(building.seconds_per_time_step)
+        if seconds < 0.0:
+            seconds = 0.0
+        raw_hours = seconds / 3600.0
+        step_hours = 1.0e-12 if raw_hours < 1.0e-12 else raw_hours
+        energy_kwh = float(requested_power_kw) * raw_hours
         ratio = getattr(storage, 'time_step_ratio', None)
-        feasible_kwh = self._safe_scalar(preview(to_dataset_resolution_energy(energy_kwh, ratio)), 0.0)
-        feasible_kwh *= 1.0 if ratio in (None, 0) else float(ratio)
-        return self._limit_request(requested_power_kw, self._control_step_energy_to_power_kw(feasible_kwh))
+        ratio_f = 1.0 if ratio in (None, 0) else float(ratio)
+        feasible_kwh = self._safe_scalar(preview(energy_kwh / ratio_f), 0.0) * ratio_f
+        return self._limit_request(requested_power_kw, feasible_kwh / step_hours)
 
     @staticmethod
     def _limit_request(requested_power_kw: float, feasible_power_kw: float) -> float:
@@ -2020,43 +2229,64 @@ class BuildingOpsService:
         return feasible_kw * scale
 
     def _charger_action_from_power_kw(self, charger, target_power_kw: float) -> float:
-        target_power_kw = self._safe_scalar(target_power_kw, 0.0)
+        if type(target_power_kw) is float:
+            if not isfinite(target_power_kw) or target_power_kw == 0.0:
+                return 0.0
+        else:
+            target_power_kw = self._safe_scalar(target_power_kw, 0.0)
+            if target_power_kw == 0.0:
+                return 0.0
 
         if target_power_kw > 0.0:
-            max_power = self._safe_scalar(getattr(charger, 'max_charging_power', 0.0), 0.0)
-            min_power = self._safe_scalar(getattr(charger, 'min_charging_power', 0.0), 0.0)
+            raw_max = getattr(charger, 'max_charging_power', 0.0)
+            max_power = (raw_max if isfinite(raw_max) else 0.0) if type(raw_max) is float else self._safe_scalar(raw_max, 0.0)
             if max_power <= 0.0:
                 return 0.0
+            raw_min = getattr(charger, 'min_charging_power', 0.0)
+            min_power = (raw_min if isfinite(raw_min) else 0.0) if type(raw_min) is float else self._safe_scalar(raw_min, 0.0)
             if min_power > 0.0 and target_power_kw < min_power:
                 return 0.0
-            return clip_scalar(target_power_kw / max_power, 0.0, 1.0)
+            ratio = target_power_kw / max_power
+            return 1.0 if ratio > 1.0 else (0.0 if ratio <= 0.0 else ratio)
 
-        if target_power_kw < 0.0:
-            max_power = self._safe_scalar(getattr(charger, 'max_discharging_power', 0.0), 0.0)
-            min_power = self._safe_scalar(getattr(charger, 'min_discharging_power', 0.0), 0.0)
-            requested = abs(target_power_kw)
-            if max_power <= 0.0:
-                return 0.0
-            if min_power > 0.0 and requested < min_power:
-                return 0.0
-            return -clip_scalar(requested / max_power, 0.0, 1.0)
-
-        return 0.0
+        raw_max = getattr(charger, 'max_discharging_power', 0.0)
+        max_power = (raw_max if isfinite(raw_max) else 0.0) if type(raw_max) is float else self._safe_scalar(raw_max, 0.0)
+        if max_power <= 0.0:
+            return 0.0
+        raw_min = getattr(charger, 'min_discharging_power', 0.0)
+        min_power = (raw_min if isfinite(raw_min) else 0.0) if type(raw_min) is float else self._safe_scalar(raw_min, 0.0)
+        requested = -target_power_kw
+        if min_power > 0.0 and requested < min_power:
+            return 0.0
+        ratio = requested / max_power
+        return -(1.0 if ratio > 1.0 else (0.0 if ratio <= 0.0 else ratio))
 
     def _storage_requested_power_kw(self, action: Optional[float]) -> float:
-        building = self.building
         if action is None:
             return 0.0
-        action = clip_scalar(self._safe_scalar(action, 0.0), -1.0, 1.0)
-        nominal_power = self._safe_scalar(getattr(building.electrical_storage, 'nominal_power', 0.0), 0.0)
-        return action * nominal_power if nominal_power > 0.0 else 0.0
+        if type(action) is float:
+            action_val = action if isfinite(action) else 0.0
+        else:
+            action_val = self._safe_scalar(action, 0.0)
+        if action_val > 1.0:
+            action_val = 1.0
+        elif action_val < -1.0:
+            action_val = -1.0
+        raw_nom = getattr(self.building.electrical_storage, 'nominal_power', 0.0)
+        nominal_power = (raw_nom if isfinite(raw_nom) else 0.0) if type(raw_nom) is float else self._safe_scalar(raw_nom, 0.0)
+        return action_val * nominal_power if nominal_power > 0.0 else 0.0
 
     def _storage_action_from_power_kw(self, target_power_kw: float) -> float:
-        building = self.building
-        nominal_power = self._safe_scalar(getattr(building.electrical_storage, 'nominal_power', 0.0), 0.0)
+        raw_nom = getattr(self.building.electrical_storage, 'nominal_power', 0.0)
+        nominal_power = (raw_nom if isfinite(raw_nom) else 0.0) if type(raw_nom) is float else self._safe_scalar(raw_nom, 0.0)
         if nominal_power <= 0.0:
             return 0.0
-        return clip_scalar(target_power_kw / nominal_power, -1.0, 1.0)
+        ratio = target_power_kw / nominal_power
+        if ratio > 1.0:
+            return 1.0
+        if ratio < -1.0:
+            return -1.0
+        return float(ratio)
 
     def _electrical_service_violation_kw(
         self,
@@ -2200,33 +2430,45 @@ class BuildingOpsService:
         escalator_actions: Optional[Mapping[str, float]] = None,
     ) -> Tuple[Optional[Mapping[str, float]], Optional[float]]:
         building = self.building
-        phase_names = self._current_phase_names()
+        phase_names = _THREE_PHASES if getattr(building, '_electrical_service_mode', 'single_phase') == 'three_phase' else _SINGLE_PHASE
         base_total_kw, base_phase_kw = self._estimate_non_controllable_base_power(deferrable_appliance_actions, escalator_actions)
-        base_phase_kw = {phase: base_phase_kw.get(phase, 0.0) for phase in phase_names}
+        if len(phase_names) == 1:
+            if len(base_phase_kw) != 1 or 'L1' not in base_phase_kw:
+                base_phase_kw = {'L1': base_phase_kw.get('L1', 0.0)}
+        elif len(base_phase_kw) != 3 or 'L1' not in base_phase_kw or 'L2' not in base_phase_kw or 'L3' not in base_phase_kw:
+            base_phase_kw = {
+                'L1': base_phase_kw.get('L1', 0.0),
+                'L2': base_phase_kw.get('L2', 0.0),
+                'L3': base_phase_kw.get('L3', 0.0),
+            }
 
         controls = {}
         adjusted_actions = None if actions is None else dict(actions)
-
         raw_requests = {}
+        charger_lookup = building._charger_lookup
 
-        for charger_id, action in (actions or {}).items():
-            charger = building._charger_lookup.get(charger_id)
-            if charger is None:
-                continue
+        if actions:
+            charger_phase_map = None
+            for charger_id, action in actions.items():
+                charger = charger_lookup.get(charger_id)
+                if charger is None:
+                    continue
 
-            request_total_kw = self._charger_requested_power_kw(charger, action)
-            raw_requests[charger_id] = request_total_kw
-            # A request the device cannot draw takes no headroom (#231).
-            request_total_kw = self._feasible_charger_power_kw(charger, action, request_total_kw)
-            if abs(request_total_kw) <= 1e-9:
-                continue
+                request_total_kw = self._charger_requested_power_kw(charger, action)
+                raw_requests[charger_id] = request_total_kw
+                # A request the device cannot draw takes no headroom (#231).
+                request_total_kw = self._feasible_charger_power_kw(charger, action, request_total_kw)
+                if abs(request_total_kw) <= 1e-9:
+                    continue
 
-            phase_connection = building._charger_phase_map.get(charger_id)
-            request_phase_kw = self._split_power_by_connection(request_total_kw, phase_connection)
-            controls[charger_id] = {
-                'request_total_kw': request_total_kw,
-                'request_phase_kw': request_phase_kw,
-            }
+                if charger_phase_map is None:
+                    charger_phase_map = building._charger_phase_map
+                phase_connection = charger_phase_map.get(charger_id)
+                request_phase_kw = self._split_power_by_connection(request_total_kw, phase_connection)
+                controls[charger_id] = {
+                    'request_total_kw': request_total_kw,
+                    'request_phase_kw': request_phase_kw,
+                }
 
         storage_control_id = '__electrical_storage__'
         request_storage_kw = self._storage_requested_power_kw(electrical_storage_action)
@@ -2240,34 +2482,53 @@ class BuildingOpsService:
             }
 
         # A time-varying available grid power series lowers the total import limit at this step.
-        total_limits = grid_availability.total_limits_at(
-            building, building._electrical_service_limits.get('total', {}), getattr(building, 'time_step', None))
-        per_phase_limits = building._electrical_service_limits.get('per_phase', {})
+        service_limits = building._electrical_service_limits
+        total_limits = service_limits.get('total', {})
+        if getattr(building, '_available_grid_power', None) is not None:
+            total_limits = grid_availability.total_limits_at(building, total_limits, getattr(building, 'time_step', None))
+        per_phase_limits = service_limits.get('per_phase', {})
         allocation = allocate_electrical_service(
             base_total_kw, base_phase_kw, controls, total_limits, per_phase_limits, phase_names,
         )
         scales = allocation.scales
         total_kw, phase_kw = allocation.total_kw, allocation.phase_kw
 
-        def target_kw(control_id: str) -> float:
-            control = controls.get(control_id)
-            feasible_kw = 0.0 if control is None else control['request_total_kw']
-            requested_kw = raw_requests.get(control_id, 0.0)
-            if control is None and abs(requested_kw) <= 1e-9:
-                return 0.0
-
-            return self._allocated_target_kw(requested_kw, feasible_kw, scales.get(control_id, 1.0))
-
         if adjusted_actions is not None:
             for charger_id in adjusted_actions:
-                charger = building._charger_lookup.get(charger_id)
+                charger = charger_lookup.get(charger_id)
                 if charger is None:
                     continue
-                adjusted_actions[charger_id] = self._charger_action_from_power_kw(charger, target_kw(charger_id))
+                control = controls.get(charger_id)
+                requested_kw = raw_requests.get(charger_id, 0.0)
+                if control is None and abs(requested_kw) <= 1e-9:
+                    adjusted_actions[charger_id] = 0.0
+                    continue
+                feasible_kw = 0.0 if control is None else control['request_total_kw']
+                scale = scales.get(charger_id, 1.0)
+                if feasible_kw == requested_kw:
+                    target = requested_kw * scale
+                elif scale >= 1.0:
+                    target = requested_kw
+                else:
+                    target = feasible_kw * scale
+                adjusted_actions[charger_id] = 0.0 if target == 0.0 else self._charger_action_from_power_kw(charger, target)
 
         adjusted_storage_action = electrical_storage_action
         if electrical_storage_action is not None:
-            adjusted_storage_action = self._storage_action_from_power_kw(target_kw(storage_control_id))
+            control = controls.get(storage_control_id)
+            requested_kw = raw_requests.get(storage_control_id, 0.0)
+            if control is None and abs(requested_kw) <= 1e-9:
+                storage_target = 0.0
+            else:
+                feasible_kw = 0.0 if control is None else control['request_total_kw']
+                scale = scales.get(storage_control_id, 1.0)
+                if feasible_kw == requested_kw:
+                    storage_target = requested_kw * scale
+                elif scale >= 1.0:
+                    storage_target = requested_kw
+                else:
+                    storage_target = feasible_kw * scale
+            adjusted_storage_action = self._storage_action_from_power_kw(storage_target)
 
         violation_kw = max(allocation.requested_violation_kw, allocation.residual_violation_kw)
         # Kept with its step: the settled state of that step only (#230).
@@ -2287,23 +2548,68 @@ class BuildingOpsService:
         """Record the step's electrical-service power, headroom and violation penalty."""
 
         building = self.building
-        phase_names = self._current_phase_names()
-        import_limit = self._safe_scalar(total_limits.get('import_kw'), np.nan)
-        export_limit = self._safe_scalar(total_limits.get('export_kw'), np.nan)
+        three_phase = getattr(building, '_electrical_service_mode', 'single_phase') == 'three_phase'
+        phase_names = _THREE_PHASES if three_phase else _SINGLE_PHASE
 
-        phase_headroom = {}
-        phase_export_headroom = {}
-        for phase_name in phase_names:
-            phase_total = self._safe_scalar(phase_kw.get(phase_name, 0.0), 0.0)
-            phase_limit = per_phase_limits.get(phase_name, {})
-            phase_import_limit = self._safe_scalar(phase_limit.get('import_kw'), np.nan)
-            phase_export_limit = self._safe_scalar(phase_limit.get('export_kw'), np.nan)
+        raw_import = total_limits.get('import_kw') if total_limits else None
+        if raw_import is None:
+            building_headroom = None
+        else:
+            import_limit = raw_import if type(raw_import) is float else self._safe_scalar(raw_import, nan)
+            building_headroom = (import_limit - total_kw) if isfinite(import_limit) else None
 
-            phase_headroom[phase_name] = None if not np.isfinite(phase_import_limit) else (phase_import_limit - phase_total)
-            phase_export_headroom[phase_name] = None if not np.isfinite(phase_export_limit) else (phase_export_limit + phase_total)
+        raw_export = total_limits.get('export_kw') if total_limits else None
+        if raw_export is None:
+            building_export_headroom = None
+        else:
+            export_limit = raw_export if type(raw_export) is float else self._safe_scalar(raw_export, nan)
+            building_export_headroom = (export_limit + total_kw) if isfinite(export_limit) else None
 
-        building_headroom = None if not np.isfinite(import_limit) else (import_limit - total_kw)
-        building_export_headroom = None if not np.isfinite(export_limit) else (export_limit + total_kw)
+        if not per_phase_limits:
+            if three_phase:
+                phase_headroom = {'L1': None, 'L2': None, 'L3': None}
+                phase_export_headroom = {'L1': None, 'L2': None, 'L3': None}
+            else:
+                phase_headroom = {'L1': None}
+                phase_export_headroom = {'L1': None}
+        else:
+            phase_headroom = {}
+            phase_export_headroom = {}
+            for phase_name in phase_names:
+                phase_limit = per_phase_limits.get(phase_name)
+                if not phase_limit:
+                    phase_headroom[phase_name] = None
+                    phase_export_headroom[phase_name] = None
+                    continue
+                raw_p_imp = phase_limit.get('import_kw')
+                raw_p_exp = phase_limit.get('export_kw')
+                if raw_p_imp is None and raw_p_exp is None:
+                    phase_headroom[phase_name] = None
+                    phase_export_headroom[phase_name] = None
+                    continue
+
+                raw_pt = phase_kw.get(phase_name, 0.0)
+                if type(raw_pt) is float and isfinite(raw_pt):
+                    phase_total = raw_pt
+                else:
+                    phase_total = self._safe_scalar(raw_pt, 0.0)
+
+                if raw_p_imp is None:
+                    phase_headroom[phase_name] = None
+                else:
+                    phase_import_limit = raw_p_imp if type(raw_p_imp) is float else self._safe_scalar(raw_p_imp, nan)
+                    phase_headroom[phase_name] = (
+                        (phase_import_limit - phase_total) if isfinite(phase_import_limit) else None
+                    )
+
+                if raw_p_exp is None:
+                    phase_export_headroom[phase_name] = None
+                else:
+                    phase_export_limit = raw_p_exp if type(raw_p_exp) is float else self._safe_scalar(raw_p_exp, nan)
+                    phase_export_headroom[phase_name] = (
+                        (phase_export_limit + phase_total) if isfinite(phase_export_limit) else None
+                    )
+
         building._charging_constraints_state = {
             'building_headroom_kw': building_headroom,
             'building_export_headroom_kw': building_export_headroom,
@@ -2313,7 +2619,11 @@ class BuildingOpsService:
             'phase_power_kw': phase_kw,
         }
 
-        penalty_kwh = self._safe_scalar(power_kw_to_energy_kwh(violation_kw, building.seconds_per_time_step), 0.0)
+        seconds = float(building.seconds_per_time_step)
+        if seconds < 0.0:
+            seconds = 0.0
+        raw_penalty = float(violation_kw) * (seconds / 3600.0)
+        penalty_kwh = raw_penalty if isfinite(raw_penalty) else 0.0
         building._charging_constraint_penalty_kwh = penalty_kwh
         building._charging_constraint_last_penalty_kwh = penalty_kwh
         building._record_charging_constraint_state(
@@ -2346,29 +2656,122 @@ class BuildingOpsService:
             # No allocation ran at this step, for example at reset: nothing settled to record.
             return
 
-        phase_names = self._current_phase_names()
-        total_kw = self._control_step_energy_to_power_kw(self._safe_index(building.net_electricity_consumption, t, 0.0))
-        storage_kw = self._control_step_energy_to_power_kw(
-            self._safe_scalar(building.electrical_storage.electricity_consumption_at(t), 0.0))
-        phase_kw = {phase: 0.0 for phase in phase_names}
+        three_phase = getattr(building, '_electrical_service_mode', 'single_phase') == 'three_phase'
+        phase_names = _THREE_PHASES if three_phase else _SINGLE_PHASE
+        step_hours = self._step_hours()
+        b_dict = (
+            getattr(building, '__dict__', None)
+            if (type(building.time_step) is int and t >= 0 and _is_standard_building_series(type(building)))
+            else None
+        )
+        total_kw = self._read_building_series_at(
+            b_dict, '_Building__net_electricity_consumption', 'net_electricity_consumption', t
+        ) / step_hours
+        storage_kw = self._safe_scalar(building.electrical_storage.electricity_consumption_at(t), 0.0) / step_hours
         assigned_kw = storage_kw
+        chargers = building.electric_vehicle_chargers or ()
 
-        for phase, value in self._split_power_by_connection(storage_kw, building.electrical_storage_phase_connection).items():
-            phase_kw[phase] = phase_kw.get(phase, 0.0) + value
+        if not three_phase:
+            l1 = 0.0 + storage_kw
+            for charger in chargers:
+                arr = charger.electricity_consumption
+                if type(arr) is np.ndarray and arr.ndim == 1 and arr.dtype.kind in _NUMERIC_KINDS and 0 <= t < len(arr):
+                    val = float(arr[t])
+                    charger_energy = val if isfinite(val) else 0.0
+                else:
+                    charger_energy = self._safe_index(arr, t, 0.0)
+                charger_kw = charger_energy / step_hours
+                assigned_kw += charger_kw
+                l1 += charger_kw
+            l1 += total_kw - assigned_kw
+            phase_kw = {'L1': l1}
+        else:
+            split_mode = getattr(building, '_electrical_service_default_split', 'balanced')
+            if split_mode != 'balanced':
+                split_mode = str(split_mode).strip().lower()
+            l1 = 0.0
+            l2 = 0.0
+            l3 = 0.0
 
-        for charger in building.electric_vehicle_chargers or []:
-            charger_kw = self._control_step_energy_to_power_kw(self._safe_index(charger.electricity_consumption, t, 0.0))
-            assigned_kw += charger_kw
-            connection = building._charger_phase_map.get(charger.charger_id)
-            for phase, value in self._split_power_by_connection(charger_kw, connection).items():
-                phase_kw[phase] = phase_kw.get(phase, 0.0) + value
+            storage_conn = building.electrical_storage_phase_connection
+            if storage_conn == 'L1':
+                l1 += storage_kw
+            elif storage_conn == 'L2':
+                l2 += storage_kw
+            elif storage_conn == 'L3':
+                l3 += storage_kw
+            elif storage_conn == 'all_phases':
+                share = storage_kw / 3.0
+                l1 += share
+                l2 += share
+                l3 += share
+            elif split_mode == 'l1':
+                l1 += storage_kw
+            elif split_mode == 'l2':
+                l2 += storage_kw
+            elif split_mode == 'l3':
+                l3 += storage_kw
+            else:
+                share = storage_kw / 3.0
+                l1 += share
+                l2 += share
+                l3 += share
 
-        for phase, value in self._split_unassigned_power(total_kw - assigned_kw).items():
-            phase_kw[phase] = phase_kw.get(phase, 0.0) + value
+            if chargers:
+                charger_phase_map = building._charger_phase_map
+                for charger in chargers:
+                    arr = charger.electricity_consumption
+                    if type(arr) is np.ndarray and arr.ndim == 1 and arr.dtype.kind in _NUMERIC_KINDS and 0 <= t < len(arr):
+                        val = float(arr[t])
+                        charger_energy = val if isfinite(val) else 0.0
+                    else:
+                        charger_energy = self._safe_index(arr, t, 0.0)
+                    charger_kw = charger_energy / step_hours
+                    assigned_kw += charger_kw
+                    connection = charger_phase_map.get(charger.charger_id)
+                    if connection == 'L1':
+                        l1 += charger_kw
+                    elif connection == 'L2':
+                        l2 += charger_kw
+                    elif connection == 'L3':
+                        l3 += charger_kw
+                    elif connection == 'all_phases':
+                        share = charger_kw / 3.0
+                        l1 += share
+                        l2 += share
+                        l3 += share
+                    elif split_mode == 'l1':
+                        l1 += charger_kw
+                    elif split_mode == 'l2':
+                        l2 += charger_kw
+                    elif split_mode == 'l3':
+                        l3 += charger_kw
+                    else:
+                        share = charger_kw / 3.0
+                        l1 += share
+                        l2 += share
+                        l3 += share
 
-        phase_kw = {phase: phase_kw.get(phase, 0.0) for phase in phase_names}
-        total_limits = grid_availability.total_limits_at(building, building._electrical_service_limits.get('total', {}), t)
-        per_phase_limits = building._electrical_service_limits.get('per_phase', {})
+            unassigned_kw = total_kw - assigned_kw
+            if split_mode == 'l1':
+                l1 += unassigned_kw
+            elif split_mode == 'l2':
+                l2 += unassigned_kw
+            elif split_mode == 'l3':
+                l3 += unassigned_kw
+            else:
+                share = unassigned_kw / 3.0
+                l1 += share
+                l2 += share
+                l3 += share
+
+            phase_kw = {'L1': l1, 'L2': l2, 'L3': l3}
+
+        service_limits = building._electrical_service_limits
+        total_limits = service_limits.get('total', {})
+        if getattr(building, '_available_grid_power', None) is not None:
+            total_limits = grid_availability.total_limits_at(building, total_limits, t)
+        per_phase_limits = service_limits.get('per_phase', {})
         settled_violation_kw = electrical_service_violation_kw(
             total_kw, phase_kw, total_limits, per_phase_limits, phase_names)
         requested_violation_kw = self._safe_scalar(allocation[1], 0.0)
