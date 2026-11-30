@@ -325,16 +325,14 @@
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">observations</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="s1">'tables'</span> <span class="ow">in</span> <span class="n">observations</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">observations</span>
         <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
-        <span class="n">corrupt</span> <span class="o">=</span> <span class="n">observations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
-        <span class="c1"># The groups the engine reads none of are left out of the payload the agent builds itself. With robustness</span>
-        <span class="c1"># events applied below, the payload is built in full, as the env builds it.</span>
-        <span class="n">robust</span> <span class="o">=</span> <span class="n">corrupt</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_robustness_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s1">'enabled'</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+        <span class="c1"># None is used only by _attach(None) during initialization to discover the layout.</span>
+        <span class="c1"># Under robustness, predict() applies the environment's observation view (both for flat</span>
+        <span class="c1"># observations and for predict([])), keeping all BAU and rule baselines aligned with an</span>
+        <span class="c1"># external rollout; when robustness is disabled, unread groups stay skipped (#498).</span>
+        <span class="n">robust</span> <span class="o">=</span> <span class="n">observations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_robustness_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s1">'enabled'</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
         <span class="n">skip</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="n">robust</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unread_observation_groups</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
         <span class="n">payload</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">observation_payload</span><span class="p">(</span><span class="n">skip</span><span class="o">=</span><span class="n">skip</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">corrupt</span><span class="p">:</span>
-            <span class="c1"># Flat interface: the env corrupts only the flat vectors, so apply</span>
-            <span class="c1"># this step's robustness observation events as the entity interface</span>
-            <span class="c1"># does. predict([]), used by the native BAU reference, stays uncorrupted.</span>
+        <span class="k">if</span> <span class="n">robust</span><span class="p">:</span>
             <span class="n">payload</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">entity_observation_view</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">payload</span>
 
@@ -445,9 +443,26 @@
         <span class="n">heating</span><span class="p">,</span> <span class="n">cooling</span> <span class="o">=</span> <span class="n">fraction</span><span class="p">(</span><span class="kc">True</span><span class="p">),</span> <span class="n">fraction</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">heating</span> <span class="k">if</span> <span class="n">heating</span> <span class="o">&gt;=</span> <span class="n">cooling</span> <span class="k">else</span> <span class="o">-</span><span class="n">cooling</span>
 
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_env_has_hvac_actions_for</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">env</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'unwrapped'</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
+        <span class="n">topology</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_topology_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">topology</span><span class="p">,</span> <span class="s1">'member_pool'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">seen</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="o">*</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="o">*</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_all_buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="o">*</span><span class="n">pool</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">building</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">id</span><span class="p">(</span><span class="n">building</span><span class="p">)</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">building</span><span class="p">))</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">name</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_HVAC_ACTIONS</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'active_actions'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())):</span>
+                <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_env_has_hvac_actions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_HVAC_ACTIONS</span> <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">buildings</span>
-                   <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">building</span><span class="o">.</span><span class="n">active_actions</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_env_has_hvac_actions_for</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_identity_hvac</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""HVAC value recorded in :meth:`comparison_identity`, or None to leave it out."""</span>
@@ -574,10 +589,7 @@
 <span class="sd">        HVAC action both run the same, and ``'off'`` keeps the BAU definition and identity of earlier releases.</span>
 <span class="sd">        """</span>
 
-        <span class="n">env</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'unwrapped'</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
-        <span class="n">has_hvac</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">name</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_HVAC_ACTIONS</span> <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
-                       <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'active_actions'</span><span class="p">,</span> <span class="p">[]))</span>
-        <span class="k">return</span> <span class="s1">'dataset_demand'</span> <span class="k">if</span> <span class="n">has_hvac</span> <span class="k">else</span> <span class="s1">'off'</span></div>
+        <span class="k">return</span> <span class="s1">'dataset_demand'</span> <span class="k">if</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_env_has_hvac_actions_for</span><span class="p">(</span><span class="n">env</span><span class="p">)</span> <span class="k">else</span> <span class="s1">'off'</span></div>
 </div>
 
 

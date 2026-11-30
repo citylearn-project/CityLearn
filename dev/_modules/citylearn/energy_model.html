@@ -2955,20 +2955,27 @@
 <div class="viewcode-block" id="DeferrableAppliance.service_summary">
 <a class="viewcode-back" href="../../api/citylearn.energy_model.html#citylearn.energy_model.DeferrableAppliance.service_summary">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">service_summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_finalize_running_cycles_at_current_step</span><span class="p">()</span>
         <span class="n">completed</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">missed</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">served</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="n">unserved</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="n">delays</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">last_executed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_service_ledger</span><span class="o">.</span><span class="n">last_step</span>
 
         <span class="k">for</span> <span class="n">cycle</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">deferrable_appliance_simulation</span><span class="o">.</span><span class="n">flexibility_schedule</span><span class="p">:</span>
             <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
             <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">)</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">state</span> <span class="o">==</span> <span class="s1">'running'</span>
+                <span class="ow">and</span> <span class="n">last_executed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">start</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">last_executed</span> <span class="o">&gt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span>
+            <span class="p">):</span>
+                <span class="n">state</span> <span class="o">=</span> <span class="s1">'completed'</span>
             <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'completed'</span><span class="p">:</span>
                 <span class="n">completed</span> <span class="o">+=</span> <span class="mi">1</span>
                 <span class="n">served</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'total_energy_kwh'</span><span class="p">])</span>
-                <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">start</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">delays</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">]),</span> <span class="mi">0</span><span class="p">))</span>
             <span class="k">elif</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'missed'</span><span class="p">:</span>
@@ -3102,17 +3109,6 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'pending'</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_set_cycle_state</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">,</span> <span class="s1">'missed'</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_missed_time_steps</span><span class="p">[</span><span class="n">cycle_id</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">current_global</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_finalize_running_cycles_at_current_step</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Close cycles whose last energy step has already been reached."""</span>
-
-        <span class="n">current_global</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_global_time_step</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">cycle</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cycle_index</span><span class="p">()</span><span class="o">.</span><span class="n">running</span><span class="p">():</span>
-            <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
-            <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">start</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">current_global</span> <span class="o">&gt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_set_cycle_state</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">,</span> <span class="s1">'completed'</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_completion_time_steps</span><span class="p">[</span><span class="n">cycle_id</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_current_cycle_energy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
