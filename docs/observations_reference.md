@@ -173,7 +173,7 @@ Entity mode returns `tables`, `edges` and `meta`. Feature availability depends o
 | Shared flat observations | legacy | varies | Shared observations from the first building. |
 | Forecasts `*_predicted_*` | `entity_forecasts_existing` | varies | Dataset forecasts. |
 | `community_*_power_kw` | `entity_community_operational` | kW | District/community power aggregates (`net`, `import`, `export`, `pv`, `bess`, `ev`); `community_import_power_kw` and `community_export_power_kw` report feeder net import (`max(community_net, 0)`) and export (`max(-community_net, 0)`). |
-| `community_*_headroom_kw` | `entity_community_operational` | kW | Import/export headroom aggregates (`1e6` when unlimited, matching building headroom). |
+| `community_*_headroom_kw` | `entity_community_operational` | kW | Import/export headroom aggregates (`1e6` when any active member or phase is unlimited, matching building headroom). |
 | `community_flexible_*_power_capacity_kw`, `community_flexible_energy_*_kwh` | `entity_community_operational` | mixed | Aggregate flexible charge/discharge power capacity and stored energy slack. |
 | `active_buildings_count`, `active_chargers_count`, `active_evs_count` | `entity_community_operational` | count | Active topology counts. |
 | `topology_version` | `entity_community_operational` | index | Current topology version. |
@@ -181,7 +181,8 @@ Entity mode returns `tables`, `edges` and `meta`. Feature availability depends o
 | `dr_issuer_code` | `entity_demand_response` | enum | Request issuer code: `1=dso`, `2=tso`, `0=none/unknown`. |
 | `dr_direction` | `entity_demand_response` | enum | Load-perspective direction: `1=up`, `-1=down`, `0=none`. |
 | `dr_target_power_kw` | `entity_demand_response` | kW | Active district target power. |
-| `dr_baseline_power_kw` | `entity_demand_response` | kW | Frozen baseline net power for the active request when valid (`-1.0` sentinel when active with an invalid baseline, `0.0` when inactive). |
+| `dr_baseline_power_kw` | `entity_demand_response` | kW | Frozen signed baseline net power for the active request when `dr_baseline_valid == 1.0` (`0.0` when inactive or invalid). |
+| `dr_baseline_valid` | `entity_demand_response` | binary | Explicit validity flag for `dr_baseline_power_kw` (`1.0` when active with a valid baseline, `0.0` when inactive or invalid), avoiding sentinel collisions with negative net-export baselines. |
 | `dr_time_remaining_hours` | `entity_demand_response` | hours | Time remaining in the inclusive activation window. |
 | `dr_activation_price_eur_per_kwh` | `entity_demand_response` | EUR/kWh | Credited price for delivered energy. |
 | `dr_shortfall_penalty_eur_per_kwh` | `entity_demand_response` | EUR/kWh | Penalty price for shortfall energy. |
@@ -191,7 +192,7 @@ Entity mode returns `tables`, `edges` and `meta`. Feature availability depends o
 | `hour_sin/cos`, `day_type_sin/cos`, `month_sin/cos`, `is_weekend` | `entity_temporal_derived` | unitless/flag | Cyclical calendar features (emitted on `district` only; `hour_sin/cos` use fractional time of day including minutes and seconds; `day_type == 8` maps to Sunday with `is_weekend = 1.0`). Raw `time_step` remains only in payload `meta`. |
 | `forecast_price_next_*`, `forecast_community_{load,pv,net}_next_*` | `entity_forecasts_derived` | mixed | Point forecasts at horizons `>= seconds_per_time_step` (e.g. 15m/1h/3h/6h/24h on 15-minute data, 1h/3h/6h/24h on hourly data); their source is declared in `meta.forecast_config`. |
 
-Demand-response `request_id` and baseline validity are exposed in `observations["meta"]["demand_response"]` only when demand response or `entity_demand_response` is enabled, not as numeric table columns. Similarly, `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` are included only when robustness or `entity_robustness` is enabled (and withheld under `hidden_faults`). Explicit `active: false` toggles in `schema["observations"]` are respected across all flat, legacy, base, deferrable and bundle tables.
+Demand-response `request_id` and structured request metadata are exposed in `observations["meta"]["demand_response"]` only when demand response or `entity_demand_response` is enabled, while numeric baseline validity is emitted directly as `dr_baseline_valid` on `district`. Similarly, `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` are included only when robustness or `entity_robustness` is enabled (and withheld under `hidden_faults`). Explicit `active: false` toggles in `schema["observations"]` are respected across all flat, legacy, base, deferrable and bundle tables.
 
 ### `building`
 
@@ -202,7 +203,7 @@ Demand-response `request_id` and baseline validity are exposed in `observations[
 | `charging_total_service_power_kw` | `entity_core_electrical` | kW | Total charging service power. |
 | `charging_phase_{L}_power_kw` | `entity_core_electrical` | kW | Current charging power by phase. |
 | `pv_surplus_power_kw` | `entity_core_electrical` | kW | Local PV surplus power after non-flex load. |
-| `building_import/export_headroom_kw`, `import/export_phase_headroom_kw` | `entity_core_electrical` | kW | Current local electrical headroom (`1e6` when unlimited). |
+| `building_import/export_headroom_kw`, `import/export_phase_headroom_kw` | `entity_core_electrical` | kW | Current local electrical headroom (`1e6` when unlimited or when any active phase is unlimited; reflects live step `t` `available_grid_power` when configured). |
 | `flexible_*_power_capacity_kw`, `flexible_energy_*_kwh` | `entity_core_electrical` | mixed | Aggregate BESS and connected-EV charge/discharge power capability and stored energy slack. |
 | `net_energy_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Building 3-step rolling mean net energy. |
 | `forecast_{load,pv,net}_next_*` | `entity_forecasts_derived` | kW | Building point forecasts at horizons `>= seconds_per_time_step`. |
@@ -222,11 +223,11 @@ Demand-response `request_id` and baseline validity are exposed in `observations[
 | `charger_efficiency_ratio` | `entity_base` | ratio | Fixed/default efficiency. |
 | `phase_connection_L1/L2/L3` | `entity_base` | flag | Phase connection; `all_phases` marks all phases. |
 | `commanded_power_kw`, `applied_power_kw` | `entity_core_electrical` | kW | Canonical settled `t - 1` commanded and applied charger power. |
-| `hours_until_departure`, `time_until_departure_ratio` | `entity_core_electrical` | hours/ratio | Connected EV time pressure (`-1.0` when unavailable). |
+| `hours_until_departure`, `time_until_departure_ratio` | `entity_core_electrical` | hours/ratio | Connected EV usable remaining charging time until departure, including the current connected step across both 0-based and 1-based schedules (`-1.0` when unavailable). |
 | `energy_to_required_soc_kwh`, `required_average_power_kw` | `entity_core_electrical` | kWh/kW | Stored energy still required to meet the departure SOC, and the average AC charger power that stores it by departure (charger efficiency times EV battery one-way efficiency, at full charger power). |
 | `charging_slack_kw`, `charging_priority_ratio` | `entity_core_electrical` | kW/ratio | Charging urgency descriptors, from the AC `required_average_power_kw` and the charger power. |
 | `connected_ev_soc_min_ratio` | `entity_core_electrical` | ratio | Connected EV minimum allowed SOC (`-1.0` when disconnected); EV stored energy headroom (`energy_available_kwh`, `energy_to_full_kwh`) lives on the `ev` table. |
-| `can_charge`, `can_discharge`, `available_charge/discharge_power_kw`, `available_charge/discharge_action_normalized` | `entity_core_electrical` | mixed | Current feasible charger action capacity after SOC, availability, outage and headroom limits. Powers are AC-side, at the charger. |
+| `can_charge`, `can_discharge`, `available_charge/discharge_power_kw`, `available_charge/discharge_action_normalized` | `entity_core_electrical` | mixed | Current feasible charger action capacity after EV battery power curves, SOC, availability, outage and headroom limits. Powers are AC-side, at the charger. |
 | `max_deliverable_energy_until_departure_kwh`, `departure_energy_margin_kwh` | `entity_core_electrical` | kWh | Stored energy still deliverable by departure under current limits (AC power times charger and EV battery efficiencies) and its margin over required energy. |
 | `departure_feasibility_ratio`, `min_required_action_normalized` | `entity_core_electrical` | ratio | Deadline pressure; values above `1` indicate the target needs more than the current feasible/max action. `min_required_action_normalized` is `required_average_power_kw / max_charging_power_kw`. |
 | `charge_efficiency_at_max_ratio`, `discharge_efficiency_at_max_ratio` | `entity_core_electrical` | ratio | Efficiency curve values at max power. |

@@ -967,7 +967,7 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             [
                 "charging_building_headroom_kw",
                 "building_import_headroom_kw",
-                "phase_headroom_kw",
+                "import_phase_headroom_kw",
                 "district__community_building_headroom_kw",
                 "district__community_phase_headroom_kw",
             ],
@@ -2797,7 +2797,7 @@ class RBCSmartLocalPolicy(_EconomicSmartPolicy):
         exact_names = (
             "charging_building_headroom_kw",
             "building_import_headroom_kw",
-            "phase_headroom_kw",
+            "import_phase_headroom_kw",
         )
         for name in exact_names:
             value = self._get_value(obs, obs_map, name, default=float("nan"))

@@ -20,7 +20,6 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DataSet, DeferrableApplianceSimulation, EscalatorSimulation
 from citylearn.energy_model import DeferrableAppliance, Escalator
 from citylearn.internal import observation_contract
-from citylearn.internal.demand_response import CityLearnDemandResponseService
 from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
 from private_access import entity_service
 
@@ -562,6 +561,8 @@ def test_item11_flexible_capacity_uses_arrival_soc_ev_efficiency_and_outage(tmp_
 
         charger = env.buildings[0].electric_vehicle_chargers[0]
         charger.max_charging_power = 50.0
+        ev.battery.nominal_power = 50.0
+        ev.battery.capacity_power_curve = np.array([[0.0, 1.0], [1.0, 1.0]])
         obs1_eff = entity_service(env).observation_payload()
         charger_eff = charger.get_efficiency(1.0, True)
         ev_one_way = float(ev.battery.get_current_efficiency(50.0 * charger_eff)) ** 0.5
@@ -894,17 +895,15 @@ def test_item16_dr_previous_settlement_persists_at_t_end_plus_1_and_invalid_base
     try:
         obs0, _ = env.reset(seed=0)
         assert _table_val(env, obs0, "district", "dr_active") == pytest.approx(1.0)
-        assert _table_val(env, obs0, "district", "dr_baseline_power_kw") == pytest.approx(
-            CityLearnDemandResponseService.INVALID_BASELINE_SENTINEL
-        )
+        assert _table_val(env, obs0, "district", "dr_baseline_valid") == pytest.approx(0.0)
+        assert _table_val(env, obs0, "district", "dr_baseline_power_kw") == pytest.approx(0.0)
 
         obs = obs0
         for _ in range(4):
             obs, *_ = env.step(_zero_entity_actions(env))
         assert _table_val(env, obs, "district", "dr_active") == pytest.approx(1.0)
-        assert _table_val(env, obs, "district", "dr_baseline_power_kw") != pytest.approx(
-            CityLearnDemandResponseService.INVALID_BASELINE_SENTINEL
-        )
+        assert _table_val(env, obs, "district", "dr_baseline_valid") == pytest.approx(1.0)
+        assert _table_val(env, obs, "district", "dr_baseline_power_kw") > 0.0
 
         obs5, *_ = env.step(_zero_entity_actions(env))
         assert _table_val(env, obs5, "district", "dr_active") == pytest.approx(0.0)

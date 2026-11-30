@@ -1,8 +1,8 @@
                                                     cost_function      value
-                                  district_cost_total_control_eur  91.564749
+                                  district_cost_total_control_eur  90.932696
                         district_cost_total_business_as_usual_eur 127.655568
-               district_cost_total_delta_to_business_as_usual_eur -36.090819
+               district_cost_total_delta_to_business_as_usual_eur -36.722872
 district_ev_departure_audit_min_acceptable_service_feasible_ratio   1.000000
- district_battery_total_throughput_delta_to_business_as_usual_kwh  -1.483627
-                    district_energy_grid_total_import_control_kwh 532.482617
+ district_battery_total_throughput_delta_to_business_as_usual_kwh  -1.452784
+                    district_energy_grid_total_import_control_kwh 529.035703
           district_energy_grid_total_import_business_as_usual_kwh 733.916540

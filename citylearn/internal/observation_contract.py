@@ -62,6 +62,28 @@ _STORAGE_AVAIL_DISCHARGE_ALIASES = {
 }
 _CHARGER_AVAIL_CHARGE_ALIASES = {('charger', 'available_charge_power_kw'), ('charger', 'available_charge_action_normalized')}
 _CHARGER_AVAIL_DISCHARGE_ALIASES = {('charger', 'available_discharge_power_kw'), ('charger', 'available_discharge_action_normalized')}
+_CHARGER_DEPARTURE_TIME_ALIASES = {
+    ('charger', f) for f in (
+        'connected_ev_departure_time_step',
+        'hours_until_departure',
+        'time_until_departure_ratio',
+    )
+}
+_CHARGER_INCOMING_DEPARTURE_TIME_ALIASES = {
+    ('charger', f) for f in (
+        'incoming_ev_departure_time_step',
+        'incoming_ev_hours_until_departure',
+        'incoming_ev_time_until_departure_ratio',
+    )
+}
+_BUILDING_IMPORT_HEADROOM_ALIASES = {
+    ('building', 'charging_building_headroom_kw'),
+    ('building', 'building_import_headroom_kw'),
+}
+_BUILDING_EXPORT_HEADROOM_ALIASES = {
+    ('building', 'charging_building_export_headroom_kw'),
+    ('building', 'building_export_headroom_kw'),
+}
 
 ALIASES = (
     _BUILDING_LOAD_ALIASES,
@@ -76,8 +98,8 @@ ALIASES = (
     _BUILDING_NET_ALIASES,
     _BUILDING_IMPORT_ALIASES,
     _BUILDING_EXPORT_ALIASES,
-    {('building', 'charging_building_headroom_kw'), ('building', 'building_import_headroom_kw')},
-    {('building', 'charging_building_export_headroom_kw'), ('building', 'building_export_headroom_kw')},
+    _BUILDING_IMPORT_HEADROOM_ALIASES,
+    _BUILDING_EXPORT_HEADROOM_ALIASES,
     _DISTRICT_NET_ALIASES,
     _DISTRICT_IMPORT_ALIASES,
     _DISTRICT_EXPORT_ALIASES,
@@ -92,6 +114,8 @@ ALIASES = (
     _STORAGE_AVAIL_DISCHARGE_ALIASES,
     _CHARGER_AVAIL_CHARGE_ALIASES,
     _CHARGER_AVAIL_DISCHARGE_ALIASES,
+    _CHARGER_DEPARTURE_TIME_ALIASES,
+    _CHARGER_INCOMING_DEPARTURE_TIME_ALIASES,
 )
 
 _BUILDING_FLEX_ALL = (
@@ -104,6 +128,61 @@ _DISTRICT_FLEX_ALL = (
     | _DISTRICT_FLEX_DISCHARGE_ALIASES
     | {('district', 'community_flexible_energy_to_full_kwh'), ('district', 'community_flexible_energy_available_kwh')}
 )
+_CHARGER_DEPARTURE_DERIVED = {
+    ('charger', f) for f in (
+        'required_average_power_kw',
+        'charging_slack_kw',
+        'charging_priority_ratio',
+        'max_deliverable_energy_until_departure_kwh',
+        'departure_energy_margin_kwh',
+        'departure_feasibility_ratio',
+        'min_required_action_normalized',
+    )
+}
+_CHARGER_CONNECTED_EV_DERIVED = (
+    _CHARGER_DEPARTURE_TIME_ALIASES
+    | _CHARGER_DEPARTURE_DERIVED
+    | _CHARGER_AVAIL_CHARGE_ALIASES
+    | _CHARGER_AVAIL_DISCHARGE_ALIASES
+    | {
+        ('charger', f) for f in (
+            'connected_ev_soc',
+            'connected_ev_required_soc_departure',
+            'connected_ev_battery_capacity_kwh',
+            'connected_ev_soc_min_ratio',
+            'energy_to_required_soc_kwh',
+            'can_charge',
+            'can_discharge',
+        )
+    }
+)
+_CHARGER_INCOMING_EV_DERIVED = (
+    _CHARGER_INCOMING_DEPARTURE_TIME_ALIASES
+    | {
+        ('charger', f) for f in (
+            'incoming_ev_estimated_soc_arrival',
+            'incoming_ev_estimated_arrival_time_step',
+            'incoming_ev_required_soc_departure',
+        )
+    }
+)
+_EV_DYNAMIC_TELEMETRY = {
+    ('ev', f) for f in ('soc', 'energy_available_kwh', 'energy_to_full_kwh')
+}
+_CHARGER_APPLIED_WINDOW_DERIVED = {
+    ('charger', f) for f in (
+        'applied_power_mean_prev_15m_kw',
+        'applied_energy_prev_15m_kwh',
+        'last_projection_error_kw',
+    )
+}
+_STORAGE_APPLIED_WINDOW_DERIVED = {
+    ('storage', f) for f in (
+        'applied_power_mean_prev_15m_kw',
+        'applied_energy_prev_15m_kwh',
+        'last_projection_error_kw',
+    )
+}
 _EXISTING_PRICE_FORECASTS = {
     (table, f'electricity_pricing_predicted_{h}')
     for table in ('district', 'building') for h in (1, 2, 3)
@@ -136,6 +215,30 @@ DERIVED_CHANNELS = (
         | _BUILDING_FLEX_ALL
         | _DISTRICT_FLEX_ALL,
     ),
+    (_CHARGER_DEPARTURE_TIME_ALIASES, _CHARGER_DEPARTURE_DERIVED),
+    (
+        {('charger', 'connected_state')},
+        _CHARGER_CONNECTED_EV_DERIVED
+        | _EV_DYNAMIC_TELEMETRY
+        | _BUILDING_FLEX_ALL
+        | _DISTRICT_FLEX_ALL,
+    ),
+    ({('charger', 'incoming_state')}, _CHARGER_INCOMING_EV_DERIVED),
+    (
+        {('building', 'indoor_dry_bulb_temperature')},
+        {
+            ('building', 'indoor_dry_bulb_temperature_cooling_delta'),
+            ('building', 'indoor_dry_bulb_temperature_heating_delta'),
+        },
+    ),
+    (
+        {('building', 'indoor_dry_bulb_temperature_cooling_set_point')},
+        {('building', 'indoor_dry_bulb_temperature_cooling_delta')},
+    ),
+    (
+        {('building', 'indoor_dry_bulb_temperature_heating_set_point')},
+        {('building', 'indoor_dry_bulb_temperature_heating_delta')},
+    ),
     (_BUILDING_LOAD_ALIASES | _PV_GENERATION_ALIASES, _PV_SURPLUS_ALIASES),
     (
         _BUILDING_NET_ALIASES,
@@ -153,9 +256,13 @@ DERIVED_CHANNELS = (
         | {('district', 'community_net_prev_3_mean_kwh_step')},
     ),
     (_PV_GENERATION_ALIASES, _DISTRICT_PV_ALIASES),
-    (_BESS_POWER_ALIASES, _DISTRICT_BESS_ALIASES),
-    (_CHARGER_APPLIED_POWER_ALIASES, _BUILDING_EV_POWER_ALIASES),
+    (_BESS_POWER_ALIASES, _DISTRICT_BESS_ALIASES | _STORAGE_APPLIED_WINDOW_DERIVED),
+    (_CHARGER_APPLIED_POWER_ALIASES, _BUILDING_EV_POWER_ALIASES | _CHARGER_APPLIED_WINDOW_DERIVED),
     (_CHARGER_APPLIED_POWER_ALIASES | _BUILDING_EV_POWER_ALIASES, _DISTRICT_EV_ALIASES),
+    (_BUILDING_IMPORT_HEADROOM_ALIASES, {('district', 'community_building_headroom_kw')}),
+    (_BUILDING_EXPORT_HEADROOM_ALIASES, {('district', 'community_building_export_headroom_kw')}),
+    ({('building', 'import_phase_headroom_kw')}, {('district', 'community_phase_headroom_kw')}),
+    ({('building', 'export_phase_headroom_kw')}, {('district', 'community_phase_export_headroom_kw')}),
     (
         {
             ('district', 'hour'), ('building', 'hour'),
@@ -283,6 +390,35 @@ def validate(service):
             raise ValueError(f'Unknown agent observation feature in table {table}')
     # An uncorrupted alternate channel cannot replace a targeted measurement.
     selected = [(t, f) for t, names in contract['features'].items() for f in names]
+    building_features = set((tables.get('building') or {}).get('features', ()))
+    building_features.update(contract['features'].get('building', ()))
+    phase_power_cols = {
+        ('building', f) for f in building_features
+        if f.startswith('charging_phase_') and f.endswith('_power_kw')
+    }
+    phase_export_headroom_cols = {
+        ('building', f) for f in building_features
+        if f.startswith('charging_phase_') and f.endswith('_export_headroom_kw')
+    }
+    phase_import_headroom_cols = {
+        ('building', f) for f in building_features
+        if f.startswith('charging_phase_') and f.endswith('_headroom_kw') and not f.endswith('_export_headroom_kw')
+    }
+    derived_channels = list(DERIVED_CHANNELS)
+    if phase_power_cols:
+        derived_channels.append((_BUILDING_NET_ALIASES, phase_power_cols))
+    if phase_import_headroom_cols:
+        derived_channels.append(({('building', 'import_phase_headroom_kw')}, phase_import_headroom_cols))
+        derived_channels.append((
+            phase_import_headroom_cols,
+            {('building', 'import_phase_headroom_kw'), ('district', 'community_phase_headroom_kw')},
+        ))
+    if phase_export_headroom_cols:
+        derived_channels.append(({('building', 'export_phase_headroom_kw')}, phase_export_headroom_cols))
+        derived_channels.append((
+            phase_export_headroom_cols,
+            {('building', 'export_phase_headroom_kw'), ('district', 'community_phase_export_headroom_kw')},
+        ))
     tracker = service.env.episode_tracker
     for event in service._events:
         if event.end_time_step < tracker.episode_start_time_step or event.start_time_step > tracker.episode_end_time_step:
@@ -297,7 +433,7 @@ def validate(service):
                 for pair in selected:
                     if pair in group and pair not in targets:
                         raise ValueError('hidden_faults selects an uncorrupted alternate to '+event.target_feature)
-        for sources, derived in DERIVED_CHANNELS:
+        for sources, derived in derived_channels:
             source_targets = {pair for pair in sources if pair[0] == event.target_type
                               and (telemetry or service._observation_feature_allowed(event, pair[1]))}
             if source_targets:

@@ -412,17 +412,15 @@ class RulePolicyBase:
         return min_soc, max_soc
 
     def _local_pv_surplus_kw(self, obs: np.ndarray, obs_map: Dict[str, int]) -> float:
-        pv_power = self._first_available_observation_value(
-            obs,
-            obs_map,
-            ("pv_power_kw", "solar_generation"),
-            suffixes=("::generation_power_kw",),
-        )
-        load_power = self._first_available_observation_value(
-            obs,
-            obs_map,
-            ("load_power_kw", "non_shiftable_load"),
-        )
+        pv_power = self._pv_generation_power_kw(obs, obs_map)
+        load_power = self._get_value(obs, obs_map, "load_power_kw", default=float("nan"))
+        if not math.isfinite(load_power):
+            load_energy = self._get_value(obs, obs_map, "non_shiftable_load", default=float("nan"))
+            load_power = (
+                float(load_energy) / max(float(self.step_hours), 1.0e-6)
+                if math.isfinite(load_energy)
+                else 0.0
+            )
         return max(0.0, pv_power - load_power)
 
     def _first_available_observation_value(
@@ -649,10 +647,6 @@ class RulePolicyBase:
         return float("nan")
 
     def _pv_generation_power_kw(self, obs: np.ndarray, obs_map: Dict[str, int]) -> float:
-        pv_energy = self._get_value(obs, obs_map, "solar_generation", default=float("nan"))
-        if math.isfinite(pv_energy):
-            return max(0.0, float(pv_energy) / max(float(self.step_hours), 1.0e-6))
-
         pv_power = self._first_available_observation_value(
             obs,
             obs_map,
@@ -662,6 +656,10 @@ class RulePolicyBase:
         )
         if math.isfinite(pv_power):
             return max(0.0, float(pv_power))
+
+        pv_energy = self._get_value(obs, obs_map, "solar_generation", default=float("nan"))
+        if math.isfinite(pv_energy):
+            return max(0.0, float(pv_energy) / max(float(self.step_hours), 1.0e-6))
 
         return 0.0
 

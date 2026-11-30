@@ -231,7 +231,6 @@ def test_sentinel_bearing_features_cover_charger_deferrable_and_dr_baseline():
         ("deferrable_appliance", "hours_until_deadline"),
         ("deferrable_appliance", "slack_steps"),
         ("deferrable_appliance", "urgency_ratio"),
-        ("district", "dr_baseline_power_kw"),
         ("building", "connected_electric_vehicle_at_charger_c1_soc"),
         ("building", "incoming_electric_vehicle_at_charger_c1_estimated_soc_arrival"),
         ("building", "deferrable_appliance_washer_slack_steps"),

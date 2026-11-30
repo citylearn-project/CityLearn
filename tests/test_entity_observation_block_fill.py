@@ -105,11 +105,17 @@ def reference_fill_charger_rows(entity: Entity, context: ObservationContext) -> 
         max_discharging_power = entity._safe_scalar(static_values.get("max_discharging_power_kw"), 0.0)
         charge_efficiency_at_max = entity._safe_scalar(static_values.get("charge_efficiency_at_max_ratio"), 1.0)
         discharge_efficiency_at_max = entity._safe_scalar(static_values.get("discharge_efficiency_at_max_ratio"), 1.0)
+        departure_offset = 1.0 if getattr(entity, "_charger_departure_zero_based", {}).get(ref.row, False) else 0.0
         incoming_required_soc = required_soc if incoming else unavailable
         incoming_departure_steps = departure_steps if incoming else unavailable
-        incoming_hours_until_departure = (
-            incoming_departure_steps * step_hours
+        incoming_usable_departure_steps = (
+            incoming_departure_steps + departure_offset
             if incoming and incoming_departure_steps >= 0.0
+            else unavailable
+        )
+        incoming_hours_until_departure = (
+            incoming_usable_departure_steps * step_hours
+            if incoming and incoming_usable_departure_steps >= 0.0
             else unavailable
         )
 
@@ -121,7 +127,12 @@ def reference_fill_charger_rows(entity: Entity, context: ObservationContext) -> 
             connected_ev = charger.connected_electric_vehicle
             current_soc = entity._safe_scalar(connected_ev.battery.soc[connected_ev.observation_soc_index(endogenous_t)], unavailable)
             battery_capacity = entity._safe_scalar(connected_ev.battery.capacity, unavailable)
-            hours_until_departure = departure_steps * step_hours if departure_steps >= 0.0 else unavailable
+            usable_departure_steps = (
+                departure_steps + (1.0 if (departure_offset > 0.0 or departure_steps == 0.0) else 0.0)
+                if departure_steps >= 0.0
+                else unavailable
+            )
+            hours_until_departure = usable_departure_steps * step_hours if usable_departure_steps >= 0.0 else unavailable
             charge_conversion = max(charge_efficiency_at_max * entity._battery_one_way_efficiency(
                 connected_ev.battery, max_charging_power * charge_efficiency_at_max
             ), 1.0e-6)
@@ -291,7 +302,7 @@ def reference_fill_storage_rows(entity: Entity, context: ObservationContext) -> 
         row = entity._storage_obs[ref.row]
         capacity = entity._safe_scalar(getattr(storage, "capacity", 0.0), 0.0)
         nominal_power = entity._safe_scalar(getattr(storage, "nominal_power", 0.0), 0.0)
-        soc = entity._safe_scalar(storage.soc[endogenous_t], 0.0)
+        soc = entity._current_storage_soc(storage, endogenous_t)
         efficiency_history = getattr(storage, "efficiency_history", None)
         if efficiency_history is not None and len(efficiency_history) > 0:
             base_efficiency = entity._safe_scalar(efficiency_history[0], 1.0)

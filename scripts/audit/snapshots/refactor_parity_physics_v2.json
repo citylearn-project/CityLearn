@@ -5135,6 +5135,7 @@
           "temporal_semantics": {
             "decision_time_inputs": "t",
             "endogenous": "t_minus_1_settled",
+            "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
             "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "initial_realized_value": 0.0,
             "realized_measurements": "t_minus_1_settled"
@@ -8355,6 +8356,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -8640,7 +8642,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 1.466202735900879,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5139164924621582
+                      "soc": 0.5087773203849792
                     }
                   },
                   {
@@ -8650,7 +8652,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -1.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.3777777850627899
+                      "soc": 0.37400001287460327
                     }
                   }
                 ],
@@ -8956,6 +8958,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -9241,7 +9244,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -2.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.06433287262916565
+                      "soc": 0.06368954479694366
                     }
                   },
                   {
@@ -9251,7 +9254,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 2.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.734000027179718
+                      "soc": 0.7266600131988525
                     }
                   }
                 ],
@@ -9559,6 +9562,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -9844,7 +9848,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 1.018886685371399,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.24708914756774902
+                      "soc": 0.2446182519197464
                     }
                   },
                   {
@@ -9854,7 +9858,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -1.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5044378042221069
+                      "soc": 0.49939343333244324
                     }
                   }
                 ],
@@ -10160,6 +10164,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -10455,7 +10460,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 2.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.8593934178352356
+                      "soc": 0.8507995009422302
                     }
                   }
                 ],
@@ -10759,6 +10764,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -11044,7 +11050,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 2.5,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.44999998807907104
+                      "soc": 0.445499986410141
                     }
                   },
                   {
@@ -11054,7 +11060,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -1.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.6285772919654846
+                      "soc": 0.6222915053367615
                     }
                   }
                 ],
@@ -11358,6 +11364,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -11643,7 +11650,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -2.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.0010555353946983814
+                      "soc": 0.0010449800174683332
                     }
                   },
                   {
@@ -11653,7 +11660,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 2.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.9822915196418762
+                      "soc": 0.9724686145782471
                     }
                   }
                 ],
@@ -11957,6 +11964,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -17473,6 +17481,7 @@
           "temporal_semantics": {
             "decision_time_inputs": "t",
             "endogenous": "t_minus_1_settled",
+            "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
             "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "initial_realized_value": 0.0,
             "realized_measurements": "t_minus_1_settled"
@@ -20693,6 +20702,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -20978,7 +20988,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0416666679084301,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.2574999928474426
+                      "soc": 0.25745686888694763
                     }
                   },
                   {
@@ -20988,7 +20998,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.01666666753590107,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5962963104248047
+                      "soc": 0.5961964130401611
                     }
                   }
                 ],
@@ -21299,6 +21309,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -21584,7 +21595,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.03333333507180214,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.2500494718551636
+                      "soc": 0.25000759959220886
                     }
                   },
                   {
@@ -21594,7 +21605,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5961964130401611
+                      "soc": 0.5960965752601624
                     }
                   }
                 ],
@@ -21907,6 +21918,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -22192,7 +22204,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.25000759959220886
+                      "soc": 0.24996572732925415
                     }
                   },
                   {
@@ -22202,7 +22214,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5960965752601624
+                      "soc": 0.5959967374801636
                     }
                   }
                 ],
@@ -22512,6 +22524,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -22797,7 +22810,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.24996572732925415
+                      "soc": 0.24992385506629944
                     }
                   },
                   {
@@ -22807,7 +22820,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5959967374801636
+                      "soc": 0.5958968997001648
                     }
                   }
                 ],
@@ -23117,6 +23130,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -23402,7 +23416,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.24992385506629944
+                      "soc": 0.24988199770450592
                     }
                   },
                   {
@@ -23412,7 +23426,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5958968997001648
+                      "soc": 0.5957971215248108
                     }
                   }
                 ],
@@ -23722,6 +23736,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -24007,7 +24022,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.24988199770450592
+                      "soc": 0.2498401403427124
                     }
                   },
                   {
@@ -24017,7 +24032,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5957971215248108
+                      "soc": 0.5956973433494568
                     }
                   }
                 ],
@@ -24325,6 +24340,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -29835,6 +29851,7 @@
           "temporal_semantics": {
             "decision_time_inputs": "t",
             "endogenous": "t_minus_1_settled",
+            "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
             "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "initial_realized_value": 0.0,
             "realized_measurements": "t_minus_1_settled"
@@ -33052,6 +33069,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -33337,7 +33355,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.625,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.36250001192092896
+                      "soc": 0.36159035563468933
                     }
                   },
                   {
@@ -33347,7 +33365,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.25,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5444444417953491
+                      "soc": 0.5430781841278076
                     }
                   }
                 ],
@@ -33656,6 +33674,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -33941,7 +33960,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.5,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.25047925114631653
+                      "soc": 0.24985069036483765
                     }
                   },
                   {
@@ -33951,7 +33970,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.10000000149011612,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5610781908035278
+                      "soc": 0.5596702098846436
                     }
                   }
                 ],
@@ -34260,6 +34279,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -34545,7 +34565,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.1801689863204956,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.2822811007499695
+                      "soc": 0.28157272934913635
                     }
                   },
                   {
@@ -34555,7 +34575,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.25,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5041146278381348
+                      "soc": 0.5028495788574219
                     }
                   }
                 ],
@@ -34860,6 +34880,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -35145,7 +35166,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.5,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.17046160995960236
+                      "soc": 0.17003384232521057
                     }
                   },
                   {
@@ -35155,7 +35176,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.5,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5928495526313782
+                      "soc": 0.5913618206977844
                     }
                   }
                 ],
@@ -35462,6 +35483,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -35747,7 +35769,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.6000000238418579,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.2780338525772095
+                      "soc": 0.27733615040779114
                     }
                   },
                   {
@@ -35757,7 +35779,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.25,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5358062386512756
+                      "soc": 0.5344616770744324
                     }
                   }
                 ],
@@ -36062,6 +36084,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -36347,7 +36370,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.5,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.16622503101825714
+                      "soc": 0.16580790281295776
                     }
                   },
                   {
@@ -36357,7 +36380,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.4999999701976776,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.6244616508483887
+                      "soc": 0.6228945851325989
                     }
                   }
                 ],
@@ -36662,6 +36685,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -42484,6 +42508,7 @@
           "temporal_semantics": {
             "decision_time_inputs": "t",
             "endogenous": "t_minus_1_settled",
+            "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
             "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "initial_realized_value": 0.0,
             "realized_measurements": "t_minus_1_settled"
@@ -50547,6 +50572,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -50806,7 +50832,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.625,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.36250001192092896
+                      "soc": 0.36159035563468933
                     }
                   }
                 ],
@@ -51211,6 +51237,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -51496,7 +51523,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.36159035563468933
+                      "soc": 0.36068296432495117
                     }
                   },
                   {
@@ -51506,7 +51533,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.0
+                      "soc": 0.6000000238418579
                     }
                   }
                 ],
@@ -51923,6 +51950,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -52208,7 +52236,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.36068296432495117
+                      "soc": 0.35977786779403687
                     }
                   },
                   {
@@ -52218,7 +52246,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.25,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5444444417953491
+                      "soc": 0.5430781841278076
                     }
                   }
                 ],
@@ -52567,6 +52595,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -52826,7 +52855,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.35977786779403687
+                      "soc": 0.358875036239624
                     }
                   }
                 ],
@@ -53163,6 +53192,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -53422,7 +53452,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.5999999642372131,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.4668750464916229
+                      "soc": 0.46570345759391785
                     }
                   }
                 ],
@@ -53762,6 +53792,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -54047,7 +54078,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.5,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.35459235310554504
+                      "soc": 0.35370251536369324
                     }
                   },
                   {
@@ -54057,7 +54088,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.0
+                      "soc": 0.6000000238418579
                     }
                   }
                 ],
@@ -54409,6 +54440,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -59916,6 +59948,7 @@
           "temporal_semantics": {
             "decision_time_inputs": "t",
             "endogenous": "t_minus_1_settled",
+            "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
             "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "initial_realized_value": 0.0,
             "realized_measurements": "t_minus_1_settled"
@@ -63133,6 +63166,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -63418,7 +63452,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.2083333283662796,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.2874999940395355
+                      "soc": 0.2872593104839325
                     }
                   },
                   {
@@ -63428,7 +63462,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.0833333358168602,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5814815163612366
+                      "soc": 0.580994725227356
                     }
                   }
                 ],
@@ -63738,6 +63772,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -64023,7 +64058,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.1666666716337204,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.25022226572036743
+                      "soc": 0.2500127851963043
                     }
                   },
                   {
@@ -64033,7 +64068,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.580994725227356
+                      "soc": 0.5805083513259888
                     }
                   }
                 ],
@@ -64340,6 +64375,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -64625,7 +64661,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.2500127851963043
+                      "soc": 0.24980348348617554
                     }
                   },
                   {
@@ -64635,7 +64671,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5805083513259888
+                      "soc": 0.5800223350524902
                     }
                   }
                 ],
@@ -64940,6 +64976,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -65225,7 +65262,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.24980348348617554
+                      "soc": 0.24959436058998108
                     }
                   },
                   {
@@ -65235,7 +65272,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5800223350524902
+                      "soc": 0.5795367360115051
                     }
                   }
                 ],
@@ -65543,6 +65580,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -65828,7 +65866,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.24959436058998108
+                      "soc": 0.24938540160655975
                     }
                   },
                   {
@@ -65838,7 +65876,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.0833333358168602,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5610182285308838
+                      "soc": 0.5605485439300537
                     }
                   }
                 ],
@@ -66146,6 +66184,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"
@@ -66431,7 +66470,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": -0.1666666716337204,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.2123483568429947
+                      "soc": 0.2121705859899521
                     }
                   },
                   {
@@ -66441,7 +66480,7 @@
                       "efficiency_ratio": 0.8100000023841858,
                       "electricity_consumption_kwh": 0.0,
                       "nominal_power_kw": 5.0,
-                      "soc": 0.5605485439300537
+                      "soc": 0.5600792765617371
                     }
                   }
                 ],
@@ -66746,6 +66785,7 @@
               "temporal_semantics": {
                 "decision_time_inputs": "t",
                 "endogenous": "t_minus_1_settled",
+                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
                 "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "initial_realized_value": 0.0,
                 "realized_measurements": "t_minus_1_settled"

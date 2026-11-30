@@ -121,7 +121,11 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
             entity._fill_obs_row_sparse(row, entity._building_feature_cols, electrical_metrics)
 
         # A quantity without a limit is unlimited, not 0 kW of headroom.
-        entity._fill_obs_row_sparse(row, entity._building_feature_cols, entity._unlimited_headroom_values(building))
+        entity._fill_obs_row_sparse(
+            row,
+            entity._building_feature_cols,
+            entity._unlimited_headroom_values(building, control_t=t),
+        )
 
         if community_bundle_enabled and electrical_metrics is not None:
             building_electrical_metrics.append(electrical_metrics)
@@ -229,11 +233,17 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
         max_discharging_power = entity._safe_scalar(static_values.get("max_discharging_power_kw"), 0.0)
         charge_efficiency_at_max = entity._safe_scalar(static_values.get("charge_efficiency_at_max_ratio"), 1.0)
         discharge_efficiency_at_max = entity._safe_scalar(static_values.get("discharge_efficiency_at_max_ratio"), 1.0)
+        departure_offset = 1.0 if getattr(entity, "_charger_departure_zero_based", {}).get(ref.row, False) else 0.0
         incoming_required_soc = required_soc if incoming else unavailable
         incoming_departure_steps = departure_steps if incoming else unavailable
-        incoming_hours_until_departure = (
-            incoming_departure_steps * step_hours
+        incoming_usable_departure_steps = (
+            incoming_departure_steps + departure_offset
             if incoming and incoming_departure_steps >= 0.0
+            else unavailable
+        )
+        incoming_hours_until_departure = (
+            incoming_usable_departure_steps * step_hours
+            if incoming and incoming_usable_departure_steps >= 0.0
             else unavailable
         )
 
@@ -246,7 +256,12 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             connected_ev_names.add(connected_ev.name)
             current_soc = entity._safe_scalar(connected_ev.battery.soc[connected_ev.observation_soc_index(endogenous_t)], unavailable)
             battery_capacity = entity._safe_scalar(connected_ev.battery.capacity, unavailable)
-            hours_until_departure = departure_steps * step_hours if departure_steps >= 0.0 else unavailable
+            usable_departure_steps = (
+                departure_steps + (1.0 if (departure_offset > 0.0 or departure_steps == 0.0) else 0.0)
+                if departure_steps >= 0.0
+                else unavailable
+            )
+            hours_until_departure = usable_departure_steps * step_hours if usable_departure_steps >= 0.0 else unavailable
             charge_conversion = max(charge_efficiency_at_max * entity._battery_one_way_efficiency(
                 connected_ev.battery, max_charging_power * charge_efficiency_at_max
             ), 1.0e-6)
@@ -328,6 +343,8 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 current_power_kw=applied_energy / step_hours,
                 control_t=t,
                 endogenous_t=endogenous_t,
+                charger_charge_eff=charge_efficiency_at_max,
+                charger_discharge_eff=discharge_efficiency_at_max,
             )
             values["commanded_power_kw"] = commanded_energy / step_hours
             values["applied_power_kw"] = applied_energy / step_hours
@@ -410,7 +427,7 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
         row = entity._storage_obs[ref.row]
         capacity = entity._safe_scalar(getattr(storage, "capacity", 0.0), 0.0)
         nominal_power = entity._safe_scalar(getattr(storage, "nominal_power", 0.0), 0.0)
-        soc = entity._safe_scalar(storage.soc[endogenous_t], 0.0)
+        soc = entity._current_storage_soc(storage, endogenous_t)
         efficiency_history = getattr(storage, "efficiency_history", None)
         if efficiency_history is not None and len(efficiency_history) > 0:
             base_efficiency = entity._safe_scalar(efficiency_history[0], 1.0)
@@ -595,6 +612,7 @@ def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: Observa
             "initial_realized_value": 0.0,
             "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "endogenous": "t_minus_1_settled",
+            "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
         },
         "forecast_config": entity._forecast_config_meta(),
         "topology_version": int(getattr(env, "topology_version", 0)),

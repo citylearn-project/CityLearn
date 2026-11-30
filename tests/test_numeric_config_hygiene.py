@@ -151,12 +151,17 @@ def test_ev_deadline_features_stay_within_their_observation_bounds():
             (features[c], float(table[:, c].max())) for c in range(table.shape[1]) if np.any(table[:, c] > space.high[:, c] + 1e-6)
         ]
         assert np.all(table >= space.low - 1e-6)
+        dep_steps = table[:, features.index("connected_ev_departure_time_step")] if "connected_ev_departure_time_step" in features else None
         hours = table[:, features.index("hours_until_departure")] if "hours_until_departure" in features else None
-        if hours is not None:
+        if hours is not None and dep_steps is not None:
             gap = table[:, features.index("energy_to_required_soc_kwh")]
-            departures_with_gap += int(np.sum((hours == 0.0) & (gap > 0.0)))
+            # plus_evs is 0-based: on the last connected step (dep_steps == 0.0), 1 usable step remains.
+            last_step = (dep_steps == 0.0) & (gap > 0.0)
+            if np.any(last_step):
+                assert np.allclose(hours[last_step], env.seconds_per_time_step / 3600.0)
+            departures_with_gap += int(np.sum(last_step))
 
-    # The run includes departure steps with energy still missing, where the features used to reach ~1e7.
+    # The run includes final-step departure rows with energy still missing, all within bounds.
     assert departures_with_gap > 0
 
 
@@ -166,6 +171,7 @@ def test_departure_now_with_missing_energy_still_reads_as_more_than_full_power()
     features = env.entity_specs["tables"]["charger"]["features"]
     if "hours_until_departure" not in features:
         pytest.skip("core bundle features not active")
+    step_hours = env.seconds_per_time_step / 3600.0
     checked = 0
 
     for _ in range(40):
@@ -173,11 +179,13 @@ def test_departure_now_with_missing_energy_still_reads_as_more_than_full_power()
         observations, *_ = env.step(actions)
         table = observations["tables"]["charger"]
         for row in table:
-            if row[features.index("hours_until_departure")] == 0.0 and row[features.index("energy_to_required_soc_kwh")] > 0.0:
-                assert row[features.index("min_required_action_normalized")] >= 1.0
-                assert row[features.index("departure_feasibility_ratio")] > 1.0
-                assert row[features.index("charging_slack_kw")] < 0.0
-                checked += 1
+            if row[features.index("connected_ev_departure_time_step")] == 0.0 and row[features.index("energy_to_required_soc_kwh")] > 0.0:
+                assert row[features.index("hours_until_departure")] == pytest.approx(step_hours)
+                if row[features.index("energy_to_required_soc_kwh")] > row[features.index("max_deliverable_energy_until_departure_kwh")] + 1e-6:
+                    assert row[features.index("min_required_action_normalized")] > 1.0
+                    assert row[features.index("departure_feasibility_ratio")] > 1.0
+                    assert row[features.index("charging_slack_kw")] < 0.0
+                    checked += 1
 
     assert checked > 0
 

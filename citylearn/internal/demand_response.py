@@ -51,7 +51,6 @@ class CityLearnDemandResponseService:
     DIRECTION_CODES = {"up": 1.0, "down": -1.0}
     DEFAULT_BASELINE_METHOD = "rolling_pre_event_average"
     DEFAULT_BASELINE_WINDOW_SECONDS = 3600.0
-    INVALID_BASELINE_SENTINEL = -1.0
 
     def __init__(self, env: "CityLearnEnv"):
         self.env = env
@@ -148,6 +147,7 @@ class CityLearnDemandResponseService:
             return values
 
         baseline = self._ensure_baseline(request)
+        baseline_valid = bool(baseline.get("valid"))
         step_hours = self._step_hours()
         global_time_step = self._global_time_step()
         time_remaining_hours = max(request.end_time_step - global_time_step + 1, 0) * step_hours
@@ -159,9 +159,10 @@ class CityLearnDemandResponseService:
             "dr_target_power_kw": float(request.target_power_kw),
             "dr_baseline_power_kw": (
                 float(baseline.get("baseline_power_kw", 0.0))
-                if baseline.get("valid")
-                else float(self.INVALID_BASELINE_SENTINEL)
+                if baseline_valid
+                else 0.0
             ),
+            "dr_baseline_valid": 1.0 if baseline_valid else 0.0,
             "dr_time_remaining_hours": float(time_remaining_hours),
             "dr_activation_price_eur_per_kwh": float(request.activation_price_eur_per_kwh),
             "dr_shortfall_penalty_eur_per_kwh": float(request.shortfall_penalty_eur_per_kwh),
@@ -633,6 +634,7 @@ class CityLearnDemandResponseService:
             "dr_direction": 0.0,
             "dr_target_power_kw": 0.0,
             "dr_baseline_power_kw": 0.0,
+            "dr_baseline_valid": 0.0,
             "dr_time_remaining_hours": 0.0,
             "dr_activation_price_eur_per_kwh": 0.0,
             "dr_shortfall_penalty_eur_per_kwh": 0.0,

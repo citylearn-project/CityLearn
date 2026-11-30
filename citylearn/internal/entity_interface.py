@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from gymnasium import spaces
 import numpy as np
 
-from citylearn.internal import entity_layout, entity_observations, forecast_dataset
+from citylearn.internal import entity_layout, entity_observations, forecast_dataset, grid_availability
 from citylearn.internal.actions import building_action_kwargs
 from citylearn.internal.scalars import clip_action
 
@@ -333,6 +333,7 @@ class CityLearnEntityInterfaceService:
         "dr_direction",
         "dr_target_power_kw",
         "dr_baseline_power_kw",
+        "dr_baseline_valid",
         "dr_time_remaining_hours",
         "dr_activation_price_eur_per_kwh",
         "dr_shortfall_penalty_eur_per_kwh",
@@ -1116,6 +1117,7 @@ class CityLearnEntityInterfaceService:
         "dr_direction": "code",
         "dr_target_power_kw": "kw",
         "dr_baseline_power_kw": "kw",
+        "dr_baseline_valid": "flag",
         "dr_time_remaining_hours": "h",
         "dr_activation_price_eur_per_kwh": "eur_per_kwh",
         "dr_shortfall_penalty_eur_per_kwh": "eur_per_kwh",
@@ -1331,8 +1333,17 @@ class CityLearnEntityInterfaceService:
             non_shiftable = self._safe_index(building.non_shiftable_load_electricity_consumption, endogenous_t, 0.0)
             deferrable = self._safe_index(building.deferrable_appliances_electricity_consumption, endogenous_t, 0.0)
             escalators = self._safe_index(getattr(building, "escalators_electricity_consumption", ()), endogenous_t, 0.0)
-            # Only positive EV charging counts as load; V2G discharge must not subtract from load or inflate PV surplus.
-            load_energy = max(cooling + heating + dhw + non_shiftable + deferrable + escalators + max(ev_energy, 0.0), 0.0)
+            chargers = building.electric_vehicle_chargers or ()
+            if chargers:
+                ev_charge_energy = sum(
+                    max(self._safe_index(charger.electricity_consumption, endogenous_t, 0.0), 0.0)
+                    for charger in chargers
+                )
+            else:
+                ev_charge_energy = max(ev_energy, 0.0)
+            # Only positive per-charger EV charging counts as load; V2G discharge on one charger
+            # must not net out positive charging on another charger or inflate PV surplus.
+            load_energy = max(cooling + heating + dhw + non_shiftable + deferrable + escalators + ev_charge_energy, 0.0)
             pv_surplus_energy = max(pv_energy - load_energy, 0.0)
         else:
             net_energy = 0.0
@@ -1349,7 +1360,7 @@ class CityLearnEntityInterfaceService:
             if getattr(building, "_charging_constraints_enabled", False)
             else {}
         )
-        building_headroom = constraint_state.get("building_headroom_kw")
+        building_headroom = self._live_building_import_headroom_kw(building, control_t=control_t)
         building_export_headroom = constraint_state.get("building_export_headroom_kw")
         phase_headroom = constraint_state.get("phase_headroom_kw") or {}
         phase_export_headroom = constraint_state.get("phase_export_headroom_kw") or {}
@@ -1363,7 +1374,7 @@ class CityLearnEntityInterfaceService:
                 for value in phase_headroom.values()
                 if value is not None
             )
-            if isfinite(v)
+            if isfinite(v) and v < self.UNLIMITED_HEADROOM_KW
         ]
         finite_phase_export = [
             v for v in (
@@ -1371,12 +1382,14 @@ class CityLearnEntityInterfaceService:
                 for value in phase_export_headroom.values()
                 if value is not None
             )
-            if isfinite(v)
+            if isfinite(v) and v < self.UNLIMITED_HEADROOM_KW
         ]
-        phase_headroom_sum = sum(finite_phase_import) if finite_phase_import else 0.0
-        phase_export_headroom_sum = sum(finite_phase_export) if finite_phase_export else 0.0
-        phase_headroom_community = sum(finite_phase_import) if finite_phase_import else np.nan
-        phase_export_headroom_community = sum(finite_phase_export) if finite_phase_export else np.nan
+        all_phase_import_limited = bool(phase_headroom) and len(finite_phase_import) == len(phase_headroom)
+        all_phase_export_limited = bool(phase_export_headroom) and len(finite_phase_export) == len(phase_export_headroom)
+        phase_headroom_sum = sum(finite_phase_import) if all_phase_import_limited else self.UNLIMITED_HEADROOM_KW
+        phase_export_headroom_sum = sum(finite_phase_export) if all_phase_export_limited else self.UNLIMITED_HEADROOM_KW
+        phase_headroom_community = sum(finite_phase_import) if all_phase_import_limited else np.nan
+        phase_export_headroom_community = sum(finite_phase_export) if all_phase_export_limited else np.nan
         flexible_metrics = self._building_flexible_capacity_metrics(
             building=building,
             control_t=control_t,
@@ -1481,19 +1494,31 @@ class CityLearnEntityInterfaceService:
     # is the upper bound of the headroom observation space, never 0 kW.
     UNLIMITED_HEADROOM_KW = 1.0e6
 
-    def _unlimited_headroom_values(self, building) -> Mapping[str, float]:
+    def _live_building_import_headroom_kw(self, building, *, control_t: int) -> float:
+        """Building import headroom at step ``control_t``, using live ``available_grid_power[control_t]`` when present."""
+        if not getattr(building, "_charging_constraints_enabled", False):
+            return np.nan
+        state = getattr(building, "_charging_constraints_state", {}) or {}
+        if getattr(building, "_available_grid_power", None) is not None:
+            import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, control_t), np.nan)
+            if not isfinite(import_limit):
+                return np.nan
+            settled_total_kw = self._safe_scalar(state.get("total_power_kw"), 0.0) if int(control_t) > 0 else 0.0
+            return float(import_limit - settled_total_kw)
+        return self._safe_scalar(state.get("building_headroom_kw"), np.nan)
+
+    def _unlimited_headroom_values(self, building, *, control_t: Optional[int] = None) -> Mapping[str, float]:
         """Headroom features of ``building`` whose quantity has no limit."""
         state = getattr(building, "_charging_constraints_state", {}) or {}
         if not getattr(building, "_charging_constraints_enabled", False):
             state = {}
         unlimited = self.UNLIMITED_HEADROOM_KW
+        resolved_control_t = int(getattr(self.env, "time_step", 0)) if control_t is None else int(control_t)
         values: Dict[str, float] = {}
-        for key, names in (
-            ("building_headroom_kw", ("charging_building_headroom_kw", "building_import_headroom_kw")),
-            ("building_export_headroom_kw", ("charging_building_export_headroom_kw", "building_export_headroom_kw")),
-        ):
-            if not isfinite(self._safe_scalar(state.get(key), np.nan)):
-                values.update(dict.fromkeys(names, unlimited))
+        if not isfinite(self._live_building_import_headroom_kw(building, control_t=resolved_control_t)):
+            values.update(dict.fromkeys(("charging_building_headroom_kw", "building_import_headroom_kw"), unlimited))
+        if not isfinite(self._safe_scalar(state.get("building_export_headroom_kw"), np.nan)):
+            values.update(dict.fromkeys(("charging_building_export_headroom_kw", "building_export_headroom_kw"), unlimited))
         for key, direction, aggregate in (
             ("phase_headroom_kw", "", "import_phase_headroom_kw"),
             ("phase_export_headroom_kw", "_export", "export_phase_headroom_kw"),
@@ -1506,19 +1531,34 @@ class CityLearnEntityInterfaceService:
             for phase in self._phase_names:
                 if phase not in finite:
                     values[f"charging_phase_{phase}{direction}_headroom_kw"] = unlimited
-            if not finite:
+            if not phases or len(finite) < len(phases):
                 values[aggregate] = unlimited
         return values
 
-    def _headroom_power_limit_for_connection(self, building, phase_connection: Optional[str], *, export: bool = False) -> float:
+    def _headroom_power_limit_for_connection(
+        self,
+        building,
+        phase_connection: Optional[str],
+        *,
+        export: bool = False,
+        control_t: Optional[int] = None,
+    ) -> float:
         state = getattr(building, "_charging_constraints_state", {}) or {}
-        total_key = "building_export_headroom_kw" if export else "building_headroom_kw"
         phase_key = "phase_export_headroom_kw" if export else "phase_headroom_kw"
         limits: List[float] = []
 
-        total_headroom = self._safe_scalar(state.get(total_key), np.nan)
-        if isfinite(total_headroom):
-            limits.append(max(total_headroom, 0.0))
+        if export:
+            total_headroom = self._safe_scalar(state.get("building_export_headroom_kw"), np.nan)
+            if isfinite(total_headroom):
+                limits.append(max(total_headroom, 0.0))
+        else:
+            resolved_control_t = int(getattr(self.env, "time_step", 0)) if control_t is None else int(control_t)
+            total_headroom = self._live_building_import_headroom_kw(building, control_t=resolved_control_t)
+            if isfinite(total_headroom):
+                if getattr(building, "_available_grid_power", None) is not None:
+                    limits.append(total_headroom)
+                else:
+                    limits.append(max(total_headroom, 0.0))
 
         phase_headrooms = state.get(phase_key) or {}
         if isinstance(phase_headrooms, Mapping) and len(phase_headrooms) > 0:
@@ -1613,6 +1653,8 @@ class CityLearnEntityInterfaceService:
         current_power_kw: float = 0.0,
         control_t: Optional[int] = None,
         endogenous_t: Optional[int] = None,
+        charger_charge_eff: Optional[float] = None,
+        charger_discharge_eff: Optional[float] = None,
     ) -> Mapping[str, float]:
         """Charger feasibility features. Powers are AC-side, at the charger; energies are stored EV energy.
 
@@ -1653,19 +1695,60 @@ class CityLearnEntityInterfaceService:
         charge_power_by_soc = energy_to_full / max(charge_efficiency * step_hours, 1.0e-6)
         discharge_power_by_soc = energy_available * discharge_efficiency / max(step_hours, 1.0e-6)
 
+        if charger_charge_eff is None:
+            charger_charge_eff = self._safe_scalar(
+                charger.get_efficiency(1.0, True)
+                if hasattr(charger, "get_efficiency")
+                else getattr(charger, "efficiency", 1.0),
+                1.0,
+            )
+        charger_charge_eff = max(float(charger_charge_eff), 1.0e-6)
+        if charger_discharge_eff is None:
+            charger_discharge_eff = self._safe_scalar(
+                charger.get_efficiency(1.0, False)
+                if hasattr(charger, "get_efficiency")
+                else getattr(charger, "efficiency", 1.0),
+                1.0,
+            )
+        charger_discharge_eff = max(float(charger_discharge_eff), 1.0e-6)
+        battery_charge_power_ac = float("inf")
+        if battery is not None and hasattr(battery, "get_max_input_power"):
+            battery_in_dc = self._safe_scalar(battery.get_max_input_power(), np.nan)
+            if isfinite(battery_in_dc):
+                battery_charge_power_ac = max(battery_in_dc, 0.0) / charger_charge_eff
+        battery_discharge_power_ac = float("inf")
+        if battery is not None and hasattr(battery, "get_max_output_power"):
+            battery_out_dc = self._safe_scalar(battery.get_max_output_power(), np.nan)
+            if isfinite(battery_out_dc):
+                battery_discharge_power_ac = max(battery_out_dc, 0.0) * charger_discharge_eff
+
         current_power_kw = self._safe_scalar(current_power_kw, 0.0)
         import_limit = self._setpoint_power_limit_from_headroom(
-            self._headroom_power_limit_for_connection(building, getattr(charger, "phase_connection", None), export=False),
+            self._headroom_power_limit_for_connection(
+                building,
+                getattr(charger, "phase_connection", None),
+                export=False,
+                control_t=resolved_control_t,
+            ),
             current_power_kw,
             export=False,
         )
         export_limit = self._setpoint_power_limit_from_headroom(
-            self._headroom_power_limit_for_connection(building, getattr(charger, "phase_connection", None), export=True),
+            self._headroom_power_limit_for_connection(
+                building,
+                getattr(charger, "phase_connection", None),
+                export=True,
+                control_t=resolved_control_t,
+            ),
             current_power_kw,
             export=True,
         )
         charge_candidates = [max(max_charging_power, 0.0), charge_power_by_soc]
         discharge_candidates = [max(max_discharging_power, 0.0), discharge_power_by_soc]
+        if isfinite(battery_charge_power_ac):
+            charge_candidates.append(battery_charge_power_ac)
+        if isfinite(battery_discharge_power_ac):
+            discharge_candidates.append(battery_discharge_power_ac)
         if isfinite(import_limit):
             charge_candidates.append(import_limit)
         if isfinite(export_limit):
@@ -1678,11 +1761,17 @@ class CityLearnEntityInterfaceService:
                 endogenous_t=resolved_endogenous_t,
                 step_hours=step_hours,
             )
-            available_charge_power = max(min(max(max_charging_power, 0.0), charge_power_by_soc, outage_pv_limit), 0.0)
+            available_charge_power = max(
+                min(max(max_charging_power, 0.0), charge_power_by_soc, battery_charge_power_ac, outage_pv_limit),
+                0.0,
+            )
             command_limit = min(max(max_charging_power, 0.0), outage_pv_limit)
             if bool(getattr(building, "outage_vehicle_to_building", False)):
                 # Vehicle-to-building backup: the islanded building cannot export, so grid headroom does not apply.
-                available_discharge_power = max(min(max(max_discharging_power, 0.0), discharge_power_by_soc), 0.0)
+                available_discharge_power = max(
+                    min(max(max_discharging_power, 0.0), discharge_power_by_soc, battery_discharge_power_ac),
+                    0.0,
+                )
                 discharge_command_limit = max(max_discharging_power, 0.0)
             else:
                 available_discharge_power = 0.0
@@ -1801,12 +1890,22 @@ class CityLearnEntityInterfaceService:
             connection = getattr(building, "electrical_storage_phase_connection", None)
             current_power_kw = self._safe_scalar(current_power_kw, 0.0)
             import_limit = self._setpoint_power_limit_from_headroom(
-                self._headroom_power_limit_for_connection(building, connection, export=False),
+                self._headroom_power_limit_for_connection(
+                    building,
+                    connection,
+                    export=False,
+                    control_t=resolved_control_t,
+                ),
                 current_power_kw,
                 export=False,
             )
             export_limit = self._setpoint_power_limit_from_headroom(
-                self._headroom_power_limit_for_connection(building, connection, export=True),
+                self._headroom_power_limit_for_connection(
+                    building,
+                    connection,
+                    export=True,
+                    control_t=resolved_control_t,
+                ),
                 current_power_kw,
                 export=True,
             )
@@ -1870,7 +1969,7 @@ class CityLearnEntityInterfaceService:
         if storage is not None:
             capacity = self._safe_scalar(getattr(storage, "capacity", 0.0), 0.0)
             nominal_power = self._safe_scalar(getattr(storage, "nominal_power", 0.0), 0.0)
-            soc = self._safe_index(getattr(storage, "soc", []), endogenous_t, 0.0)
+            soc = self._current_storage_soc(storage, endogenous_t)
             depth_of_discharge = self._safe_scalar(getattr(storage, "depth_of_discharge", 1.0), 1.0)
             soc_min = max(1.0 - depth_of_discharge, 0.0)
             soc_max = self._soc_max(storage)
@@ -1960,8 +2059,23 @@ class CityLearnEntityInterfaceService:
                 ),
                 1.0e-6,
             )
+            battery_charge_power_ac = float("inf")
+            if battery is not None and hasattr(battery, "get_max_input_power"):
+                battery_in_dc = self._safe_scalar(battery.get_max_input_power(), np.nan)
+                if isfinite(battery_in_dc):
+                    battery_charge_power_ac = max(battery_in_dc, 0.0) / max(charger_charge_eff, 1.0e-6)
+            battery_discharge_power_ac = float("inf")
+            if battery is not None and hasattr(battery, "get_max_output_power"):
+                battery_out_dc = self._safe_scalar(battery.get_max_output_power(), np.nan)
+                if isfinite(battery_out_dc):
+                    battery_discharge_power_ac = max(battery_out_dc, 0.0) * max(charger_discharge_eff, 1.0e-6)
+
             ev_charge_limit = min(max_charge_power, outage_pv_limit) if outage else max_charge_power
-            ev_charge_kw = min(ev_charge_limit, ev_energy_to_full / max(charge_conversion * step_hours, 1.0e-6))
+            ev_charge_kw = min(
+                ev_charge_limit,
+                battery_charge_power_ac,
+                ev_energy_to_full / max(charge_conversion * step_hours, 1.0e-6),
+            )
             if ev_charge_limit + 1.0e-9 < min_charge_power:
                 ev_charge_kw = 0.0
 
@@ -1970,6 +2084,7 @@ class CityLearnEntityInterfaceService:
             else:
                 ev_discharge_kw = min(
                     max_discharge_power,
+                    battery_discharge_power_ac,
                     ev_energy_available * discharge_conversion / max(step_hours, 1.0e-6),
                 )
                 if max_discharge_power + 1.0e-9 < min_discharge_power:
@@ -2518,11 +2633,12 @@ class CityLearnEntityInterfaceService:
         flexible_energy_available = sum(self._safe_scalar(m.get("flexible_energy_available_kwh", 0.0), 0.0) for m in building_electrical_metrics)
 
         def _aggregate_headroom(metric_key: str) -> float:
-            finite = [
-                v for v in (self._safe_scalar(m.get(metric_key), np.nan) for m in building_electrical_metrics)
-                if np.isfinite(v)
-            ]
-            return float(sum(finite)) if finite else self.UNLIMITED_HEADROOM_KW
+            if not building_electrical_metrics:
+                return self.UNLIMITED_HEADROOM_KW
+            values = [self._safe_scalar(m.get(metric_key), np.nan) for m in building_electrical_metrics]
+            if any(not np.isfinite(v) or v >= self.UNLIMITED_HEADROOM_KW for v in values):
+                return self.UNLIMITED_HEADROOM_KW
+            return float(sum(values))
 
         community_building_headroom = _aggregate_headroom("_building_headroom_kw")
         community_building_export_headroom = _aggregate_headroom("_building_export_headroom_kw")
@@ -2657,6 +2773,12 @@ class CityLearnEntityInterfaceService:
         self._charger_row_by_raw_id = {ref.charger_id: ref.row for ref in self._charger_refs}
         self._charger_row_by_building_and_raw_id = {
             (ref.building_index, ref.charger_id): ref.row for ref in self._charger_refs
+        }
+        self._charger_departure_zero_based: Dict[int, bool] = {
+            ref.row: self._is_zero_based_departure_countdown(
+                getattr(env.buildings[ref.building_index]._charger_lookup[ref.charger_id], "charger_simulation", None)
+            )
+            for ref in self._charger_refs
         }
         self._phase_names: List[str] = []
         for building in env.buildings:
@@ -3328,6 +3450,7 @@ class CityLearnEntityInterfaceService:
             "can_discharge",
             "must_start_now",
             "dr_active",
+            "dr_baseline_valid",
             "robustness_active",
         }:
             return 0.0, 1.0
@@ -3374,6 +3497,7 @@ class CityLearnEntityInterfaceService:
             simulation = getattr(charger, 'charger_simulation', None)
             if simulation is None:
                 continue
+            zero_based = getattr(self, "_charger_departure_zero_based", {}).get(ref.row, False)
             for attribute in (
                 'electric_vehicle_departure_time',
                 'electric_vehicle_estimated_arrival_time',
@@ -3381,7 +3505,8 @@ class CityLearnEntityInterfaceService:
                 raw_values = np.array(getattr(simulation, attribute, []), dtype='float64')
                 values = raw_values[np.isfinite(raw_values) & (raw_values >= 0.0)]
                 if values.size > 0:
-                    high = max(high, float(np.nanmax(values)))
+                    extra = 1.0 if (zero_based and attribute == 'electric_vehicle_departure_time') else 0.0
+                    high = max(high, float(np.nanmax(values)) + extra)
         return high
 
     def _deferrable_time_high_limit(self) -> float:
@@ -3878,21 +4003,67 @@ class CityLearnEntityInterfaceService:
             return self._clip_efficiency(fallback)
         return self._one_way_from_round_trip(efficiency)
 
+    @staticmethod
+    def _is_zero_based_departure_countdown(simulation) -> bool:
+        """Return True when a charger schedule uses 0-based departure countdowns (0 on the last connected step)."""
+        if simulation is None:
+            return False
+        states = getattr(simulation, "_electric_vehicle_charger_state", None)
+        departures = getattr(simulation, "_electric_vehicle_departure_time", None)
+        if states is None or departures is None:
+            states = getattr(simulation, "electric_vehicle_charger_state", ())
+            departures = getattr(simulation, "electric_vehicle_departure_time", ())
+        states_arr = np.asarray(states, dtype=float)
+        dep_arr = np.asarray(departures, dtype=float)
+        n = min(states_arr.size, dep_arr.size)
+        if n <= 0:
+            return False
+        states_arr = states_arr[:n]
+        dep_arr = dep_arr[:n]
+        valid = (states_arr == 1.0) & np.isfinite(dep_arr) & (dep_arr >= 0.0)
+        return bool(np.any(valid) and np.any(dep_arr[valid] <= 1.0e-9))
+
+    def _current_storage_soc(self, storage, endogenous_t: int) -> float:
+        """Current post-standby storage SOC matching ``storage.energy_init`` and ``get_max_input_power()``."""
+        soc_series = getattr(storage, "soc", None)
+        if soc_series is None or len(soc_series) == 0:
+            return 0.0
+        storage_t = getattr(storage, "time_step", None)
+        if storage_t is not None:
+            idx = int(storage_t)
+            initialized = getattr(storage, "_StorageDevice__soc_initialized", None)
+            if initialized is not None and 0 < idx < len(initialized) and not initialized[idx]:
+                idx -= 1
+            if 0 <= idx < len(soc_series):
+                return self._safe_scalar(soc_series[idx], 0.0)
+        return self._safe_index(soc_series, endogenous_t, 0.0)
+
     def _energy_to_full_kwh(self, battery, soc: float, capacity: float, energy_to_full: float) -> float:
         """Cap the nominal `energy_to_full` at the energy `battery` still accepts after capacity fade.
 
         `Battery.charge` stops at `degraded_capacity`, which fade lowers below `capacity` while the SOC
         stays relative to `capacity`, so a faded battery is full below `_soc_max`. Where the SOC limit
-        binds first, the nominal value is returned unchanged.
+        binds first, the nominal value is returned unchanged. Uses the same float32 ULP guard as
+        :py:meth:`citylearn.energy_model.Battery._limit_charge_energy`.
         """
 
         degraded_capacity = getattr(battery, "degraded_capacity", None)
         if degraded_capacity is None:
             return energy_to_full
         degraded_capacity = max(self._safe_scalar(degraded_capacity, capacity), 0.0)
-        if degraded_capacity >= self._soc_max(battery) * capacity:
+        soc_max = self._soc_max(battery)
+        if degraded_capacity >= soc_max * capacity:
+            if energy_to_full <= 1.0e-4 * capacity and float(np.float32(soc_max)) <= float(np.float32(soc)):
+                return 0.0
             return energy_to_full
-        return max(degraded_capacity - soc * capacity, 0.0)
+        remaining = degraded_capacity - soc * capacity
+        if remaining <= 0.0:
+            return 0.0
+        if remaining <= 1.0e-4 * capacity:
+            cap_denom = max(float(capacity), 1.0e-9)
+            if float(np.float32(degraded_capacity / cap_denom)) <= float(np.float32(soc)):
+                return 0.0
+        return remaining
 
     @staticmethod
     def _action_scalar(value: Any, default: float = 0.0) -> float:
