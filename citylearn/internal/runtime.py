@@ -9,7 +9,12 @@ import math
 
 import numpy as np
 
-from citylearn.internal.actions import building_action_kwargs
+from citylearn.internal.actions import (
+    DEFERRABLE_APPLIANCE_ACTION_PREFIX,
+    ELECTRIC_VEHICLE_ACTION_PREFIX,
+    ESCALATOR_ACTION_PREFIX,
+    building_action_kwargs,
+)
 from citylearn.internal.histories import default_history
 from citylearn.internal.scalars import clip_action, numpy1_scalar
 
@@ -209,6 +214,8 @@ class CityLearnRuntimeService:
         actions_before_channel = actions
         if getattr(getattr(env, '_robustness_service', None), 'enabled', False):
             actions = env._robustness_service.apply_actions(actions)
+            if actions is not actions_before_channel:
+                actions = self._clip_parsed_actions(actions)
         post_channel_action_records = (
             requested_action_records
             if capture_entity_execution and actions is actions_before_channel
@@ -744,8 +751,11 @@ class CityLearnRuntimeService:
         env._observations_cache = None
         env._observations_cache_time_step = -1
         actions = self.parse_actions(actions)
+        actions_before_channel = actions
         if getattr(getattr(env, '_robustness_service', None), 'enabled', False):
             actions = env._robustness_service.apply_actions(actions)
+            if actions is not actions_before_channel:
+                actions = self._clip_parsed_actions(actions)
 
         env._provenance_service.begin_step()
         if bool(getattr(env, 'physics_invariant_checks', False)):
@@ -768,6 +778,36 @@ class CityLearnRuntimeService:
 
         env._provenance_service.synchronize()
         return env._episode_end_flags()
+
+    def _clip_parsed_actions(self, actions: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
+        """Re-clip robustness-perturbed actions to each building's action space."""
+
+        for building, action_dict in zip(self.env.buildings, actions):
+            if not isinstance(action_dict, dict):
+                continue
+            space = building.action_space
+            lows, highs = space.low.tolist(), space.high.tolist()
+            ev_actions = action_dict.get('electric_vehicle_storage_actions')
+            deferrable_actions = action_dict.get('deferrable_appliance_actions')
+            escalator_actions = action_dict.get('escalator_actions')
+
+            for name, low, high in zip(building.active_actions, lows, highs):
+                if name.startswith(ELECTRIC_VEHICLE_ACTION_PREFIX):
+                    charger_id = name[len(ELECTRIC_VEHICLE_ACTION_PREFIX):]
+                    if isinstance(ev_actions, dict) and charger_id in ev_actions:
+                        ev_actions[charger_id] = clip_action(ev_actions[charger_id], low, high)
+                elif name.startswith(DEFERRABLE_APPLIANCE_ACTION_PREFIX):
+                    if isinstance(deferrable_actions, dict) and name in deferrable_actions:
+                        deferrable_actions[name] = clip_action(deferrable_actions[name], low, high)
+                elif name.startswith(ESCALATOR_ACTION_PREFIX):
+                    if isinstance(escalator_actions, dict) and name in escalator_actions:
+                        escalator_actions[name] = clip_action(escalator_actions[name], low, high)
+                else:
+                    key = f'{name}_action'
+                    if key in action_dict:
+                        action_dict[key] = clip_action(action_dict[key], low, high)
+
+        return actions
 
     def _require_finite_actions(self, parsed_actions) -> None:
         """Reject NaN and infinite actions before they reach the device models.

@@ -438,6 +438,14 @@ class CityLearnRobustnessService:
         from citylearn.internal.robustness_spaces import adjusted_space
         return adjusted_space(self, observation_space)
 
+    def adjust_normalized_observation_space(self, observation_space: Any) -> Any:
+        """Describe configured telemetry corruptions in normalized flat observation coordinates."""
+
+        if not self.enabled:
+            return observation_space
+        from citylearn.internal.robustness_spaces import adjusted_normalized_space
+        return adjusted_normalized_space(self, observation_space)
+
     def audit_summary(self):
         from citylearn.internal.robustness_audit import summary
         return summary(self)
