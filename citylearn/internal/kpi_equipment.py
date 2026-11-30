@@ -19,11 +19,9 @@ if TYPE_CHECKING:
 
 
 def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
+    upper = kpi._last_executed_step(building) if hasattr(kpi, '_last_executed_step') else int(max(building.time_step, 0))
     t_start = int(max(t_start, 0))
-    if t_final is None:
-        t_final = kpi._last_executed_step(building)
-    else:
-        t_final = int(min(max(t_final, 0), int(max(building.time_step, 0))))
+    t_final = upper if t_final is None else min(int(t_final), upper)
     if t_final < t_start:
         capacity = kpi._to_scalar(getattr(getattr(building, 'electrical_storage', None), 'capacity', 0.0), 0.0)
         return {
@@ -36,6 +34,7 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
             '_bess_degraded_capacity_kwh': capacity,
         }
 
+    active_mask = _active_member_mask(kpi, building, t_start, t_final)
     storages = [
         storage for storage in kpi._storages_for_metrics(building)
         if kpi._to_scalar(getattr(storage, 'capacity', 0.0), 0.0) > 0.0
@@ -53,8 +52,17 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
             )
         charge = getattr(storage, 'gross_energy_charge', None)
         discharge = getattr(storage, 'gross_energy_discharge', None)
-        charge_series.append(kpi._slice_window(charge if charge is not None else np.clip(values, 0., None), t_start, t_final))
-        discharge_series.append(kpi._slice_window(discharge if discharge is not None else np.clip(-np.asarray(values), 0., None), t_start, t_final))
+        charge_slice = kpi._slice_window(charge if charge is not None else np.clip(values, 0., None), t_start, t_final)
+        discharge_slice = kpi._slice_window(discharge if discharge is not None else np.clip(-np.asarray(values), 0., None), t_start, t_final)
+        if active_mask is not None:
+            if charge_slice.size > 0:
+                charge_slice = charge_slice[:min(charge_slice.size, active_mask.size)]
+                charge_slice = np.where(active_mask[:charge_slice.size], charge_slice, 0.0)
+            if discharge_slice.size > 0:
+                discharge_slice = discharge_slice[:min(discharge_slice.size, active_mask.size)]
+                discharge_slice = np.where(active_mask[:discharge_slice.size], discharge_slice, 0.0)
+        charge_series.append(charge_slice)
+        discharge_series.append(discharge_slice)
     charge_total = sum(kpi._sum_finite(values) for values in charge_series)
     discharge_total = sum(kpi._sum_finite(values) for values in discharge_series)
     throughput_total = charge_total + discharge_total

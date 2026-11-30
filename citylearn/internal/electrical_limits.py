@@ -21,6 +21,7 @@ class _PowerRequestRequired(TypedDict):
 
 class PowerRequest(_PowerRequestRequired, total=False):
     min_power_kw: float
+    non_scalable: bool
 
 
 @dataclass(frozen=True)
@@ -151,16 +152,25 @@ def _scale_scope(
         return False
 
     relevant = []
+    relevant_non_scalable = []
     if phase_name is None:
         for control_id, control in controls.items():
             component_kw = control['request_total_kw']
             if (component_kw < 0.0 if export else component_kw > 0.0) and scales[control_id] > 0.0:
-                relevant.append((control_id, abs(component_kw)))
+                if control.get('non_scalable', False):
+                    relevant_non_scalable.append((control_id, abs(component_kw)))
+                else:
+                    relevant.append((control_id, abs(component_kw)))
     else:
         for control_id, control in controls.items():
             component_kw = control['request_phase_kw'].get(phase_name, 0.0)
             if (component_kw < 0.0 if export else component_kw > 0.0) and scales[control_id] > 0.0:
-                relevant.append((control_id, abs(component_kw)))
+                if control.get('non_scalable', False):
+                    relevant_non_scalable.append((control_id, abs(component_kw)))
+                else:
+                    relevant.append((control_id, abs(component_kw)))
+    if not relevant:
+        relevant = relevant_non_scalable
     if not relevant:
         return False
 
@@ -309,7 +319,7 @@ def allocate_electrical_service(
                 if scale <= 0.0 or scale >= 1.0:
                     continue
                 allocated_kw = abs_req * scale
-                if allocated_kw < min_kw:
+                if allocated_kw < min_kw - 1.0e-9:
                     key = (allocated_kw, abs_req, -idx)
                     if victim_key is None or key < victim_key:
                         victim_key = key

@@ -2489,19 +2489,16 @@ class CityLearnEnv(Environment, Env):
             carried_soc = {}
             if carried:
                 raw_soc = previous_episode_end['soc']
-                if self.episode_split_boundary == 'shared':
-                    # The previous episode stopped before `ev.next_time_step()` on its terminal transition,
-                    # so apply the one boundary standby-loss step to match a single continuous run (#511).
-                    ev_by_name = {
-                        ev.name: ev
-                        for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or [])
-                    }
-                    for ev_name, soc_val in raw_soc.items():
-                        ev = ev_by_name.get(ev_name)
-                        loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
-                        carried_soc[ev_name] = float(min(max(float(soc_val) * (1.0 - loss), 0.0), 1.0))
-                else:
-                    carried_soc = dict(raw_soc)
+                # The previous episode stopped before `ev.next_time_step()` on its terminal transition,
+                # so apply the one boundary standby-loss step consistently across shared and disjoint splits (#511).
+                ev_by_name = {
+                    ev.name: ev
+                    for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or [])
+                }
+                for ev_name, soc_val in raw_soc.items():
+                    ev = ev_by_name.get(ev_name)
+                    loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
+                    carried_soc[ev_name] = float(min(max(float(soc_val) * (1.0 - loss), 0.0), 1.0))
             next_start = self._ev_soc_carryover_next_start()
             context = dict(
                 carried_in=bool(carried),

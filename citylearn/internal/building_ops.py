@@ -547,7 +547,7 @@ class BuildingOpsService:
 
         if requested is None or 'deferrable_appliances_dict' in requested or 'washing_machines_dict' in requested:
             for appliance in building.deferrable_appliances or []:
-                deferrable_appliances_dict[appliance.name] = dict(appliance.observations())
+                deferrable_appliances_dict[appliance.name] = dict(self.deferrable_appliance_observations(appliance))
 
         observations = {}
         settled = include_all or endogenous_t < t
@@ -2113,6 +2113,14 @@ class BuildingOpsService:
             return args
 
         if action_key.startswith('escalator_'):
+            owner = getattr(func, '__self__', None)
+            if (
+                isinstance(owner, Escalator)
+                and type(owner).set_state is Escalator.set_state
+                and 'set_state' not in owner.__dict__
+            ):
+                # Native Escalator.set_state enforces islanded supply down-stepping directly.
+                return args
             return (0.0,) if building.power_outage else args
 
         action = self._safe_scalar(args[0], 0.0)
@@ -2707,7 +2715,7 @@ class BuildingOpsService:
         building = self.building
         t, _ = self._observation_time_steps(include_all=False)
         episode_steps = int(getattr(building.episode_tracker, 'episode_time_steps', 0) or 0)
-        if t + int(profile_kwh.size) > episode_steps:
+        if t + int(profile_kwh.size) >= episode_steps:
             return False
 
         start_energy_kwh = float(profile_kwh[0])
@@ -3383,11 +3391,22 @@ class BuildingOpsService:
                     else self._safe_scalar(raw_min, 0.0)
                 )
                 if min_power_kw > 0.0:
-                    controls[charger_id] = {
-                        'request_total_kw': request_total_kw,
-                        'request_phase_kw': request_phase_kw,
-                        'min_power_kw': min_power_kw,
-                    }
+                    if abs(request_total_kw) < min_power_kw - 1.0e-9:
+                        # End-of-charge top-off (or near-DoD bottom-off): the command already passed the
+                        # charger deadband and battery headroom caps step-average power below min_power_kw.
+                        # The charger can only run uncurtailed at feasible_kw (scale=1.0) or be shed (0.0).
+                        controls[charger_id] = {
+                            'request_total_kw': request_total_kw,
+                            'request_phase_kw': request_phase_kw,
+                            'min_power_kw': abs(request_total_kw),
+                            'non_scalable': True,
+                        }
+                    else:
+                        controls[charger_id] = {
+                            'request_total_kw': request_total_kw,
+                            'request_phase_kw': request_phase_kw,
+                            'min_power_kw': min_power_kw,
+                        }
                 else:
                     controls[charger_id] = {
                         'request_total_kw': request_total_kw,
