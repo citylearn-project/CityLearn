@@ -1,6 +1,6 @@
 import difflib
 import inspect
-from typing import Any, Iterable, List, Dict, Mapping, Tuple
+from typing import Any, Iterable, List, Mapping, Optional, Tuple
 import numpy as np
 from citylearn.base import Environment, EpisodeTracker
 from citylearn.electric_vehicle import ElectricVehicle
@@ -15,22 +15,28 @@ from citylearn.internal.units import (
 )
 
 class Charger(Environment):
+    """Bidirectional or unidirectional electric vehicle charger connected to a building."""
+
     #: Charging power in kW assumed when neither `max_charging_power` nor `nominal_power` is given.
     _DEFAULT_MAX_CHARGING_POWER = 50.0
 
     def __init__(
-            self, episode_tracker: EpisodeTracker, charger_simulation: ChargerSimulation ,charger_id: str = None, efficiency: float = None, max_charging_power: float = None,
-            min_charging_power: float = None, max_discharging_power: float = None,  min_discharging_power: float = None, charge_efficiency_curve: Dict[float, float] = None,
-            discharge_efficiency_curve: Dict[float, float] = None, connected_electric_vehicle: ElectricVehicle = None, incoming_electric_vehicle: ElectricVehicle = None,
+            self, episode_tracker: EpisodeTracker, charger_simulation: ChargerSimulation, charger_id: str = None, efficiency: float = None, max_charging_power: float = None,
+            min_charging_power: float = None, max_discharging_power: float = None, min_discharging_power: float = None, charge_efficiency_curve: Optional[List[List[float]]] = None,
+            discharge_efficiency_curve: Optional[List[List[float]]] = None, connected_electric_vehicle: ElectricVehicle = None, incoming_electric_vehicle: ElectricVehicle = None,
             phase_connection: str = None, time_step_ratio: int = None, nominal_power: float = None, charger_type: Any = None,
             **kwargs
     ):
-        r"""Initializes the `Electric Vehicle Charger` class with the given attributes.
+        r"""Initializes the `Charger` class with the given attributes.
 
         Parameters
         ----------
-        charger_id: str
-            Id through which the charger is uniquely identified in the system
+        episode_tracker : EpisodeTracker
+            Simulation time step and episode tracker shared with the environment.
+        charger_simulation : ChargerSimulation
+            Time-series schedule of EV arrivals, departures, states and requested departure SOC.
+        charger_id: str, optional
+            Id through which the charger is uniquely identified in the system.
         efficiency : float, default 1.0
             Charger efficiency, in (0, 1].
         max_charging_power : float, optional
@@ -43,10 +49,20 @@ class Charger(Environment):
             discharge; set it to allow V2G.
         min_discharging_power : float, default 0
             Minimum discharging power in kW.
-        charge_efficiency_curve : List, none [[0, 0.83],[0.3, 0.83],[0.7, 0.9],[0.8, 0.9],[1, 0.85]]
-            Efficiency curve for charging containing power levels and corresponding efficiency values.
-        discharge_efficiency_curve : List, none [[0, 0.83],[0.3, 0.83],[0.7, 0.9],[0.8, 0.9],[1, 0.85]]
-            Efficiency curve for discharging containing power levels and corresponding efficiency values.
+        charge_efficiency_curve : list of [power_fraction, efficiency] pairs, optional
+            Efficiency curve for charging as power-level and efficiency pairs. Defaults to ``None``
+            (uses scalar `efficiency`).
+        discharge_efficiency_curve : list of [power_fraction, efficiency] pairs, optional
+            Efficiency curve for discharging as power-level and efficiency pairs. Defaults to ``None``
+            (uses scalar `efficiency`).
+        connected_electric_vehicle : ElectricVehicle, optional
+            Electric vehicle initially connected to the charger.
+        incoming_electric_vehicle : ElectricVehicle, optional
+            Electric vehicle scheduled to arrive at the charger.
+        phase_connection : str, optional
+            Phase assignment (for example ``'L1'``, ``'L2'``, ``'L3'`` or ``'all_phases'``).
+        time_step_ratio : int, optional
+            Sub-step resolution multiplier relative to dataset steps.
         nominal_power : float, optional
             Rated power of the charger in kW. It is the default of `max_charging_power`.
         charger_type : optional
@@ -187,13 +203,13 @@ class Charger(Environment):
         return self.__min_discharging_power
 
     @property
-    def charge_efficiency_curve(self) -> dict:
+    def charge_efficiency_curve(self) -> Optional[np.ndarray]:
         """Efficiency curve for charging containing power levels and corresponding efficiency values."""
 
         return self.__charge_efficiency_curve
 
     @property
-    def discharge_efficiency_curve(self) -> dict:
+    def discharge_efficiency_curve(self) -> Optional[np.ndarray]:
         """Efficiency curve for discharging containing power levels and corresponding efficiency values."""
 
         return self.__discharge_efficiency_curve

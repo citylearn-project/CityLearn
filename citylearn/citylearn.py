@@ -175,7 +175,7 @@ class CityLearnEnv(Environment, Env):
         Whether to simulate power outages. Can be specified for all buildings as single :code:`bool` or for  
         each building independently in a :code:`List[bool]`. Will override power outage defined in the :code:`schema`.
     solar_generation: Union[bool, List[bool]]
-        Wehther to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  
+        Whether to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  
         each building independently in a :code:`List[bool]`. Will override :code:`pv` defined in the :code:`schema`.
     random_seed: int, optional
         Pseudorandom number generator seed for repeatable results.
@@ -241,14 +241,14 @@ class CityLearnEnv(Environment, Env):
         ``'requested'`` to the user's requested departure SOC. Defaults to the schema value, else ``'full'``.
     physics_version: int, optional
         Physics definitions: ``2``, the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the
-        schema key. See :py:mod:`citylearn.internal.physics_version`.
+        schema key. See the schema reference guide.
     baseline_version: int, optional
         Definition of the default KPI baseline (the ``*_without_storage`` series) and of the native BAU HVAC: version
         ``2`` removes the battery, the thermal storage and the EV charging of the controlled run, and adds back the
         EV charging of the native BAU with the ``'full'`` target, so it is the same for every controller and has no V2G;
         its native BAU also runs the HVAC so that it delivers the dataset's own heating and cooling demand. ``2`` is
-        the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the schema key. See
-        :py:mod:`citylearn.internal.baseline_version`.
+        the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the schema key. See the baselines
+        and KPI reference guides.
     debug_timing: bool, optional
         Log runtime timings. Defaults to the schema value, else ``False``.
     check_observation_limits: bool, optional

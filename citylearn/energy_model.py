@@ -1193,8 +1193,9 @@ class StorageDevice(Device):
 
         Notes
         -----
-        If charging, soc = min(`soc_init` + energy*`one_way_efficiency`, `capacity`)
-        If discharging, soc = max(0, `soc_init` + energy/`one_way_efficiency`)
+        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``.
+        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``.
+        The resulting state of charge is ``soc = energy_final / capacity``.
         """
         t = self.time_step
         energy = (energy if type(energy) is float else float(energy)) * self.time_step_ratio
@@ -1420,10 +1421,11 @@ class StorageTank(StorageDevice):
         what the earlier calls left: a transfer in one direction uses up its share of the step, so charging
         and discharging in the same step share it (``|E_in|/max_input_power + |E_out|/max_output_power <= step duration``).
 
-        If charging, soc = min(`soc_init` + energy*sqrt(`efficiency`), `capacity`), with energy limited by the
-        remaining charge budget.
-        If discharging, soc = max(0, `soc_init` + energy/sqrt(`efficiency`)), with energy limited by the
-        remaining discharge budget.
+        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``, with
+        ``one_way_efficiency = sqrt(efficiency)`` and energy limited by the remaining charge budget.
+        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``,
+        with energy limited by the remaining discharge budget.
+        The resulting state of charge is ``soc = energy_final / capacity``.
         """
         _require_finite_energy(energy, self)
         # The power limits give one control step of transfer time: a later transfer in the same step gets
