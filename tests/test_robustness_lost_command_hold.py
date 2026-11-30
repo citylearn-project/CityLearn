@@ -618,3 +618,64 @@ def test_deepcopy_and_pickle_mid_episode_preserve_last_applied_action_and_reset_
             clone_before_fault.close()
         if clone_mid_fault is not None:
             clone_mid_fault.close()
+
+
+def test_dropout_with_downstream_bias_does_not_compound_and_supports_wildcard_target(tmp_path: Path):
+    schema = _copy_schema(tmp_path, name="dropout_plus_bias_wildcard", interface="entity")
+    _write_events(
+        schema,
+        [
+            _event(
+                event_id="drop_1_3",
+                module="action",
+                target_type="storage",
+                target_id="*",
+                target_feature="electrical_storage",
+                start=1,
+                end=3,
+                mode="dropout",
+            ),
+            _event(
+                event_id="bias_1_3",
+                module="action",
+                target_type="storage",
+                target_id="*",
+                target_feature="electrical_storage",
+                start=1,
+                end=3,
+                mode="bias",
+                value=0.2,
+            ),
+        ],
+    )
+    env = CityLearnEnv(
+        _clean_schema(schema),
+        central_agent=True,
+        episode_time_steps=6,
+        random_seed=0,
+        physics_invariant_checks=True,
+    )
+    try:
+        env.reset(seed=0)
+        # Step 0 (pre-fault): apply 0.1.
+        env.step(_storage_action(env, 0.1))
+
+        # Steps 1..3: dropout holds 0.1 and downstream bias adds +0.2 -> 0.3 on every step (never 0.3, 0.5, 0.7).
+        for requested in (-0.8, 0.0, 0.9):
+            _, _, _, _, info = env.step(_storage_action(env, requested))
+            entry = next(
+                row for row in info["entity_action_execution"]["entries"]
+                if row["action_name"] == "electrical_storage"
+            )
+            assert entry["requested_value"] == pytest.approx(requested)
+            assert entry["post_channel_value"] == pytest.approx(0.3)
+
+        # Step 4 (faults ended): normal command applies cleanly.
+        _, _, _, _, info4 = env.step(_storage_action(env, -0.25))
+        entry4 = next(
+            row for row in info4["entity_action_execution"]["entries"]
+            if row["action_name"] == "electrical_storage"
+        )
+        assert entry4["post_channel_value"] == pytest.approx(-0.25)
+    finally:
+        env.close()

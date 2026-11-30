@@ -420,12 +420,15 @@ class CityLearnRobustnessService:
         # a later channel event can undo.
         channel_events = [event for event in active if event.module == "action"]
         availability_events = [event for event in active if event.module == "asset"]
+        dropped_targets = set()
+        unavailable_targets = set()
         for event in channel_events + availability_events:
             for descriptor in descriptors:
                 if event.module == "asset":
                     if not self._asset_control_event_matches(event, descriptor):
                         continue
                     descriptor["set"](0.0)
+                    unavailable_targets.add(descriptor["target_key"])
                     self._record_application(event, "action", descriptor, mode="dropout")
                     self._record_application(event, "asset", descriptor, mode="unavailable")
                     continue
@@ -436,6 +439,8 @@ class CityLearnRobustnessService:
                 original = descriptor["get"]()
                 updated = self._apply_action_value(event, original, descriptor["target_key"], step)
                 descriptor["set"](updated)
+                if event.mode == "dropout":
+                    dropped_targets.add(descriptor["target_key"])
                 mode = "dropout" if event.mode == "dropout" else event.mode
                 self._record_application(event, "action", descriptor, mode=mode)
 
@@ -448,8 +453,12 @@ class CityLearnRobustnessService:
 
         if hold_events:
             for descriptor in descriptors:
-                if any(self._action_event_matches(event, descriptor) for event in hold_events):
-                    self._record_applied_action(descriptor["target_key"], step, descriptor["get"]())
+                target_key = descriptor["target_key"]
+                if (
+                    (target_key not in dropped_targets or target_key in unavailable_targets)
+                    and any(self._action_event_matches(event, descriptor) for event in hold_events)
+                ):
+                    self._record_applied_action(target_key, step, descriptor["get"]())
 
         return actions
 
