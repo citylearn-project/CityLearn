@@ -958,7 +958,7 @@ district_battery_total_throughput_kwh
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service_phase_violations_energy_total_kwh</span></code></p></td>
 <td><p>building, district</p></td>
 <td><p>kWh</p></td>
-<td><p>Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling; excesses up to 1e-5 kW are ignored.</p></td>
+<td><p>Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW are ignored and outage steps record 0.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service_phase_violations_event_count</span></code></p></td>
 <td><p>building, district</p></td>
@@ -968,7 +968,7 @@ district_battery_total_throughput_kwh
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service_phase_requested_pressure_energy_total_kwh</span></code></p></td>
 <td><p>building, district</p></td>
 <td><p>kWh</p></td>
-<td><p>Energy by which the controller’s request, before projection onto the limits, would have exceeded them; it is not an applied violation.</p></td>
+<td><p>Energy by which the controller’s request, before projection onto the limits, would have exceeded them, computed per step as max(total excess, sum of phase excesses); it is not an applied violation.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service_phase_requested_pressure_event_count</span></code></p></td>
 <td><p>building, district</p></td>

@@ -772,8 +772,11 @@ active power in kW; a missing key means no limit (`null` and `Infinity` also do 
 
 Chargers and the battery are placed on a phase with `phase_connection` in their `attributes` (`L1`, `L2`, `L3` or
 `all_phases`; default `L1` for single-phase and `all_phases` for three-phase services). Headroom observations describe the
-last executed interval. The headroom is shared among the powers the devices can actually draw, after thermal and
-non-shiftable loads.
+last executed interval. The headroom is shared proportionally among the powers the devices can actually draw, after thermal
+and non-shiftable loads. When proportional scaling pushes a charger below `min_charging_power` (or `min_discharging_power`
+for V2G discharge), the lowest-allocated deadband charger is shed to 0 kW deterministically and the freed headroom is
+re-allocated among the remaining active chargers and battery. During a `power_outage`, grid connection limits are bypassed
+with 0 kW grid power and 0 kWh violation so islanded supply limits govern backup discharge and local solar charging.
 
 ### Available grid power
 
