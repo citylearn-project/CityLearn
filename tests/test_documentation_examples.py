@@ -450,3 +450,56 @@ def test_comparison_example_pairs_runs_with_an_experiment_identity(directory, mo
 ])
 def test_experiment_identity_is_documented(page):
     assert "set_experiment_identity" in (ROOT / page).read_text(encoding="utf-8")
+
+
+def test_quickstart_examples_and_scorecard_use_canonical_kpis():
+    legacy_ev = "ev_performance_departure_min_acceptable_feasible_ratio"
+    canonical_ev = "district_ev_departure_audit_min_acceptable_service_feasible_ratio"
+    for rel in ("README.md", "examples/first_simulation.py", "examples/first_simulation.out", "examples/rl_training.ipynb"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert legacy_ev not in text, rel
+        assert canonical_ev in text, rel
+
+    legacy_appliance = "deferrable_appliance_service_service_level_ratio"
+    canonical_appliance = "district_deferrable_appliance_audit_resolved_completion_ratio"
+    for rel in ("docs/scorecard.md", "docs/pt/scorecard.md"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert legacy_appliance not in text, rel
+        assert canonical_appliance in text, rel
+
+
+def test_entity_contract_and_bundles_docs_are_complete():
+    from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
+    from citylearn.internal.entity_layout import EntityMetaSpace
+
+    contract_rst = (ROOT / "docs/source/overview/entity_v1_contract.rst").read_text(encoding="utf-8")
+    assert '"deferrable_appliance"' in contract_rst
+    assert '"building_to_deferrable_appliance"' in contract_rst
+    for key in EntityMetaSpace.REQUIRED_KEYS:
+        assert f'"{key}"' in contract_rst
+
+    expected_bundles = {
+        CityLearnEntityInterfaceService.BASE_BUNDLE,
+        *CityLearnEntityInterfaceService.DEFAULT_OBSERVATION_BUNDLES.keys(),
+    }
+    for rel in ("docs/interfaces_flat_entity.md", "docs/pt/interfaces_flat_entity.md"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert '"seconds_per_time_step"' in text, rel
+        for bundle in expected_bundles:
+            assert f"`{bundle}`" in text, (rel, bundle)
+
+
+def test_quickstart_documents_all_evaluate_v2_columns():
+    from citylearn.internal.kpi_catalogue import METADATA_COLUMNS
+
+    quickstart = (ROOT / "docs/source/quickstart.rst").read_text(encoding="utf-8")
+    for column in ("cost_function", "value", "name", "level", *METADATA_COLUMNS):
+        assert f"``{column}``" in quickstart
+
+
+@pytest.mark.parametrize("rel", ["docs/portugal_rec_datasets.md", "docs/pt/portugal_rec_datasets.md"])
+def test_portugal_rec_docs_clarify_contract_version_vs_edition(rel):
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    assert "dataset_contract_version" in text
+    assert "portugal-native-2023-2024-v3.3" in text
+    assert "v3.4" in text

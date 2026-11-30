@@ -107,6 +107,7 @@ Entity observations have this structure:
   "meta": {
     "time_step": int,
     "endogenous_time_step": int,
+    "seconds_per_time_step": float,
     "spec_version": "entity_v1",
     "topology_version": int,
     "runtime_status": {
@@ -235,11 +236,15 @@ charger_units = specs["tables"]["charger"]["units"]
 
 | Bundle | Default | Tables | Purpose |
 |---|---:|---|---|
-| `entity_base` | always on | charger, storage, deferrable | Essential static and service features. |
+| `entity_base` | always on | charger, storage, deferrable_appliance | Essential static and service features. |
 | `entity_core_electrical` | off | building, charger, ev, storage, pv | Power, step energy, efficiency, derived SOC and PV. |
 | `entity_community_operational` | off | district | Aggregates, headroom, counts and topology version. |
 | `entity_forecasts_existing` | off | district | Forecasts already present in the dataset. |
-| `entity_temporal_derived` | off | district, building | Short lags and rolling means. |
+| `entity_forecasts_derived` | off | district, building | Compact point forecasts for price, load, PV and net demand (configured by `derived_forecasts`). |
+| `entity_temporal_derived` | off | district, building | Short lags, rolling means and cyclical calendar features. |
+| `entity_action_feedback` | off | charger, storage, deferrable_appliance | Requested, limited and applied action feedback with clipping-reason flags. |
+| `entity_demand_response` | off | district | Active demand-response request fields, frozen baseline and previous-step delivery/shortfall. |
+| `entity_robustness` | off | district | Active robustness state and previous-step corruption counters. |
 
 ## Entity Actions
 

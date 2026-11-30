@@ -8,6 +8,13 @@ Portuguese version: [pt/releases.md](pt/releases.md).
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+### Changed
+
+- **Public API exports.** Added `citylearn.comparison` exporting `compare_exports` and `compare_manifests`, exposed `CityLearnEnv`, `compare_exports` and `compare_manifests` alongside `MultiCommunityEnv` and `__version__` from the top-level `citylearn` package via lazy `__getattr__`, and exposed the core agent base classes and reference rule-based controllers from `citylearn.agents`. Updated the Python API and running-simulations guides to use these public import paths instead of `citylearn.internal.comparison` ([#518](https://github.com/citylearn-project/CityLearn/issues/518)).
+- **Documentation and example alignment.** Updated `README.md`, `examples/first_simulation.py`, `examples/first_simulation.out`, `examples/rl_training.ipynb` and the English and Portuguese scorecard guides from legacy KPI names to the canonical `ev_departure_audit_min_acceptable_service_feasible_ratio` and `deferrable_appliance_audit_resolved_completion_ratio` KPIs; completed the `entity_v1` contract (`deferrable_appliance`, `building_to_deferrable_appliance`, `seconds_per_time_step`) and all nine entity observation bundles; added the `status` and `replacement` columns of `evaluate_v2()` to the quickstart and running-simulations guides; and clarified the distinction between `dataset_contract_version` (`portugal-native-2023-2024-v3.3`) and dataset edition `v3.4` in the Portugal REC guides ([#519](https://github.com/citylearn-project/CityLearn/issues/519)).
+
 ## v3.8.4 - 2026-11-30
 
 ### What's new

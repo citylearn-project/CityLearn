@@ -107,6 +107,7 @@ As observações entity têm esta estrutura:
   "meta": {
     "time_step": int,
     "endogenous_time_step": int,
+    "seconds_per_time_step": float,
     "spec_version": "entity_v1",
     "topology_version": int,
     "runtime_status": {
@@ -239,11 +240,15 @@ charger_units = specs["tables"]["charger"]["units"]
 
 | Bundle | Predefinição | Tabelas | Finalidade |
 |---|---:|---|---|
-| `entity_base` | sempre ativo | charger, storage, deferrable | Features estáticas e de serviço essenciais. |
+| `entity_base` | sempre ativo | charger, storage, deferrable_appliance | Features estáticas e de serviço essenciais. |
 | `entity_core_electrical` | desativado | building, charger, ev, storage, pv | Potência, energia por passo, eficiência, SOC derivado e FV. |
 | `entity_community_operational` | desativado | district | Agregados, margem, contagens e versão da topologia. |
 | `entity_forecasts_existing` | desativado | district | Previsões já presentes no dataset. |
-| `entity_temporal_derived` | desativado | district, building | Desfasamentos curtos e médias móveis. |
+| `entity_forecasts_derived` | desativado | district, building | Previsões pontuais compactas de preço, carga, FV e procura líquida (configuradas em `derived_forecasts`). |
+| `entity_temporal_derived` | desativado | district, building | Desfasamentos curtos, médias móveis e features cíclicas de calendário. |
+| `entity_action_feedback` | desativado | charger, storage, deferrable_appliance | Feedback das ações pedidas, limitadas e aplicadas, com flags do motivo do corte. |
+| `entity_demand_response` | desativado | district | Campos do pedido ativo de resposta à procura, baseline congelada e entrega/falta do passo anterior. |
+| `entity_robustness` | desativado | district | Estado ativo de robustez e contadores de corrupção do passo anterior. |
 
 ## Ações entity
 

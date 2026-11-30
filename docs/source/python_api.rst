@@ -12,17 +12,25 @@ they change.
 
    * - Module
      - Use it for
+   * - :py:mod:`citylearn`
+     - Top-level exports: ``CityLearnEnv``, ``MultiCommunityEnv``,
+       ``compare_exports``, ``compare_manifests`` and ``__version__``.
    * - :py:mod:`citylearn.citylearn`
      - ``CityLearnEnv``, the environment: ``reset``, ``step``, ``evaluate_v2``,
        ``scorecard`` and the exports. ``EvaluationCondition`` selects the series
        ``evaluate_v2`` reads. ``set_experiment_identity`` declares the controller
        recorded in the export manifest, which ``compare_exports`` needs to pair two runs.
+   * - :py:mod:`citylearn.comparison`
+     - ``compare_exports`` and ``compare_manifests``, to pair two exported KPI
+       runs or experiment manifests and check whether their difference can be
+       attributed to the controller or to local sharing.
    * - :py:mod:`citylearn.multi_community`
      - ``MultiCommunityEnv``, several communities run in step, with portfolio KPIs.
    * - :py:mod:`citylearn.agents`
-     - Controllers: ``BusinessAsUsualAgent`` and the reference rule-based policies in
-       :py:mod:`citylearn.agents.baseline`, the ``Agent`` base class for your own
-       controller, and the reinforcement-learning agents.
+     - Controllers: ``Agent``, ``NoControlAgent``, ``BusinessAsUsualAgent`` and
+       the reference rule-based policies from :py:mod:`citylearn.agents.baseline`,
+       the flat-interface rule-based controllers from :py:mod:`citylearn.agents.rbc`,
+       and the reinforcement-learning agents in their submodules.
    * - :py:mod:`citylearn.reward_function`
      - Built-in rewards and the ``RewardFunction`` base class.
    * - :py:mod:`citylearn.wrappers`

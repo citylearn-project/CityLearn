@@ -227,8 +227,8 @@ o agente, e mostra o caminho de cada ficheiro que escreve. O `evaluate` e o
 `train --evaluate` escrevem dois ficheiros de avaliação:
 
 - `<simulation_id>-evaluation_v2.csv`: a tabela do `evaluate_v2()`, com as
-  colunas `cost_function`, `value`, `name`, `level`, `unit` e `description`, uma
-  linha por KPI e âmbito. Inclui as linhas do mercado comunitário quando o
+  colunas `cost_function`, `value`, `name`, `level`, `unit`, `description`,
+  `status` e `replacement`, uma linha por KPI e âmbito. Inclui as linhas do mercado comunitário quando o
   cenário tem mercado e as linhas `*_business_as_usual_*`. É a tabela que a
   [referência dos KPIs](kpis_reference.md) e o scorecard descrevem; leia-a com
   `pandas.read_csv`.
@@ -397,7 +397,7 @@ Para ler a hora local do dia, guarde os primeiros 19 caracteres, que são iguais
 
 `export_final_kpis()` escreve `exported_kpis.manifest.json` ao lado do ficheiro de KPIs. `compare_exports(left, right)`
 lê dois ficheiros de KPIs e os respetivos manifestos; `compare_manifests(left, right)` faz a mesma verificação
-sobre manifestos já carregados como dicionários. Ambos estão em `citylearn.internal.comparison`. Indicam se a
+sobre manifestos já carregados como dicionários. Ambos são exportados por `citylearn.comparison` (e pelo pacote de topo `citylearn`). Indicam se a
 diferença entre as duas execuções pode ser lida como uma diferença de controlador:
 
 | `status` | Significado |
@@ -434,7 +434,7 @@ Este exemplo corre um controlador simples com dois valores de parâmetro, export
 from pathlib import Path
 
 from citylearn.citylearn import CityLearnEnv
-from citylearn.internal.comparison import compare_exports
+from citylearn.comparison import compare_exports
 
 
 def run(name, battery_action):
