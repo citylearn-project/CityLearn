@@ -682,3 +682,31 @@ def test_fast_path_matches_general_path_under_electrical_service_with_escalator_
         env_fast.close()
         env_gen.close()
 
+
+def test_outage_prospective_start_respects_non_flat_battery_efficiency_curve(tmp_path):
+    """#505(c): non-flat battery efficiency curve must not cause unconsumed discharge at clamped outage power."""
+    env = _build_env(
+        tmp_path,
+        steps=4,
+        outage_steps=(0,),
+        non_shiftable_load=0.0,
+        solar_generation=0.0,
+        battery_initial_soc=0.28,
+        battery_nominal_power=4.0,
+        battery_capacity=5.0,
+        profiles=[_profile_row('p1', [0.361, 0.361])],
+        cycles=[_cycle_row('c1', 'p1', 0, 1, 2)],
+    )
+    try:
+        building = env.buildings[0]
+        building.electrical_storage.depth_of_discharge = 0.8
+        building.electrical_storage.power_efficiency_curve = [[0.0, 0.70], [0.5, 0.85], [1.0, 0.95]]
+        with IndependentBalanceAudit(env):
+            _step_actions(env, electrical_storage=-1.0, deferrable_appliance_washer_1=1.0)
+            # Clamped discharge cannot cover 0.361 kWh under the lower partial-load efficiency,
+            # so neither the washer starts nor does the battery emit unconsumed discharge.
+            assert float(building.deferrable_appliances[0].electricity_consumption[0]) == pytest.approx(0.0, abs=1e-6)
+            assert float(building.electrical_storage.electricity_consumption[0]) == pytest.approx(0.0, abs=1e-6)
+    finally:
+        env.close()
+

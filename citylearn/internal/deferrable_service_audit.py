@@ -56,7 +56,7 @@ class ServiceLedger:
 
     def interrupt(self, cycle_id, step=None):
         """Resolve an active cycle as interrupted after ``step`` (or immediately if ``step`` is None or recorded)."""
-        if cycle_id not in self.starts:
+        if cycle_id not in self.active:
             return
         self.interrupted.add(cycle_id)
         if step is not None and (self.last_step is None or int(step) > self.last_step):

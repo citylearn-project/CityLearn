@@ -153,3 +153,16 @@ def test_interrupt_without_step_removes_from_active_immediately():
     assert row['final_unserved_energy_kwh'] == pytest.approx(0.4)
     assert row['outstanding_energy_kwh'] == pytest.approx(0.0)
 
+
+def test_interrupt_ignores_already_completed_cycle():
+    c1 = cycle('c1', earliest=0, latest=0, profile=(0.2, 0.2))
+    ledger = ServiceLedger(0, 10)
+    ledger.start(c1, 0)
+    ledger.record(0, 0.2)
+    ledger.record(1, 0.2)
+    assert 'c1' in ledger.finished
+    ledger.interrupt('c1')
+    row = ledger.records([c1])[0]
+    assert (row['state'], row['reason']) == ('completed', 'profile_delivered')
+    assert row['final_unserved_energy_kwh'] == pytest.approx(0.0)
+
