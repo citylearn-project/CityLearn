@@ -197,7 +197,7 @@ def load_chargers(loader: "CityLearnLoadingService", building_name, building_sch
                 current_soc_raw = pd.to_numeric(charger_simulation_file['electric_vehicle_current_soc'], errors='coerce').to_numpy(dtype='float32')
                 charger_simulation.electric_vehicle_current_soc = ChargerSimulation._normalize_soc_series(
                     current_soc_raw,
-                    default_soc_value=-0.1,
+                    default_soc_value=-1.0,
                     noise_std=0.0,
                     unit=soc_unit.get('electric_vehicle_current_soc'),
                 )

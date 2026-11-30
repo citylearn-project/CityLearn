@@ -72,8 +72,8 @@ or by name with `observation_names`; both give the same bounds.
 
 Both `flat` and `entity` enforce the same strict `t - 1` causality boundary at every decision step `t`:
 
-- **Settled interval `t - 1` (emitting `0.0` at `t = 0` before any interval executes):** realized `non_shiftable_load`, `solar_generation`, `load_power_kw`, `load_energy_kwh_step`, `pv_power_kw`, `pv_energy_kwh_step`, `pv.generation_*`, `net_power_kw`, device consumptions, `cooling_demand`, `heating_demand`, `dhw_demand`, realized weather (`outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`), realized `carbon_intensity`, heat-pump COP efficiencies, `entity_action_feedback` and electrical-service headroom (at `t = 0`, headroom starts from declared site and phase limits without reading step `0` load or PV).
-- **Known at decision time `t`:** calendar and clock, current battery and EV SOC, currently connected EV and declared session request, published electricity prices (`electricity_pricing` and `electricity_pricing_predicted_*`), published weather forecasts (`*_predicted_*`), `indoor_dry_bulb_temperature` and set-points, `comfort_band`, `occupant_count`, active `power_outage`, active demand-response request, active robustness faults (without future `end_time_step`) and announced deferrable cycles (`t >= announced_time_step`, defaulting to `earliest_start_time_step`).
+- **Settled interval `t - 1` (emitting `0.0` at `t = 0` before any interval executes, with `meta["endogenous_time_step"] == -1` at `t = 0`):** realized `non_shiftable_load`, `solar_generation`, `load_power_kw`, `pv_power_kw`, `pv.generation_*`, `net_power_kw`, device consumptions, `cooling_demand`, `heating_demand`, `dhw_demand`, realized weather (`outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`), realized `carbon_intensity`, heat-pump COP efficiencies, `entity_action_feedback` and electrical-service headroom (at `t = 0`, headroom starts from declared site and phase limits without reading step `0` load or PV). Counterfactual `*_without_control` series are excluded from observation sources and never exposed to agents.
+- **Known at decision time `t`:** calendar and clock (with holiday `day_type == 8` mapped to Sunday's cyclic angle and `is_weekend = 1.0`, matching `flat` and `entity` cyclic phases without a 1-hour shift), current battery and EV SOC, currently connected EV and declared session request, published electricity prices (`electricity_pricing` and `electricity_pricing_predicted_*`), published weather forecasts (`*_predicted_*`), `indoor_dry_bulb_temperature` and set-points, `comfort_band`, `occupant_count`, active `power_outage`, active demand-response request, active robustness faults (without future `end_time_step`) and announced deferrable cycles (`t >= announced_time_step`, defaulting to `earliest_start_time_step`).
 - **`deferrable_appliance.can_start`:** checks the scheduling window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`) without reading step `t` load or PV.
 - **Native BAU and RBC policies:** `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` (as well as the `evaluate_v2()` BAU sidecar) operate on the same causal `t - 1` observations.
 
@@ -224,8 +224,9 @@ charger_units = specs["tables"]["charger"]["units"]
 |---|---|
 | `ids` | Stable canonical row IDs. |
 | `features` | Column names. |
-| `units` | Inferred units. |
+| `units` | Explicit physical units from the canonical unit map. |
 | `feature_metadata` | Unit, bundle and legacy flag per feature. |
+| `sentinels` | Explicit sentinel conventions (`unavailable: -1.0`, `unlimited_headroom_kw: 1e6`, `masked_contract_value: -9999.0`, `zero_physical: 0.0`). |
 | `actions` | Action table IDs, columns and units. |
 | `edges` | Source/target table metadata. |
 | `topology` | Active IDs, lifecycle and topology version. |
@@ -236,21 +237,21 @@ charger_units = specs["tables"]["charger"]["units"]
 
 | Field | Meaning |
 |---|---|
-| Exogenous observations | Read at timestep `t`. Examples: weather, pricing, schedules. |
-| Endogenous observations | Read at settled `t-1`. Examples: previous consumption and SOC after the last action. |
-| Terminal observation | Same rule at the final `t`: exogenous and calendar features from the last data row, endogenous ones from the last executed interval. Building series still hold only executed intervals. Charger, deferrable-appliance and escalator states are not advanced and stay at the last executed interval. |
+| Decision-time inputs | Read at timestep `t`. Examples: calendar, current SOC, published prices, weather forecasts, active outages and announced deferrable cycles. |
+| Realized and endogenous observations | Read at settled `t - 1` (`0.0` at `t = 0`, with `meta["endogenous_time_step"] == -1` at `t = 0`). Examples: previous load, PV, weather, carbon, consumption and action feedback. |
+| Terminal observation | Same rule at the final `t`: decision-time and calendar features from the last data row, realized and endogenous ones from the last executed interval. Building series still hold only executed intervals. Charger, deferrable-appliance and escalator states are not advanced and stay at the last executed interval. |
 | Topology events | Events at `k` are applied after interval `k-1` and before EV association and observation at `k`. |
 
 ## Entity Bundles
 
 | Bundle | Default | Tables | Purpose |
 |---|---:|---|---|
-| `entity_base` | always on | charger, storage, deferrable_appliance | Essential static and service features. |
-| `entity_core_electrical` | off | building, charger, ev, storage, pv | Power, step energy, efficiency, derived SOC and PV. |
-| `entity_community_operational` | off | district | Aggregates, headroom, counts and topology version. |
+| `entity_base` | always on | charger, storage, pv, deferrable_appliance | Essential static, PV and service features. |
+| `entity_core_electrical` | off | building, charger, ev, storage | Canonical kW powers, efficiency, headroom and flexibility descriptors. |
+| `entity_community_operational` | off | district | Community kW aggregates, headroom, counts and topology version. |
 | `entity_forecasts_existing` | off | district | Forecasts already present in the dataset. |
-| `entity_forecasts_derived` | off | district, building | Compact point forecasts for price, load, PV and net demand (configured by `derived_forecasts`). |
-| `entity_temporal_derived` | off | district, building | Short lags, rolling means and cyclical calendar features. |
+| `entity_forecasts_derived` | off | district, building | Compact point forecasts for price, load, PV and net demand at horizons `>= seconds_per_time_step` (configured by `derived_forecasts`). |
+| `entity_temporal_derived` | off | district, building | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar features (`district` only). |
 | `entity_action_feedback` | off | charger, storage, deferrable_appliance | Requested, limited and applied action feedback with clipping-reason flags. |
 | `entity_demand_response` | off | district | Active demand-response request fields, frozen baseline and previous-step delivery/shortfall. |
 | `entity_robustness` | off | district | Active robustness state and previous-step corruption counters. |

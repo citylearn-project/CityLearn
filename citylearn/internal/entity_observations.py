@@ -77,7 +77,7 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
     derived_forecast_community_values = (
         {
             label: {signal: 0.0 for signal in entity.DERIVED_FORECAST_DISTRICT_SIGNALS}
-            for label, _ in entity.FORECAST_HORIZONS
+            for label, _ in entity._forecast_step_offsets
         }
         if derived_forecast_bundle_enabled else None
     )
@@ -136,16 +136,11 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
                     settled=t > 0,
                 ),
             )
-            entity._fill_obs_row_sparse(
-                row,
-                entity._building_feature_cols,
-                entity._build_calendar_temporal_metrics(building=building, time_step=t),
-            )
 
         if derived_forecast_bundle_enabled:
             forecast_values = entity._build_derived_forecast_building_metrics(building=building, time_step=t)
             entity._fill_obs_row_sparse(row, entity._building_feature_cols, forecast_values)
-            for label, _ in entity.FORECAST_HORIZONS:
+            for label, _ in entity._forecast_step_offsets:
                 target = derived_forecast_community_values[label]
                 for signal in entity.DERIVED_FORECAST_DISTRICT_SIGNALS:
                     target[signal] += entity._safe_scalar(
@@ -214,6 +209,7 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
     t, endogenous_t, step_hours = context.time_step, context.endogenous_time_step, context.step_hours
     core_bundle_enabled, action_feedback_bundle_enabled = context.core, context.action_feedback
     connected_ev_names = set()
+    unavailable = entity.UNAVAILABLE_SENTINEL
     for ref in entity._charger_refs:
         charger = env.buildings[ref.building_index]._charger_lookup[ref.charger_id]
         sim = charger.charger_simulation
@@ -227,18 +223,18 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             entity._safe_index(charger.electricity_consumption, endogenous_t, 0.0)
             if (core_bundle_enabled and t > 0) else 0.0
         )
-        required_soc = entity._safe_index(sim.electric_vehicle_required_soc_departure, t, -0.1)
-        departure_steps = entity._safe_index(sim.electric_vehicle_departure_time, t, -1.0)
+        required_soc = entity._safe_index(sim.electric_vehicle_required_soc_departure, t, unavailable)
+        departure_steps = entity._safe_index(sim.electric_vehicle_departure_time, t, unavailable)
         max_charging_power = entity._safe_scalar(static_values.get("max_charging_power_kw"), 0.0)
         max_discharging_power = entity._safe_scalar(static_values.get("max_discharging_power_kw"), 0.0)
         charge_efficiency_at_max = entity._safe_scalar(static_values.get("charge_efficiency_at_max_ratio"), 1.0)
         discharge_efficiency_at_max = entity._safe_scalar(static_values.get("discharge_efficiency_at_max_ratio"), 1.0)
-        incoming_required_soc = required_soc if incoming else -0.1
-        incoming_departure_steps = departure_steps if incoming else -1.0
+        incoming_required_soc = required_soc if incoming else unavailable
+        incoming_departure_steps = departure_steps if incoming else unavailable
         incoming_hours_until_departure = (
             incoming_departure_steps * step_hours
             if incoming and incoming_departure_steps >= 0.0
-            else -1.0
+            else unavailable
         )
 
         # AC-side conversion from the charger terminals to stored EV energy and back: the charger efficiency
@@ -248,9 +244,9 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
         if connected:
             connected_ev = charger.connected_electric_vehicle
             connected_ev_names.add(connected_ev.name)
-            current_soc = entity._safe_scalar(connected_ev.battery.soc[connected_ev.observation_soc_index(endogenous_t)], -0.1)
-            battery_capacity = entity._safe_scalar(connected_ev.battery.capacity, -1.0)
-            hours_until_departure = departure_steps * step_hours if departure_steps >= 0.0 else -1.0
+            current_soc = entity._safe_scalar(connected_ev.battery.soc[connected_ev.observation_soc_index(endogenous_t)], unavailable)
+            battery_capacity = entity._safe_scalar(connected_ev.battery.capacity, unavailable)
+            hours_until_departure = departure_steps * step_hours if departure_steps >= 0.0 else unavailable
             charge_conversion = max(charge_efficiency_at_max * entity._battery_one_way_efficiency(
                 connected_ev.battery, max_charging_power * charge_efficiency_at_max
             ), 1.0e-6)
@@ -264,7 +260,6 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                     energy_to_required_soc / (max(hours_until_departure, 1.0e-6) * charge_conversion)
                     if energy_to_required_soc > 0.0 else 0.0
                 )
-                avg_power_to_departure = required_average_power
                 charging_slack = max_charging_power - required_average_power
                 if hours_until_departure == 0.0 and energy_to_required_soc > 0.0:
                     # Departing now with energy missing: the division above reached ~1e7 kW, far outside the
@@ -273,11 +268,10 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                     required_average_power = max(
                         max(battery_capacity, 0.0) / (max(step_hours, 1.0e-6) * charge_conversion), max_charging_power
                     )
-                    avg_power_to_departure = required_average_power
                     charging_slack = -required_average_power
                 if hours_until_departure < 0.0:
                     # Unknown deadline: no prescribed average rate or urgency.
-                    required_average_power = avg_power_to_departure = 0.0
+                    required_average_power = 0.0
                     charging_slack = charging_priority = 0.0
                 elif energy_to_required_soc <= 0.0:
                     charging_priority = 0.0
@@ -287,16 +281,14 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                     charging_priority = np.clip(required_average_power / max(max_charging_power, 1.0e-6), 0.0, 1.0)
             else:
                 energy_to_required_soc = 0.0
-                avg_power_to_departure = 0.0
                 required_average_power = 0.0
                 charging_slack = 0.0
                 charging_priority = 0.0
         else:
-            current_soc = -0.1
-            battery_capacity = -1.0
-            hours_until_departure = -1.0
+            current_soc = unavailable
+            battery_capacity = unavailable
+            hours_until_departure = unavailable
             energy_to_required_soc = 0.0
-            avg_power_to_departure = 0.0
             required_average_power = 0.0
             charging_slack = 0.0
             charging_priority = 0.0
@@ -306,17 +298,16 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             "connected_state": 1.0 if connected else 0.0,
             "incoming_state": 1.0 if incoming else 0.0,
             "connected_ev_soc": current_soc,
-            "connected_ev_required_soc_departure": required_soc if connected else -0.1,
+            "connected_ev_required_soc_departure": required_soc if connected else unavailable,
             "connected_ev_battery_capacity_kwh": battery_capacity,
             # The same read as `departure_steps`.
-            "connected_ev_departure_time_step": departure_steps if connected else -1.0,
+            "connected_ev_departure_time_step": departure_steps if connected else unavailable,
             "incoming_ev_estimated_soc_arrival": (
-                entity._safe_index(sim.electric_vehicle_estimated_soc_arrival, t, -0.1) if incoming else -0.1
+                entity._safe_index(sim.electric_vehicle_estimated_soc_arrival, t, unavailable) if incoming else unavailable
             ),
             "incoming_ev_estimated_arrival_time_step": (
-                entity._safe_index(sim.electric_vehicle_estimated_arrival_time, t, -1.0) if incoming else -1.0
+                entity._safe_index(sim.electric_vehicle_estimated_arrival_time, t, unavailable) if incoming else unavailable
             ),
-            "last_charged_kwh": commanded_energy,
         }
         if core_bundle_enabled:
             charger_decision_metrics = entity._charger_core_decision_metrics(
@@ -340,14 +331,12 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             )
             values["commanded_power_kw"] = commanded_energy / step_hours
             values["applied_power_kw"] = applied_energy / step_hours
-            values["applied_energy_kwh_step"] = applied_energy
             values["hours_until_departure"] = hours_until_departure
             values["time_until_departure_ratio"] = (
-                np.clip(hours_until_departure / 24.0, 0.0, 1.0) if connected and hours_until_departure >= 0.0 else -1.0
+                np.clip(hours_until_departure / 24.0, 0.0, 1.0) if connected and hours_until_departure >= 0.0 else unavailable
             )
             values["energy_to_required_soc_kwh"] = energy_to_required_soc
             values["required_average_power_kw"] = required_average_power
-            values["avg_power_to_departure_kw"] = avg_power_to_departure
             values["charging_slack_kw"] = charging_slack
             values["charging_priority_ratio"] = charging_priority
             values.update(charger_decision_metrics)
@@ -357,7 +346,7 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             values["incoming_ev_time_until_departure_ratio"] = (
                 np.clip(incoming_hours_until_departure / 24.0, 0.0, 1.0)
                 if incoming and incoming_hours_until_departure >= 0.0
-                else -1.0
+                else unavailable
             )
         if action_feedback_bundle_enabled and context.charger_action_feedback:
             values.update(entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours))
@@ -381,15 +370,16 @@ def fill_ev_rows(
             if state == 1 and charger.connected_electric_vehicle is not None:
                 connected_ev_names.add(charger.connected_electric_vehicle.name)
 
+    unavailable = entity.UNAVAILABLE_SENTINEL
     for i, ev in enumerate(env.electric_vehicles):
         row = entity._ev_obs[i]
         capacity = entity._safe_scalar(ev.battery.capacity, 0.0)
         depth_of_discharge = entity._safe_scalar(ev.battery.depth_of_discharge, 0.0)
         is_connected = ev.name in connected_ev_names
         if is_connected:
-            soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], -0.1)
+            soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], unavailable)
         else:
-            soc = -0.1
+            soc = unavailable
         values = {"soc": soc, "battery_capacity_kwh": capacity, "depth_of_discharge_ratio": depth_of_discharge}
         if core_bundle_enabled:
             soc_min = max(1.0 - depth_of_discharge, 0.0)
@@ -402,7 +392,6 @@ def fill_ev_rows(
             else:
                 energy_available = 0.0
                 energy_to_full = 0.0
-            values["soc_ratio"] = soc
             values["soc_min_ratio"] = soc_min
             values["soc_max_ratio"] = soc_max
             values["energy_available_kwh"] = energy_available
@@ -487,7 +476,6 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 control_t=t,
                 endogenous_t=endogenous_t,
             )
-            values["electrical_storage_soc_ratio"] = soc
             values["max_charge_power_kw"] = max_charge_power
             values["max_discharge_power_kw"] = max_discharge_power
             values["energy_to_full_kwh"] = energy_to_full
@@ -512,7 +500,6 @@ def fill_pv_rows(entity: "CityLearnEntityInterfaceService", context: Observation
             generation_power = generation_energy / step_hours
             entity._fill_obs_row_sparse(row, entity._pv_feature_cols, {
                 "generation_power_kw": generation_power,
-                "generation_energy_kwh_step": generation_energy,
                 "installed_power_kw": installed_power,
                 "generation_capacity_factor_ratio": generation_power / installed_power if installed_power > 0.0 else 0.0,
             })
@@ -582,7 +569,8 @@ def sanitize_tables(entity: "CityLearnEntityInterfaceService") -> None:
 
 def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> Mapping[str, Any]:
     env = entity.env
-    t, endogenous_t = context.time_step, context.endogenous_time_step
+    t = context.time_step
+    meta_endogenous_t = t - 1 if t > 0 else -1
     edges = {
         "district_to_building": entity._district_to_building.copy(),
         "building_to_charger": entity._building_to_charger.copy(),
@@ -598,7 +586,7 @@ def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: Observa
 
     meta: Dict[str, Any] = {
         "time_step": t,
-        "endogenous_time_step": endogenous_t,
+        "endogenous_time_step": meta_endogenous_t,
         "seconds_per_time_step": float(getattr(env, "seconds_per_time_step", 3600.0)),
         "spec_version": "entity_v1",
         "temporal_semantics": {

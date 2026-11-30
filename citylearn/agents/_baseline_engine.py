@@ -1903,7 +1903,9 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             if prefix is None or not self._deferrable_is_startable(obs, obs_map, prefix):
                 continue
             urgency = self._get_deferrable_value(obs, obs_map, prefix, "urgency_ratio", default=0.0)
-            slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=1.0)
+            slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=float("nan"))
+            if not math.isfinite(slack):
+                slack = 1.0 - urgency if urgency >= 0.0 else 1.0
             if (
                 self._deferrable_must_start_now(obs, obs_map, prefix)
                 or urgency >= self.deferrable_urgency_threshold
@@ -2249,7 +2251,9 @@ class RBCBasicPolicy(_OperationalBaselinePolicy):
             return 0.0
 
         urgency = self._get_deferrable_value(obs, obs_map, prefix, "urgency_ratio", default=0.0)
-        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=1.0)
+        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=float("nan"))
+        if not math.isfinite(slack):
+            slack = 1.0 - urgency if urgency >= 0.0 else 1.0
         price_ctx = self._get_price_context(obs, obs_map)
         if (
             self._deferrable_must_start_now(obs, obs_map, prefix)
@@ -2407,7 +2411,9 @@ class RBCSmartPolicy(RBCBasicPolicy):
             return 0.0
 
         urgency = self._get_deferrable_value(obs, obs_map, prefix, "urgency_ratio", default=0.0)
-        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=1.0)
+        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=float("nan"))
+        if not math.isfinite(slack):
+            slack = 1.0 - urgency if urgency >= 0.0 else 1.0
         surplus = self._budget_value(
             agent_idx, "local_surplus_kw", self._pv_surplus_kw(obs, obs_map)
         )

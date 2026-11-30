@@ -106,10 +106,11 @@ def test_entity_terminal_observation_does_not_mix_rows():
 
         assert observations['meta']['time_step'] == t and observations['meta']['endogenous_time_step'] == t - 1
         assert district['hour'] == hour
-        assert district['hour_sin'] == pytest.approx(np.sin(2.0 * np.pi * ((hour - 1.0) % 24.0) / 24.0), abs=1e-6)
+        assert district['hour_sin'] == pytest.approx(np.sin(2.0 * np.pi * (hour % 24.0) / 24.0), abs=1e-6)
         assert district['outdoor_dry_bulb_temperature'] == building.weather.outdoor_dry_bulb_temperature[t - 1]
-        assert member['net_electricity_consumption'] == pytest.approx(member['net_energy_kwh_step'], abs=1e-6)
-        assert member['net_energy_kwh_step'] == pytest.approx(float(building.net_electricity_consumption[t - 1]), abs=1e-6)
+        step_hours = env.seconds_per_time_step / 3600.0
+        assert member['net_electricity_consumption'] == pytest.approx(member['net_power_kw'] * step_hours, abs=1e-6)
+        assert member['net_electricity_consumption'] == pytest.approx(float(building.net_electricity_consumption[t - 1]), abs=1e-6)
     finally:
         env.close()
 

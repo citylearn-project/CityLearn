@@ -461,6 +461,12 @@ class RulePolicyBase:
         building_name = (
             "charging_building_export_headroom_kw" if export else "charging_building_headroom_kw"
         )
+        if building_name not in obs_map:
+            canonical_name = (
+                "building_export_headroom_kw" if export else "building_import_headroom_kw"
+            )
+            if canonical_name in obs_map:
+                building_name = canonical_name
         building_headroom = self._residual_headroom_value(
             residual_headroom,
             agent_idx,
@@ -693,6 +699,12 @@ class RulePolicyBase:
         building_name = (
             "charging_building_export_headroom_kw" if export else "charging_building_headroom_kw"
         )
+        if building_name not in obs_map:
+            canonical_name = (
+                "building_export_headroom_kw" if export else "building_import_headroom_kw"
+            )
+            if canonical_name in obs_map:
+                building_name = canonical_name
         building_key = (agent_idx, "building", export)
         building_value = self._residual_headroom_value(
             residual_headroom,

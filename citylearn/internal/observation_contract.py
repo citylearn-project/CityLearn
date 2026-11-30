@@ -3,65 +3,62 @@
 import numpy as np
 
 DEFINITION_VERSION = 'agent-observation-contract-v1'
+MASKED_CONTRACT_VALUE = -9999.0
 _SAFE_META_KEYS = (
     'time_step', 'endogenous_time_step', 'seconds_per_time_step',
     'spec_version', 'temporal_semantics', 'topology_version',
 )
 # Direct alternate representations of the same measurement. This is not a model
 # of inference through independent sensors or the system's physical equations.
-_BUILDING_LOAD_ALIASES = {('building', f) for f in ('non_shiftable_load', 'load_power_kw', 'load_energy_kwh_step')}
+_BUILDING_LOAD_ALIASES = {('building', f) for f in ('non_shiftable_load', 'load_power_kw')}
 _PV_GENERATION_ALIASES = (
-    {('building', f) for f in ('solar_generation', 'pv_power_kw', 'pv_energy_kwh_step')}
-    | {('pv', f) for f in ('generation_power_kw', 'generation_energy_kwh_step', 'generation_capacity_factor_ratio')}
+    {('building', f) for f in ('solar_generation', 'pv_power_kw')}
+    | {('pv', f) for f in ('generation_power_kw', 'generation_capacity_factor_ratio')}
 )
 _STORAGE_SOC_ALIASES = (
     {('storage', f) for f in (
-        'soc', 'electrical_storage_soc_ratio', 'energy_to_full_kwh', 'energy_available_kwh',
+        'soc', 'energy_to_full_kwh', 'energy_available_kwh',
         'usable_soc_ratio', 'charge_headroom_ratio', 'discharge_available_ratio',
     )}
-    | {('building', f) for f in ('electrical_storage_soc', 'electrical_storage_soc_ratio')}
+    | {('building', 'electrical_storage_soc')}
 )
 _BESS_POWER_ALIASES = (
     {('storage', f) for f in ('electricity_consumption_kwh', 'last_applied_power_kw')}
-    | {('building', f) for f in ('electrical_storage_electricity_consumption', 'bess_power_kw', 'bess_energy_kwh_step')}
+    | {('building', f) for f in ('electrical_storage_electricity_consumption', 'bess_power_kw')}
 )
 _EV_SOC_ALIASES = (
-    {('ev', f) for f in ('soc', 'soc_ratio', 'energy_to_full_kwh', 'energy_available_kwh')}
+    {('ev', f) for f in ('soc', 'energy_to_full_kwh', 'energy_available_kwh')}
     | {('charger', f) for f in (
-        'connected_ev_soc', 'connected_ev_energy_to_full_kwh', 'connected_ev_energy_available_kwh',
-        'energy_to_required_soc_kwh', 'required_average_power_kw', 'avg_power_to_departure_kw',
-        'departure_energy_margin_kwh',
+        'connected_ev_soc', 'energy_to_required_soc_kwh',
+        'required_average_power_kw', 'departure_energy_margin_kwh',
     )}
 )
-_CHARGER_APPLIED_POWER_ALIASES = {('charger', f) for f in ('applied_power_kw', 'applied_energy_kwh_step', 'last_applied_power_kw')}
-_CHARGER_COMMANDED_POWER_ALIASES = {('charger', f) for f in ('last_charged_kwh', 'commanded_power_kw')}
-_BUILDING_EV_POWER_ALIASES = {('building', 'ev_charging_power_kw'), ('building', 'ev_charging_energy_kwh_step')}
+_CHARGER_APPLIED_POWER_ALIASES = {('charger', 'applied_power_kw')}
+_CHARGER_COMMANDED_POWER_ALIASES = {('charger', 'commanded_power_kw')}
+_BUILDING_EV_POWER_ALIASES = {('building', 'ev_charging_power_kw')}
 _BUILDING_NET_ALIASES = {
     ('building', f) for f in (
-        'net_electricity_consumption', 'net_power_kw', 'net_energy_kwh_step',
-        'net_energy_prev_1_kwh_step', 'charging_total_service_power_kw',
+        'net_electricity_consumption', 'net_power_kw', 'charging_total_service_power_kw',
     )
 }
-_BUILDING_IMPORT_ALIASES = {('building', f) for f in ('import_power_kw', 'import_energy_kwh_step', 'import_energy_prev_1_kwh_step')}
-_BUILDING_EXPORT_ALIASES = {('building', f) for f in ('export_power_kw', 'export_energy_kwh_step', 'export_energy_prev_1_kwh_step')}
-_PV_SURPLUS_ALIASES = {('building', 'pv_surplus_power_kw'), ('building', 'pv_surplus_energy_kwh_step')}
-_DISTRICT_NET_ALIASES = {
-    ('district', f) for f in ('community_net_power_kw', 'community_net_energy_kwh_step', 'community_net_prev_1_kwh_step')
-}
-_DISTRICT_IMPORT_ALIASES = {('district', 'community_import_power_kw'), ('district', 'community_import_energy_kwh_step')}
-_DISTRICT_EXPORT_ALIASES = {('district', 'community_export_power_kw'), ('district', 'community_export_energy_kwh_step')}
-_DISTRICT_PV_ALIASES = {('district', 'community_pv_power_kw'), ('district', 'community_pv_energy_kwh_step')}
-_DISTRICT_BESS_ALIASES = {('district', 'community_bess_power_kw'), ('district', 'community_bess_energy_kwh_step')}
-_DISTRICT_EV_ALIASES = {('district', 'community_ev_power_kw'), ('district', 'community_ev_energy_kwh_step')}
-_BUILDING_FLEX_CHARGE_ALIASES = {('building', 'flexible_charge_power_capacity_kw'), ('building', 'flexible_charge_energy_capacity_kwh_step')}
-_BUILDING_FLEX_DISCHARGE_ALIASES = {('building', 'flexible_discharge_power_capacity_kw'), ('building', 'flexible_discharge_energy_capacity_kwh_step')}
-_DISTRICT_FLEX_CHARGE_ALIASES = {('district', 'community_flexible_charge_power_capacity_kw'), ('district', 'community_flexible_charge_energy_capacity_kwh_step')}
-_DISTRICT_FLEX_DISCHARGE_ALIASES = {('district', 'community_flexible_discharge_power_capacity_kw'), ('district', 'community_flexible_discharge_energy_capacity_kwh_step')}
+_BUILDING_IMPORT_ALIASES = {('building', 'import_power_kw')}
+_BUILDING_EXPORT_ALIASES = {('building', 'export_power_kw')}
+_PV_SURPLUS_ALIASES = {('building', 'pv_surplus_power_kw')}
+_DISTRICT_NET_ALIASES = {('district', 'community_net_power_kw')}
+_DISTRICT_IMPORT_ALIASES = {('district', 'community_import_power_kw')}
+_DISTRICT_EXPORT_ALIASES = {('district', 'community_export_power_kw')}
+_DISTRICT_PV_ALIASES = {('district', 'community_pv_power_kw')}
+_DISTRICT_BESS_ALIASES = {('district', 'community_bess_power_kw')}
+_DISTRICT_EV_ALIASES = {('district', 'community_ev_power_kw')}
+_BUILDING_FLEX_CHARGE_ALIASES = {('building', 'flexible_charge_power_capacity_kw')}
+_BUILDING_FLEX_DISCHARGE_ALIASES = {('building', 'flexible_discharge_power_capacity_kw')}
+_DISTRICT_FLEX_CHARGE_ALIASES = {('district', 'community_flexible_charge_power_capacity_kw')}
+_DISTRICT_FLEX_DISCHARGE_ALIASES = {('district', 'community_flexible_discharge_power_capacity_kw')}
 _STORAGE_AVAIL_CHARGE_ALIASES = {
-    ('storage', f) for f in ('available_charge_power_kw', 'available_charge_action_normalized', 'available_charge_energy_kwh_step')
+    ('storage', f) for f in ('available_charge_power_kw', 'available_charge_action_normalized')
 }
 _STORAGE_AVAIL_DISCHARGE_ALIASES = {
-    ('storage', f) for f in ('available_discharge_power_kw', 'available_discharge_action_normalized', 'available_discharge_energy_kwh_step')
+    ('storage', f) for f in ('available_discharge_power_kw', 'available_discharge_action_normalized')
 }
 _CHARGER_AVAIL_CHARGE_ALIASES = {('charger', 'available_charge_power_kw'), ('charger', 'available_charge_action_normalized')}
 _CHARGER_AVAIL_DISCHARGE_ALIASES = {('charger', 'available_discharge_power_kw'), ('charger', 'available_discharge_action_normalized')}
@@ -95,13 +92,6 @@ ALIASES = (
     _STORAGE_AVAIL_DISCHARGE_ALIASES,
     _CHARGER_AVAIL_CHARGE_ALIASES,
     _CHARGER_AVAIL_DISCHARGE_ALIASES,
-    {('district', 'hour_sin'), ('district', 'seconds_of_day_sin'), ('building', 'hour_sin'), ('building', 'seconds_of_day_sin')},
-    {('district', 'hour_cos'), ('district', 'seconds_of_day_cos'), ('building', 'hour_cos'), ('building', 'seconds_of_day_cos')},
-    {('district', 'day_type_sin'), ('building', 'day_type_sin')},
-    {('district', 'day_type_cos'), ('building', 'day_type_cos')},
-    {('district', 'month_sin'), ('building', 'month_sin')},
-    {('district', 'month_cos'), ('building', 'month_cos')},
-    {('district', 'is_weekend'), ('building', 'is_weekend')},
 )
 
 _BUILDING_FLEX_ALL = (
@@ -168,18 +158,15 @@ DERIVED_CHANNELS = (
     (_CHARGER_APPLIED_POWER_ALIASES | _BUILDING_EV_POWER_ALIASES, _DISTRICT_EV_ALIASES),
     (
         {('district', 'hour'), ('building', 'hour')},
-        {('district', f) for f in ('hour_sin', 'hour_cos', 'seconds_of_day_sin', 'seconds_of_day_cos')}
-        | {('building', f) for f in ('hour_sin', 'hour_cos', 'seconds_of_day_sin', 'seconds_of_day_cos')},
+        {('district', 'hour_sin'), ('district', 'hour_cos')},
     ),
     (
         {('district', 'day_type'), ('building', 'day_type')},
-        {('district', f) for f in ('day_type_sin', 'day_type_cos', 'is_weekend')}
-        | {('building', f) for f in ('day_type_sin', 'day_type_cos', 'is_weekend')},
+        {('district', 'day_type_sin'), ('district', 'day_type_cos'), ('district', 'is_weekend')},
     ),
     (
         {('district', 'month'), ('building', 'month')},
-        {('district', f) for f in ('month_sin', 'month_cos')}
-        | {('building', f) for f in ('month_sin', 'month_cos')},
+        {('district', 'month_sin'), ('district', 'month_cos')},
     ),
     (_EXISTING_PRICE_FORECASTS, _DERIVED_PRICE_FORECASTS),
     (_DERIVED_PRICE_FORECASTS, _EXISTING_PRICE_FORECASTS),
@@ -266,7 +253,7 @@ def configuration(env):
             if len(selected) > 1:
                 raise ValueError('hidden_faults contains equivalent measurement channels: '+str(selected))
     return dict(definition_version=DEFINITION_VERSION, mode=mode, features=features,
-                masked_value=-9999.0, unlisted_features='masked' if mode == 'hidden_faults' else 'available',
+                masked_value=MASKED_CONTRACT_VALUE, unlisted_features='masked' if mode == 'hidden_faults' else 'available',
                 fault_labels_visible=mode == 'known_faults')
 
 

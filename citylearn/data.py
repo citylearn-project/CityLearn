@@ -1398,14 +1398,14 @@ class ChargerSimulation(TimeSeriesData):
     electric_vehicle_required_soc_departure : np.array
         Target SOC percentage required for the EV at departure time (only for state 1),
         normalized to the [0, 1] range and with added Gaussian noise if provided.
-        Defaults to -0.1 when not present.
+        Defaults to -1.0 when not present.
     electric_vehicle_estimated_arrival_time : np.array
         Number of time steps expected until the EV arrives at the charger (only for state 2).
         Defaults to -1 when not present.
     electric_vehicle_estimated_soc_arrival : np.array
         Estimated SOC percentage at the time of arrival to the charger (only for state 2),
         normalized to the [0, 1] range and with optional Gaussian noise.
-        Defaults to -0.1 when not present.
+        Defaults to -1.0 when not present.
     soc_unit : str or Mapping[str, str]
         Unit of the SOC columns, ``'percent'`` or ``'fraction'``, for both columns or per column
         name. ``None`` (default) infers it once per column: percent if any valid value is above 1.
@@ -1436,7 +1436,7 @@ class ChargerSimulation(TimeSeriesData):
         noise_random_state = None if noise_seed is None else IndexedNoise(noise_seed, noise_start_index)
 
         default_time_value = -1
-        default_soc_value = -0.1
+        default_soc_value = -1.0
 
         # One unit per SOC column (#368), not per value.
         soc_columns = {
@@ -1587,7 +1587,7 @@ class ChargerSimulation(TimeSeriesData):
     _SOC_FRACTION_TOLERANCE = 1.0e-6
 
     @classmethod
-    def _soc_series_unit(cls, *series: Iterable[float], default_soc_value: float = -0.1) -> str:
+    def _soc_series_unit(cls, *series: Iterable[float], default_soc_value: float = -1.0) -> str:
         """Unit of SOC values: ``'percent'`` if any valid value is above 1, else ``'fraction'``.
 
         Missing values (NaN, `default_soc_value` and negative sentinels) are ignored. The unit is
@@ -1608,7 +1608,7 @@ class ChargerSimulation(TimeSeriesData):
         return 'fraction'
 
     @classmethod
-    def _soc_fraction_values_in_percent(cls, values: Iterable[float], default_soc_value: float = -0.1) -> np.ndarray:
+    def _soc_fraction_values_in_percent(cls, values: Iterable[float], default_soc_value: float = -1.0) -> np.ndarray:
         """Valid values strictly between 0 and 1 of a series read as percent.
 
         A percent column normally has none: 1 (1 %) is its smallest non-zero value. Values such as 0.3
@@ -1654,7 +1654,7 @@ class ChargerSimulation(TimeSeriesData):
     def normalize_soc_series(
         cls,
         values: Iterable[float],
-        default_soc_value: float = -0.1,
+        default_soc_value: float = -1.0,
         noise_std: float = 0.0,
         random_state=None,
     ) -> np.ndarray:
@@ -1673,7 +1673,7 @@ class ChargerSimulation(TimeSeriesData):
     def _normalize_soc_series(
         cls,
         values: Iterable[float],
-        default_soc_value: float = -0.1,
+        default_soc_value: float = -1.0,
         noise_std: float = 0.0,
         random_state=None,
         unit: str = None,

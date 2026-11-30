@@ -363,7 +363,7 @@ def test_entity_absolute_time_bounds_cover_deferrable_and_ev_schedules(tmp_path:
         observations, _ = env.reset(seed=0)
         deferrable_features = env.entity_specs["tables"]["deferrable_appliance"]["features"]
         deferrable_space = env.observation_space["tables"]["deferrable_appliance"]
-        deadline_ix = deferrable_features.index("deadline_time_step")
+        deadline_ix = deferrable_features.index("hours_until_deadline")
         assert deferrable_space.high[0, deadline_ix] >= observations["tables"]["deferrable_appliance"][0, deadline_ix]
 
         charger_features = env.entity_specs["tables"]["charger"]["features"]
@@ -427,11 +427,10 @@ def test_entity_table_action_edge_and_start(tmp_path: Path):
         features = specs["tables"]["deferrable_appliance"]["features"]
         assert observations["tables"]["deferrable_appliance"].shape == (1, len(features))
         for feature in [
-            "remaining_duration_hours",
-            "cycle_remaining_fraction_ratio",
             "hours_until_earliest_start",
+            "hours_until_latest_start",
+            "hours_until_deadline",
             "start_window_width_hours",
-            "start_energy_kwh_step",
             "start_power_kw",
             "must_start_now",
         ]:
@@ -444,17 +443,11 @@ def test_entity_table_action_edge_and_start(tmp_path: Path):
         assert value("must_run") == 1.0
         assert value("cycle_average_power_kw") == pytest.approx(0.3 / (2 * step_hours))
         assert value("cycle_peak_power_kw") == pytest.approx(0.2 / step_hours)
-        assert value("cycle_load_factor_ratio") == pytest.approx(0.75)
-        assert value("cycle_peak_step_offset_ratio") == pytest.approx(1.0)
         assert value("remaining_duration_steps") == pytest.approx(2.0)
-        assert value("remaining_duration_hours") == pytest.approx(2 * step_hours)
-        assert value("cycle_remaining_fraction_ratio") == pytest.approx(1.0)
         assert value("hours_until_earliest_start") == pytest.approx(0.0)
         assert value("start_window_width_hours") == pytest.approx(0.0)
-        assert value("start_energy_kwh_step") == pytest.approx(0.1)
         assert value("start_power_kw") == pytest.approx(0.1 / step_hours)
         assert value("must_start_now") == pytest.approx(1.0)
-        assert value("remaining_average_power_kw") == pytest.approx(0.3 / (2 * step_hours))
         assert value("current_step_power_kw") == pytest.approx(0.0)
 
         payload = {

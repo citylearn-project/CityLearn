@@ -141,7 +141,7 @@ def test_entity_flexibility_metrics_stop_at_max_soc(tmp_path):
         # The EV can take (0.8 - 0.4)*20 kWh, not (1 - 0.4)*20 kWh.
         assert ev['soc_max_ratio'] == pytest.approx(0.8)
         assert ev['energy_to_full_kwh'] == pytest.approx(8.0)
-        assert charger['connected_ev_energy_to_full_kwh'] == pytest.approx(8.0)
+        assert 'connected_ev_energy_to_full_kwh' not in charger
         assert building['flexible_energy_to_full_kwh'] == pytest.approx(8.0 + storage['energy_to_full_kwh'])
     finally:
         env.close()
