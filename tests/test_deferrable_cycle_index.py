@@ -52,7 +52,11 @@ class ScanAppliance(DeferrableAppliance):
                 if start is not None and current > start + int(cycle['duration_steps']) - 1:
                     states[key] = 'completed'
                     self._DeferrableAppliance__cycle_completion_time_steps[key] = current - 1
-            elif states.get(key) == 'pending' and current > int(cycle['latest_start_time_step']):
+            elif (
+                states.get(key) == 'pending'
+                and self._cycle_in_episode_horizon(cycle)
+                and current > self._effective_latest_start_time_step(cycle)
+            ):
                 self._mark_missed(cycle, current)
 
 
@@ -230,8 +234,12 @@ def test_permissive_direct_constructor_nonmonotonic_latest_bounds_keeps_scan_sem
         x.reset()
         x.time_step = 16
     same(a, b)
-    assert a.cycle_state['c0'] == 'pending'
+    assert a._get_cycle_index().ordered_latest is False
+    # Under M5 valid_last = min(latest, deadline - duration + 1, terminal_step - duration),
+    # c0 (deadline=3, dur=2 -> valid_last=2) and c1 (valid_last=8) are both missed at t=16, while c3 stays pending.
+    assert a.cycle_state['c0'] == 'missed'
     assert a.cycle_state['c1'] == 'missed'
+    assert a.cycle_state['c3'] == 'pending'
 
 
 def test_snapshot_without_a_cycle_index_rebuilds_it_lazily():

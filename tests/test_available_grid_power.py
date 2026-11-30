@@ -110,11 +110,11 @@ def test_observation_reports_the_limit_and_headroom_follows_it(tmp_path):
             headroom.append(observations[0][headroom_index])
             observations, *_ = env.step([[0.0]])
 
-        # The limit is exogenous and observed for the coming interval. Headroom is endogenous: at t = 0
-        # it starts at the declared limit (without peeking at step 0 load, #523), and at t > 0 it
-        # reports the last executed interval's limit minus settled load.
+        # The limit is exogenous and observed for the coming interval. At t = 0 headroom starts at
+        # the declared limit (without peeking at step 0 load, #523), and at t > 0 it combines the
+        # live limit at step t with the settled load from t - 1 (matching entity headroom).
         assert seen == pytest.approx([expected_limit(v) for v in SERIES[:4]])
-        expected_headroom = [expected_limit(SERIES[0])] + [expected_limit(v) - FIXED_LOAD_KW for v in SERIES[:3]]
+        expected_headroom = [expected_limit(SERIES[0])] + [expected_limit(v) - FIXED_LOAD_KW for v in SERIES[1:4]]
         assert headroom == pytest.approx(expected_headroom, abs=1e-5)
 
         # The observation space spans every limit in the simulation period.

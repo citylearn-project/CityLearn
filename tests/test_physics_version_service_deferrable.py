@@ -164,8 +164,8 @@ def test_issue_230_thermal_storage_charging_takes_headroom_before_ev_and_battery
 # --- #232 ---------------------------------------------------------------------------------------------
 
 def _deferrable_env(tmp_path: Path, *, outage_step: int = None, spike_step: int = None,
-                    limit_kw: float = None) -> CityLearnEnv:
-    dataset = tmp_path / f'deferrable_{outage_step}_{spike_step}'
+                    limit_kw: float = None, battery_soc: float = None) -> CityLearnEnv:
+    dataset = tmp_path / f'deferrable_{outage_step}_{spike_step}_{battery_soc}'
     shutil.copytree(MINUTE_DATASET, dataset)
     profile = [0.1, 0.2, 0.3]
     pd.DataFrame([{'profile_id': 'normal', 'duration_steps': len(profile), 'total_energy_kwh': 0.6,
@@ -198,6 +198,8 @@ def _deferrable_env(tmp_path: Path, *, outage_step: int = None, spike_step: int 
         building['power_outage'] = {'simulate_power_outage': True}
     if limit_kw is not None:
         building['electrical_service'] = {'mode': 'single_phase', 'limits': {'total': {'import_kw': limit_kw}}}
+    if battery_soc is not None:
+        building['electrical_storage']['attributes']['initial_soc'] = battery_soc
     path = dataset / 'schema.json'
     path.write_text(json.dumps(schema), encoding='utf-8')
     return CityLearnEnv(str(path), central_agent=True, random_seed=0, physics_invariant_checks=True)
@@ -249,7 +251,9 @@ def test_issue_232_an_outage_curtails_a_running_cycle_and_the_shortfall_is_repor
 
 
 def test_issue_232_a_start_during_an_outage_is_still_refused(tmp_path):
-    env = _deferrable_env(tmp_path, outage_step=1)
+    # minute_ev_demo ships with a half-charged BESS that can back up an islanded start when discharged;
+    # empty the battery here to test an unbacked outage step with zero local supply.
+    env = _deferrable_env(tmp_path, outage_step=1, battery_soc=0.0)
     can_start, outage, started = _start_at_step_1(env)
 
     assert outage == 1.0

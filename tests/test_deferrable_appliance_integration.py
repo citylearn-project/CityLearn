@@ -241,6 +241,7 @@ def test_outage_blocks_ev_charge_and_deferrable_without_local_surplus(tmp_path: 
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     schema["physics_invariant_checks"] = True
     schema["buildings"]["Building_1"]["power_outage"] = {"simulate_power_outage": True}
+    schema["buildings"]["Building_1"]["electrical_storage"]["attributes"]["initial_soc"] = 0.0
     schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
 
     env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)

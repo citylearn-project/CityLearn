@@ -8395,7 +8395,7 @@
                       "charging_phase_L2_headroom_kw": 1.4779324531555176,
                       "charging_phase_L3_export_headroom_kw": 20.02206802368164,
                       "charging_phase_L3_headroom_kw": 1.4779324531555176,
-                      "electrical_storage_soc": 0.5139164924621582,
+                      "electrical_storage_soc": 0.5087773203849792,
                       "net_electricity_consumption": 1.5441352128982544,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.7999999523162842
@@ -8413,7 +8413,7 @@
                       "charging_phase_L2_headroom_kw": 1.566666603088379,
                       "charging_phase_L3_export_headroom_kw": 19.933332443237305,
                       "charging_phase_L3_headroom_kw": 1.566666603088379,
-                      "electrical_storage_soc": 0.3777777850627899,
+                      "electrical_storage_soc": 0.37400001287460327,
                       "net_electricity_consumption": -0.19999998807907104,
                       "non_shiftable_load": 0.800000011920929,
                       "solar_generation": 0.0
@@ -8997,7 +8997,7 @@
                       "charging_phase_L2_headroom_kw": 2.0333333015441895,
                       "charging_phase_L3_export_headroom_kw": 19.46666717529297,
                       "charging_phase_L3_headroom_kw": 2.0333333015441895,
-                      "electrical_storage_soc": 0.06433287262916565,
+                      "electrical_storage_soc": 0.06368954479694366,
                       "net_electricity_consumption": 0.4333333373069763,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -9015,7 +9015,7 @@
                       "charging_phase_L2_headroom_kw": 0.5333333015441895,
                       "charging_phase_L3_export_headroom_kw": 20.96666717529297,
                       "charging_phase_L3_headroom_kw": 0.5333333015441895,
-                      "electrical_storage_soc": 0.734000027179718,
+                      "electrical_storage_soc": 0.7266600131988525,
                       "net_electricity_consumption": 2.9000000953674316,
                       "non_shiftable_load": 1.0,
                       "solar_generation": 0.10000000149011612
@@ -9601,7 +9601,7 @@
                       "charging_phase_L2_headroom_kw": 1.0270378589630127,
                       "charging_phase_L3_export_headroom_kw": 20.47296142578125,
                       "charging_phase_L3_headroom_kw": 1.0270378589630127,
-                      "electrical_storage_soc": 0.24708914756774902,
+                      "electrical_storage_soc": 0.2446182519197464,
                       "net_electricity_consumption": 2.4459242820739746,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.20000000298023224
@@ -9619,7 +9619,7 @@
                       "charging_phase_L2_headroom_kw": 2.133333444595337,
                       "charging_phase_L3_export_headroom_kw": 19.366666793823242,
                       "charging_phase_L3_headroom_kw": 2.133333444595337,
-                      "electrical_storage_soc": 0.5044378042221069,
+                      "electrical_storage_soc": 0.49939343333244324,
                       "net_electricity_consumption": -1.9000000953674316,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.2000000476837158
@@ -10223,7 +10223,7 @@
                       "charging_phase_L2_headroom_kw": 0.7666666507720947,
                       "charging_phase_L3_export_headroom_kw": 20.733333587646484,
                       "charging_phase_L3_headroom_kw": 0.7666666507720947,
-                      "electrical_storage_soc": 0.8593934178352356,
+                      "electrical_storage_soc": 0.8507995009422302,
                       "net_electricity_consumption": 2.200000047683716,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -10807,7 +10807,7 @@
                       "charging_phase_L2_headroom_kw": 0.5333333015441895,
                       "charging_phase_L3_export_headroom_kw": 20.96666717529297,
                       "charging_phase_L3_headroom_kw": 0.5333333015441895,
-                      "electrical_storage_soc": 0.44999998807907104,
+                      "electrical_storage_soc": 0.445499986410141,
                       "net_electricity_consumption": 2.9000000953674316,
                       "non_shiftable_load": 0.4000000059604645,
                       "solar_generation": 0.0
@@ -10825,7 +10825,7 @@
                       "charging_phase_L2_headroom_kw": 2.4666666984558105,
                       "charging_phase_L3_export_headroom_kw": 19.03333282470703,
                       "charging_phase_L3_headroom_kw": 2.4666666984558105,
-                      "electrical_storage_soc": 0.6285772919654846,
+                      "electrical_storage_soc": 0.6222915053367615,
                       "net_electricity_consumption": -2.9000000953674316,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 2.0
@@ -11409,7 +11409,7 @@
                       "charging_phase_L2_headroom_kw": 2.4666666984558105,
                       "charging_phase_L3_export_headroom_kw": 19.03333282470703,
                       "charging_phase_L3_headroom_kw": 2.4666666984558105,
-                      "electrical_storage_soc": 0.0010555353946983814,
+                      "electrical_storage_soc": 0.0010449800174683332,
                       "net_electricity_consumption": -2.9000000953674316,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 1.0
@@ -11427,7 +11427,7 @@
                       "charging_phase_L2_headroom_kw": 0.6666666865348816,
                       "charging_phase_L3_export_headroom_kw": 20.83333396911621,
                       "charging_phase_L3_headroom_kw": 0.6666666865348816,
-                      "electrical_storage_soc": 0.9822915196418762,
+                      "electrical_storage_soc": 0.9724686145782471,
                       "net_electricity_consumption": 2.5,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.10000000149011612
@@ -20508,8 +20508,7 @@
                 "applied_power_kw": null,
                 "applied_value": 0.0,
                 "limitation_reasons": [
-                  "building_headroom",
-                  "phase_headroom"
+                  "export_headroom"
                 ],
                 "limited_value": 0.0,
                 "owner_module_id": "Building_1/washer_1",
@@ -20749,7 +20748,7 @@
                       "charging_phase_L2_headroom_kw": 30.666664123535156,
                       "charging_phase_L3_export_headroom_kw": -9.166664123535156,
                       "charging_phase_L3_headroom_kw": 30.666664123535156,
-                      "electrical_storage_soc": 0.2574999928474426,
+                      "electrical_storage_soc": 0.25745686888694763,
                       "net_electricity_consumption": -1.4163331985473633,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.7999999523162842
@@ -20767,7 +20766,7 @@
                       "charging_phase_L2_headroom_kw": -14.166666984558105,
                       "charging_phase_L3_export_headroom_kw": 35.66666793823242,
                       "charging_phase_L3_headroom_kw": -14.166666984558105,
-                      "electrical_storage_soc": 0.5962963104248047,
+                      "electrical_storage_soc": 0.5961964130401611,
                       "net_electricity_consumption": 0.7833333611488342,
                       "non_shiftable_load": 0.800000011920929,
                       "solar_generation": 0.0
@@ -21356,7 +21355,7 @@
                       "charging_phase_L2_headroom_kw": -1.8333334922790527,
                       "charging_phase_L3_export_headroom_kw": 23.33333396911621,
                       "charging_phase_L3_headroom_kw": -1.8333334922790527,
-                      "electrical_storage_soc": 0.2500494718551636,
+                      "electrical_storage_soc": 0.25000759959220886,
                       "net_electricity_consumption": 0.1666666716337204,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -21374,7 +21373,7 @@
                       "charging_phase_L2_headroom_kw": -16.5,
                       "charging_phase_L3_export_headroom_kw": 38.0,
                       "charging_phase_L3_headroom_kw": -16.5,
-                      "electrical_storage_soc": 0.5961964130401611,
+                      "electrical_storage_soc": 0.5960965752601624,
                       "net_electricity_consumption": 0.8999999761581421,
                       "non_shiftable_load": 1.0,
                       "solar_generation": 0.10000000149011612
@@ -21965,7 +21964,7 @@
                       "charging_phase_L2_headroom_kw": -6.500000953674316,
                       "charging_phase_L3_export_headroom_kw": 28.0,
                       "charging_phase_L3_headroom_kw": -6.500000953674316,
-                      "electrical_storage_soc": 0.25000759959220886,
+                      "electrical_storage_soc": 0.24996572732925415,
                       "net_electricity_consumption": 0.40000003576278687,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.20000000298023224
@@ -21983,7 +21982,7 @@
                       "charging_phase_L2_headroom_kw": 19.5,
                       "charging_phase_L3_export_headroom_kw": 1.9999992847442627,
                       "charging_phase_L3_headroom_kw": 19.5,
-                      "electrical_storage_soc": 0.5960965752601624,
+                      "electrical_storage_soc": 0.5959967374801636,
                       "net_electricity_consumption": -0.9000000357627869,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.2000000476837158
@@ -22571,7 +22570,7 @@
                       "charging_phase_L2_headroom_kw": 37.499996185302734,
                       "charging_phase_L3_export_headroom_kw": -15.999998092651367,
                       "charging_phase_L3_headroom_kw": 37.499996185302734,
-                      "electrical_storage_soc": 0.24996572732925415,
+                      "electrical_storage_soc": 0.24992385506629944,
                       "net_electricity_consumption": -1.7579998970031738,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 2.0
@@ -22589,7 +22588,7 @@
                       "charging_phase_L2_headroom_kw": -2.5,
                       "charging_phase_L3_export_headroom_kw": 24.0,
                       "charging_phase_L3_headroom_kw": -2.5,
-                      "electrical_storage_soc": 0.5959967374801636,
+                      "electrical_storage_soc": 0.5958968997001648,
                       "net_electricity_consumption": 0.20000000298023224,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -23179,7 +23178,7 @@
                       "charging_phase_L2_headroom_kw": -6.5,
                       "charging_phase_L3_export_headroom_kw": 28.0,
                       "charging_phase_L3_headroom_kw": -6.5,
-                      "electrical_storage_soc": 0.24992385506629944,
+                      "electrical_storage_soc": 0.24988199770450592,
                       "net_electricity_consumption": 0.4000000059604645,
                       "non_shiftable_load": 0.4000000059604645,
                       "solar_generation": 0.0
@@ -23197,7 +23196,7 @@
                       "charging_phase_L2_headroom_kw": 39.5,
                       "charging_phase_L3_export_headroom_kw": -18.0,
                       "charging_phase_L3_headroom_kw": 39.5,
-                      "electrical_storage_soc": 0.5958968997001648,
+                      "electrical_storage_soc": 0.5957971215248108,
                       "net_electricity_consumption": -1.899999976158142,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 2.0
@@ -23787,7 +23786,7 @@
                       "charging_phase_L2_headroom_kw": 19.5,
                       "charging_phase_L3_export_headroom_kw": 2.000000476837158,
                       "charging_phase_L3_headroom_kw": 19.5,
-                      "electrical_storage_soc": 0.24988199770450592,
+                      "electrical_storage_soc": 0.2498401403427124,
                       "net_electricity_consumption": -0.8999999761581421,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 1.0
@@ -23805,7 +23804,7 @@
                       "charging_phase_L2_headroom_kw": -8.5,
                       "charging_phase_L3_export_headroom_kw": 30.0,
                       "charging_phase_L3_headroom_kw": -8.5,
-                      "electrical_storage_soc": 0.5957971215248108,
+                      "electrical_storage_soc": 0.5956973433494568,
                       "net_electricity_consumption": 0.5,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.10000000149011612
@@ -33122,7 +33121,7 @@
                       "charging_phase_L2_headroom_kw": 2.5333333015441895,
                       "charging_phase_L3_export_headroom_kw": 18.96666717529297,
                       "charging_phase_L3_headroom_kw": 2.5333333015441895,
-                      "electrical_storage_soc": 0.36250001192092896,
+                      "electrical_storage_soc": 0.36159035563468933,
                       "net_electricity_consumption": -0.14499995112419128,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.7999999523162842
@@ -33140,7 +33139,7 @@
                       "charging_phase_L2_headroom_kw": 0.7666666507720947,
                       "charging_phase_L3_export_headroom_kw": 20.733333587646484,
                       "charging_phase_L3_headroom_kw": 0.7666666507720947,
-                      "electrical_storage_soc": 0.5444444417953491,
+                      "electrical_storage_soc": 0.5430781841278076,
                       "net_electricity_consumption": 0.550000011920929,
                       "non_shiftable_load": 0.800000011920929,
                       "solar_generation": 0.0
@@ -33727,7 +33726,7 @@
                       "charging_phase_L2_headroom_kw": 1.6333333253860474,
                       "charging_phase_L3_export_headroom_kw": 19.866666793823242,
                       "charging_phase_L3_headroom_kw": 1.6333333253860474,
-                      "electrical_storage_soc": 0.25047925114631653,
+                      "electrical_storage_soc": 0.24985069036483765,
                       "net_electricity_consumption": 0.3083333373069763,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -33745,7 +33744,7 @@
                       "charging_phase_L2_headroom_kw": 0.1666666716337204,
                       "charging_phase_L3_export_headroom_kw": 21.33333396911621,
                       "charging_phase_L3_headroom_kw": 0.1666666716337204,
-                      "electrical_storage_soc": 0.5610781908035278,
+                      "electrical_storage_soc": 0.5596702098846436,
                       "net_electricity_consumption": 1.0,
                       "non_shiftable_load": 1.0,
                       "solar_generation": 0.10000000149011612
@@ -34332,7 +34331,7 @@
                       "charging_phase_L2_headroom_kw": 0.7264412641525269,
                       "charging_phase_L3_export_headroom_kw": 20.7735595703125,
                       "charging_phase_L3_headroom_kw": 0.7264412641525269,
-                      "electrical_storage_soc": 0.2822811007499695,
+                      "electrical_storage_soc": 0.28157272934913635,
                       "net_electricity_consumption": 0.7617793679237366,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.20000000298023224
@@ -34350,7 +34349,7 @@
                       "charging_phase_L2_headroom_kw": 3.0333335399627686,
                       "charging_phase_L3_export_headroom_kw": 18.46666717529297,
                       "charging_phase_L3_headroom_kw": 3.0333335399627686,
-                      "electrical_storage_soc": 0.5041146278381348,
+                      "electrical_storage_soc": 0.5028495788574219,
                       "net_electricity_consumption": -1.1500000953674316,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.2000000476837158
@@ -34933,7 +34932,7 @@
                       "charging_phase_L2_headroom_kw": 4.566666603088379,
                       "charging_phase_L3_export_headroom_kw": 16.933334350585938,
                       "charging_phase_L3_headroom_kw": 4.566666603088379,
-                      "electrical_storage_soc": 0.17046160995960236,
+                      "electrical_storage_soc": 0.17003384232521057,
                       "net_electricity_consumption": -1.6699999570846558,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 2.0
@@ -34951,7 +34950,7 @@
                       "charging_phase_L2_headroom_kw": 0.5666666626930237,
                       "charging_phase_L3_export_headroom_kw": 20.933332443237305,
                       "charging_phase_L3_headroom_kw": 0.5666666626930237,
-                      "electrical_storage_soc": 0.5928495526313782,
+                      "electrical_storage_soc": 0.5913618206977844,
                       "net_electricity_consumption": 0.699999988079071,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -35538,7 +35537,7 @@
                       "charging_phase_L2_headroom_kw": 0.1666666716337204,
                       "charging_phase_L3_export_headroom_kw": 21.33333396911621,
                       "charging_phase_L3_headroom_kw": 0.1666666716337204,
-                      "electrical_storage_soc": 0.2780338525772095,
+                      "electrical_storage_soc": 0.27733615040779114,
                       "net_electricity_consumption": 1.0,
                       "non_shiftable_load": 0.4000000059604645,
                       "solar_generation": 0.0
@@ -35556,7 +35555,7 @@
                       "charging_phase_L2_headroom_kw": 4.366666793823242,
                       "charging_phase_L3_export_headroom_kw": 17.133333206176758,
                       "charging_phase_L3_headroom_kw": 4.366666793823242,
-                      "electrical_storage_soc": 0.5358062386512756,
+                      "electrical_storage_soc": 0.5344616770744324,
                       "net_electricity_consumption": -2.1500000953674316,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 2.0
@@ -36141,7 +36140,7 @@
                       "charging_phase_L2_headroom_kw": 3.366666555404663,
                       "charging_phase_L3_export_headroom_kw": 18.133333206176758,
                       "charging_phase_L3_headroom_kw": 3.366666555404663,
-                      "electrical_storage_soc": 0.16622503101825714,
+                      "electrical_storage_soc": 0.16580790281295776,
                       "net_electricity_consumption": -1.399999976158142,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 1.0
@@ -36159,7 +36158,7 @@
                       "charging_phase_L2_headroom_kw": 0.1666666716337204,
                       "charging_phase_L3_export_headroom_kw": 21.33333396911621,
                       "charging_phase_L3_headroom_kw": 0.1666666716337204,
-                      "electrical_storage_soc": 0.6244616508483887,
+                      "electrical_storage_soc": 0.6228945851325989,
                       "net_electricity_consumption": 1.0,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.10000000149011612
@@ -50631,7 +50630,7 @@
                       "charging_phase_L2_headroom_kw": 2.5333333015441895,
                       "charging_phase_L3_export_headroom_kw": 18.96666717529297,
                       "charging_phase_L3_headroom_kw": 2.5333333015441895,
-                      "electrical_storage_soc": 0.36250001192092896,
+                      "electrical_storage_soc": 0.36159035563468933,
                       "net_electricity_consumption": -0.14499995112419128,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.7999999523162842
@@ -51296,7 +51295,7 @@
                       "charging_phase_L2_headroom_kw": 0.9666666984558105,
                       "charging_phase_L3_export_headroom_kw": 20.53333282470703,
                       "charging_phase_L3_headroom_kw": 0.9666666984558105,
-                      "electrical_storage_soc": 0.36159035563468933,
+                      "electrical_storage_soc": 0.36068296432495117,
                       "net_electricity_consumption": 0.6416666507720947,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -51314,7 +51313,7 @@
                       "charging_phase_L2_headroom_kw": 1.5,
                       "charging_phase_L3_export_headroom_kw": 20.0,
                       "charging_phase_L3_headroom_kw": 1.5,
-                      "electrical_storage_soc": 0.0,
+                      "electrical_storage_soc": 0.6000000238418579,
                       "net_electricity_consumption": 0.0,
                       "non_shiftable_load": 1.25,
                       "solar_generation": 0.10000000149011612
@@ -52009,7 +52008,7 @@
                       "charging_phase_L2_headroom_kw": 0.966666579246521,
                       "charging_phase_L3_export_headroom_kw": 20.53333282470703,
                       "charging_phase_L3_headroom_kw": 0.966666579246521,
-                      "electrical_storage_soc": 0.36068296432495117,
+                      "electrical_storage_soc": 0.35977786779403687,
                       "net_electricity_consumption": 0.6416667103767395,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.20000000298023224
@@ -52027,7 +52026,7 @@
                       "charging_phase_L2_headroom_kw": 3.0333335399627686,
                       "charging_phase_L3_export_headroom_kw": 18.46666717529297,
                       "charging_phase_L3_headroom_kw": 3.0333335399627686,
-                      "electrical_storage_soc": 0.5444444417953491,
+                      "electrical_storage_soc": 0.5430781841278076,
                       "net_electricity_consumption": -1.1500000953674316,
                       "non_shiftable_load": 0.550000011920929,
                       "solar_generation": 1.2000000476837158
@@ -52654,7 +52653,7 @@
                       "charging_phase_L2_headroom_kw": 3.8999998569488525,
                       "charging_phase_L3_export_headroom_kw": 17.600000381469727,
                       "charging_phase_L3_headroom_kw": 3.8999998569488525,
-                      "electrical_storage_soc": 0.35977786779403687,
+                      "electrical_storage_soc": 0.358875036239624,
                       "net_electricity_consumption": -1.1699999570846558,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 2.0
@@ -53253,7 +53252,7 @@
                       "charging_phase_L2_headroom_kw": 0.1666666716337204,
                       "charging_phase_L3_export_headroom_kw": 21.33333396911621,
                       "charging_phase_L3_headroom_kw": 0.1666666716337204,
-                      "electrical_storage_soc": 0.4668750464916229,
+                      "electrical_storage_soc": 0.46570345759391785,
                       "net_electricity_consumption": 1.0,
                       "non_shiftable_load": 0.4000000059604645,
                       "solar_generation": 0.0
@@ -53855,7 +53854,7 @@
                       "charging_phase_L2_headroom_kw": 3.366666555404663,
                       "charging_phase_L3_export_headroom_kw": 18.133333206176758,
                       "charging_phase_L3_headroom_kw": 3.366666555404663,
-                      "electrical_storage_soc": 0.35459235310554504,
+                      "electrical_storage_soc": 0.35370251536369324,
                       "net_electricity_consumption": -1.399999976158142,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 1.0
@@ -53873,7 +53872,7 @@
                       "charging_phase_L2_headroom_kw": 1.5,
                       "charging_phase_L3_export_headroom_kw": 20.0,
                       "charging_phase_L3_headroom_kw": 1.5,
-                      "electrical_storage_soc": 0.0,
+                      "electrical_storage_soc": 0.6000000238418579,
                       "net_electricity_consumption": 0.0,
                       "non_shiftable_load": 0.8500000238418579,
                       "solar_generation": 0.10000000149011612
@@ -63231,7 +63230,7 @@
                       "charging_phase_L2_headroom_kw": 6.266666412353516,
                       "charging_phase_L3_export_headroom_kw": 15.233333587646484,
                       "charging_phase_L3_headroom_kw": 6.266666412353516,
-                      "electrical_storage_soc": 0.2874999940395355,
+                      "electrical_storage_soc": 0.2872593104839325,
                       "net_electricity_consumption": -0.9816665649414062,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.7999999523162842
@@ -63249,7 +63248,7 @@
                       "charging_phase_L2_headroom_kw": -1.3666667938232422,
                       "charging_phase_L3_export_headroom_kw": 22.866666793823242,
                       "charging_phase_L3_headroom_kw": -1.3666667938232422,
-                      "electrical_storage_soc": 0.5814815163612366,
+                      "electrical_storage_soc": 0.580994725227356,
                       "net_electricity_consumption": 0.7166666984558105,
                       "non_shiftable_load": 0.800000011920929,
                       "solar_generation": 0.0
@@ -63837,7 +63836,7 @@
                       "charging_phase_L2_headroom_kw": 0.5666667222976685,
                       "charging_phase_L3_export_headroom_kw": 20.933332443237305,
                       "charging_phase_L3_headroom_kw": 0.5666667222976685,
-                      "electrical_storage_soc": 0.25022226572036743,
+                      "electrical_storage_soc": 0.2500127851963043,
                       "net_electricity_consumption": 0.2805555462837219,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -63855,7 +63854,7 @@
                       "charging_phase_L2_headroom_kw": -2.0999999046325684,
                       "charging_phase_L3_export_headroom_kw": 23.600000381469727,
                       "charging_phase_L3_headroom_kw": -2.0999999046325684,
-                      "electrical_storage_soc": 0.580994725227356,
+                      "electrical_storage_soc": 0.5805083513259888,
                       "net_electricity_consumption": 0.8999999761581421,
                       "non_shiftable_load": 1.0,
                       "solar_generation": 0.10000000149011612
@@ -64214,7 +64213,7 @@
                 "applied_power_kw": 0.0,
                 "applied_value": null,
                 "limitation_reasons": [
-                  "soc_limit"
+                  "outage"
                 ],
                 "limited_value": 0.5,
                 "owner_module_id": "Building_1/electrical_storage",
@@ -64444,7 +64443,7 @@
                       "charging_phase_L2_headroom_kw": 1.5,
                       "charging_phase_L3_export_headroom_kw": 20.0,
                       "charging_phase_L3_headroom_kw": 1.5,
-                      "electrical_storage_soc": 0.2500127851963043,
+                      "electrical_storage_soc": 0.24980348348617554,
                       "net_electricity_consumption": 0.0,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.20000000298023224
@@ -64462,7 +64461,7 @@
                       "charging_phase_L2_headroom_kw": 1.5,
                       "charging_phase_L3_export_headroom_kw": 20.0,
                       "charging_phase_L3_headroom_kw": 1.5,
-                      "electrical_storage_soc": 0.5805083513259888,
+                      "electrical_storage_soc": 0.5800223350524902,
                       "net_electricity_consumption": 0.0,
                       "non_shiftable_load": 0.30000001192092896,
                       "solar_generation": 1.2000000476837158
@@ -64833,7 +64832,7 @@
                 "applied_power_kw": 0.0,
                 "applied_value": null,
                 "limitation_reasons": [
-                  "soc_limit"
+                  "outage"
                 ],
                 "limited_value": 0.4000000059604645,
                 "owner_module_id": "Building_2/electrical_storage",
@@ -65049,7 +65048,7 @@
                       "charging_phase_L2_headroom_kw": 1.5,
                       "charging_phase_L3_export_headroom_kw": 20.0,
                       "charging_phase_L3_headroom_kw": 1.5,
-                      "electrical_storage_soc": 0.24980348348617554,
+                      "electrical_storage_soc": 0.24959436058998108,
                       "net_electricity_consumption": 0.0,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 2.0
@@ -65067,7 +65066,7 @@
                       "charging_phase_L2_headroom_kw": 1.5,
                       "charging_phase_L3_export_headroom_kw": 20.0,
                       "charging_phase_L3_headroom_kw": 1.5,
-                      "electrical_storage_soc": 0.5800223350524902,
+                      "electrical_storage_soc": 0.5795367360115051,
                       "net_electricity_consumption": 0.0,
                       "non_shiftable_load": 0.20000000298023224,
                       "solar_generation": 0.0
@@ -65655,7 +65654,7 @@
                       "charging_phase_L2_headroom_kw": -0.10000002384185791,
                       "charging_phase_L3_export_headroom_kw": 21.600000381469727,
                       "charging_phase_L3_headroom_kw": -0.10000002384185791,
-                      "electrical_storage_soc": 0.24959436058998108,
+                      "electrical_storage_soc": 0.24938540160655975,
                       "net_electricity_consumption": 0.4000000059604645,
                       "non_shiftable_load": 0.4000000059604645,
                       "solar_generation": 0.0
@@ -65673,7 +65672,7 @@
                       "charging_phase_L2_headroom_kw": 9.433333396911621,
                       "charging_phase_L3_export_headroom_kw": 12.066666603088379,
                       "charging_phase_L3_headroom_kw": 9.433333396911621,
-                      "electrical_storage_soc": 0.5610182285308838,
+                      "electrical_storage_soc": 0.5605485439300537,
                       "net_electricity_consumption": -1.9833333492279053,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 2.0
@@ -66261,7 +66260,7 @@
                       "charging_phase_L2_headroom_kw": 5.766666889190674,
                       "charging_phase_L3_export_headroom_kw": 15.733333587646484,
                       "charging_phase_L3_headroom_kw": 5.766666889190674,
-                      "electrical_storage_soc": 0.2123483568429947,
+                      "electrical_storage_soc": 0.2121705859899521,
                       "net_electricity_consumption": -1.0666667222976685,
                       "non_shiftable_load": 0.10000000149011612,
                       "solar_generation": 1.0
@@ -66279,7 +66278,7 @@
                       "charging_phase_L2_headroom_kw": -0.5,
                       "charging_phase_L3_export_headroom_kw": 22.0,
                       "charging_phase_L3_headroom_kw": -0.5,
-                      "electrical_storage_soc": 0.5605485439300537,
+                      "electrical_storage_soc": 0.5600792765617371,
                       "net_electricity_consumption": 0.5,
                       "non_shiftable_load": 0.6000000238418579,
                       "solar_generation": 0.10000000149011612
@@ -73850,7 +73849,7 @@
                 "direct_solar_irradiance_predicted_1": 0.0,
                 "electric_vehicle_charger_charger_1_1_connected_state": 1,
                 "electric_vehicle_charger_charger_1_1_incoming_state": 0,
-                "electrical_storage_soc": 0.5444444417953491,
+                "electrical_storage_soc": 0.5430781841278076,
                 "electricity_pricing": 0.10000000149011612,
                 "electricity_pricing_predicted_1": 0.10999999940395355,
                 "electricity_pricing_predicted_2": 0.11999999731779099,
@@ -74073,7 +74072,7 @@
                 "direct_solar_irradiance_predicted_1": 0.0,
                 "electric_vehicle_charger_charger_1_1_connected_state": 1,
                 "electric_vehicle_charger_charger_1_1_incoming_state": 0,
-                "electrical_storage_soc": 0.5610781908035278,
+                "electrical_storage_soc": 0.5596702098846436,
                 "electricity_pricing": 0.10999999940395355,
                 "electricity_pricing_predicted_1": 0.11999999731779099,
                 "electricity_pricing_predicted_2": 0.12999999523162842,
@@ -74296,7 +74295,7 @@
                 "direct_solar_irradiance_predicted_1": 20.0,
                 "electric_vehicle_charger_charger_1_1_connected_state": 1,
                 "electric_vehicle_charger_charger_1_1_incoming_state": 0,
-                "electrical_storage_soc": 0.5041146278381348,
+                "electrical_storage_soc": 0.5028495788574219,
                 "electricity_pricing": 0.11999999731779099,
                 "electricity_pricing_predicted_1": 0.12999999523162842,
                 "electricity_pricing_predicted_2": 0.14000000059604645,
@@ -74519,7 +74518,7 @@
                 "direct_solar_irradiance_predicted_1": 40.0,
                 "electric_vehicle_charger_charger_1_1_connected_state": 0,
                 "electric_vehicle_charger_charger_1_1_incoming_state": 0,
-                "electrical_storage_soc": 0.5928495526313782,
+                "electrical_storage_soc": 0.5913618206977844,
                 "electricity_pricing": 0.12999999523162842,
                 "electricity_pricing_predicted_1": 0.14000000059604645,
                 "electricity_pricing_predicted_2": 0.15000000596046448,
@@ -74742,7 +74741,7 @@
                 "direct_solar_irradiance_predicted_1": 50.0,
                 "electric_vehicle_charger_charger_1_1_connected_state": 0,
                 "electric_vehicle_charger_charger_1_1_incoming_state": 0,
-                "electrical_storage_soc": 0.5358062386512756,
+                "electrical_storage_soc": 0.5344616770744324,
                 "electricity_pricing": 0.11999999731779099,
                 "electricity_pricing_predicted_1": 0.12999999523162842,
                 "electricity_pricing_predicted_2": 0.14000000059604645,
@@ -74965,7 +74964,7 @@
                 "direct_solar_irradiance_predicted_1": 30.0,
                 "electric_vehicle_charger_charger_1_1_connected_state": 0,
                 "electric_vehicle_charger_charger_1_1_incoming_state": 1,
-                "electrical_storage_soc": 0.6244616508483887,
+                "electrical_storage_soc": 0.6228945851325989,
                 "electricity_pricing": 0.10999999940395355,
                 "electricity_pricing_predicted_1": 0.11999999731779099,
                 "electricity_pricing_predicted_2": 0.12999999523162842,

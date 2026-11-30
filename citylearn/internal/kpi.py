@@ -659,11 +659,11 @@ class CityLearnKPIService:
         if requested_power_kw <= self.EV_DEPARTURE_EPS:
             return 0.0
 
+        if building is not None and self._ev_power_outage_at_step(building, step):
+            return 0.0
+
         if building is None or not getattr(building, '_charging_constraints_enabled', False):
             return self._ev_apply_charger_charge_deadband(charger, requested_power_kw)
-
-        if self._ev_power_outage_at_step(building, step):
-            return 0.0
 
         if getattr(building, '_electrical_service_enabled', False):
             base_total_kw, base_phase_kw = self._estimate_feasibility_base_power_at_step(building, step)
@@ -745,11 +745,11 @@ class CityLearnKPIService:
         if requested_power_kw <= self.EV_DEPARTURE_EPS:
             return 0.0
 
+        if building is not None and self._ev_power_outage_at_step(building, step):
+            return 0.0
+
         if building is None or not getattr(building, '_charging_constraints_enabled', False):
             return self._ev_apply_charger_discharge_deadband(charger, requested_power_kw)
-
-        if self._ev_power_outage_at_step(building, step):
-            return 0.0
 
         if getattr(building, '_electrical_service_enabled', False):
             base_total_kw, base_phase_kw = self._estimate_feasibility_base_power_at_step(building, step)
@@ -1010,7 +1010,7 @@ class CityLearnKPIService:
             # Service limits apply at the AC charger inlet; battery limits apply
             # downstream of charger losses, inside Battery.charge().
             if fast_limit:
-                if (constraints_enabled or audit) and not no_outage_possible and self._ev_power_outage_at_step(building, step):
+                if not no_outage_possible and self._ev_power_outage_at_step(building, step):
                     power_kw = 0.0
                 elif const_power_kw is not None:
                     power_kw = const_power_kw

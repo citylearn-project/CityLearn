@@ -270,7 +270,7 @@ def district_records(kpi: "CityLearnKPIService", legacy_building, control_condit
 
     legacy_district_base = pd.DataFrame([{
         'cost_function': 'ramping_average',
-        'value': kpi._safe_div(ramp_c, ramp_b),
+        'value': float('nan') if (net_c_env_series.size == 0 or net_b_env_series.size == 0) else kpi._safe_div(ramp_c, ramp_b),
     }, {
         'cost_function': 'daily_one_minus_load_factor_average',
         'value': kpi._safe_div(dlf_daily_c, dlf_daily_b),

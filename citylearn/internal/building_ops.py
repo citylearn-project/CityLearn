@@ -73,6 +73,7 @@ _REALIZED_ENERGY_SIMULATION_OBSERVATIONS = frozenset((
     'cooling_demand',
     'heating_demand',
     'dhw_demand',
+    'average_unmet_cooling_setpoint_difference',
 ))
 _REALIZED_WEATHER_OBSERVATIONS = frozenset((
     'outdoor_dry_bulb_temperature',
@@ -236,12 +237,14 @@ class BuildingOpsService:
             observations,
             valid_observation_set,
             building.deferrable_appliances,
+            include_all=include_all,
         )
 
         observations = self.update_escalator_observations(
             observations,
             valid_observation_set,
             building.escalators,
+            include_all=include_all,
         )
 
         if not valid_observation_set.issuperset(observations):
@@ -387,7 +390,9 @@ class BuildingOpsService:
                     observations[req_soc_key] = float(sim.electric_vehicle_required_soc_departure[t])
                 if soc_key in valid_observations:
                     ev = charger.connected_electric_vehicle
-                    observations[soc_key] = ev.battery.soc[ev.observation_soc_index(endogenous_t)]
+                    observations[soc_key] = self._current_storage_soc(
+                        ev.battery, ev.observation_soc_index(endogenous_t)
+                    )
                 if capacity_key in valid_observations:
                     observations[capacity_key] = float(charger.connected_electric_vehicle.battery.capacity)
             else:
@@ -419,7 +424,13 @@ class BuildingOpsService:
 
         return observations
 
-    def update_deferrable_appliance_observations(self, observations, valid_observations, deferrable_appliances):
+    def update_deferrable_appliance_observations(
+        self,
+        observations,
+        valid_observations,
+        deferrable_appliances,
+        include_all: bool = False,
+    ):
         """Update flat observations for each deferrable appliance."""
 
         for appliance in deferrable_appliances or []:
@@ -427,7 +438,7 @@ class BuildingOpsService:
             if not any(key.startswith(prefix) for key in valid_observations):
                 continue
 
-            appliance_observations = self.deferrable_appliance_observations(appliance)
+            appliance_observations = self.deferrable_appliance_observations(appliance, include_all=include_all)
             for name, value in appliance_observations.items():
                 key = f'deferrable_appliance_{appliance.name}_{name}'
                 if key in valid_observations:
@@ -435,10 +446,17 @@ class BuildingOpsService:
 
         return observations
 
-    def deferrable_appliance_observations(self, appliance) -> Mapping[str, float]:
+    def deferrable_appliance_observations(self, appliance, include_all: bool = False) -> Mapping[str, float]:
         """Return deferrable observations with causal start readiness."""
 
-        observations = dict(appliance.observations())
+        terminal_t = None if include_all else getattr(self.building, '_terminal_observation_time_step', None)
+        if terminal_t is not None:
+            try:
+                observations = dict(appliance.observations(time_step=int(terminal_t)))
+            except TypeError:
+                observations = dict(appliance.observations())
+        else:
+            observations = dict(appliance.observations())
         if self._safe_scalar(observations.get('can_start', 0.0), 0.0) <= 0.0:
             return observations
 
@@ -448,20 +466,41 @@ class BuildingOpsService:
 
         return observations
 
-    def update_washing_machine_observations(self, observations, valid_observations, washing_machines):
+    def update_washing_machine_observations(
+        self,
+        observations,
+        valid_observations,
+        washing_machines,
+        include_all: bool = False,
+    ):
         """Backward-compatible wrapper for old washing-machine integrations."""
 
-        return self.update_deferrable_appliance_observations(observations, valid_observations, washing_machines)
-        return observations
+        return self.update_deferrable_appliance_observations(
+            observations, valid_observations, washing_machines, include_all=include_all
+        )
 
-    def update_escalator_observations(self, observations, valid_observations, escalators):
+    def update_escalator_observations(
+        self,
+        observations,
+        valid_observations,
+        escalators,
+        include_all: bool = False,
+    ):
         """Update flat observations for each aggregate escalator."""
 
+        terminal_t = None if include_all else getattr(self.building, '_terminal_observation_time_step', None)
         for escalator in escalators or []:
             prefix = f'escalator_{escalator.name}_'
             if not any(key.startswith(prefix) for key in valid_observations):
                 continue
-            for name, value in escalator.observations().items():
+            if terminal_t is not None:
+                try:
+                    escalator_obs = escalator.observations(time_step=int(terminal_t))
+                except TypeError:
+                    escalator_obs = escalator.observations()
+            else:
+                escalator_obs = escalator.observations()
+            for name, value in escalator_obs.items():
                 key = f'{prefix}{name}'
                 if key in valid_observations:
                     observations[key] = value
@@ -497,7 +536,9 @@ class BuildingOpsService:
                     if 0 <= endogenous_t < len(charger.past_charging_action_values_kwh):
                         last_charged_kwh = float(charger.past_charging_action_values_kwh[endogenous_t])
 
-                    battery_soc = connected_car.battery.soc[connected_car.observation_soc_index(endogenous_t)]
+                    battery_soc = self._current_storage_soc(
+                        connected_car.battery, connected_car.observation_soc_index(endogenous_t)
+                    )
                     boundary_soc = getattr(charger, '_topology_connection_soc', {})
                     if endogenous_t in boundary_soc:
                         previous_battery_soc = boundary_soc[endogenous_t]
@@ -507,9 +548,21 @@ class BuildingOpsService:
                     required_soc = charger.charger_simulation.electric_vehicle_required_soc_departure[t]
                     departure_steps = charger.charger_simulation.electric_vehicle_departure_time[t]
                     step_hours = building.seconds_per_time_step / 3600.0
-                    hours_until_departure = (
-                        float(departure_steps) * step_hours if departure_steps >= 0 else -1.0
-                    )
+                    zero_based = getattr(building, '_ev_departure_zero_based', None)
+                    if zero_based is None:
+                        zero_based = self._is_building_ev_departure_zero_based()
+                    if departure_steps >= 0:
+                        if include_all:
+                            # Reward observations run post-step (after step t has executed), where 0-based
+                            # countdowns already equal the remaining steps after step t (0 on departure).
+                            usable_steps = float(departure_steps)
+                        else:
+                            usable_steps = float(departure_steps) + (
+                                1.0 if (zero_based or departure_steps == 0) else 0.0
+                            )
+                        hours_until_departure = usable_steps * step_hours
+                    else:
+                        hours_until_departure = -1.0
 
                     battery_capacity = connected_car.battery.capacity
                     min_capacity = (1 - connected_car.battery.depth_of_discharge) * battery_capacity
@@ -547,7 +600,9 @@ class BuildingOpsService:
 
         if requested is None or 'deferrable_appliances_dict' in requested or 'washing_machines_dict' in requested:
             for appliance in building.deferrable_appliances or []:
-                deferrable_appliances_dict[appliance.name] = dict(self.deferrable_appliance_observations(appliance))
+                deferrable_appliances_dict[appliance.name] = dict(
+                    self.deferrable_appliance_observations(appliance, include_all=include_all)
+                )
 
         observations = {}
         settled = include_all or endogenous_t < t
@@ -585,13 +640,13 @@ class BuildingOpsService:
         if requested is None or 'solar_generation' in requested:
             observations['solar_generation'] = abs(building._Building__solar_generation[endogenous_t]) if settled else 0.0
         if requested is None or 'cooling_storage_soc' in requested:
-            observations['cooling_storage_soc'] = building.cooling_storage.soc[endogenous_t]
+            observations['cooling_storage_soc'] = self._current_storage_soc(building.cooling_storage, endogenous_t)
         if requested is None or 'heating_storage_soc' in requested:
-            observations['heating_storage_soc'] = building.heating_storage.soc[endogenous_t]
+            observations['heating_storage_soc'] = self._current_storage_soc(building.heating_storage, endogenous_t)
         if requested is None or 'dhw_storage_soc' in requested:
-            observations['dhw_storage_soc'] = building.dhw_storage.soc[endogenous_t]
+            observations['dhw_storage_soc'] = self._current_storage_soc(building.dhw_storage, endogenous_t)
         if requested is None or 'electrical_storage_soc' in requested:
-            observations['electrical_storage_soc'] = building.electrical_storage.soc[endogenous_t]
+            observations['electrical_storage_soc'] = self._current_storage_soc(building.electrical_storage, endogenous_t)
         if requested is None or 'cooling_demand' in requested:
             observations['cooling_demand'] = (
                 building.energy_from_cooling_device[endogenous_t] + numpy1_scalar(
@@ -686,9 +741,19 @@ class BuildingOpsService:
             and isinstance(building._charging_constraints_state, dict)
         ):
             state = building._charging_constraints_state
-            headroom = state.get('building_headroom_kw')
-            if headroom is not None and (requested is None or 'charging_building_headroom_kw' in requested):
-                observations['charging_building_headroom_kw'] = headroom
+            if requested is None or 'charging_building_headroom_kw' in requested:
+                available_grid = getattr(building, '_available_grid_power', None)
+                if available_grid is not None:
+                    last = len(available_grid.values) - 1
+                    step_index = min(max(int(t), 0), max(last, 0))
+                    import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, step_index), nan)
+                    if isfinite(import_limit):
+                        settled_total_kw = self._safe_scalar(state.get('total_power_kw'), 0.0) if settled else 0.0
+                        observations['charging_building_headroom_kw'] = float(import_limit - settled_total_kw)
+                else:
+                    headroom = state.get('building_headroom_kw')
+                    if headroom is not None:
+                        observations['charging_building_headroom_kw'] = headroom
             export_headroom = state.get('building_export_headroom_kw')
             if export_headroom is not None and (requested is None or 'charging_building_export_headroom_kw' in requested):
                 observations['charging_building_export_headroom_kw'] = export_headroom
@@ -1561,6 +1626,48 @@ class BuildingOpsService:
 
         return t, max(t - 1, 0)
 
+    def _current_storage_soc(self, storage, endogenous_t: int):
+        """Return post-standby storage SOC matching `storage.energy_init / storage.capacity`."""
+
+        soc_series = getattr(storage, 'soc', None)
+        if soc_series is None or len(soc_series) == 0:
+            return 0.0
+        storage_t = getattr(storage, 'time_step', None)
+        if storage_t is not None:
+            idx = int(storage_t)
+            initialized = getattr(storage, '_StorageDevice__soc_initialized', None)
+            if initialized is not None and 0 < idx < len(initialized) and not initialized[idx]:
+                idx -= 1
+            if 0 <= idx < len(soc_series):
+                return soc_series[idx]
+        if 0 <= endogenous_t < len(soc_series):
+            return soc_series[endogenous_t]
+        return 0.0
+
+    def _is_building_ev_departure_zero_based(self) -> bool:
+        """Detect whether any charger on this building uses 0-based EV departure countdowns."""
+
+        for charger in self.building.electric_vehicle_chargers or []:
+            sim = getattr(charger, 'charger_simulation', None)
+            if sim is None:
+                continue
+            states = getattr(sim, '_electric_vehicle_charger_state', None)
+            departures = getattr(sim, '_electric_vehicle_departure_time', None)
+            if states is None or departures is None:
+                states = getattr(sim, 'electric_vehicle_charger_state', ())
+                departures = getattr(sim, 'electric_vehicle_departure_time', ())
+            states_arr = np.asarray(states, dtype=float)
+            dep_arr = np.asarray(departures, dtype=float)
+            n = min(states_arr.size, dep_arr.size)
+            if n <= 0:
+                continue
+            states_arr = states_arr[:n]
+            dep_arr = dep_arr[:n]
+            valid = (states_arr == 1.0) & np.isfinite(dep_arr) & (dep_arr >= 0.0)
+            if bool(np.any(valid) and np.any(dep_arr[valid] <= 1.0e-9)):
+                return True
+        return False
+
     def _safe_index(self, values, idx: int, default: float = 0.0) -> float:
         try:
             return self._safe_scalar(values[idx], default)
@@ -1823,6 +1930,28 @@ class BuildingOpsService:
             reasons.append('power_limit')
         return reasons
 
+    def _charger_raw_requested_power_kw(self, charger, action: float) -> float:
+        """Return pre-deadband signed charger power in [kW] for a normalized action."""
+
+        if action is None:
+            return 0.0
+        action_val = clip_scalar(self._safe_scalar(action, 0.0), -1.0, 1.0)
+        if action_val == 0.0:
+            return 0.0
+        if (
+            type(charger) is Charger
+            or (
+                'get_requested_power_kw' not in getattr(charger, '__dict__', {})
+                and (hasattr(charger, 'max_charging_power') or hasattr(charger, 'max_discharging_power'))
+            )
+        ):
+            if action_val > 0.0:
+                max_p = max(self._safe_scalar(getattr(charger, 'max_charging_power', 0.0), 0.0), 0.0)
+                return float(action_val * max_p)
+            max_p = max(self._safe_scalar(getattr(charger, 'max_discharging_power', 0.0), 0.0), 0.0)
+            return float(-abs(action_val) * max_p)
+        return self._charger_requested_power_kw(charger, action_val)
+
     def _record_charger_action_feedback(self, charger, requested_action: float, limited_action: float):
         raw_requested = requested_action
         requested_action = clip_scalar(self._safe_scalar(requested_action, 0.0), -1.0, 1.0)
@@ -1835,41 +1964,53 @@ class BuildingOpsService:
             and 'get_requested_power_kw' not in charger.__dict__
             and '_signed_power_from_action' not in charger.__dict__
         ):
-            requested_power = 0.0 if requested_action == 0.0 else self._charger_requested_power_kw(charger, requested_action)
+            effective_requested_power = (
+                0.0 if requested_action == 0.0 else self._charger_requested_power_kw(charger, requested_action)
+            )
             if limited_action == requested_action:
-                limited_power = requested_power
+                limited_power = effective_requested_power
             else:
-                limited_power = 0.0 if limited_action == 0.0 else self._charger_requested_power_kw(charger, limited_action)
+                limited_power = (
+                    0.0 if limited_action == 0.0 else self._charger_requested_power_kw(charger, limited_action)
+                )
         else:
-            requested_power = self._charger_requested_power_kw(charger, requested_action)
+            effective_requested_power = self._charger_requested_power_kw(charger, requested_action)
             limited_power = self._charger_requested_power_kw(charger, limited_action)
+
+        deadband_blocked = abs(requested_action) > 1.0e-9 and abs(effective_requested_power) <= 1.0e-9
+        if deadband_blocked:
+            requested_power = self._charger_raw_requested_power_kw(charger, requested_action)
+        else:
+            requested_power = effective_requested_power
+
+        recorded_limited_action = 0.0 if (abs(limited_action) > 1.0e-9 and abs(limited_power) <= 1.0e-9) else limited_action
 
         t, expected, owner_dict = self._write_power_feedback(
             charger,
             _CHARGER_VALUE_ATTRS,
             _DEFAULT_REASON_ATTRS,
             requested_action,
-            limited_action,
+            recorded_limited_action,
             requested_power,
             limited_power,
         )
         in_bounds = 0 <= t < expected
 
-        if abs(requested_action) > 1.0e-9 and abs(requested_power) <= 1.0e-9:
+        if deadband_blocked:
             if owner_dict is not None:
                 if in_bounds:
                     owner_dict['action_feedback_clip_reason_power_limit'][t] = True
             else:
                 self._set_feedback_reason(charger, 'power_limit')
-        if abs(requested_power) > 1.0e-9 and charger.connected_electric_vehicle is None:
+        if abs(effective_requested_power) > 1.0e-9 and charger.connected_electric_vehicle is None:
             if owner_dict is not None:
                 if in_bounds:
                     owner_dict['action_feedback_clip_reason_availability'][t] = True
             else:
                 self._set_feedback_reason(charger, 'availability')
-        if abs(requested_power - limited_power) > 1.0e-6:
+        if abs(effective_requested_power - limited_power) > 1.0e-6:
             phase_connection = getattr(self.building, '_charger_phase_map', {}).get(charger.charger_id)
-            for reason in self._constraint_clip_reasons(requested_power, limited_power, phase_connection):
+            for reason in self._constraint_clip_reasons(effective_requested_power, limited_power, phase_connection):
                 attr = _DEFAULT_REASON_MAP.get(reason)
                 if owner_dict is not None and attr is not None:
                     if in_bounds:
@@ -1886,10 +2027,40 @@ class BuildingOpsService:
         applied_energy = self._safe_index(charger.electricity_consumption, t, 0.0)
         applied_power = self._control_step_energy_to_power_kw(applied_energy)
         if abs(applied_power - limited_power) > 1.0e-6:
-            if charger.connected_electric_vehicle is None:
+            ev = charger.connected_electric_vehicle
+            if ev is None:
                 self._set_feedback_reason(charger, 'availability')
             else:
-                self._set_feedback_reason(charger, 'soc_limit')
+                ev_battery = getattr(ev, 'battery', None)
+                power_limited = False
+                if ev_battery is not None:
+                    energy_before = (
+                        getattr(ev_battery, '_step_transfer_start_energy', None)
+                        if getattr(ev_battery, '_balance_time_step', None) == t
+                        else None
+                    )
+                    dc_energy = self._electric_device_consumption_at(ev_battery, t)
+                    dc_power_kw = abs(self._control_step_energy_to_power_kw(dc_energy))
+                    limit_fn = (
+                        getattr(ev_battery, 'get_max_input_power', None)
+                        if limited_power > 0.0
+                        else getattr(ev_battery, 'get_max_output_power', None)
+                    )
+                    if callable(limit_fn):
+                        try:
+                            dc_max_kw = self._safe_scalar(
+                                limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
+                                nan,
+                            )
+                        except TypeError:
+                            dc_max_kw = self._safe_scalar(limit_fn(), nan)
+                        if (
+                            isfinite(dc_max_kw)
+                            and dc_max_kw >= 0.0
+                            and dc_power_kw >= dc_max_kw - 1.0e-3 * max(1.0, dc_max_kw)
+                        ):
+                            power_limited = True
+                self._set_feedback_reason(charger, 'power_limit' if power_limited else 'soc_limit')
 
     def _record_storage_action_feedback(self, requested_action: float, limited_action: float):
         building = self.building
@@ -1939,10 +2110,43 @@ class BuildingOpsService:
         applied_energy = self._electric_device_consumption_at(building.electrical_storage, t)
         applied_power = self._control_step_energy_to_power_kw(applied_energy)
         if abs(applied_power - limited_power) > 1.0e-6:
-            if building.power_outage and limited_power < 0.0:
-                self._set_feedback_reason(building, 'outage', prefix=_STORAGE_PREFIX)
-            else:
-                self._set_feedback_reason(building, 'soc_limit', prefix=_STORAGE_PREFIX)
+            if building.power_outage:
+                if limited_power < 0.0:
+                    self._set_feedback_reason(building, 'outage', prefix=_STORAGE_PREFIX)
+                    return
+                downward_flex = self._safe_scalar(getattr(building, 'downward_electrical_flexibility', np.inf), np.inf)
+                if downward_flex <= max(1.0e-6, 1.0e-5 * abs(applied_energy)):
+                    self._set_feedback_reason(building, 'outage', prefix=_STORAGE_PREFIX)
+                    return
+
+            storage = building.electrical_storage
+            energy_before = (
+                getattr(storage, '_step_transfer_start_energy', None)
+                if getattr(storage, '_balance_time_step', None) == t
+                else None
+            )
+            power_limited = False
+            limit_fn = (
+                getattr(storage, 'get_max_input_power', None)
+                if limited_power > 0.0
+                else getattr(storage, 'get_max_output_power', None)
+            )
+            if callable(limit_fn):
+                try:
+                    max_power_kw = self._safe_scalar(
+                        limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
+                        nan,
+                    )
+                except TypeError:
+                    max_power_kw = self._safe_scalar(limit_fn(), nan)
+                if (
+                    isfinite(max_power_kw)
+                    and abs(limited_power) > max_power_kw + 1.0e-6
+                    and abs(applied_power) >= max_power_kw - 1.0e-4 * max(1.0, max_power_kw)
+                ):
+                    power_limited = True
+
+            self._set_feedback_reason(building, 'power_limit' if power_limited else 'soc_limit', prefix=_STORAGE_PREFIX)
 
     def _record_deferrable_action_feedback(
         self,
@@ -2145,7 +2349,7 @@ class BuildingOpsService:
                 return args
             if building.power_outage:
                 episode_steps = int(getattr(building.episode_tracker, 'episode_time_steps', 0) or 0)
-                if int(building.time_step) + int(profile.size) > episode_steps:
+                if int(building.time_step) + int(profile.size) >= episode_steps:
                     return (0.0,)
                 available = self._safe_scalar(building.downward_electrical_flexibility, 0.0)
                 return (0.0,) if float(profile[0]) > available + 1.0e-6 else args
@@ -2196,11 +2400,12 @@ class BuildingOpsService:
         thermal_storages = ('cooling_storage', 'heating_storage', 'dhw_storage')
         charging_thermal = [key for key in priority_list if key in thermal_storages and charging(key)]
         deferrable_keys = [key for key in priority_list if key.startswith('deferrable_appliance_')]
-        if (charging_thermal or deferrable_keys) and 'non_shiftable_load' in priority_list:
-            moved = set(charging_thermal) | set(deferrable_keys)
+        escalator_keys = [key for key in priority_list if key.startswith('escalator_')]
+        if (charging_thermal or deferrable_keys or escalator_keys) and 'non_shiftable_load' in priority_list:
+            moved = set(charging_thermal) | set(deferrable_keys) | set(escalator_keys)
             rest = [key for key in priority_list if key not in moved]
             index = rest.index('non_shiftable_load') + 1
-            priority_list = rest[:index] + deferrable_keys + charging_thermal + rest[index:]
+            priority_list = rest[:index] + deferrable_keys + escalator_keys + charging_thermal + rest[index:]
 
         battery = ['electrical_storage'] if discharging('electrical_storage') else []
         vehicles = [
@@ -2364,7 +2569,7 @@ class BuildingOpsService:
             if appliance is None:
                 continue
             profile = self._deferrable_start_profile_kwh(appliance, action)
-            if profile.size <= 0 or current_step + int(profile.size) > episode_steps:
+            if profile.size <= 0 or current_step + int(profile.size) >= episode_steps:
                 continue
             needed = max(float(profile[0]), 0.0)
             if can_deliver(base_load_kwh + prospective_kwh + needed):
@@ -2722,7 +2927,9 @@ class BuildingOpsService:
         start_power_kw = self._control_step_energy_to_power_kw(start_energy_kwh)
 
         if self._power_outage_at_step(t):
-            return start_power_kw <= 1.0e-9
+            if start_power_kw <= 1.0e-9:
+                return True
+            return self._outage_observation_start_feasible(t, start_energy_kwh)
 
         if not getattr(building, '_electrical_service_enabled', False):
             return True
@@ -2764,7 +2971,7 @@ class BuildingOpsService:
         # happens. The whole cycle must still fit in the episode.
         for offset, energy_kwh in enumerate(profile_kwh):
             step = current_step + offset
-            if step >= episode_steps:
+            if step >= episode_steps - 1:
                 return False
             if offset > 0:
                 continue
@@ -2851,8 +3058,127 @@ class BuildingOpsService:
         if self._power_outage_at_step(current_step):
             return ['outage']
         if getattr(self.building, '_electrical_service_enabled', False):
-            return ['building_headroom', 'phase_headroom']
+            episode_steps = int(getattr(self.building.episode_tracker, 'episode_time_steps', 0) or 0)
+            if current_step + int(profile.size) >= episode_steps:
+                return ['deferrable_window']
+            return self._deferrable_electrical_service_block_reasons(
+                profile,
+                current_step,
+                escalator_actions=escalator_actions,
+            )
         return ['deferrable_window']
+
+    def _outage_observation_start_feasible(self, t: int, start_energy_kwh: float) -> bool:
+        """Causal prospective supply check for starting a deferrable cycle during an outage."""
+
+        building = self.building
+        step_hours = self._step_hours()
+        endogenous_t = max(int(t) - 1, 0)
+        settled_pv_kwh = 0.0
+        settled_base_load_kwh = 0.0
+        if int(t) > 0:
+            settled_pv_kwh = max(-self._solar_generation_energy_at_step(endogenous_t), 0.0)
+            nsl = self._dataset_energy_to_control_step(
+                max(self._safe_index(building.non_shiftable_load, endogenous_t, 0.0), 0.0)
+            )
+            thermal_kwh = (
+                max(self._electric_device_consumption_at(building.cooling_device, endogenous_t), 0.0)
+                + max(self._electric_device_consumption_at(building.heating_device, endogenous_t), 0.0)
+                + max(self._electric_device_consumption_at(building.dhw_device, endogenous_t), 0.0)
+            )
+            running_def_kwh = sum(
+                max(self._safe_scalar(appliance.electricity_consumption_at(int(t)), 0.0), 0.0)
+                for appliance in building.deferrable_appliances or []
+            )
+            settled_base_load_kwh = float(nsl + thermal_kwh + running_def_kwh)
+
+        uncovered = max(settled_base_load_kwh + float(start_energy_kwh) - settled_pv_kwh, 0.0)
+        if uncovered <= 1.0e-9:
+            return True
+
+        active_actions = set(getattr(building, 'active_actions', ()) or ())
+        if 'electrical_storage' in active_actions:
+            nominal_power = max(self._safe_scalar(getattr(building.electrical_storage, 'nominal_power', 0.0), 0.0), 0.0)
+            if nominal_power > 0.0:
+                target_kw = max(-nominal_power, -uncovered / step_hours)
+                bess_kwh = max(-self._feasible_storage_power_kw(target_kw), 0.0) * step_hours
+                uncovered = max(uncovered - bess_kwh, 0.0)
+                if uncovered <= 1.0e-9:
+                    return True
+
+        if getattr(building, 'outage_vehicle_to_building', False):
+            for charger in building.electric_vehicle_chargers or []:
+                if f'electric_vehicle_storage_{charger.charger_id}' not in active_actions:
+                    continue
+                if charger.connected_electric_vehicle is None:
+                    continue
+                max_dis_kw = max(self._safe_scalar(getattr(charger, 'max_discharging_power', 0.0), 0.0), 0.0)
+                if max_dis_kw <= 0.0:
+                    continue
+                min_dis_kw = max(self._safe_scalar(getattr(charger, 'min_discharging_power', 0.0), 0.0), 0.0)
+                if uncovered + 1.0e-9 >= min_dis_kw * step_hours:
+                    target_kw = max(-max_dis_kw, -uncovered / step_hours)
+                    target_action = self._charger_action_from_power_kw(charger, target_kw)
+                    v2b_kwh = max(-self._feasible_charger_power_kw(charger, target_action, target_kw), 0.0) * step_hours
+                    uncovered = max(uncovered - v2b_kwh, 0.0)
+                    if uncovered <= 1.0e-9:
+                        return True
+
+        return uncovered <= 1.0e-9
+
+    def _deferrable_electrical_service_block_reasons(
+        self,
+        profile_kwh: np.ndarray,
+        step: int,
+        escalator_actions: Optional[Mapping[str, float]] = None,
+    ) -> List[str]:
+        """Inspect which electrical-service limits block a deferrable cycle start."""
+
+        building = self.building
+        total_extra_kw = self._control_step_energy_to_power_kw(float(profile_kwh[0]))
+        base_total_kw, base_phase_kw = (
+            self._estimate_base_power_at_step(step, escalator_actions=escalator_actions)
+            if escalator_actions
+            else self._estimate_base_power_at_step(step)
+        )
+        extra_phase_kw = self._split_unassigned_power(total_extra_kw)
+        total_kw = base_total_kw + total_extra_kw
+        phase_kw = {
+            phase: base_phase_kw.get(phase, 0.0) + extra_phase_kw.get(phase, 0.0)
+            for phase in self._current_phase_names()
+        }
+
+        total_limits = grid_availability.total_limits_at(
+            building, building._electrical_service_limits.get('total', {}), step
+        )
+        import_limit = self._safe_scalar(total_limits.get('import_kw'), np.nan)
+        export_limit = self._safe_scalar(total_limits.get('export_kw'), np.nan)
+        tolerance = 1.0e-6
+
+        reasons: List[str] = []
+        if isfinite(import_limit) and total_kw > import_limit + tolerance:
+            reasons.append('building_headroom')
+
+        per_phase_limits = building._electrical_service_limits.get('per_phase', {})
+        phase_import_exceeded = False
+        phase_export_exceeded = False
+        for phase_name in self._current_phase_names():
+            phase_total = self._safe_scalar(phase_kw.get(phase_name, 0.0), 0.0)
+            phase_limits = per_phase_limits.get(phase_name, {})
+            phase_import_limit = self._safe_scalar(phase_limits.get('import_kw'), np.nan)
+            phase_export_limit = self._safe_scalar(phase_limits.get('export_kw'), np.nan)
+            if isfinite(phase_import_limit) and phase_total > phase_import_limit + tolerance:
+                phase_import_exceeded = True
+            if isfinite(phase_export_limit) and -phase_total > phase_export_limit + tolerance:
+                phase_export_exceeded = True
+
+        if phase_import_exceeded:
+            reasons.append('phase_headroom')
+        if not reasons and ((isfinite(export_limit) and -total_kw > export_limit + tolerance) or phase_export_exceeded):
+            reasons.append('export_headroom')
+        if not reasons:
+            reasons.append('building_headroom')
+        return reasons
 
     def _prospective_deferrable_start_power_kw(self, deferrable_appliance_actions: Optional[Mapping[str, float]]) -> float:
         if not deferrable_appliance_actions:
@@ -3124,7 +3450,7 @@ class BuildingOpsService:
 
         if feasible_kw == requested_kw:
             return requested_kw * scale
-        if scale >= 1.0:
+        if scale >= 1.0 - 1.0e-9:
             return requested_kw
 
         return feasible_kw * scale
@@ -3456,7 +3782,7 @@ class BuildingOpsService:
                 scale = scales.get(charger_id, 1.0)
                 if feasible_kw == requested_kw:
                     target = requested_kw * scale
-                elif scale >= 1.0:
+                elif scale >= 1.0 - 1.0e-9:
                     target = requested_kw
                 else:
                     target = feasible_kw * scale
@@ -3473,7 +3799,7 @@ class BuildingOpsService:
                 scale = scales.get(storage_control_id, 1.0)
                 if feasible_kw == requested_kw:
                     storage_target = requested_kw * scale
-                elif scale >= 1.0:
+                elif scale >= 1.0 - 1.0e-9:
                     storage_target = requested_kw
                 else:
                     storage_target = feasible_kw * scale

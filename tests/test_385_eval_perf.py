@@ -80,14 +80,15 @@ def test_ev_departure_replay_deduplicated_without_outage_and_repeated_with_outag
     assert metrics_no_outage['departures_target_feasible'] == 1
     assert metrics_no_outage['_departure_audit']['target_feasible_count'] == 1
 
-    # With an outage during the session: audit forces zero outage charging while legacy keeps its own rule.
+    # With an outage during the session: audit skips deduplication and both replays enforce zero outage charging.
     building.power_outage_signal = [1.0, 1.0, 1.0, 0.0]
     calls.clear()
     metrics_with_outage = service._compute_ev_metrics(building)
     assert set(service.__dict__) == keys_before
     assert len(calls) == 2
     assert [bool(c.get('audit', False)) for c in calls] == [True, False]
-    assert metrics_with_outage['departures_target_feasible'] == 1
+    assert metrics_with_outage['departures_target_feasible'] == 0
+    assert metrics_with_outage['departures_target_infeasible'] == 1
     assert metrics_with_outage['_departure_audit']['target_unknown_outage_supply_not_replayed_count'] == 1
 
     # With differing boundaries (e.g. another EV occupied step 0): still 2 replays.

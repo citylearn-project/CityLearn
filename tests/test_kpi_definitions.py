@@ -197,8 +197,8 @@ def test_undefined_values_propagate_through_safe_division():
 
 @pytest.fixture(scope="module")
 def short_plus_evs_with_bau():
-    """The #243 and #245 repro: 4 steps of zero actions, with the BAU reference."""
-    env = CityLearnEnv(str(PLUS_EVS), episode_time_steps=4, central_agent=True, random_seed=0, render_mode="none")
+    """The #243 and #245 repro: 2 steps of zero actions (before first deferrable window at step 1), with BAU."""
+    env = CityLearnEnv(str(PLUS_EVS), episode_time_steps=2, central_agent=True, random_seed=0, render_mode="none")
     try:
         env.reset()
         while not env.terminated:

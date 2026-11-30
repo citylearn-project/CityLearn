@@ -200,7 +200,8 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
                 # charger, an upper-bound failure cannot be resolved by an outage.
                 if label == 'within_tolerance' and within_lower is True and within_upper is False:
                     max_dis = service._to_scalar(getattr(charger, 'max_discharging_power', 0.0), 0.0)
-                    if np.isfinite(max_dis) and max_dis > service.EV_DEPARTURE_EPS:
+                    v2b_enabled = bool(getattr(building, 'outage_vehicle_to_building', False))
+                    if v2b_enabled and np.isfinite(max_dis) and max_dis > service.EV_DEPARTURE_EPS:
                         unknown = 'outage_supply_not_replayed'
                 else:
                     unknown = 'outage_supply_not_replayed'
