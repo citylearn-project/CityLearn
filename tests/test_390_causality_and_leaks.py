@@ -321,9 +321,7 @@ def test_523_t0_realized_observations_emit_zero_and_pass_space_and_checker(tmp_p
                     "non_shiftable_load",
                     "solar_generation",
                     "load_power_kw",
-                    "load_energy_kwh_step",
                     "pv_power_kw",
-                    "pv_energy_kwh_step",
                     "net_power_kw",
                     "cooling_device_efficiency",
                     "heating_device_efficiency",
@@ -334,10 +332,9 @@ def test_523_t0_realized_observations_emit_zero_and_pass_space_and_checker(tmp_p
 
                 assert building["building_import_headroom_kw"] == pytest.approx(12.0, abs=1e-5)
                 assert building["building_export_headroom_kw"] == pytest.approx(9.0, abs=1e-5)
-                assert building["charging_building_headroom_kw"] == pytest.approx(12.0, abs=1e-5)
-                assert building["charging_building_export_headroom_kw"] == pytest.approx(9.0, abs=1e-5)
+                assert "charging_building_headroom_kw" not in building
+                assert "charging_building_export_headroom_kw" not in building
                 assert pv["generation_power_kw"] == pytest.approx(0.0, abs=1e-6)
-                assert pv["generation_energy_kwh_step"] == pytest.approx(0.0, abs=1e-6)
                 assert pv["generation_capacity_factor_ratio"] == pytest.approx(0.0, abs=1e-6)
 
             # PassiveEnvChecker passes on flat (and entity dict space).
@@ -622,14 +619,20 @@ def test_524_deferrable_unannounced_future_cycle_is_hidden_until_announced(tmp_p
         for step in range(3):
             assert read(obs, "pending") == 0.0
             assert read(obs, "can_start") == 0.0
-            assert read(obs, "earliest_start_time_step") == -1.0
+            if interface == "flat":
+                assert read(obs, "earliest_start_time_step") == -1.0
+            else:
+                assert read(obs, "hours_until_earliest_start") == -1.0
             assert read(obs, "cycle_energy_kwh") == 0.0
             obs, *_ = env.step(_zero_entity_actions(env) if interface == "entity" else _zero_flat_actions(env))
 
         # At t=3 (== earliest_start_time_step): cycle becomes visible and startable.
         assert read(obs, "pending") == 1.0
         assert read(obs, "can_start") == 1.0
-        assert read(obs, "earliest_start_time_step") == 3.0
+        if interface == "flat":
+            assert read(obs, "earliest_start_time_step") == 3.0
+        else:
+            assert read(obs, "hours_until_earliest_start") == pytest.approx(0.0)
         assert read(obs, "cycle_energy_kwh") == pytest.approx(0.5)
 
         # deepcopy mid-episode preserves schedule and visibility.
@@ -812,7 +815,7 @@ def test_524_derived_forecasts_end_to_end_zero_at_t0_and_causal_at_24h():
 
 
 def test_523_without_control_realized_observations_include_zero_in_bounds(tmp_path: Path):
-    """*_without_control realized observations emit 0.0 at t=0 and stay within observation_space."""
+    """*_without_control counterfactual series are excluded from agent observations and sources."""
     schema_path = _copy_minute_dataset(tmp_path, name="without_control_bounds")
     b_path = schema_path.parent / "Building_1.csv"
     df = pd.read_csv(b_path)
@@ -836,9 +839,11 @@ def test_523_without_control_realized_observations_include_zero_in_bounds(tmp_pa
     env = CityLearnEnv(str(schema_path), interface="flat", central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         obs, _ = env.reset(seed=0)
-        obs_map = dict(zip(env.observation_names[0], obs[0]))
+        obs_names = set(env.observation_names[0])
+        all_data = env.buildings[0]._get_observations_data(include_all=True)
         for key in wc_keys:
-            assert obs_map[key] == pytest.approx(0.0, abs=1e-6)
+            assert key not in obs_names
+            assert key not in all_data
         assert env.observation_space[0].contains(np.asarray(obs[0], dtype=np.float32))
     finally:
         env.close()

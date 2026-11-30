@@ -1017,7 +1017,10 @@ class Building(Environment):
 
     @observation_metadata.setter
     def observation_metadata(self, observation_metadata: Mapping[str, bool]):
-        self.__observation_metadata = dict(observation_metadata)
+        self.__observation_metadata = {
+            k: v for k, v in observation_metadata.items()
+            if not str(k).endswith('_without_control')
+        }
 
     @action_metadata.setter
     def action_metadata(self, action_metadata: Mapping[str, bool]):
@@ -1795,6 +1798,8 @@ class Building(Environment):
                 if not key.startswith('_') or not isinstance(value, np.ndarray):
                     continue
                 observation_name = key.lstrip('_')
+                if observation_name.endswith('_without_control'):
+                    continue
                 try:
                     series = source.__getattr__(observation_name)
                 except AttributeError:
@@ -1849,6 +1854,19 @@ class Building(Environment):
 
         values = list(values)
         return max(values) + (1 if min(values) == 0 else 0)
+
+    @staticmethod
+    def periodic_observation_value(key: str, value: float) -> float:
+        r"""Normalize raw periodic observation value before cyclic encoding.
+
+        Holiday ``day_type == 8`` maps to Sunday (``7.0``) so it is encoded as a non-working day
+        rather than wrapping modulo 7 onto Monday (``1``).
+        """
+
+        scalar = float(value)
+        if key == 'day_type' and np.isfinite(scalar) and int(round(scalar)) == 8:
+            return 7.0
+        return scalar
 
     def apply_actions(self,
         cooling_or_heating_device_action: float = None,
@@ -2806,7 +2824,7 @@ class Building(Environment):
                 high_limit[key] = self._ev_time_observation_high_limit(key)
 
             elif "_soc" in key and "_electric_vehicle" in key:
-                low_limit[key] = -0.1
+                low_limit[key] = -1.0
                 high_limit[key] = 1.0
 
             elif 'charger' in key:
@@ -2825,7 +2843,7 @@ class Building(Environment):
                         elif any(value in key for value in
                                  ['electric_vehicle_required_soc_departure', 'electric_vehicle_estimated_soc_arrival',
                                   'electric_vehicle_soc']):
-                            low_limit[key] = -0.1
+                            low_limit[key] = -1.0
                             high_limit[key] = 1.0
                         elif any(value in key for value in [f'connected_electric_vehicle_at_charger_{charger.charger_id}_battery_capacity']):
                             ev_capacities = [
@@ -3014,10 +3032,6 @@ class Building(Environment):
                 high_val = self._series_bound(data[key], upper=True)
                 if key in {
                     'non_shiftable_load',
-                    'non_shiftable_load_without_control',
-                    'cooling_demand_without_control',
-                    'heating_demand_without_control',
-                    'dhw_demand_without_control',
                     'solar_generation',
                     'outdoor_dry_bulb_temperature',
                     'outdoor_relative_humidity',
@@ -3043,7 +3057,7 @@ class Building(Environment):
                 k.lstrip('_'), 
                 start_time_step=self.episode_tracker.simulation_start_time_step, 
                 end_time_step=self.episode_tracker.simulation_end_time_step
-            ) for k in vars(self.energy_simulation) if k.startswith('_')},
+            ) for k in vars(self.energy_simulation) if k.startswith('_') and not k.endswith('_without_control')},
             'solar_generation':self._pv_generation_to_control_step(self.energy_simulation.__getattr__(
                 'solar_generation', 
                 start_time_step=self.episode_tracker.simulation_start_time_step, 

@@ -128,9 +128,9 @@ def test_core_bundle_adds_canonical_features_and_metadata():
         env.reset(seed=0)
         building_features = env.entity_specs["tables"]["building"]["features"]
         assert "net_power_kw" in building_features
-        assert "net_energy_kwh_step" in building_features
         assert "load_power_kw" in building_features
-        assert "load_energy_kwh_step" in building_features
+        assert "net_energy_kwh_step" not in building_features
+        assert "load_energy_kwh_step" not in building_features
 
         building_meta = env.entity_specs["tables"]["building"]["feature_metadata"]["net_power_kw"]
         assert building_meta["unit"] == "kw"
@@ -155,12 +155,9 @@ def test_core_bundle_adds_ev_charging_flexibility_features():
             "time_until_departure_ratio",
             "energy_to_required_soc_kwh",
             "required_average_power_kw",
-            "avg_power_to_departure_kw",
             "charging_slack_kw",
             "charging_priority_ratio",
             "connected_ev_soc_min_ratio",
-            "connected_ev_energy_available_kwh",
-            "connected_ev_energy_to_full_kwh",
             "can_charge",
             "can_discharge",
             "available_charge_power_kw",
@@ -231,10 +228,8 @@ def test_core_bundle_adds_ev_charging_flexibility_features():
         assert value("time_until_departure_ratio") == pytest.approx(np.clip(hours / 24.0, 0.0, 1.0))
         assert value("energy_to_required_soc_kwh") == pytest.approx(expected_energy)
         assert value("required_average_power_kw") == pytest.approx(expected_required_power)
-        assert value("avg_power_to_departure_kw") == pytest.approx(expected_required_power)
         assert value("charging_slack_kw") == pytest.approx(max_charging_power - expected_required_power)
         assert value("charging_priority_ratio") == pytest.approx(expected_priority)
-        assert value("connected_ev_energy_to_full_kwh") == pytest.approx(expected_energy_to_full)
         assert value("max_deliverable_energy_until_departure_kwh") == pytest.approx(expected_max_deliverable)
         assert value("departure_energy_margin_kwh") == pytest.approx(expected_max_deliverable - expected_energy)
         expected_feasibility = expected_energy / max(expected_max_deliverable, 1.0e-6) if expected_energy > 0.0 else 0.0
@@ -325,7 +320,7 @@ def test_core_bundle_exposes_incoming_ev_departure_requirements():
         required_soc = value("incoming_ev_required_soc_departure")
         departure_steps = value("incoming_ev_departure_time_step")
         hours = value("incoming_ev_hours_until_departure")
-        assert required_soc == pytest.approx(-0.1) or 0.0 <= required_soc <= 1.0
+        assert required_soc == pytest.approx(-1.0) or 0.0 <= required_soc <= 1.0
         if departure_steps < 0.0:
             assert hours == pytest.approx(-1.0)
             assert value("incoming_ev_time_until_departure_ratio") == pytest.approx(-1.0)
@@ -361,16 +356,17 @@ def test_temporal_bundle_toggle_changes_presence_of_temporal_features():
         on_env.reset(seed=0)
         off_features = set(off_env.entity_specs["tables"]["building"]["features"])
         on_features = set(on_env.entity_specs["tables"]["building"]["features"])
-        assert "net_energy_prev_1_kwh_step" not in off_features
-        assert "net_energy_prev_1_kwh_step" in on_features
+        on_district = set(on_env.entity_specs["tables"]["district"]["features"])
+        assert "net_energy_prev_3_mean_kwh_step" not in off_features
         assert "net_energy_prev_3_mean_kwh_step" in on_features
-        for feature in ["hour_sin", "hour_cos", "seconds_of_day_sin", "seconds_of_day_cos", "is_weekend"]:
-            assert feature in on_features
+        for feature in ["hour_sin", "hour_cos", "day_type_sin", "day_type_cos", "month_sin", "month_cos", "is_weekend"]:
+            assert feature in on_district
+            assert feature not in on_features
         assert "time_step" not in on_features
-        assert "time_step" not in set(on_env.entity_specs["tables"]["district"]["features"])
-        temporal_meta = on_env.entity_specs["tables"]["building"]["feature_metadata"]["net_energy_prev_1_kwh_step"]
+        assert "time_step" not in on_district
+        temporal_meta = on_env.entity_specs["tables"]["building"]["feature_metadata"]["net_energy_prev_3_mean_kwh_step"]
         assert temporal_meta["unit"] == "kwh_step"
-        district_temporal_meta = on_env.entity_specs["tables"]["district"]["feature_metadata"]["community_net_prev_1_kwh_step"]
+        district_temporal_meta = on_env.entity_specs["tables"]["district"]["feature_metadata"]["community_net_prev_3_mean_kwh_step"]
         assert district_temporal_meta["unit"] == "kwh_step"
         obs, _ = on_env.reset(seed=0)
         assert obs["meta"]["time_step"] == 0
@@ -394,24 +390,14 @@ def test_temporal_bundle_prev_1_uses_latest_settled_step():
         district_features = env.entity_specs["tables"]["district"]["features"]
         building = env.buildings[0]
 
-        assert obs["tables"]["building"][0, building_features.index("net_energy_prev_1_kwh_step")] == pytest.approx(
-            building.net_electricity_consumption[latest_settled_step]
-        )
         assert obs["tables"]["building"][0, building_features.index("net_energy_prev_3_mean_kwh_step")] == pytest.approx(
             float(np.mean([building.net_electricity_consumption[i] for i in window]))
         )
 
-        expected_community_prev_1 = sum(
-            b.net_electricity_consumption[latest_settled_step]
-            for b in env.buildings
-        )
         expected_community_prev_3 = float(np.mean([
             sum(b.net_electricity_consumption[i] for b in env.buildings)
             for i in window
         ]))
-        assert obs["tables"]["district"][0, district_features.index("community_net_prev_1_kwh_step")] == pytest.approx(
-            expected_community_prev_1
-        )
         assert obs["tables"]["district"][0, district_features.index("community_net_prev_3_mean_kwh_step")] == pytest.approx(
             expected_community_prev_3
         )
@@ -547,10 +533,10 @@ def test_storage_available_energy_scales_with_step_seconds(seconds_per_time_step
         include_headroom=False,
     )
 
-    assert metrics["available_charge_energy_kwh_step"] == pytest.approx(metrics["available_charge_power_kw"] * step_hours)
-    assert metrics["available_discharge_energy_kwh_step"] == pytest.approx(
-        metrics["available_discharge_power_kw"] * step_hours
-    )
+    assert metrics["available_charge_power_kw"] == pytest.approx(min(4.0, 10.0 / step_hours))
+    assert metrics["available_discharge_power_kw"] == pytest.approx(min(4.0, 10.0 / step_hours))
+    assert "available_charge_energy_kwh_step" not in metrics
+    assert "available_discharge_energy_kwh_step" not in metrics
 
 
 def test_action_feedback_bundle_distinguishes_requested_limited_and_applied(tmp_path: Path):
@@ -579,11 +565,11 @@ def test_action_feedback_bundle_distinguishes_requested_limited_and_applied(tmp_
         assert 0.0 < charger_value("last_limited_action_normalized") < 1.0
         assert charger_value("last_requested_power_kw") == pytest.approx(7.2)
         assert charger_value("last_limited_power_kw") == pytest.approx(1.0, abs=1.0e-5)
-        assert 0.0 < charger_value("last_applied_power_kw") <= charger_value("last_limited_power_kw")
+        assert 0.0 < charger_value("applied_power_kw") <= charger_value("last_limited_power_kw")
         assert charger_value("clip_reason_building_headroom") == pytest.approx(1.0)
         assert charger_value("can_charge") == pytest.approx(1.0)
         assert charger_value("available_charge_power_kw") == pytest.approx(
-            charger_value("last_applied_power_kw"),
+            charger_value("applied_power_kw"),
             abs=1.0e-5,
         )
         assert charger_value("available_charge_action_normalized") > 0.0
@@ -655,7 +641,6 @@ def test_faded_ev_reports_the_energy_its_battery_accepts(tmp_path, soc):
         accepted = battery.energy_init - energy_before
         step_fade = degraded_before - battery.degraded_capacity
 
-        assert value("charger", "connected_ev_energy_to_full_kwh") == pytest.approx(accepted + step_fade, abs=1.0e-5)
         assert value("ev", "energy_to_full_kwh") == pytest.approx(accepted + step_fade, abs=1.0e-5)
         assert value("building", "flexible_energy_to_full_kwh") == pytest.approx(
             value("storage", "energy_to_full_kwh") + accepted + step_fade, abs=1.0e-5
@@ -766,30 +751,15 @@ def test_power_energy_kwh_step_consistency_for_core_metrics():
         step_hours = env.seconds_per_time_step / 3600.0
 
         building_features = env.entity_specs["tables"]["building"]["features"]
-        pairs = [
-            ("net_power_kw", "net_energy_kwh_step"),
-            ("import_power_kw", "import_energy_kwh_step"),
-            ("export_power_kw", "export_energy_kwh_step"),
-            ("pv_power_kw", "pv_energy_kwh_step"),
-            ("pv_surplus_power_kw", "pv_surplus_energy_kwh_step"),
-            ("flexible_charge_power_capacity_kw", "flexible_charge_energy_capacity_kwh_step"),
-            ("flexible_discharge_power_capacity_kw", "flexible_discharge_energy_capacity_kwh_step"),
-        ]
-
-        for power_name, energy_name in pairs:
-            p_ix = building_features.index(power_name)
-            e_ix = building_features.index(energy_name)
-            power = float(obs["tables"]["building"][0, p_ix])
-            energy = float(obs["tables"]["building"][0, e_ix])
-            assert energy == pytest.approx(power * step_hours, rel=1.0e-5, abs=1.0e-5)
-
         obs, *_ = env.step(_zero_entity_actions(env))
+        net_power = float(obs["tables"]["building"][0, building_features.index("net_power_kw")])
+        net_energy = float(obs["tables"]["building"][0, building_features.index("net_electricity_consumption")])
+        assert net_energy == pytest.approx(net_power * step_hours, rel=1.0e-5, abs=1.0e-5)
+
         district_features = env.entity_specs["tables"]["district"]["features"]
-        p_ix = district_features.index("community_net_power_kw")
-        e_ix = district_features.index("community_net_energy_kwh_step")
-        power = float(obs["tables"]["district"][0, p_ix])
-        energy = float(obs["tables"]["district"][0, e_ix])
-        assert energy == pytest.approx(power * step_hours, rel=1.0e-5, abs=1.0e-5)
+        comm_net = float(obs["tables"]["district"][0, district_features.index("community_net_power_kw")])
+        expected_comm_net = float(np.sum(obs["tables"]["building"][:, building_features.index("net_power_kw")]))
+        assert comm_net == pytest.approx(expected_comm_net, rel=1.0e-5, abs=1.0e-5)
         for feature in [
             "building_import_headroom_kw",
             "building_export_headroom_kw",
@@ -824,10 +794,6 @@ def test_core_bundle_exposes_storage_pv_and_phase_power_descriptors():
             "available_discharge_power_kw",
             "available_charge_action_normalized",
             "available_discharge_action_normalized",
-            "available_charge_energy_kwh_step",
-            "available_discharge_energy_kwh_step",
-            "max_charge_energy_kwh_step",
-            "max_discharge_energy_kwh_step",
             "charge_headroom_ratio",
             "discharge_available_ratio",
             "usable_soc_ratio",
@@ -849,18 +815,6 @@ def test_core_bundle_exposes_storage_pv_and_phase_power_descriptors():
             )
             assert storage_value("available_discharge_action_normalized") == pytest.approx(
                 storage_value("available_discharge_power_kw") / max(nominal_power, 1.0e-6)
-            )
-            assert storage_value("available_charge_energy_kwh_step") == pytest.approx(
-                storage_value("available_charge_power_kw") * env.seconds_per_time_step / 3600.0
-            )
-            assert storage_value("available_discharge_energy_kwh_step") == pytest.approx(
-                storage_value("available_discharge_power_kw") * env.seconds_per_time_step / 3600.0
-            )
-            assert storage_value("max_charge_energy_kwh_step") == pytest.approx(
-                storage_value("max_charge_power_kw") * env.seconds_per_time_step / 3600.0
-            )
-            assert storage_value("max_discharge_energy_kwh_step") == pytest.approx(
-                storage_value("max_discharge_power_kw") * env.seconds_per_time_step / 3600.0
             )
             assert 0.0 <= storage_value("charge_headroom_ratio") <= 1.0
             assert 0.0 <= storage_value("discharge_available_ratio") <= 1.0

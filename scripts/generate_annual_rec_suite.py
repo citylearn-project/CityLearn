@@ -1654,7 +1654,7 @@ def _robustness_events(family: str) -> pd.DataFrame:
     if family == "premium":
         common.extend(
             [
-                {"event_id": "coincident_pv_telemetry_loss", "module": "observation", "target_type": "pv", "target_id": "*", "target_feature": "generation_energy_kwh_step", "start_time_step": 27016, "end_time_step": 27031, "mode": "missing", "replacement_value": -9999.0},
+                {"event_id": "coincident_pv_telemetry_loss", "module": "observation", "target_type": "pv", "target_id": "*", "target_feature": "generation_power_kw", "start_time_step": 27016, "end_time_step": 27031, "mode": "missing", "replacement_value": -9999.0},
                 {"event_id": "coincident_charger_dropout", "module": "action", "target_type": "charger", "target_id": "*", "target_feature": "electric_vehicle_storage", "start_time_step": 27016, "end_time_step": 27031, "mode": "dropout"},
                 {"event_id": "service_charger_outage", "module": "asset", "target_type": "charger", "target_id": f"{_member_id(71)}/{_charger_id(71, 1)}", "target_feature": "both", "start_time_step": 27008, "end_time_step": 27047, "mode": "unavailable", "replacement_value": -9999.0},
                 {"event_id": "stationary_storage_outage", "module": "asset", "target_type": "storage", "target_id": f"{_member_id(1)}/electrical_storage", "target_feature": "both", "start_time_step": 27016, "end_time_step": 27047, "mode": "unavailable", "replacement_value": -9999.0},

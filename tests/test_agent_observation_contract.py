@@ -115,7 +115,7 @@ def test_alias_check_uses_actual_episode_window(tmp_path):
 def test_wildcard_pv_fault_cannot_be_bypassed_through_building_alias(tmp_path):
     import pandas as pd
     from pathlib import Path
-    schema=schema_with_contract(tmp_path,selected={'building':['pv_energy_kwh_step']})
+    schema=schema_with_contract(tmp_path,selected={'building':['pv_power_kw']})
     p=Path(schema['root_directory'])/schema['robustness']['events_file']
     pd.DataFrame([_event(target_type='pv',target_feature='*',mode='missing')]).to_csv(p,index=False)
     with pytest.raises(ValueError,match='uncorrupted alternate'):

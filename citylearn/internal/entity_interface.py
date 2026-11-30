@@ -109,6 +109,8 @@ class CityLearnEntityInterfaceService:
 
     # Upper bound of departure_feasibility_ratio (required / deliverable energy); larger values saturate.
     DEPARTURE_FEASIBILITY_MAX = 1.0e6
+    # Unified sentinel for unavailable/disconnected scalar observations (e.g. EV SOC, deadlines).
+    UNAVAILABLE_SENTINEL = -1.0
 
     LEGACY_CHARGER_FEATURES = [
         "connected_state",
@@ -119,7 +121,6 @@ class CityLearnEntityInterfaceService:
         "connected_ev_departure_time_step",
         "incoming_ev_estimated_soc_arrival",
         "incoming_ev_estimated_arrival_time_step",
-        "last_charged_kwh",
         "max_charging_power_kw",
         "max_discharging_power_kw",
     ]
@@ -131,17 +132,13 @@ class CityLearnEntityInterfaceService:
     EXTRA_CHARGER_FEATURES = [
         "commanded_power_kw",
         "applied_power_kw",
-        "applied_energy_kwh_step",
         "hours_until_departure",
         "time_until_departure_ratio",
         "energy_to_required_soc_kwh",
         "required_average_power_kw",
-        "avg_power_to_departure_kw",
         "charging_slack_kw",
         "charging_priority_ratio",
         "connected_ev_soc_min_ratio",
-        "connected_ev_energy_available_kwh",
-        "connected_ev_energy_to_full_kwh",
         "can_charge",
         "can_discharge",
         "available_charge_power_kw",
@@ -164,7 +161,6 @@ class CityLearnEntityInterfaceService:
         "last_limited_action_normalized",
         "last_requested_power_kw",
         "last_limited_power_kw",
-        "last_applied_power_kw",
         "last_projection_error_kw",
         "applied_energy_prev_15m_kwh",
         "applied_power_mean_prev_15m_kw",
@@ -221,7 +217,6 @@ class CityLearnEntityInterfaceService:
         "depth_of_discharge_ratio",
     ]
     EXTRA_EV_FEATURES = [
-        "soc_ratio",
         "soc_min_ratio",
         "soc_max_ratio",
         "energy_available_kwh",
@@ -234,7 +229,6 @@ class CityLearnEntityInterfaceService:
         "electricity_consumption_kwh",
     ]
     EXTRA_STORAGE_FEATURES = [
-        "electrical_storage_soc_ratio",
         "max_charge_power_kw",
         "max_discharge_power_kw",
         "energy_to_full_kwh",
@@ -245,10 +239,6 @@ class CityLearnEntityInterfaceService:
         "available_discharge_power_kw",
         "available_charge_action_normalized",
         "available_discharge_action_normalized",
-        "available_charge_energy_kwh_step",
-        "available_discharge_energy_kwh_step",
-        "max_charge_energy_kwh_step",
-        "max_discharge_energy_kwh_step",
         "charge_headroom_ratio",
         "discharge_available_ratio",
         "usable_soc_ratio",
@@ -259,7 +249,6 @@ class CityLearnEntityInterfaceService:
     ]
     PV_FEATURES = [
         "generation_power_kw",
-        "generation_energy_kwh_step",
         "installed_power_kw",
         "generation_capacity_factor_ratio",
     ]
@@ -268,53 +257,33 @@ class CityLearnEntityInterfaceService:
         "running",
         "can_start",
         "deadline_missed",
-        "earliest_start_time_step",
-        "latest_start_time_step",
-        "deadline_time_step",
+        "hours_until_earliest_start",
         "hours_until_latest_start",
         "hours_until_deadline",
+        "start_window_width_hours",
         "slack_steps",
-        "slack_ratio",
         "urgency_ratio",
         "cycle_duration_steps",
+        "remaining_duration_steps",
         "cycle_energy_kwh",
         "remaining_energy_kwh",
-        "current_step_energy_kwh",
-        "priority",
-        "must_run",
+        "current_step_power_kw",
+        "start_power_kw",
         "cycle_average_power_kw",
         "cycle_peak_power_kw",
-        "cycle_load_factor_ratio",
-        "cycle_peak_step_offset_ratio",
-        "remaining_duration_steps",
-        "remaining_duration_hours",
-        "cycle_remaining_fraction_ratio",
-        "hours_until_earliest_start",
-        "start_window_width_hours",
-        "start_energy_kwh_step",
-        "start_power_kw",
+        "priority",
+        "must_run",
         "must_start_now",
-        "remaining_average_power_kw",
-        "current_step_power_kw",
     ]
     CORE_BUILDING_EXTRA_FEATURES = [
         "net_power_kw",
-        "net_energy_kwh_step",
         "import_power_kw",
-        "import_energy_kwh_step",
         "export_power_kw",
-        "export_energy_kwh_step",
         "load_power_kw",
-        "load_energy_kwh_step",
         "pv_power_kw",
-        "pv_energy_kwh_step",
         "pv_surplus_power_kw",
-        "pv_surplus_energy_kwh_step",
         "bess_power_kw",
-        "bess_energy_kwh_step",
         "ev_charging_power_kw",
-        "ev_charging_energy_kwh_step",
-        "electrical_storage_soc_ratio",
         "charging_total_service_power_kw",
         "building_import_headroom_kw",
         "building_export_headroom_kw",
@@ -322,32 +291,22 @@ class CityLearnEntityInterfaceService:
         "export_phase_headroom_kw",
         "flexible_charge_power_capacity_kw",
         "flexible_discharge_power_capacity_kw",
-        "flexible_charge_energy_capacity_kwh_step",
-        "flexible_discharge_energy_capacity_kwh_step",
         "flexible_energy_to_full_kwh",
         "flexible_energy_available_kwh",
     ]
     COMMUNITY_DISTRICT_EXTRA_FEATURES = [
         "community_net_power_kw",
-        "community_net_energy_kwh_step",
         "community_import_power_kw",
-        "community_import_energy_kwh_step",
         "community_export_power_kw",
-        "community_export_energy_kwh_step",
         "community_pv_power_kw",
-        "community_pv_energy_kwh_step",
         "community_bess_power_kw",
-        "community_bess_energy_kwh_step",
         "community_ev_power_kw",
-        "community_ev_energy_kwh_step",
         "community_building_headroom_kw",
         "community_building_export_headroom_kw",
         "community_phase_headroom_kw",
         "community_phase_export_headroom_kw",
         "community_flexible_charge_power_capacity_kw",
         "community_flexible_discharge_power_capacity_kw",
-        "community_flexible_charge_energy_capacity_kwh_step",
-        "community_flexible_discharge_energy_capacity_kwh_step",
         "community_flexible_energy_to_full_kwh",
         "community_flexible_energy_available_kwh",
         "active_buildings_count",
@@ -356,22 +315,9 @@ class CityLearnEntityInterfaceService:
         "topology_version",
     ]
     TEMPORAL_BUILDING_FEATURES = [
-        "net_energy_prev_1_kwh_step",
         "net_energy_prev_3_mean_kwh_step",
-        "import_energy_prev_1_kwh_step",
-        "export_energy_prev_1_kwh_step",
-        "hour_sin",
-        "hour_cos",
-        "day_type_sin",
-        "day_type_cos",
-        "month_sin",
-        "month_cos",
-        "seconds_of_day_sin",
-        "seconds_of_day_cos",
-        "is_weekend",
     ]
     TEMPORAL_DISTRICT_FEATURES = [
-        "community_net_prev_1_kwh_step",
         "community_net_prev_3_mean_kwh_step",
         "hour_sin",
         "hour_cos",
@@ -379,8 +325,6 @@ class CityLearnEntityInterfaceService:
         "day_type_cos",
         "month_sin",
         "month_cos",
-        "seconds_of_day_sin",
-        "seconds_of_day_cos",
         "is_weekend",
     ]
     DEMAND_RESPONSE_DISTRICT_FEATURES = [
@@ -910,18 +854,36 @@ class CityLearnEntityInterfaceService:
             if value not in target:
                 target.append(value)
 
+    def _derived_forecast_horizons(self) -> Tuple[Tuple[str, int], ...]:
+        """Return derived forecast horizons whose duration is at least one simulation time step."""
+        step_seconds = max(float(getattr(self.env, "seconds_per_time_step", 3600.0) or 3600.0), 1.0)
+        horizons = tuple(
+            (label, seconds)
+            for label, seconds in self.FORECAST_HORIZONS
+            if float(seconds) >= step_seconds - 1.0e-9
+        )
+        return horizons if horizons else (self.FORECAST_HORIZONS[-1],)
+
     @classmethod
-    def _derived_forecast_building_features(cls) -> List[str]:
+    def _derived_forecast_building_features(
+        cls,
+        horizons: Optional[Sequence[Tuple[str, int]]] = None,
+    ) -> List[str]:
+        active_horizons = cls.FORECAST_HORIZONS if horizons is None else horizons
         features: List[str] = []
-        for label, _ in cls.FORECAST_HORIZONS:
+        for label, _ in active_horizons:
             for signal in cls.DERIVED_FORECAST_BUILDING_SIGNALS:
                 features.append(f"forecast_{signal}_next_{label}_kw")
         return features
 
     @classmethod
-    def _derived_forecast_district_features(cls) -> List[str]:
+    def _derived_forecast_district_features(
+        cls,
+        horizons: Optional[Sequence[Tuple[str, int]]] = None,
+    ) -> List[str]:
+        active_horizons = cls.FORECAST_HORIZONS if horizons is None else horizons
         features: List[str] = []
-        for label, _ in cls.FORECAST_HORIZONS:
+        for label, _ in active_horizons:
             features.append(f"forecast_price_next_{label}")
             for signal in cls.DERIVED_FORECAST_DISTRICT_SIGNALS:
                 features.append(f"forecast_community_{signal}_next_{label}_kw")
@@ -943,7 +905,7 @@ class CityLearnEntityInterfaceService:
             ),
             "persistence_period_seconds": config["period_seconds"],
             "cold_start": config["cold_start"],
-            "horizons": [label for label, _ in self.FORECAST_HORIZONS],
+            "horizons": [label for label, _ in self._derived_forecast_horizons()],
             "building_signals": list(self.DERIVED_FORECAST_BUILDING_SIGNALS),
             "district_signals": ["price", *[f"community_{signal}" for signal in self.DERIVED_FORECAST_DISTRICT_SIGNALS]],
         }
@@ -1046,36 +1008,291 @@ class CityLearnEntityInterfaceService:
             return float(fallback)
         return float(np.mean(filtered))
 
+    FEATURE_UNIT_MAP: Mapping[str, str] = {
+        # Calendar & temporal
+        "month": "index",
+        "day_type": "index",
+        "hour": "index",
+        "minutes": "index",
+        "seconds": "index",
+        "daylight_savings_status": "flag",
+        "hour_sin": "unitless",
+        "hour_cos": "unitless",
+        "day_type_sin": "unitless",
+        "day_type_cos": "unitless",
+        "month_sin": "unitless",
+        "month_cos": "unitless",
+        "is_weekend": "flag",
+        # Weather, carbon & pricing
+        "outdoor_dry_bulb_temperature": "deg_c",
+        "outdoor_relative_humidity": "percent",
+        "diffuse_solar_irradiance": "w_per_m2",
+        "direct_solar_irradiance": "w_per_m2",
+        "carbon_intensity": "kgco2_per_kwh",
+        "electricity_pricing": "currency_per_kwh",
+        # Indoor thermal, comfort & occupancy
+        "indoor_dry_bulb_temperature": "deg_c",
+        "average_unmet_cooling_setpoint_difference": "deg_c",
+        "indoor_relative_humidity": "percent",
+        "indoor_dry_bulb_temperature_cooling_set_point": "deg_c",
+        "indoor_dry_bulb_temperature_heating_set_point": "deg_c",
+        "indoor_dry_bulb_temperature_cooling_delta": "deg_c",
+        "indoor_dry_bulb_temperature_heating_delta": "deg_c",
+        "comfort_band": "deg_c",
+        "occupant_count": "count",
+        "occupant_interaction_indoor_dry_bulb_temperature_set_point_delta": "deg_c",
+        "hvac_mode": "code",
+        # Building demands, consumptions, SOCs & efficiencies
+        "non_shiftable_load": "kwh",
+        "solar_generation": "kwh",
+        "cooling_demand": "kwh",
+        "heating_demand": "kwh",
+        "dhw_demand": "kwh",
+        "cooling_electricity_consumption": "kwh",
+        "heating_electricity_consumption": "kwh",
+        "dhw_electricity_consumption": "kwh",
+        "cooling_storage_electricity_consumption": "kwh",
+        "heating_storage_electricity_consumption": "kwh",
+        "dhw_storage_electricity_consumption": "kwh",
+        "electrical_storage_electricity_consumption": "kwh",
+        "net_electricity_consumption": "kwh",
+        "deferrable_appliance_electricity_consumption": "kwh",
+        "washing_machine_electricity_consumption": "kwh",
+        "cooling_storage_soc": "ratio",
+        "heating_storage_soc": "ratio",
+        "dhw_storage_soc": "ratio",
+        "electrical_storage_soc": "ratio",
+        "cooling_device_efficiency": "cop",
+        "heating_device_efficiency": "cop",
+        "dhw_device_efficiency": "cop",
+        "power_outage": "flag",
+        "power_outage_unserved_energy": "kwh",
+        "available_grid_power": "kw",
+        "charging_constraint_violation_kwh": "kwh",
+        "charging_building_headroom_kw": "kw",
+        "charging_building_export_headroom_kw": "kw",
+        # Core building electrical & temporal
+        "net_power_kw": "kw",
+        "import_power_kw": "kw",
+        "export_power_kw": "kw",
+        "load_power_kw": "kw",
+        "pv_power_kw": "kw",
+        "pv_surplus_power_kw": "kw",
+        "bess_power_kw": "kw",
+        "ev_charging_power_kw": "kw",
+        "charging_total_service_power_kw": "kw",
+        "building_import_headroom_kw": "kw",
+        "building_export_headroom_kw": "kw",
+        "import_phase_headroom_kw": "kw",
+        "export_phase_headroom_kw": "kw",
+        "flexible_charge_power_capacity_kw": "kw",
+        "flexible_discharge_power_capacity_kw": "kw",
+        "flexible_energy_to_full_kwh": "kwh",
+        "flexible_energy_available_kwh": "kwh",
+        "net_energy_prev_3_mean_kwh_step": "kwh_step",
+        # Community / district operational & temporal
+        "community_net_power_kw": "kw",
+        "community_import_power_kw": "kw",
+        "community_export_power_kw": "kw",
+        "community_pv_power_kw": "kw",
+        "community_bess_power_kw": "kw",
+        "community_ev_power_kw": "kw",
+        "community_building_headroom_kw": "kw",
+        "community_building_export_headroom_kw": "kw",
+        "community_phase_headroom_kw": "kw",
+        "community_phase_export_headroom_kw": "kw",
+        "community_flexible_charge_power_capacity_kw": "kw",
+        "community_flexible_discharge_power_capacity_kw": "kw",
+        "community_flexible_energy_to_full_kwh": "kwh",
+        "community_flexible_energy_available_kwh": "kwh",
+        "community_net_prev_3_mean_kwh_step": "kwh_step",
+        "active_buildings_count": "count",
+        "active_chargers_count": "count",
+        "active_evs_count": "count",
+        "topology_version": "index",
+        # Demand response
+        "dr_active": "flag",
+        "dr_issuer_code": "code",
+        "dr_direction": "code",
+        "dr_target_power_kw": "kw",
+        "dr_baseline_power_kw": "kw",
+        "dr_time_remaining_hours": "h",
+        "dr_activation_price_eur_per_kwh": "eur_per_kwh",
+        "dr_shortfall_penalty_eur_per_kwh": "eur_per_kwh",
+        "dr_previous_delivered_power_kw": "kw",
+        "dr_previous_shortfall_power_kw": "kw",
+        # Robustness
+        "robustness_active": "flag",
+        "robustness_observation_corruption_count_previous": "count",
+        "robustness_forecast_corruption_count_previous": "count",
+        "robustness_action_corruption_count_previous": "count",
+        "robustness_asset_unavailable_count": "count",
+        # Charger
+        "connected_state": "flag",
+        "incoming_state": "flag",
+        "connected_ev_soc": "ratio",
+        "connected_ev_required_soc_departure": "ratio",
+        "connected_ev_battery_capacity_kwh": "kwh",
+        "connected_ev_departure_time_step": "time_step",
+        "incoming_ev_estimated_soc_arrival": "ratio",
+        "incoming_ev_estimated_arrival_time_step": "time_step",
+        "max_charging_power_kw": "kw",
+        "max_discharging_power_kw": "kw",
+        "min_charging_power_kw": "kw",
+        "min_discharging_power_kw": "kw",
+        "charger_efficiency_ratio": "ratio",
+        "commanded_power_kw": "kw",
+        "applied_power_kw": "kw",
+        "hours_until_departure": "h",
+        "time_until_departure_ratio": "ratio",
+        "energy_to_required_soc_kwh": "kwh",
+        "required_average_power_kw": "kw",
+        "charging_slack_kw": "kw",
+        "charging_priority_ratio": "ratio",
+        "connected_ev_soc_min_ratio": "ratio",
+        "can_charge": "flag",
+        "can_discharge": "flag",
+        "available_charge_power_kw": "kw",
+        "available_discharge_power_kw": "kw",
+        "available_charge_action_normalized": "ratio",
+        "available_discharge_action_normalized": "ratio",
+        "max_deliverable_energy_until_departure_kwh": "kwh",
+        "departure_energy_margin_kwh": "kwh",
+        "departure_feasibility_ratio": "ratio",
+        "min_required_action_normalized": "ratio",
+        "charge_efficiency_at_max_ratio": "ratio",
+        "discharge_efficiency_at_max_ratio": "ratio",
+        "incoming_ev_required_soc_departure": "ratio",
+        "incoming_ev_departure_time_step": "time_step",
+        "incoming_ev_hours_until_departure": "h",
+        "incoming_ev_time_until_departure_ratio": "ratio",
+        # Action feedback (charger, storage, deferrable)
+        "last_requested_action_normalized": "ratio",
+        "last_limited_action_normalized": "ratio",
+        "last_requested_power_kw": "kw",
+        "last_limited_power_kw": "kw",
+        "last_applied_power_kw": "kw",
+        "last_projection_error_kw": "kw",
+        "applied_energy_prev_15m_kwh": "kwh",
+        "applied_power_mean_prev_15m_kw": "kw",
+        "time_since_last_nonzero_action_hours": "h",
+        "clip_reason_availability": "flag",
+        "clip_reason_power_limit": "flag",
+        "clip_reason_soc_limit": "flag",
+        "clip_reason_building_headroom": "flag",
+        "clip_reason_phase_headroom": "flag",
+        "clip_reason_export_headroom": "flag",
+        "clip_reason_outage": "flag",
+        "clip_reason_deferrable_window": "flag",
+        "last_start_requested": "flag",
+        "last_start_applied": "flag",
+        "start_blocked": "flag",
+        # EV
+        "soc": "ratio",
+        "battery_capacity_kwh": "kwh",
+        "depth_of_discharge_ratio": "ratio",
+        "soc_min_ratio": "ratio",
+        "soc_max_ratio": "ratio",
+        "energy_available_kwh": "kwh",
+        "energy_to_full_kwh": "kwh",
+        # Storage
+        "capacity_kwh": "kwh",
+        "nominal_power_kw": "kw",
+        "electricity_consumption_kwh": "kwh",
+        "efficiency_ratio": "ratio",
+        "max_charge_power_kw": "kw",
+        "max_discharge_power_kw": "kw",
+        "charge_headroom_ratio": "ratio",
+        "discharge_available_ratio": "ratio",
+        "usable_soc_ratio": "ratio",
+        # PV
+        "generation_power_kw": "kw",
+        "installed_power_kw": "kw",
+        "generation_capacity_factor_ratio": "ratio",
+        # Deferrable appliance
+        "pending": "flag",
+        "running": "flag",
+        "can_start": "flag",
+        "deadline_missed": "flag",
+        "hours_until_earliest_start": "h",
+        "hours_until_latest_start": "h",
+        "hours_until_deadline": "h",
+        "start_window_width_hours": "h",
+        "slack_steps": "time_step",
+        "urgency_ratio": "ratio",
+        "cycle_duration_steps": "time_step",
+        "remaining_duration_steps": "time_step",
+        "cycle_energy_kwh": "kwh",
+        "remaining_energy_kwh": "kwh",
+        "current_step_power_kw": "kw",
+        "start_power_kw": "kw",
+        "cycle_average_power_kw": "kw",
+        "cycle_peak_power_kw": "kw",
+        "priority": "ratio",
+        "must_run": "flag",
+        "must_start_now": "flag",
+        # Entity action features
+        "cooling_storage": "action_normalized",
+        "heating_storage": "action_normalized",
+        "dhw_storage": "action_normalized",
+        "electrical_storage": "action_normalized",
+        "electric_vehicle_storage": "action_normalized",
+        "cooling_device": "action_normalized",
+        "heating_device": "action_normalized",
+        "cooling_or_heating_device": "action_normalized",
+        "start": "flag",
+    }
+    _ESCALATOR_SUFFIX_UNITS: Mapping[str, str] = {
+        "_passengers_from_trains_15min": "count",
+        "_background_pedestrians_15min": "count",
+        "_passengers_expected_15min": "count",
+        "_unserved_passengers_15min": "count",
+        "_passing_trains": "count",
+        "_minutes_to_next_train": "min",
+        "_people_detected": "flag",
+        "_available": "flag",
+        "_service_required": "flag",
+        "_service_met": "flag",
+        "_state": "index",
+        "_requested_state": "index",
+        "_power_kw": "kw",
+    }
+
     @classmethod
     def _infer_unit(cls, name: str) -> str:
-        key = str(name).lower()
-        if key.endswith("_power_kw") or "headroom_kw" in key:
+        key = str(name).strip().lower()
+        exact = cls.FEATURE_UNIT_MAP.get(key)
+        if exact is not None:
+            return exact
+
+        # Parameterized forecast predictions: <base>_predicted_<k>
+        if "_predicted_" in key:
+            base, _, horizon = key.rpartition("_predicted_")
+            if horizon.isdigit() and base in cls.FEATURE_UNIT_MAP:
+                return cls.FEATURE_UNIT_MAP[base]
+
+        # Parameterized derived forecasts: forecast_price_next_<h>, forecast_[community_]<sig>_next_<h>_kw
+        if key.startswith("forecast_price_next_"):
+            return "currency_per_kwh"
+        if key.startswith("forecast_") and "_next_" in key and key.endswith("_kw"):
             return "kw"
-        if key.endswith("_kw"):
+
+        # Parameterized phase features: charging_phase_<p>_{power,headroom,export_headroom}_kw, phase_connection_<p>
+        if key.startswith("charging_phase_") and (
+            key.endswith("_power_kw") or key.endswith("_headroom_kw")
+        ):
             return "kw"
-        if key.endswith("_hours") or key.startswith("hours_until_") or key in {"hours_until_departure"}:
-            return "h"
-        if key.endswith("_kwh_step"):
-            return "kwh_step"
-        if key.endswith("_capacity_kwh") or key.endswith("_kwh"):
-            return "kwh"
-        if key.endswith("_normalized"):
-            return "ratio"
-        if key in {"can_charge", "can_discharge", "must_start_now", "is_weekend", "start_blocked", "dr_active"} or key.startswith("clip_reason_"):
+        if key.startswith("phase_connection_"):
             return "flag"
-        if key.endswith("_eur_per_kwh"):
-            return "eur_per_kwh"
-        if key.endswith("_soc_ratio") or key.endswith("_ratio") or key.endswith("_soc"):
-            return "ratio"
-        if key.endswith("_time_step"):
-            return "time_step"
-        if key.endswith("_count"):
-            return "count"
-        if key in {"hour", "day_type", "month", "minutes", "seconds"}:
-            return "index"
-        if "consumption" in key or "generation" in key or "demand" in key:
-            return "kwh"
-        return "scalar"
+
+        # Parameterized escalator observations and actions: escalator_<name>_<suffix> or escalator_<name>
+        if key.startswith("escalator_"):
+            for suffix, unit in cls._ESCALATOR_SUFFIX_UNITS.items():
+                if key.endswith(suffix):
+                    return unit
+            return "action_normalized"
+
+        return "unknown"
 
     def _feature_metadata_for_table(self, table_name: str, features: Sequence[str]) -> Mapping[str, Mapping[str, Any]]:
         bundle_map = self._table_feature_bundle.get(table_name, {})
@@ -1169,26 +1386,13 @@ class CityLearnEntityInterfaceService:
 
         metrics = {
             "net_power_kw": net_energy / step_hours,
-            "net_energy_kwh_step": net_energy,
             "import_power_kw": import_energy / step_hours,
-            "import_energy_kwh_step": import_energy,
             "export_power_kw": export_energy / step_hours,
-            "export_energy_kwh_step": export_energy,
             "load_power_kw": load_energy / step_hours,
-            "load_energy_kwh_step": load_energy,
             "pv_power_kw": pv_energy / step_hours,
-            "pv_energy_kwh_step": pv_energy,
             "pv_surplus_power_kw": pv_surplus_energy / step_hours,
-            "pv_surplus_energy_kwh_step": pv_surplus_energy,
             "bess_power_kw": bess_energy / step_hours,
-            "bess_energy_kwh_step": bess_energy,
             "ev_charging_power_kw": ev_energy / step_hours,
-            "ev_charging_energy_kwh_step": ev_energy,
-            "electrical_storage_soc_ratio": self._safe_index(
-                building.electrical_storage.soc,
-                endogenous_t,
-                0.0,
-            ),
             "charging_total_service_power_kw": total_service_power,
             "building_import_headroom_kw": self._safe_scalar(building_headroom, 0.0),
             "building_export_headroom_kw": self._safe_scalar(building_export_headroom, 0.0),
@@ -1217,15 +1421,10 @@ class CityLearnEntityInterfaceService:
     ) -> Mapping[str, float]:
         if not settled:
             return {
-                "net_energy_prev_1_kwh_step": 0.0,
                 "net_energy_prev_3_mean_kwh_step": 0.0,
-                "import_energy_prev_1_kwh_step": 0.0,
-                "export_energy_prev_1_kwh_step": 0.0,
             }
         prev_1 = max(endogenous_t, 0)
         net_prev_1 = self._safe_index(building.net_electricity_consumption, prev_1, 0.0)
-        import_prev_1 = max(net_prev_1, 0.0)
-        export_prev_1 = max(-net_prev_1, 0.0)
         indices = list(range(max(endogenous_t - 2, 0), endogenous_t + 1))
         if len(indices) == 0:
             indices = [prev_1]
@@ -1237,10 +1436,7 @@ class CityLearnEntityInterfaceService:
         )
 
         return {
-            "net_energy_prev_1_kwh_step": net_prev_1,
             "net_energy_prev_3_mean_kwh_step": net_prev_3_mean,
-            "import_energy_prev_1_kwh_step": import_prev_1,
-            "export_energy_prev_1_kwh_step": export_prev_1,
         }
 
     def _build_calendar_temporal_metrics(self, *, building, time_step: int) -> Mapping[str, float]:
@@ -1250,16 +1446,17 @@ class CityLearnEntityInterfaceService:
         day_type = self._safe_index(getattr(building.energy_simulation, "day_type", []), time_step, 1.0)
         month = self._safe_index(getattr(building.energy_simulation, "month", []), time_step, 1.0)
 
-        hour_zero_based = (hour - 1.0) % 24.0
-        seconds_of_day = hour_zero_based * 3600.0 + minutes * 60.0 + seconds
+        fractional_hour = float(hour) + float(minutes) / 60.0 + float(seconds) / 3600.0
+        day_type_int = int(round(day_type))
+        effective_day_type = 7.0 if day_type_int == 8 else float(day_type)
 
         def cyc(value: float, period: float) -> Tuple[float, float]:
             angle = 2.0 * np.pi * (float(value) % period) / period
             return float(np.sin(angle)), float(np.cos(angle))
 
-        hour_sin, hour_cos = cyc(seconds_of_day, 24.0 * 3600.0)
-        day_sin, day_cos = cyc(day_type - 1.0, 7.0)
-        month_sin, month_cos = cyc(month - 1.0, 12.0)
+        hour_sin, hour_cos = cyc(fractional_hour, 24.0)
+        day_sin, day_cos = cyc(effective_day_type, 7.0)
+        month_sin, month_cos = cyc(month, 12.0)
 
         return {
             "hour_sin": hour_sin,
@@ -1268,9 +1465,7 @@ class CityLearnEntityInterfaceService:
             "day_type_cos": day_cos,
             "month_sin": month_sin,
             "month_cos": month_cos,
-            "seconds_of_day_sin": hour_sin,
-            "seconds_of_day_cos": hour_cos,
-            "is_weekend": 1.0 if int(round(day_type)) in {6, 7} else 0.0,
+            "is_weekend": 1.0 if day_type_int in {6, 7, 8} else 0.0,
         }
 
     def _build_forecast_district_metrics(self, first_building_data: Mapping[str, Any]) -> Mapping[str, float]:
@@ -1426,9 +1621,7 @@ class CityLearnEntityInterfaceService:
         """
         if not connected or battery_capacity <= 0.0 or current_soc < 0.0:
             return {
-                "connected_ev_soc_min_ratio": -1.0,
-                "connected_ev_energy_available_kwh": 0.0,
-                "connected_ev_energy_to_full_kwh": 0.0,
+                "connected_ev_soc_min_ratio": self.UNAVAILABLE_SENTINEL,
                 "can_charge": 0.0,
                 "can_discharge": 0.0,
                 "available_charge_power_kw": 0.0,
@@ -1437,7 +1630,7 @@ class CityLearnEntityInterfaceService:
                 "available_discharge_action_normalized": 0.0,
                 "max_deliverable_energy_until_departure_kwh": 0.0,
                 "departure_energy_margin_kwh": 0.0,
-                "departure_feasibility_ratio": -1.0,
+                "departure_feasibility_ratio": self.UNAVAILABLE_SENTINEL,
                 "min_required_action_normalized": 0.0,
             }
 
@@ -1555,8 +1748,6 @@ class CityLearnEntityInterfaceService:
 
         return {
             "connected_ev_soc_min_ratio": soc_min,
-            "connected_ev_energy_available_kwh": energy_available,
-            "connected_ev_energy_to_full_kwh": energy_to_full,
             "can_charge": 1.0 if available_charge_request > 1.0e-9 else 0.0,
             "can_discharge": 1.0 if available_discharge_request > 1.0e-9 else 0.0,
             "available_charge_power_kw": available_charge_power,
@@ -1647,10 +1838,6 @@ class CityLearnEntityInterfaceService:
             "available_discharge_power_kw": available_discharge_power,
             "available_charge_action_normalized": available_charge_power / max(nominal_power, 1.0e-6),
             "available_discharge_action_normalized": available_discharge_power / max(nominal_power, 1.0e-6),
-            "available_charge_energy_kwh_step": available_charge_power * step_hours,
-            "available_discharge_energy_kwh_step": available_discharge_power * step_hours,
-            "max_charge_energy_kwh_step": max(max_charge_power, 0.0) * step_hours,
-            "max_discharge_energy_kwh_step": max(max_discharge_power, 0.0) * step_hours,
             "charge_headroom_ratio": energy_to_full / max(capacity, 1.0e-6),
             "discharge_available_ratio": energy_available / max(capacity, 1.0e-6),
             "usable_soc_ratio": float(np.clip((soc - soc_min) / usable_denominator, 0.0, 1.0)),
@@ -1796,8 +1983,6 @@ class CityLearnEntityInterfaceService:
         return {
             "flexible_charge_power_capacity_kw": charge_power,
             "flexible_discharge_power_capacity_kw": discharge_power,
-            "flexible_charge_energy_capacity_kwh_step": charge_power * step_hours,
-            "flexible_discharge_energy_capacity_kwh_step": discharge_power * step_hours,
             "flexible_energy_to_full_kwh": energy_to_full,
             "flexible_energy_available_kwh": energy_available,
         }
@@ -1813,25 +1998,19 @@ class CityLearnEntityInterfaceService:
         earliest = self._safe_scalar(observations.get("earliest_start_time_step", -1.0), -1.0)
         latest = self._safe_scalar(observations.get("latest_start_time_step", -1.0), -1.0)
         pending = self._safe_scalar(observations.get("pending", 0.0), 0.0) > 0.0
-        cycle_energy = self._safe_scalar(observations.get("cycle_energy_kwh", 0.0), 0.0)
-        remaining_energy = self._safe_scalar(observations.get("remaining_energy_kwh", 0.0), 0.0)
-        remaining_duration_steps = self._safe_scalar(observations.get("remaining_duration_steps", 0.0), 0.0)
 
         try:
             start_energy = self._safe_scalar(appliance.preview_start_energy_kwh(1.0), 0.0)
         except Exception:
             start_energy = 0.0
 
-        hours_until_earliest = max(earliest - current_step, 0.0) * step_hours if pending and earliest >= 0.0 else -1.0
+        hours_until_earliest = max(earliest - current_step, 0.0) * step_hours if pending and earliest >= 0.0 else self.UNAVAILABLE_SENTINEL
         start_window_width = max(latest - earliest, 0.0) * step_hours if pending and earliest >= 0.0 and latest >= 0.0 else 0.0
         must_start_now = 1.0 if pending and latest >= 0.0 and latest <= float(current_step) else 0.0
 
         return {
-            "remaining_duration_hours": max(remaining_duration_steps, 0.0) * step_hours,
-            "cycle_remaining_fraction_ratio": remaining_energy / max(cycle_energy, 1.0e-6) if cycle_energy > 0.0 else 0.0,
             "hours_until_earliest_start": hours_until_earliest,
             "start_window_width_hours": start_window_width,
-            "start_energy_kwh_step": start_energy,
             "start_power_kw": start_energy / step_hours,
             "must_start_now": must_start_now,
         }
@@ -1963,7 +2142,6 @@ class CityLearnEntityInterfaceService:
             "last_limited_action_normalized": limited_action,
             "last_requested_power_kw": requested_power,
             "last_limited_power_kw": limited_power,
-            "last_applied_power_kw": applied_power,
             "last_projection_error_kw": requested_power - applied_power,
             "applied_energy_prev_15m_kwh": window_energy,
             "applied_power_mean_prev_15m_kw": window_power_mean,
@@ -2327,18 +2505,15 @@ class CityLearnEntityInterfaceService:
         self,
         building_electrical_metrics: Sequence[Mapping[str, float]],
     ) -> Mapping[str, float]:
-        step_hours = self._step_hours()
-        net_energy = sum(self._safe_scalar(m.get("net_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
+        net_power = sum(self._safe_scalar(m.get("net_power_kw", 0.0), 0.0) for m in building_electrical_metrics)
         # Feeder-level net import and export (local sharing offsets within the community).
-        import_energy = max(net_energy, 0.0)
-        export_energy = max(-net_energy, 0.0)
-        pv_energy = sum(self._safe_scalar(m.get("pv_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
-        bess_energy = sum(self._safe_scalar(m.get("bess_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
-        ev_energy = sum(self._safe_scalar(m.get("ev_charging_energy_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
+        import_power = max(net_power, 0.0)
+        export_power = max(-net_power, 0.0)
+        pv_power = sum(self._safe_scalar(m.get("pv_power_kw", 0.0), 0.0) for m in building_electrical_metrics)
+        bess_power = sum(self._safe_scalar(m.get("bess_power_kw", 0.0), 0.0) for m in building_electrical_metrics)
+        ev_power = sum(self._safe_scalar(m.get("ev_charging_power_kw", 0.0), 0.0) for m in building_electrical_metrics)
         flexible_charge_power = sum(self._safe_scalar(m.get("flexible_charge_power_capacity_kw", 0.0), 0.0) for m in building_electrical_metrics)
         flexible_discharge_power = sum(self._safe_scalar(m.get("flexible_discharge_power_capacity_kw", 0.0), 0.0) for m in building_electrical_metrics)
-        flexible_charge_energy = sum(self._safe_scalar(m.get("flexible_charge_energy_capacity_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
-        flexible_discharge_energy = sum(self._safe_scalar(m.get("flexible_discharge_energy_capacity_kwh_step", 0.0), 0.0) for m in building_electrical_metrics)
         flexible_energy_to_full = sum(self._safe_scalar(m.get("flexible_energy_to_full_kwh", 0.0), 0.0) for m in building_electrical_metrics)
         flexible_energy_available = sum(self._safe_scalar(m.get("flexible_energy_available_kwh", 0.0), 0.0) for m in building_electrical_metrics)
 
@@ -2355,26 +2530,18 @@ class CityLearnEntityInterfaceService:
         community_phase_export_headroom = _aggregate_headroom("_phase_export_headroom_kw")
 
         return {
-            "community_net_power_kw": net_energy / step_hours,
-            "community_net_energy_kwh_step": net_energy,
-            "community_import_power_kw": import_energy / step_hours,
-            "community_import_energy_kwh_step": import_energy,
-            "community_export_power_kw": export_energy / step_hours,
-            "community_export_energy_kwh_step": export_energy,
-            "community_pv_power_kw": pv_energy / step_hours,
-            "community_pv_energy_kwh_step": pv_energy,
-            "community_bess_power_kw": bess_energy / step_hours,
-            "community_bess_energy_kwh_step": bess_energy,
-            "community_ev_power_kw": ev_energy / step_hours,
-            "community_ev_energy_kwh_step": ev_energy,
+            "community_net_power_kw": net_power,
+            "community_import_power_kw": import_power,
+            "community_export_power_kw": export_power,
+            "community_pv_power_kw": pv_power,
+            "community_bess_power_kw": bess_power,
+            "community_ev_power_kw": ev_power,
             "community_building_headroom_kw": community_building_headroom,
             "community_building_export_headroom_kw": community_building_export_headroom,
             "community_phase_headroom_kw": community_phase_headroom,
             "community_phase_export_headroom_kw": community_phase_export_headroom,
             "community_flexible_charge_power_capacity_kw": flexible_charge_power,
             "community_flexible_discharge_power_capacity_kw": flexible_discharge_power,
-            "community_flexible_charge_energy_capacity_kwh_step": flexible_charge_energy,
-            "community_flexible_discharge_energy_capacity_kwh_step": flexible_discharge_energy,
             "community_flexible_energy_to_full_kwh": flexible_energy_to_full,
             "community_flexible_energy_available_kwh": flexible_energy_available,
             "active_buildings_count": float(len(self.env.buildings)),
@@ -2391,7 +2558,6 @@ class CityLearnEntityInterfaceService:
     ) -> Mapping[str, float]:
         if not settled:
             return {
-                "community_net_prev_1_kwh_step": 0.0,
                 "community_net_prev_3_mean_kwh_step": 0.0,
             }
         prev_1 = max(endogenous_t, 0)
@@ -2411,7 +2577,6 @@ class CityLearnEntityInterfaceService:
 
         community_net_prev_3_mean = float(np.mean(aggregate_window)) if len(aggregate_window) > 0 else community_net_prev_1
         return {
-            "community_net_prev_1_kwh_step": community_net_prev_1,
             "community_net_prev_3_mean_kwh_step": community_net_prev_3_mean,
         }
 
@@ -2569,6 +2734,13 @@ class CityLearnEntityInterfaceService:
             self._table_feature_legacy["building"][name] = True
 
         if self._bundle_enabled(self.CORE_BUNDLE):
+            # Core provides canonical building_{import,export}_headroom_kw; drop the legacy headroom
+            # aliases from entity's building table so both pairs are never emitted simultaneously.
+            legacy_headroom_aliases = ("charging_building_headroom_kw", "charging_building_export_headroom_kw")
+            self._building_features = [f for f in self._building_features if f not in legacy_headroom_aliases]
+            for alias in legacy_headroom_aliases:
+                self._table_feature_bundle["building"].pop(alias, None)
+                self._table_feature_legacy["building"].pop(alias, None)
             self._append_unique(self._building_features, self.CORE_BUILDING_EXTRA_FEATURES)
             for name in self.CORE_BUILDING_EXTRA_FEATURES:
                 self._table_feature_bundle["building"][name] = self.CORE_BUNDLE
@@ -2611,14 +2783,15 @@ class CityLearnEntityInterfaceService:
                 self._table_feature_bundle["district"][name] = self.ROBUSTNESS_BUNDLE
                 self._table_feature_legacy["district"][name] = False
 
+        active_forecast_horizons = self._derived_forecast_horizons()
         if self._bundle_enabled(self.DERIVED_FORECAST_BUNDLE):
-            derived_district_features = self._derived_forecast_district_features()
+            derived_district_features = self._derived_forecast_district_features(active_forecast_horizons)
             self._append_unique(self._district_features, derived_district_features)
             for name in derived_district_features:
                 self._table_feature_bundle["district"][name] = self.DERIVED_FORECAST_BUNDLE
                 self._table_feature_legacy["district"][name] = False
 
-            derived_building_features = self._derived_forecast_building_features()
+            derived_building_features = self._derived_forecast_building_features(active_forecast_horizons)
             self._append_unique(self._building_features, derived_building_features)
             for name in derived_building_features:
                 self._table_feature_bundle["building"][name] = self.DERIVED_FORECAST_BUNDLE
@@ -2701,9 +2874,9 @@ class CityLearnEntityInterfaceService:
             self._table_feature_bundle["storage"][name] = self.BASE_BUNDLE
             self._table_feature_legacy["storage"][name] = False
 
-        self._pv_features = list(self.PV_FEATURES) if self._bundle_enabled(self.CORE_BUNDLE) else []
+        self._pv_features = list(self.PV_FEATURES)
         for name in self._pv_features:
-            self._table_feature_bundle["pv"][name] = self.CORE_BUNDLE
+            self._table_feature_bundle["pv"][name] = self.BASE_BUNDLE
             self._table_feature_legacy["pv"][name] = False
 
         self._deferrable_appliance_features = list(self.DEFERRABLE_APPLIANCE_FEATURES)
@@ -2778,7 +2951,7 @@ class CityLearnEntityInterfaceService:
         step_seconds = max(float(getattr(self.env, "seconds_per_time_step", 3600.0) or 3600.0), 1.0)
         self._forecast_step_offsets = tuple(
             (label, max(int(np.ceil(float(seconds) / step_seconds)), 1))
-            for label, seconds in self.FORECAST_HORIZONS
+            for label, seconds in active_forecast_horizons
         )
         self._build_static_observation_rows()
 
@@ -3017,73 +3190,64 @@ class CityLearnEntityInterfaceService:
 
         if "electrical_storage_soc" in disabled:
             table_disabled["storage"].update({
-                "soc", "electrical_storage_soc_ratio", "energy_to_full_kwh", "energy_available_kwh",
+                "soc", "energy_to_full_kwh", "energy_available_kwh",
                 "charge_headroom_ratio", "discharge_available_ratio", "usable_soc_ratio",
             })
-            table_disabled["building"].update({"electrical_storage_soc", "electrical_storage_soc_ratio"})
+            table_disabled["building"].add("electrical_storage_soc")
         if "electrical_storage_electricity_consumption" in disabled:
             table_disabled["storage"].add("electricity_consumption_kwh")
             table_disabled["building"].update({
-                "electrical_storage_electricity_consumption", "bess_power_kw", "bess_energy_kwh_step",
+                "electrical_storage_electricity_consumption", "bess_power_kw",
             })
-            table_disabled["district"].update({
-                "community_bess_power_kw", "community_bess_energy_kwh_step",
-            })
+            table_disabled["district"].add("community_bess_power_kw")
         if "solar_generation" in disabled:
             table_disabled["building"].update({
-                "solar_generation", "pv_power_kw", "pv_energy_kwh_step",
-                "pv_surplus_power_kw", "pv_surplus_energy_kwh_step",
+                "solar_generation", "pv_power_kw", "pv_surplus_power_kw",
             })
             table_disabled["pv"].update({
-                "generation_power_kw", "generation_energy_kwh_step", "generation_capacity_factor_ratio",
+                "generation_power_kw", "generation_capacity_factor_ratio",
             })
-            table_disabled["district"].update({
-                "community_pv_power_kw", "community_pv_energy_kwh_step",
-            })
+            table_disabled["district"].add("community_pv_power_kw")
         if "non_shiftable_load" in disabled:
             table_disabled["building"].update({
-                "non_shiftable_load", "load_power_kw", "load_energy_kwh_step",
-                "pv_surplus_power_kw", "pv_surplus_energy_kwh_step",
+                "non_shiftable_load", "load_power_kw", "pv_surplus_power_kw",
             })
         if "net_electricity_consumption" in disabled:
             table_disabled["building"].update({
-                "net_electricity_consumption", "net_power_kw", "net_energy_kwh_step",
-                "import_power_kw", "import_energy_kwh_step",
-                "export_power_kw", "export_energy_kwh_step",
-                "net_energy_prev_1_kwh_step", "net_energy_prev_3_mean_kwh_step",
-                "import_energy_prev_1_kwh_step", "export_energy_prev_1_kwh_step",
+                "net_electricity_consumption", "net_power_kw",
+                "import_power_kw", "export_power_kw",
+                "net_energy_prev_3_mean_kwh_step",
                 "charging_total_service_power_kw",
             })
             table_disabled["district"].update({
-                "community_net_power_kw", "community_net_energy_kwh_step",
-                "community_import_power_kw", "community_import_energy_kwh_step",
-                "community_export_power_kw", "community_export_energy_kwh_step",
-                "community_net_prev_1_kwh_step", "community_net_prev_3_mean_kwh_step",
+                "community_net_power_kw", "community_import_power_kw",
+                "community_export_power_kw", "community_net_prev_3_mean_kwh_step",
             })
+        if "charging_building_headroom_kw" in disabled:
+            table_disabled["building"].add("building_import_headroom_kw")
+        if "charging_building_export_headroom_kw" in disabled:
+            table_disabled["building"].add("building_export_headroom_kw")
         if "hour" in disabled:
-            for tbl in ("district", "building"):
-                table_disabled[tbl].update({"hour_sin", "hour_cos", "seconds_of_day_sin", "seconds_of_day_cos"})
+            table_disabled["district"].update({"hour_sin", "hour_cos"})
         if "day_type" in disabled:
-            for tbl in ("district", "building"):
-                table_disabled[tbl].update({"day_type_sin", "day_type_cos", "is_weekend"})
+            table_disabled["district"].update({"day_type_sin", "day_type_cos", "is_weekend"})
         if "month" in disabled:
-            for tbl in ("district", "building"):
-                table_disabled[tbl].update({"month_sin", "month_cos"})
+            table_disabled["district"].update({"month_sin", "month_cos"})
 
         if "electric_vehicle_charger_connected_state" in disabled:
             table_disabled["charger"].add("connected_state")
         if "connected_electric_vehicle_at_charger_soc" in disabled:
             table_disabled["charger"].update({
-                "connected_ev_soc", "connected_ev_energy_available_kwh", "connected_ev_energy_to_full_kwh",
-                "energy_to_required_soc_kwh", "required_average_power_kw", "avg_power_to_departure_kw",
+                "connected_ev_soc",
+                "energy_to_required_soc_kwh", "required_average_power_kw",
                 "charging_slack_kw", "charging_priority_ratio", "departure_energy_margin_kwh",
                 "departure_feasibility_ratio", "min_required_action_normalized",
             })
-            table_disabled["ev"].update({"soc", "soc_ratio", "energy_available_kwh", "energy_to_full_kwh"})
+            table_disabled["ev"].update({"soc", "energy_available_kwh", "energy_to_full_kwh"})
         if "connected_electric_vehicle_at_charger_required_soc_departure" in disabled:
             table_disabled["charger"].update({
                 "connected_ev_required_soc_departure", "energy_to_required_soc_kwh",
-                "required_average_power_kw", "avg_power_to_departure_kw",
+                "required_average_power_kw",
                 "charging_slack_kw", "charging_priority_ratio", "departure_energy_margin_kwh",
                 "departure_feasibility_ratio", "min_required_action_normalized",
                 "incoming_ev_required_soc_departure",
@@ -3094,7 +3258,7 @@ class CityLearnEntityInterfaceService:
         if "connected_electric_vehicle_at_charger_departure_time" in disabled:
             table_disabled["charger"].update({
                 "connected_ev_departure_time_step", "hours_until_departure", "time_until_departure_ratio",
-                "required_average_power_kw", "avg_power_to_departure_kw", "charging_slack_kw",
+                "required_average_power_kw", "charging_slack_kw",
                 "charging_priority_ratio", "max_deliverable_energy_until_departure_kwh",
                 "departure_energy_margin_kwh", "departure_feasibility_ratio", "min_required_action_normalized",
                 "incoming_ev_departure_time_step", "incoming_ev_hours_until_departure",
@@ -3117,6 +3281,8 @@ class CityLearnEntityInterfaceService:
             table_disabled["deferrable_appliance"].update({
                 "hours_until_latest_start", "start_window_width_hours", "must_start_now",
             })
+        if "deferrable_appliance_deadline_time_step" in disabled:
+            table_disabled["deferrable_appliance"].add("hours_until_deadline")
 
         for table_name, attr_name in (
             ("district", "_district_features"),
@@ -3331,7 +3497,6 @@ class CityLearnEntityInterfaceService:
         max_min_charge_kw = max(min_charging_limits + [0.0])
         max_min_discharge_kw = max(min_discharging_limits + [0.0])
         max_abs_power_kw = max(max_charge_kw, max_discharge_kw, 1.0)
-        max_energy_step = max_abs_power_kw * step_hours
         # The required powers are AC-side, so the bound divides by the lowest charging conversion (#421).
         max_theoretical_avg_power = max(
             max_capacity / (max(step_hours, 1.0e-6) * self._lowest_charge_conversion()), max_abs_power_kw, 1.0
@@ -3340,13 +3505,12 @@ class CityLearnEntityInterfaceService:
         bounds = {
             "connected_state": (0.0, 1.0),
             "incoming_state": (0.0, 1.0),
-            "connected_ev_soc": (-0.1, 1.0),
-            "connected_ev_required_soc_departure": (-0.1, 1.0),
-            "connected_ev_battery_capacity_kwh": (-1.0, max(max_capacity, 1.0)),
-            "connected_ev_departure_time_step": (-1.0, max_departure),
-            "incoming_ev_estimated_soc_arrival": (-0.1, 1.0),
-            "incoming_ev_estimated_arrival_time_step": (-1.0, max_departure),
-            "last_charged_kwh": (-max_energy_step, max_energy_step),
+            "connected_ev_soc": (self.UNAVAILABLE_SENTINEL, 1.0),
+            "connected_ev_required_soc_departure": (self.UNAVAILABLE_SENTINEL, 1.0),
+            "connected_ev_battery_capacity_kwh": (self.UNAVAILABLE_SENTINEL, max(max_capacity, 1.0)),
+            "connected_ev_departure_time_step": (self.UNAVAILABLE_SENTINEL, max_departure),
+            "incoming_ev_estimated_soc_arrival": (self.UNAVAILABLE_SENTINEL, 1.0),
+            "incoming_ev_estimated_arrival_time_step": (self.UNAVAILABLE_SENTINEL, max_departure),
             "max_charging_power_kw": (0.0, max(max_charge_kw, 1.0)),
             "max_discharging_power_kw": (0.0, max(max_discharge_kw, 1.0)),
             "min_charging_power_kw": (0.0, max(max_min_charge_kw, 1.0)),
@@ -3354,17 +3518,13 @@ class CityLearnEntityInterfaceService:
             "charger_efficiency_ratio": (0.0, 1.0),
             "commanded_power_kw": (-max_abs_power_kw, max_abs_power_kw),
             "applied_power_kw": (-max_abs_power_kw, max_abs_power_kw),
-            "applied_energy_kwh_step": (-max_energy_step, max_energy_step),
-            "hours_until_departure": (-1.0, max_departure * step_hours),
-            "time_until_departure_ratio": (-1.0, 1.0),
+            "hours_until_departure": (self.UNAVAILABLE_SENTINEL, max_departure * step_hours),
+            "time_until_departure_ratio": (self.UNAVAILABLE_SENTINEL, 1.0),
             "energy_to_required_soc_kwh": (0.0, max(max_capacity, 1.0)),
             "required_average_power_kw": (0.0, max_theoretical_avg_power),
-            "avg_power_to_departure_kw": (0.0, max_theoretical_avg_power),
             "charging_slack_kw": (-max_theoretical_avg_power, max(max_charge_kw, 1.0)),
             "charging_priority_ratio": (0.0, 1.0),
-            "connected_ev_soc_min_ratio": (-1.0, 1.0),
-            "connected_ev_energy_available_kwh": (0.0, max(max_capacity, 1.0)),
-            "connected_ev_energy_to_full_kwh": (0.0, max(max_capacity, 1.0)),
+            "connected_ev_soc_min_ratio": (self.UNAVAILABLE_SENTINEL, 1.0),
             "can_charge": (0.0, 1.0),
             "can_discharge": (0.0, 1.0),
             "available_charge_power_kw": (0.0, max(max_charge_kw, 1.0)),
@@ -3373,14 +3533,14 @@ class CityLearnEntityInterfaceService:
             "available_discharge_action_normalized": (0.0, 1.0),
             "max_deliverable_energy_until_departure_kwh": (0.0, max(max_capacity, max_charge_kw * max_departure * step_hours, 1.0)),
             "departure_energy_margin_kwh": (-max(max_capacity, 1.0), max(max_capacity, max_charge_kw * max_departure * step_hours, 1.0)),
-            "departure_feasibility_ratio": (-1.0, self.DEPARTURE_FEASIBILITY_MAX),
+            "departure_feasibility_ratio": (self.UNAVAILABLE_SENTINEL, self.DEPARTURE_FEASIBILITY_MAX),
             "min_required_action_normalized": (0.0, 1.0e6),
             "charge_efficiency_at_max_ratio": (0.0, 1.0),
             "discharge_efficiency_at_max_ratio": (0.0, 1.0),
-            "incoming_ev_required_soc_departure": (-0.1, 1.0),
-            "incoming_ev_departure_time_step": (-1.0, max_departure),
-            "incoming_ev_hours_until_departure": (-1.0, max_departure * step_hours),
-            "incoming_ev_time_until_departure_ratio": (-1.0, 1.0),
+            "incoming_ev_required_soc_departure": (self.UNAVAILABLE_SENTINEL, 1.0),
+            "incoming_ev_departure_time_step": (self.UNAVAILABLE_SENTINEL, max_departure),
+            "incoming_ev_hours_until_departure": (self.UNAVAILABLE_SENTINEL, max_departure * step_hours),
+            "incoming_ev_time_until_departure_ratio": (self.UNAVAILABLE_SENTINEL, 1.0),
         }
 
         for j, feature in enumerate(self._charger_features):
@@ -3404,8 +3564,7 @@ class CityLearnEntityInterfaceService:
         max_capacity = max([self._safe_scalar(ev.battery.capacity, 0.0) for ev in self.env.electric_vehicles] + [0.0])
 
         bounds = {
-            "soc": (-0.1, 1.0),
-            "soc_ratio": (-0.1, 1.0),
+            "soc": (self.UNAVAILABLE_SENTINEL, 1.0),
             "soc_min_ratio": (0.0, 1.0),
             "soc_max_ratio": (0.0, 1.0),
             "battery_capacity_kwh": (0.0, max(max_capacity, 1.0)),
@@ -3441,7 +3600,7 @@ class CityLearnEntityInterfaceService:
 
             for col, feature in enumerate(self._storage_features):
                 feature_low, feature_high = self._default_bounds_for_feature(feature)
-                if feature in {"soc", "electrical_storage_soc_ratio"}:
+                if feature == "soc":
                     feature_low, feature_high = 0.0, 1.0
                 elif feature in {"capacity_kwh", "energy_to_full_kwh", "energy_available_kwh"}:
                     feature_low, feature_high = 0.0, max(capacity, 1.0)
@@ -3451,13 +3610,6 @@ class CityLearnEntityInterfaceService:
                     feature_low, feature_high = 0.0, max(nominal_power, 1.0)
                 elif feature in {"available_charge_action_normalized", "available_discharge_action_normalized"}:
                     feature_low, feature_high = 0.0, 1.0
-                elif feature in {
-                    "available_charge_energy_kwh_step",
-                    "available_discharge_energy_kwh_step",
-                    "max_charge_energy_kwh_step",
-                    "max_discharge_energy_kwh_step",
-                }:
-                    feature_low, feature_high = 0.0, energy_limit
                 elif feature in {"can_charge", "can_discharge", "charge_headroom_ratio", "discharge_available_ratio", "usable_soc_ratio"}:
                     feature_low, feature_high = 0.0, 1.0
                 elif feature == "electricity_consumption_kwh":
@@ -3507,8 +3659,6 @@ class CityLearnEntityInterfaceService:
             for col, feature in enumerate(self._pv_features):
                 if feature == "generation_power_kw":
                     low[row, col], high[row, col] = 0.0, max(max_generation_power, 1.0)
-                elif feature == "generation_energy_kwh_step":
-                    low[row, col], high[row, col] = 0.0, max(max_generation_energy, 1.0)
                 elif feature == "installed_power_kw":
                     low[row, col], high[row, col] = 0.0, max(installed_power, 1.0)
                 elif feature == "generation_capacity_factor_ratio":
@@ -3549,34 +3699,23 @@ class CityLearnEntityInterfaceService:
             "running": (0.0, 1.0),
             "can_start": (0.0, 1.0),
             "deadline_missed": (0.0, 1.0),
-            "earliest_start_time_step": (-1.0, max_time_step),
-            "latest_start_time_step": (-1.0, max_time_step),
-            "deadline_time_step": (-1.0, max_time_step),
-            "hours_until_latest_start": (-1.0, max_time_step * self._step_hours()),
-            "hours_until_deadline": (-1.0, max_time_step * self._step_hours()),
-            "slack_steps": (-1.0, max_time_step),
-            "slack_ratio": (-1.0, 1.0),
-            "urgency_ratio": (-1.0, 1.0),
+            "hours_until_earliest_start": (self.UNAVAILABLE_SENTINEL, max_time_step * self._step_hours()),
+            "hours_until_latest_start": (self.UNAVAILABLE_SENTINEL, max_time_step * self._step_hours()),
+            "hours_until_deadline": (self.UNAVAILABLE_SENTINEL, max_time_step * self._step_hours()),
+            "start_window_width_hours": (0.0, max_time_step * self._step_hours()),
+            "slack_steps": (self.UNAVAILABLE_SENTINEL, max_time_step),
+            "urgency_ratio": (self.UNAVAILABLE_SENTINEL, 1.0),
             "cycle_duration_steps": (0.0, max_duration),
+            "remaining_duration_steps": (0.0, max_duration),
             "cycle_energy_kwh": (0.0, max_energy),
             "remaining_energy_kwh": (0.0, max_energy),
-            "current_step_energy_kwh": (0.0, max_energy),
-            "priority": (0.0, 1.0),
-            "must_run": (0.0, 1.0),
+            "current_step_power_kw": (0.0, max_power),
+            "start_power_kw": (0.0, max_power),
             "cycle_average_power_kw": (0.0, max_power),
             "cycle_peak_power_kw": (0.0, max_power),
-            "cycle_load_factor_ratio": (0.0, 1.0),
-            "cycle_peak_step_offset_ratio": (-1.0, 1.0),
-            "remaining_duration_steps": (0.0, max_duration),
-            "remaining_duration_hours": (0.0, max_duration * self._step_hours()),
-            "cycle_remaining_fraction_ratio": (0.0, 1.0),
-            "hours_until_earliest_start": (-1.0, max_time_step * self._step_hours()),
-            "start_window_width_hours": (0.0, max_time_step * self._step_hours()),
-            "start_energy_kwh_step": (0.0, max_energy),
-            "start_power_kw": (0.0, max_power),
+            "priority": (0.0, 1.0),
+            "must_run": (0.0, 1.0),
             "must_start_now": (0.0, 1.0),
-            "remaining_average_power_kw": (0.0, max_power),
-            "current_step_power_kw": (0.0, max_power),
         }
         for j, feature in enumerate(self._deferrable_appliance_features):
             feature_low, feature_high = bounds.get(feature, self._default_bounds_for_feature(feature))

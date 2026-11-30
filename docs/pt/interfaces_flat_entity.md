@@ -72,8 +72,8 @@ ou por nome com `observation_names`; ambos dão os mesmos limites.
 
 Tanto a interface `flat` como a interface `entity` aplicam a mesma fronteira causal estrita em `t - 1` em cada passo de decisão `t`:
 
-- **Intervalo liquidado `t - 1` (emitindo `0.0` em `t = 0`, antes de qualquer intervalo ser executado):** `non_shiftable_load`, `solar_generation`, `load_power_kw`, `load_energy_kwh_step`, `pv_power_kw`, `pv_energy_kwh_step`, `pv.generation_*`, `net_power_kw`, consumos dos equipamentos, `cooling_demand`, `heating_demand`, `dhw_demand`, meteorologia realizada (`outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`), `carbon_intensity` realizada, eficiências (COP) de bombas de calor, `entity_action_feedback` e margens do serviço elétrico (em `t = 0`, as margens partem dos limites declarados do edifício e das fases sem ler a carga nem o FV do passo `0`).
-- **Conhecido no instante de decisão `t`:** calendário e relógio, SOC atual da bateria e dos VE, VE atualmente ligado e pedido de sessão declarado, preços de eletricidade publicados (`electricity_pricing` e `electricity_pricing_predicted_*`), previsões meteorológicas publicadas (`*_predicted_*`), `indoor_dry_bulb_temperature` e set-points, `comfort_band`, `occupant_count`, `power_outage` ativo, pedido ativo de resposta à procura, falhas de robustez ativas (sem o `end_time_step` futuro) e ciclos diferíveis anunciados (`t >= announced_time_step`, por omissão `earliest_start_time_step`).
+- **Intervalo liquidado `t - 1` (emitindo `0.0` em `t = 0`, antes de qualquer intervalo ser executado, com `meta["endogenous_time_step"] == -1` em `t = 0`):** `non_shiftable_load`, `solar_generation`, `load_power_kw`, `pv_power_kw`, `pv.generation_*`, `net_power_kw`, consumos dos equipamentos, `cooling_demand`, `heating_demand`, `dhw_demand`, meteorologia realizada (`outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`), `carbon_intensity` realizada, eficiências (COP) de bombas de calor, `entity_action_feedback` e margens do serviço elétrico (em `t = 0`, as margens partem dos limites declarados do edifício e das fases sem ler a carga nem o FV do passo `0`). As séries contrafactuais `*_without_control` são excluídas das fontes de observação e nunca são expostas aos agentes.
+- **Conhecido no instante de decisão `t`:** calendário e relógio (com feriado `day_type == 8` mapeado para o ângulo cíclico de domingo e `is_weekend = 1.0`, alinhando as fases cíclicas entre `flat` e `entity` sem desfasamento de 1 hora), SOC atual da bateria e dos VE, VE atualmente ligado e pedido de sessão declarado, preços de eletricidade publicados (`electricity_pricing` e `electricity_pricing_predicted_*`), previsões meteorológicas publicadas (`*_predicted_*`), `indoor_dry_bulb_temperature` e set-points, `comfort_band`, `occupant_count`, `power_outage` ativo, pedido ativo de resposta à procura, falhas de robustez ativas (sem o `end_time_step` futuro) e ciclos diferíveis anunciados (`t >= announced_time_step`, por omissão `earliest_start_time_step`).
 - **`deferrable_appliance.can_start`:** verifica a janela de escalonamento, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), sem ler a carga nem o FV do passo `t`.
 - **Políticas nativas BAU e RBC:** `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` e `RBCCommunityPolicy` (bem como a referência BAU nativa de `evaluate_v2()`) operam exatamente sobre as mesmas observações causais em `t - 1`.
 
@@ -228,8 +228,9 @@ charger_units = specs["tables"]["charger"]["units"]
 |---|---|
 | `ids` | IDs canónicos estáveis das linhas. |
 | `features` | Nomes das colunas. |
-| `units` | Unidades inferidas. |
+| `units` | Unidades físicas explícitas do mapa canónico de unidades. |
 | `feature_metadata` | Unidade, bundle e indicador legacy por feature. |
+| `sentinels` | Convenções explícitas de sentinela (`unavailable: -1.0`, `unlimited_headroom_kw: 1e6`, `masked_contract_value: -9999.0`, `zero_physical: 0.0`). |
 | `actions` | IDs, colunas e unidades das tabelas de ações. |
 | `edges` | Metadados das tabelas de origem/destino. |
 | `topology` | IDs ativos, ciclo de vida e versão da topologia. |
@@ -240,21 +241,21 @@ charger_units = specs["tables"]["charger"]["units"]
 
 | Campo | Significado |
 |---|---|
-| Observações exógenas | Lidas no passo `t`. Exemplos: meteorologia, preços, horários. |
-| Observações endógenas | Lidas em `t-1`, já liquidado. Exemplos: consumo anterior e SOC depois da última ação. |
-| Observação terminal | A mesma regra no `t` final: features exógenas e de calendário da última linha de dados, endógenas do último intervalo executado. As séries dos edifícios continuam a conter apenas intervalos executados. Os estados dos carregadores, dos aparelhos diferíveis e das escadas rolantes não avançam e ficam no último intervalo executado. |
+| Entradas no instante de decisão | Lidas no passo `t`. Exemplos: calendário, SOC atual, preços publicados, previsões meteorológicas, cortes de energia ativos e ciclos diferíveis anunciados. |
+| Observações realizadas e endógenas | Lidas em `t - 1`, já liquidado (`0.0` em `t = 0`, com `meta["endogenous_time_step"] == -1` em `t = 0`). Exemplos: carga, FV, meteorologia, carbono, consumo e feedback de ações anteriores. |
+| Observação terminal | A mesma regra no `t` final: features de decisão e calendário da última linha de dados, realizadas e endógenas do último intervalo executado. As séries dos edifícios continuam a conter apenas intervalos executados. Os estados dos carregadores, dos aparelhos diferíveis e das escadas rolantes não avançam e ficam no último intervalo executado. |
 | Eventos de topologia | Os eventos em `k` são aplicados depois do intervalo `k-1` e antes da associação dos VE e da observação em `k`. |
 
 ## Bundles entity
 
 | Bundle | Predefinição | Tabelas | Finalidade |
 |---|---:|---|---|
-| `entity_base` | sempre ativo | charger, storage, deferrable_appliance | Features estáticas e de serviço essenciais. |
-| `entity_core_electrical` | desativado | building, charger, ev, storage, pv | Potência, energia por passo, eficiência, SOC derivado e FV. |
-| `entity_community_operational` | desativado | district | Agregados, margem, contagens e versão da topologia. |
+| `entity_base` | sempre ativo | charger, storage, pv, deferrable_appliance | Features estáticas, FV e de serviço essenciais. |
+| `entity_core_electrical` | desativado | building, charger, ev, storage | Potências canónicas em kW, eficiência, margens e descritores de flexibilidade. |
+| `entity_community_operational` | desativado | district | Agregados comunitários em kW, margens, contagens e versão da topologia. |
 | `entity_forecasts_existing` | desativado | district | Previsões já presentes no dataset. |
-| `entity_forecasts_derived` | desativado | district, building | Previsões pontuais compactas de preço, carga, FV e procura líquida (configuradas em `derived_forecasts`). |
-| `entity_temporal_derived` | desativado | district, building | Desfasamentos curtos, médias móveis e features cíclicas de calendário. |
+| `entity_forecasts_derived` | desativado | district, building | Previsões pontuais compactas de preço, carga, FV e procura líquida em horizontes `>= seconds_per_time_step` (configuradas em `derived_forecasts`). |
+| `entity_temporal_derived` | desativado | district, building | Médias móveis de 3 passos da energia líquida (`district` e `building`) e features cíclicas de calendário (apenas em `district`). |
 | `entity_action_feedback` | desativado | charger, storage, deferrable_appliance | Feedback das ações pedidas, limitadas e aplicadas, com flags do motivo do corte. |
 | `entity_demand_response` | desativado | district | Campos do pedido ativo de resposta à procura, baseline congelada e entrega/falta do passo anterior. |
 | `entity_robustness` | desativado | district | Estado ativo de robustez e contadores de corrupção do passo anterior. |

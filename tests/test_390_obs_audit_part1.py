@@ -139,8 +139,7 @@ def test_item01_unconnected_ev_masks_dynamic_telemetry_and_keeps_nameplate(tmp_p
     env = CityLearnEnv(schema, episode_time_steps=6, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
-        assert _table_val(env, obs0, "ev", "soc") == pytest.approx(-0.1)
-        assert _table_val(env, obs0, "ev", "soc_ratio") == pytest.approx(-0.1)
+        assert _table_val(env, obs0, "ev", "soc") == pytest.approx(-1.0)
         assert _table_val(env, obs0, "ev", "energy_available_kwh") == pytest.approx(0.0)
         assert _table_val(env, obs0, "ev", "energy_to_full_kwh") == pytest.approx(0.0)
         assert _table_val(env, obs0, "ev", "battery_capacity_kwh") > 0.0
@@ -149,15 +148,13 @@ def test_item01_unconnected_ev_masks_dynamic_telemetry_and_keeps_nameplate(tmp_p
         assert env.observation_space["tables"]["ev"].contains(obs0["tables"]["ev"])
 
         obs1, *_ = env.step(_zero_entity_actions(env))
-        assert _table_val(env, obs1, "ev", "soc") == pytest.approx(-0.1)
-        assert _table_val(env, obs1, "ev", "soc_ratio") == pytest.approx(-0.1)
+        assert _table_val(env, obs1, "ev", "soc") == pytest.approx(-1.0)
         assert _table_val(env, obs1, "ev", "energy_available_kwh") == pytest.approx(0.0)
         assert _table_val(env, obs1, "ev", "energy_to_full_kwh") == pytest.approx(0.0)
         assert env.observation_space["tables"]["ev"].contains(obs1["tables"]["ev"])
 
         obs2, *_ = env.step(_zero_entity_actions(env))
         assert _table_val(env, obs2, "ev", "soc") == pytest.approx(0.65)
-        assert _table_val(env, obs2, "ev", "soc_ratio") == pytest.approx(0.65)
         assert _table_val(env, obs2, "ev", "energy_available_kwh") > 0.0
         assert _table_val(env, obs2, "ev", "energy_to_full_kwh") > 0.0
         assert env.observation_space["tables"]["ev"].contains(obs2["tables"]["ev"])
@@ -174,8 +171,6 @@ def test_item02_hidden_faults_fixes_aliases_and_blocks_derived_soc_leaks(tmp_pat
     assert ("district", "net_power_kw") not in all_alias_pairs
     assert ("storage", "soc_ratio") not in all_alias_pairs
     assert ("district", "community_net_power_kw") in all_alias_pairs
-    assert ("district", "community_net_energy_kwh_step") in all_alias_pairs
-    assert ("district", "community_net_prev_1_kwh_step") in all_alias_pairs
 
     def _make_contract_env(sub: str, event: dict[str, Any], selected: dict[str, list[str]]):
         ds = _copy_minute_dataset(tmp_path, sub)
@@ -204,7 +199,7 @@ def test_item02_hidden_faults_fixes_aliases_and_blocks_derived_soc_leaks(tmp_pat
             "d_net",
             {"event_id": "e1", "module": "observation", "target_type": "district", "target_id": "*",
              "target_feature": "community_net_power_kw", "start_time_step": 0, "end_time_step": 2, "mode": "noise", "std": 0.1},
-            {"district": ["community_net_energy_kwh_step"]},
+            {"district": ["community_import_power_kw"]},
         )
 
     with pytest.raises(ValueError, match="uncorrupted alternate"):
@@ -212,7 +207,7 @@ def test_item02_hidden_faults_fixes_aliases_and_blocks_derived_soc_leaks(tmp_pat
             "b_net_prev",
             {"event_id": "e2", "module": "observation", "target_type": "building", "target_id": "*",
              "target_feature": "net_electricity_consumption", "start_time_step": 0, "end_time_step": 2, "mode": "bias", "value": 0.5},
-            {"building": ["net_energy_prev_1_kwh_step"]},
+            {"building": ["net_energy_prev_3_mean_kwh_step"]},
         )
 
     with pytest.raises(ValueError, match="uncorrupted alternate"):
@@ -239,10 +234,10 @@ def test_item02_hidden_faults_fixes_aliases_and_blocks_derived_soc_leaks(tmp_pat
 
     with pytest.raises(ValueError, match="equivalent measurement channels"):
         _make_contract_env(
-            "d_imp_twins",
+            "b_net_twins",
             {"event_id": "e6", "module": "observation", "target_type": "building", "target_id": "*",
              "target_feature": "non_shiftable_load", "start_time_step": 0, "end_time_step": 2, "mode": "noise", "std": 0.1},
-            {"district": ["community_import_power_kw", "community_import_energy_kwh_step"]},
+            {"building": ["net_electricity_consumption", "net_power_kw"]},
         )
 
 
@@ -1296,7 +1291,7 @@ def test_item18f_inactive_and_active_overrides_and_district_bundle_filtering(tmp
 
 
 def test_item1_nan_ev_soc_does_not_produce_energy_to_full_exceeding_capacity(tmp_path: Path):
-    """Low #6: NaN SOC fallback (-0.1) for a connected EV must yield energy_to_full_kwh == 0.0."""
+    """Low #6: NaN SOC fallback (-1.0) for a connected EV must yield energy_to_full_kwh == 0.0."""
     ds = _copy_minute_dataset(tmp_path, "item1_nan_soc")
     schema = _load_schema(ds, bundles={"entity_core_electrical": True})
     env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
@@ -1310,7 +1305,7 @@ def test_item1_nan_ev_soc_does_not_produce_energy_to_full_exceeding_capacity(tmp
         obs = env.observations
         ev_feats = env.entity_specs["tables"]["ev"]["features"]
         ev_idx = env.entity_specs["tables"]["ev"]["ids"].index(ev.name)
-        assert obs["tables"]["ev"][ev_idx, ev_feats.index("soc")] == pytest.approx(-0.1)
+        assert obs["tables"]["ev"][ev_idx, ev_feats.index("soc")] == pytest.approx(-1.0)
         assert obs["tables"]["ev"][ev_idx, ev_feats.index("energy_to_full_kwh")] == pytest.approx(0.0)
         assert obs["tables"]["ev"][ev_idx, ev_feats.index("energy_available_kwh")] == pytest.approx(0.0)
     finally:

@@ -67,11 +67,12 @@ At each step, ``reset()`` and ``step()`` return:
 ``entity_specs`` provides stable metadata for tooling/model builders:
 
 * table IDs and feature names,
-* per-feature unit/bundle/legacy tags,
+* explicit per-feature unit/bundle/legacy tags (zero ``"unknown"`` units across bundled schemas),
+* sentinel summary (``unavailable: -1.0``, ``unlimited_headroom_kw: 1e6``, ``masked_contract_value: -9999.0``, ``zero_physical: 0.0``),
 * action schemas,
 * edge schemas,
 * topology metadata,
-* normalization/encoding policy.
+* normalization/encoding policy,
 * the optional runtime-status and action-execution subcontracts.
 
 Runtime status and fault evidence
@@ -118,8 +119,8 @@ Temporal semantics
 
 In ``entity_v1``:
 
-* Exogenous observations are read at current control index ``t``.
-* Endogenous observations are read from settled transition ``t-1`` (clamped at 0 on reset).
+* Decision-time inputs (calendar, current SOC, connected EV request, published prices and weather forecasts, active outages, DR and announced deferrable cycles) are read at current control index ``t``.
+* Realized measurements and endogenous observations are read from settled transition ``t - 1`` (emitting ``0.0`` at ``t = 0`` before any interval executes, with ``meta["endogenous_time_step"] == -1`` at ``t = 0`` and ``t - 1`` for ``t > 0``).
 * In dynamic topology mode, events at ``time_step=k`` apply after transition ``k-1 -> k`` and before observation ``k``.
 
 Dynamic topology notes

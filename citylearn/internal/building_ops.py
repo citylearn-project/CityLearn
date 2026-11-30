@@ -69,14 +69,10 @@ _BUILDING_SERIES_PROPS = (
 )
 _REALIZED_ENERGY_SIMULATION_OBSERVATIONS = frozenset((
     'non_shiftable_load',
-    'non_shiftable_load_without_control',
     'solar_generation',
     'cooling_demand',
-    'cooling_demand_without_control',
     'heating_demand',
-    'heating_demand_without_control',
     'dhw_demand',
-    'dhw_demand_without_control',
 ))
 _REALIZED_WEATHER_OBSERVATIONS = frozenset((
     'outdoor_dry_bulb_temperature',
@@ -325,7 +321,8 @@ class BuildingOpsService:
             for key, value in observations_copy.items():
                 if key in periodic_observations:
                     periodic_normalizer.x_max = building.periodic_cycle_length(periodic_observations[key])
-                    sin_x, cos_x = value * periodic_normalizer
+                    encoded_value = building.periodic_observation_value(key, value)
+                    sin_x, cos_x = encoded_value * periodic_normalizer
                     observations[f'{key}_cos'] = cos_x
                     observations[f'{key}_sin'] = sin_x
                 else:
@@ -389,9 +386,9 @@ class BuildingOpsService:
                 if departure_key in valid_observations:
                     observations[departure_key] = -1
                 if req_soc_key in valid_observations:
-                    observations[req_soc_key] = -0.1
+                    observations[req_soc_key] = -1.0
                 if soc_key in valid_observations:
-                    observations[soc_key] = -0.1
+                    observations[soc_key] = -1.0
                 if capacity_key in valid_observations:
                     observations[capacity_key] = -1.0
 
@@ -408,7 +405,7 @@ class BuildingOpsService:
                 if arrival_key in valid_observations:
                     observations[arrival_key] = -1
                 if soc_arrival_key in valid_observations:
-                    observations[soc_arrival_key] = -0.1
+                    observations[soc_arrival_key] = -1.0
 
         return observations
 

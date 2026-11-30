@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Sequence
 import numpy as np
 from gymnasium import spaces
 
+from citylearn.internal import observation_contract
+
 if TYPE_CHECKING:
     from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
 
@@ -291,6 +293,12 @@ def build_specs(entity: "CityLearnEntityInterfaceService") -> None:
             "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "endogenous": "t_minus_1_settled",
             "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
+        },
+        "sentinels": {
+            "unavailable": float(entity.UNAVAILABLE_SENTINEL),
+            "unlimited_headroom_kw": float(entity.UNLIMITED_HEADROOM_KW),
+            "masked_contract_value": float(observation_contract.MASKED_CONTRACT_VALUE),
+            "zero_physical": 0.0,
         },
         "normalization": {
             "simulator_applies_normalization": False,
