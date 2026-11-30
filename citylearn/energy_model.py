@@ -1973,7 +1973,12 @@ class Battery(StorageDevice, ElectricDevice):
                     max_input_energy, getattr(self, '_step_transfer_input_energy', 0.0), max_output_energy, output_used,
                 )
             limited_energy = min(requested_energy, max_input_energy)
-            energy_wrt_degrade = max(degraded_capacity - energy_init, 0.0)
+            cap = self.capacity
+            cap_denom = cap if cap >= ZERO_DIVISION_PLACEHOLDER or cap != cap else ZERO_DIVISION_PLACEHOLDER
+            if float(_NP_FLOAT32(degraded_capacity / cap_denom)) <= float(_NP_FLOAT32(energy_init / cap_denom)):
+                energy_wrt_degrade = 0.0
+            else:
+                energy_wrt_degrade = max(degraded_capacity - energy_init, 0.0)
             clc = self.capacity_loss_coefficient
             if clc > 0.0:
                 deg_denom = (
@@ -1981,7 +1986,7 @@ class Battery(StorageDevice, ElectricDevice):
                     if degraded_capacity >= ZERO_DIVISION_PLACEHOLDER or degraded_capacity != degraded_capacity
                     else ZERO_DIVISION_PLACEHOLDER
                 )
-                degrade_rate = clc * self.capacity / (2.0 * deg_denom)
+                degrade_rate = clc * cap / (2.0 * deg_denom)
             else:
                 degrade_rate = 0.0
 
