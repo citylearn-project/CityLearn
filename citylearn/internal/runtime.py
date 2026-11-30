@@ -700,15 +700,43 @@ class CityLearnRuntimeService:
                 )
                 limited_value = post_channel_value
                 applied_value = None if applied_state is None else float(applied_state) / 2.0
-                if (
+                unavailable = hasattr(escalator, '_available') and not escalator._available()
+                state_differs = (
                     applied_state is not None
                     and requested_state is not None
                     and int(round(applied_state)) != int(round(requested_state))
-                ):
-                    if bool(getattr(building, 'power_outage', False)):
+                )
+                if unavailable and state_differs:
+                    reasons.append('availability')
+                if bool(getattr(building, 'power_outage', False)) and applied_state is not None:
+                    applied_int = int(round(applied_state))
+                    requested_int = None if requested_state is None else int(round(requested_state))
+                    held_by_dwell = False
+                    min_steps = int(getattr(escalator, 'minimum_state_steps', 1) or 1)
+                    if time_step > 0 and min_steps > 1 and state_differs:
+                        prev_state = self._series_value(getattr(escalator, 'state_history', None), time_step - 1)
+                        state_changes = getattr(escalator, 'state_changes', None)
+                        if prev_state is not None and int(round(prev_state)) == applied_int and state_changes is not None:
+                            last_change = -min_steps
+                            for idx in range(time_step - 1, -1, -1):
+                                if bool(state_changes[idx]):
+                                    last_change = idx
+                                    break
+                            if (time_step - last_change) < min_steps:
+                                held_by_dwell = True
+                    state_power = escalator._power_for_state(applied_int) if hasattr(escalator, '_power_for_state') else None
+                    power_curtailed = (
+                        state_power is not None
+                        and applied_power_kw is not None
+                        and applied_power_kw < float(state_power) - 1.0e-6
+                    )
+                    if (
+                        not unavailable
+                        and requested_int is not None
+                        and applied_int < requested_int
+                        and not held_by_dwell
+                    ) or power_curtailed:
                         reasons.append('outage')
-                    elif hasattr(escalator, '_available') and not escalator._available():
-                        reasons.append('availability')
 
         if owner is not None:
             for reason in (

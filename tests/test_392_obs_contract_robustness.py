@@ -257,6 +257,21 @@ def test_h2_entity_action_execution_includes_post_allocation_clip_reasons(tmp_pa
             {"target_type": "building", "target_id": "*", "target_feature": "available_grid_power"},
             {"building": ["flexible_charge_power_capacity_kw"]},
         ),
+        (
+            "v1_agp_to_chg_max_deliv",
+            {"target_type": "building", "target_id": "*", "target_feature": "available_grid_power"},
+            {"charger": ["max_deliverable_energy_until_departure_kwh"]},
+        ),
+        (
+            "v1_agp_to_chg_dep_margin",
+            {"target_type": "building", "target_id": "*", "target_feature": "available_grid_power"},
+            {"charger": ["departure_energy_margin_kwh"]},
+        ),
+        (
+            "v1_agp_to_chg_dep_feas",
+            {"target_type": "building", "target_id": "*", "target_feature": "available_grid_power"},
+            {"charger": ["departure_feasibility_ratio"]},
+        ),
         # Vector 2: charger.commanded_power_kw <-> last_limited_power_kw / last_limited_action_normalized
         (
             "v2_cmd_to_limited_kw",
@@ -293,6 +308,11 @@ def test_h2_entity_action_execution_includes_post_allocation_clip_reasons(tmp_pa
             "v3_def_deadline_to_latest",
             {"target_type": "deferrable_appliance", "target_id": "*", "target_feature": "hours_until_deadline"},
             {"deferrable_appliance": ["hours_until_latest_start"]},
+        ),
+        (
+            "v3_def_deadline_to_window_width",
+            {"target_type": "deferrable_appliance", "target_id": "*", "target_feature": "hours_until_deadline"},
+            {"deferrable_appliance": ["start_window_width_hours"]},
         ),
         (
             "v3_def_pending_to_can_start",
@@ -367,11 +387,36 @@ def test_h2_entity_action_execution_includes_post_allocation_clip_reasons(tmp_pa
             {"target_type": "building", "target_id": "*", "target_feature": "power_outage"},
             {"building": ["flexible_discharge_power_capacity_kw"]},
         ),
-        # Reverse phase power + H7 named phase headroom triggers contract
+        (
+            "v6_outage_to_phase_l1_hd",
+            {"target_type": "building", "target_id": "*", "target_feature": "power_outage"},
+            {"building": ["charging_phase_L1_headroom_kw"]},
+        ),
+        (
+            "v6_outage_to_imp_phase_hd",
+            {"target_type": "building", "target_id": "*", "target_feature": "power_outage"},
+            {"building": ["import_phase_headroom_kw"]},
+        ),
+        (
+            "v6_outage_to_comm_phase_hd",
+            {"target_type": "building", "target_id": "*", "target_feature": "power_outage"},
+            {"district": ["community_phase_headroom_kw"]},
+        ),
+        # Reverse phase power + 1-hop net dependents + H7 named phase headroom triggers contract
         (
             "v7_phase_power_to_net",
             {"target_type": "building", "target_id": "*", "target_feature": "charging_phase_L1_power_kw"},
             {"building": ["net_power_kw"]},
+        ),
+        (
+            "v7_phase_power_to_import",
+            {"target_type": "building", "target_id": "*", "target_feature": "charging_phase_L1_power_kw"},
+            {"building": ["import_power_kw"]},
+        ),
+        (
+            "v7_phase_power_to_comm_net",
+            {"target_type": "building", "target_id": "*", "target_feature": "charging_phase_L1_power_kw"},
+            {"district": ["community_net_power_kw"]},
         ),
         (
             "v7_phase_hd_to_imp_phase_hd",
@@ -881,6 +926,7 @@ def test_m11_complete_derived_feature_pruning_under_disabled_observations(tmp_pa
             "available_discharge_power_kw",
             "available_charge_action_normalized",
             "available_discharge_action_normalized",
+            "max_deliverable_energy_until_departure_kwh",
         }
         & specs["charger"]
     )
@@ -1164,18 +1210,28 @@ def test_low_a3_l4_blackout_reports_zero_grid_headroom(tmp_path: Path):
     b_df = pd.read_csv(ds / "Building_1.csv")
     b_df["power_outage"] = 1.0
     b_df.to_csv(ds / "Building_1.csv", index=False)
-    schema = _load_schema(ds, bundles={"entity_core_electrical": True})
+    schema = _load_schema(
+        ds,
+        bundles={"entity_core_electrical": True, "entity_community_operational": True},
+    )
     schema["buildings"]["Building_1"]["power_outage"] = {"simulate_power_outage": True}
     schema["buildings"]["Building_1"]["electrical_service"] = {
-        "mode": "single_phase",
-        "limits": {"total": {"import_kw": 12.0, "export_kw": 8.0}},
-        "observations": {"headroom": True, "headroom_export": True},
+        "mode": "three_phase",
+        "default_phase_split": "balanced",
+        "limits": {
+            "total": {"import_kw": 12.0, "export_kw": 8.0},
+            "per_phase": {
+                "L1": {"import_kw": 4.0, "export_kw": 3.0},
+                "L2": {"import_kw": 4.0, "export_kw": 3.0},
+                "L3": {"import_kw": 4.0, "export_kw": 3.0},
+            },
+        },
+        "observations": {"headroom": True, "headroom_export": True, "phase_encoding": True},
     }
     env = CityLearnEnv(
         schema,
         episode_time_steps=4,
         random_seed=0,
-        time_step_ratio_mode="compress",
         export_kpis_on_episode_end=False,
     )
     try:
@@ -1183,6 +1239,12 @@ def test_low_a3_l4_blackout_reports_zero_grid_headroom(tmp_path: Path):
         assert env.observation_space.contains(obs0)
         assert _table_val(env, obs0, "building", "building_import_headroom_kw") == pytest.approx(0.0)
         assert _table_val(env, obs0, "building", "building_export_headroom_kw") == pytest.approx(0.0)
+        assert _table_val(env, obs0, "building", "charging_phase_L1_headroom_kw") == pytest.approx(0.0)
+        assert _table_val(env, obs0, "building", "charging_phase_L1_export_headroom_kw") == pytest.approx(0.0)
+        assert _table_val(env, obs0, "building", "import_phase_headroom_kw") == pytest.approx(0.0)
+        assert _table_val(env, obs0, "building", "export_phase_headroom_kw") == pytest.approx(0.0)
+        assert _table_val(env, obs0, "district", "community_phase_headroom_kw") == pytest.approx(0.0)
+        assert _table_val(env, obs0, "district", "community_phase_export_headroom_kw") == pytest.approx(0.0)
     finally:
         env.close()
 
@@ -1234,9 +1296,10 @@ def test_low_a4_l1_aliased_solar_generation_detected_in_current_step_passive_net
         env.close()
 
 
-def test_low_a5_l4_rec_30_robustness_omits_disabled_dr_bundle_and_meta():
+def test_low_a5_l4_rec_30_robustness_omits_disabled_dr_meta_while_keeping_uniform_columns():
     schema = json.loads(SCHEMA_REC_30_ROB.read_text(encoding="utf-8"))
-    assert schema["observation_bundles"]["entity_demand_response"] is False
+    # Uniform district column layout across pt_rec_30 evaluation scenarios is preserved.
+    assert schema["observation_bundles"]["entity_demand_response"] is True
     env = CityLearnEnv(
         str(SCHEMA_REC_30_ROB),
         interface="entity",
@@ -1253,6 +1316,100 @@ def test_low_a5_l4_rec_30_robustness_omits_disabled_dr_bundle_and_meta():
         assert env.observation_space.contains(obs0)
         assert "demand_response" not in obs0["meta"]
         district_feats = env.entity_specs["tables"]["district"]["features"]
-        assert not any(f.startswith("dr_") for f in district_feats)
+        assert any(f.startswith("dr_") for f in district_feats)
     finally:
         env.close()
+
+
+def test_m14_escalator_availability_and_dwell_during_outage_reasons(tmp_path: Path):
+    ds = _copy_minute(tmp_path, "m14_esc_reasons")
+    b_df = pd.read_csv(ds / "Building_1.csv")
+    b_df["power_outage"] = 1.0
+    b_df["non_shiftable_load"] = 0.0
+    # Ample PV surplus (20 kWh / 0.25h = 80 kW) so islanded supply sustains NORMAL state.
+    b_df["solar_generation"] = 20.0
+    b_df.to_csv(ds / "Building_1.csv", index=False)
+    n_rows = len(b_df)
+    pd.DataFrame(
+        {
+            "time_step": list(range(n_rows)),
+            # Available at t=0,1 (test dwell hold at t=1); unavailable at t=2 (test availability reason under outage).
+            "available": [1, 1, 0] + [1] * (n_rows - 3),
+            "arriving_trains": [1] * n_rows,
+            "departing_trains": [0] * n_rows,
+            "minutes_to_next_train": [5.0] * n_rows,
+            "background_pedestrians_15min": [2.0] * n_rows,
+            "passengers_from_trains_15min": [4.0] * n_rows,
+            "passengers_expected_15min": [6.0] * n_rows,
+            "people_detected": [1] * n_rows,
+        }
+    ).to_csv(ds / "esc_main.csv", index=False)
+
+    schema = _load_schema(ds, bundles={"entity_core_electrical": True})
+    schema["buildings"]["Building_1"]["power_outage"] = {"simulate_power_outage": True}
+    schema["buildings"]["Building_1"]["pv"] = {
+        "type": "citylearn.energy_model.PV",
+        "autosize": False,
+        "attributes": {"generation_mode": "absolute", "nominal_power": 100.0},
+    }
+    schema["actions"]["escalator"] = {"active": True}
+    schema["buildings"]["Building_1"]["escalators"] = {
+        "esc_main": {
+            "type": "citylearn.energy_model.Escalator",
+            "simulation": "esc_main.csv",
+            "attributes": {
+                "standby_power": 0.5,
+                "slow_power": 3.0,
+                "normal_power": 6.0,
+                "minimum_state_steps": 2,
+            },
+        }
+    }
+    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    try:
+        env.reset(seed=0)
+        b_feats = env.entity_specs["actions"]["building"]["features"]
+        esc_col = b_feats.index("escalator_esc_main")
+
+        # t=0: enter SLOW (state=1) under PV-supplied outage.
+        act0 = _zero_entity_actions(env)
+        act0["tables"]["building"][0, esc_col] = 0.5
+        env.step(act0)
+
+        # t=1: request NORMAL (state=2), held at SLOW by minimum_state_steps=2 dwell (not outage!).
+        act1 = _zero_entity_actions(env)
+        act1["tables"]["building"][0, esc_col] = 0.9
+        _, _, _, _, info1 = env.step(act1)
+        entry1 = next(e for e in info1["entity_action_execution"]["entries"] if e["action_name"] == "escalator_esc_main")
+        assert entry1["applied_value"] == pytest.approx(0.5)
+        assert "outage" not in entry1["limitation_reasons"]
+
+        # t=2: available=0 under PV-supplied outage forces STANDBY -> must report 'availability', not mask with 'outage'.
+        act2 = _zero_entity_actions(env)
+        act2["tables"]["building"][0, esc_col] = 0.9
+        _, _, _, _, info2 = env.step(act2)
+        entry2 = next(e for e in info2["entity_action_execution"]["entries"] if e["action_name"] == "escalator_esc_main")
+        assert entry2["applied_value"] == pytest.approx(0.0)
+        assert "availability" in entry2["limitation_reasons"]
+        assert "outage" not in entry2["limitation_reasons"]
+    finally:
+        env.close()
+
+
+def test_m7_zero_based_ev_departure_detection_uses_cache(monkeypatch):
+    from citylearn.agents import _rule_engine
+
+    _rule_engine._ZERO_BASED_EV_DEPARTURE_CACHE.clear()
+    schema = json.loads(SCHEMA_PLUS_EVS.read_text(encoding="utf-8"))
+    root_dir = SCHEMA_PLUS_EVS.parent
+    first = _rule_engine.RulePolicyBase._detect_zero_based_ev_departure(schema, root_dir)
+    assert first is True
+    assert len(_rule_engine._ZERO_BASED_EV_DEPARTURE_CACHE) == 1
+
+    # Second call hits cache without opening any CSV files.
+    def _fail_open(*args, **kwargs):
+        raise AssertionError("Expected cache hit without reading CSV")
+
+    monkeypatch.setattr(Path, "open", _fail_open)
+    second = _rule_engine.RulePolicyBase._detect_zero_based_ev_departure(schema, root_dir)
+    assert second is True

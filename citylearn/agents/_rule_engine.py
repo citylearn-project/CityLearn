@@ -16,6 +16,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 
+_ZERO_BASED_EV_DEPARTURE_CACHE: Dict[Tuple[str, Tuple[Tuple[str, int, int], ...]], bool] = {}
+
+
 
 @dataclass
 class ChargerInfo:
@@ -1343,6 +1346,8 @@ class RulePolicyBase:
     ) -> bool:
         if root_dir is None:
             return False
+        sim_paths: List[Path] = []
+        cache_entries: List[Tuple[str, int, int]] = []
         for building_data in (schema.get("buildings") or {}).values():
             if not isinstance(building_data, dict):
                 continue
@@ -1355,40 +1360,58 @@ class RulePolicyBase:
                 sim_path = Path(sim_file)
                 if not sim_path.is_absolute():
                     sim_path = root_dir / sim_path
-                if not sim_path.exists():
+                try:
+                    stat = sim_path.stat()
+                except OSError:
                     continue
-                suffix = sim_path.suffix.lower()
-                if suffix == ".csv":
-                    try:
-                        with sim_path.open("r", encoding="utf-8") as handle:
-                            reader = csv.DictReader(handle)
-                            for row in reader:
-                                state_raw = row.get("electric_vehicle_charger_state")
-                                dep_raw = row.get("electric_vehicle_departure_time")
-                                if state_raw is None or dep_raw is None:
-                                    break
-                                try:
-                                    state_val = float(state_raw)
-                                    dep_val = float(dep_raw)
-                                except (TypeError, ValueError):
-                                    continue
-                                if state_val == 1.0 and math.isfinite(dep_val) and 0.0 <= dep_val <= 1.0e-9:
-                                    return True
-                    except (OSError, UnicodeDecodeError):
-                        continue
-                elif suffix == ".parquet":
-                    try:
-                        import pandas as pd
+                sim_paths.append(sim_path)
+                cache_entries.append((str(sim_path), stat.st_mtime_ns, stat.st_size))
+        if not sim_paths:
+            return False
+        cache_key = (str(root_dir), tuple(cache_entries))
+        cached = _ZERO_BASED_EV_DEPARTURE_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
 
-                        frame = pd.read_parquet(
-                            sim_path,
-                            columns=["electric_vehicle_charger_state", "electric_vehicle_departure_time"],
-                        )
-                        states = pd.to_numeric(frame["electric_vehicle_charger_state"], errors="coerce").to_numpy(dtype=float)
-                        deps = pd.to_numeric(frame["electric_vehicle_departure_time"], errors="coerce").to_numpy(dtype=float)
-                        valid = (states == 1.0) & np.isfinite(deps) & (deps >= 0.0)
-                        if bool(np.any(valid) and np.any(deps[valid] <= 1.0e-9)):
-                            return True
-                    except Exception:
-                        continue
-        return False
+        result = False
+        for sim_path in sim_paths:
+            suffix = sim_path.suffix.lower()
+            if suffix == ".csv":
+                try:
+                    with sim_path.open("r", encoding="utf-8") as handle:
+                        reader = csv.DictReader(handle)
+                        for row in reader:
+                            state_raw = row.get("electric_vehicle_charger_state")
+                            dep_raw = row.get("electric_vehicle_departure_time")
+                            if state_raw is None or dep_raw is None:
+                                break
+                            try:
+                                state_val = float(state_raw)
+                                dep_val = float(dep_raw)
+                            except (TypeError, ValueError):
+                                continue
+                            if state_val == 1.0 and math.isfinite(dep_val) and 0.0 <= dep_val <= 1.0e-9:
+                                result = True
+                                break
+                except (OSError, UnicodeDecodeError):
+                    continue
+            elif suffix == ".parquet":
+                try:
+                    import pandas as pd
+
+                    frame = pd.read_parquet(
+                        sim_path,
+                        columns=["electric_vehicle_charger_state", "electric_vehicle_departure_time"],
+                    )
+                    states = pd.to_numeric(frame["electric_vehicle_charger_state"], errors="coerce").to_numpy(dtype=float)
+                    deps = pd.to_numeric(frame["electric_vehicle_departure_time"], errors="coerce").to_numpy(dtype=float)
+                    valid = (states == 1.0) & np.isfinite(deps) & (deps >= 0.0)
+                    if bool(np.any(valid) and np.any(deps[valid] <= 1.0e-9)):
+                        result = True
+                except Exception:
+                    continue
+            if result:
+                break
+
+        _ZERO_BASED_EV_DEPARTURE_CACHE[cache_key] = result
+        return result

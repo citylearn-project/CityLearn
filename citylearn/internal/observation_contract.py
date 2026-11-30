@@ -198,7 +198,13 @@ _DERIVED_PRICE_FORECASTS = {
 _ASSET_CHARGE_AVAILABILITY = (
     _STORAGE_AVAIL_CHARGE_ALIASES
     | _CHARGER_AVAIL_CHARGE_ALIASES
-    | {('storage', 'can_charge'), ('charger', 'can_charge')}
+    | {
+        ('storage', 'can_charge'),
+        ('charger', 'can_charge'),
+        ('charger', 'max_deliverable_energy_until_departure_kwh'),
+        ('charger', 'departure_energy_margin_kwh'),
+        ('charger', 'departure_feasibility_ratio'),
+    }
     | _BUILDING_FLEX_CHARGE_ALIASES
     | _DISTRICT_FLEX_CHARGE_ALIASES
 )
@@ -209,10 +215,19 @@ _ASSET_DISCHARGE_AVAILABILITY = (
     | _BUILDING_FLEX_DISCHARGE_ALIASES
     | _DISTRICT_FLEX_DISCHARGE_ALIASES
 )
+_BUILDING_NET_DERIVED = (
+    {('building', 'net_energy_prev_3_mean_kwh_step'), ('district', 'community_net_prev_3_mean_kwh_step')}
+    | _BUILDING_IMPORT_ALIASES
+    | _BUILDING_EXPORT_ALIASES
+    | _DISTRICT_NET_ALIASES
+    | _DISTRICT_IMPORT_ALIASES
+    | _DISTRICT_EXPORT_ALIASES
+)
 _DEFERRABLE_DEADLINE_GROUP = {
     ('deferrable_appliance', f) for f in (
         'hours_until_deadline',
         'hours_until_latest_start',
+        'start_window_width_hours',
         'slack_steps',
         'urgency_ratio',
         'must_start_now',
@@ -275,15 +290,7 @@ DERIVED_CHANNELS = (
         {('building', 'indoor_dry_bulb_temperature_heating_delta')},
     ),
     (_BUILDING_LOAD_ALIASES | _PV_GENERATION_ALIASES, _PV_SURPLUS_ALIASES),
-    (
-        _BUILDING_NET_ALIASES,
-        {('building', 'net_energy_prev_3_mean_kwh_step'), ('district', 'community_net_prev_3_mean_kwh_step')}
-        | _BUILDING_IMPORT_ALIASES
-        | _BUILDING_EXPORT_ALIASES
-        | _DISTRICT_NET_ALIASES
-        | _DISTRICT_IMPORT_ALIASES
-        | _DISTRICT_EXPORT_ALIASES,
-    ),
+    (_BUILDING_NET_ALIASES, _BUILDING_NET_DERIVED),
     (
         _DISTRICT_NET_ALIASES,
         _DISTRICT_IMPORT_ALIASES
@@ -314,7 +321,14 @@ DERIVED_CHANNELS = (
         | _ASSET_DISCHARGE_AVAILABILITY
         | _BUILDING_IMPORT_HEADROOM_ALIASES
         | _BUILDING_EXPORT_HEADROOM_ALIASES
-        | {('district', 'community_building_headroom_kw'), ('district', 'community_building_export_headroom_kw')},
+        | {
+            ('building', 'import_phase_headroom_kw'),
+            ('building', 'export_phase_headroom_kw'),
+            ('district', 'community_building_headroom_kw'),
+            ('district', 'community_building_export_headroom_kw'),
+            ('district', 'community_phase_headroom_kw'),
+            ('district', 'community_phase_export_headroom_kw'),
+        },
     ),
     (
         {('building', 'import_phase_headroom_kw')},
@@ -513,7 +527,7 @@ def validate(service):
     derived_channels = list(DERIVED_CHANNELS)
     if phase_power_cols:
         derived_channels.append((_BUILDING_NET_ALIASES, phase_power_cols))
-        derived_channels.append((phase_power_cols, _BUILDING_NET_ALIASES))
+        derived_channels.append((phase_power_cols, _BUILDING_NET_ALIASES | _BUILDING_NET_DERIVED))
     if phase_import_headroom_cols:
         derived_channels.append(({('building', 'import_phase_headroom_kw')}, phase_import_headroom_cols))
         derived_channels.append((
@@ -527,6 +541,11 @@ def validate(service):
             phase_export_headroom_cols,
             {('building', 'export_phase_headroom_kw'), ('district', 'community_phase_export_headroom_kw')}
             | _ASSET_DISCHARGE_AVAILABILITY,
+        ))
+    if phase_import_headroom_cols or phase_export_headroom_cols:
+        derived_channels.append((
+            {('building', 'power_outage')},
+            phase_import_headroom_cols | phase_export_headroom_cols,
         ))
     tracker = service.env.episode_tracker
     for event in service._events:

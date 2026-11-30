@@ -1360,11 +1360,14 @@ class CityLearnEntityInterfaceService:
             if getattr(building, "_charging_constraints_enabled", False)
             else {}
         )
+        outage_limited = (
+            bool(getattr(building, "power_outage", False))
+            and getattr(building, "_charging_constraints_enabled", False)
+        )
         building_headroom = self._live_building_import_headroom_kw(building, control_t=control_t)
         building_export_headroom = constraint_state.get("building_export_headroom_kw")
         if (
-            bool(getattr(building, "power_outage", False))
-            and getattr(building, "_charging_constraints_enabled", False)
+            outage_limited
             and building_export_headroom is not None
             and isfinite(self._safe_scalar(building_export_headroom, np.nan))
         ):
@@ -1393,10 +1396,26 @@ class CityLearnEntityInterfaceService:
         ]
         all_phase_import_limited = bool(phase_headroom) and len(finite_phase_import) == len(phase_headroom)
         all_phase_export_limited = bool(phase_export_headroom) and len(finite_phase_export) == len(phase_export_headroom)
-        phase_headroom_sum = sum(finite_phase_import) if all_phase_import_limited else self.UNLIMITED_HEADROOM_KW
-        phase_export_headroom_sum = sum(finite_phase_export) if all_phase_export_limited else self.UNLIMITED_HEADROOM_KW
-        phase_headroom_community = sum(finite_phase_import) if all_phase_import_limited else np.nan
-        phase_export_headroom_community = sum(finite_phase_export) if all_phase_export_limited else np.nan
+        phase_headroom_sum = (
+            (0.0 if outage_limited else sum(finite_phase_import))
+            if all_phase_import_limited
+            else self.UNLIMITED_HEADROOM_KW
+        )
+        phase_export_headroom_sum = (
+            (0.0 if outage_limited else sum(finite_phase_export))
+            if all_phase_export_limited
+            else self.UNLIMITED_HEADROOM_KW
+        )
+        phase_headroom_community = (
+            (0.0 if outage_limited else sum(finite_phase_import))
+            if all_phase_import_limited
+            else np.nan
+        )
+        phase_export_headroom_community = (
+            (0.0 if outage_limited else sum(finite_phase_export))
+            if all_phase_export_limited
+            else np.nan
+        )
         flexible_metrics = self._building_flexible_capacity_metrics(
             building=building,
             control_t=control_t,
@@ -1555,8 +1574,12 @@ class CityLearnEntityInterfaceService:
             for phase in self._phase_names:
                 if phase not in finite:
                     values[f"charging_phase_{phase}{direction}_headroom_kw"] = unlimited
+                elif outage:
+                    values[f"charging_phase_{phase}{direction}_headroom_kw"] = 0.0
             if not phases or len(finite) < len(phases):
                 values[aggregate] = unlimited
+            elif outage:
+                values[aggregate] = 0.0
         return values
 
     def _headroom_power_limit_for_connection(
@@ -3536,7 +3559,8 @@ class CityLearnEntityInterfaceService:
                 "available_charge_power_kw", "available_discharge_power_kw",
                 "available_charge_action_normalized", "available_discharge_action_normalized",
                 "energy_to_required_soc_kwh", "required_average_power_kw",
-                "charging_slack_kw", "charging_priority_ratio", "departure_energy_margin_kwh",
+                "charging_slack_kw", "charging_priority_ratio",
+                "max_deliverable_energy_until_departure_kwh", "departure_energy_margin_kwh",
                 "departure_feasibility_ratio", "min_required_action_normalized",
             })
             table_disabled["ev"].update({"soc", "energy_available_kwh", "energy_to_full_kwh"})
