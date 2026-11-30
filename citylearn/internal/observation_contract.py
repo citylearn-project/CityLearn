@@ -157,7 +157,11 @@ DERIVED_CHANNELS = (
     (_CHARGER_APPLIED_POWER_ALIASES, _BUILDING_EV_POWER_ALIASES),
     (_CHARGER_APPLIED_POWER_ALIASES | _BUILDING_EV_POWER_ALIASES, _DISTRICT_EV_ALIASES),
     (
-        {('district', 'hour'), ('building', 'hour')},
+        {
+            ('district', 'hour'), ('building', 'hour'),
+            ('district', 'minutes'), ('building', 'minutes'),
+            ('district', 'seconds'), ('building', 'seconds'),
+        },
         {('district', 'hour_sin'), ('district', 'hour_cos')},
     ),
     (

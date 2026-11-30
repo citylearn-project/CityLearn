@@ -341,6 +341,8 @@ def test_mid_episode_deepcopy_dynamic_topology_robustness_and_dr_counterfactual(
         }
 
     env = CityLearnEnv(schema, central_agent=True, episode_time_steps=20, random_seed=7, export_kpis_on_episode_end=False)
+    clone_parity = None
+    clone_cf = None
     try:
         obs, _ = env.reset(seed=7)
         copy_step = 8
@@ -406,6 +408,10 @@ def test_mid_episode_deepcopy_dynamic_topology_robustness_and_dr_counterfactual(
         # DR KPI rows differ cleanly between original and counterfactual clone
         dr_o = kpi_o[kpi_o['cost_function'].str.contains('demand_response')].set_index(['cost_function', 'name'])['value']
         dr_c = kpi_c[kpi_c['cost_function'].str.contains('demand_response')].set_index(['cost_function', 'name'])['value']
+        assert int(env.topology_version) >= 2
+        assert int(clone_parity.topology_version) == int(env.topology_version)
         assert not np.allclose(dr_o.astype(float), dr_c.reindex(dr_o.index).astype(float), equal_nan=True)
     finally:
-        env.close()
+        for instance in (clone_parity, clone_cf, env):
+            if instance is not None:
+                instance.close()
