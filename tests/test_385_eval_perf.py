@@ -605,5 +605,87 @@ def test_observation_contract_cache_invalidates_on_dynamic_topology_version(tmp_
         # Exactly one validation at reset and one when topology_version changed.
         assert len(validate_calls) == 2
         assert validate_calls[0] != validate_calls[1]
+
+        # Reset clears _observation_contract_cache so re-validation runs cleanly on the next episode.
+        env.reset(seed=0)
+        assert len(validate_calls) == 3
     finally:
         env.close()
+
+
+def test_settled_cost_small_positive_weights_and_dynamic_subset_gt8_bit_exact():
+    from types import SimpleNamespace as NS
+
+    rng = np.random.default_rng(77)
+    steps = 50
+
+    # Case 1: individual weights <= 1e-9 whose sum > 1e-9 must NOT take the all-zero equal-share branch.
+    buildings_small = []
+    cond_small = {}
+    for j in range(4):
+        net = rng.uniform(1.0, 5.0, size=steps) if j < 3 else -rng.uniform(2.0, 4.0, size=steps)
+        price = rng.uniform(0.08, 0.22, size=steps)
+        name = f'B{j}'
+        buildings_small.append(NS(name=name, time_step=steps, net_electricity_consumption=net, pricing=NS(electricity_pricing=price)))
+        cond_small[name] = EvaluationCondition.WITH_STORAGE_AND_PV
+    env_small = NS(
+        buildings=buildings_small,
+        time_step=steps,
+        topology_mode='static',
+        community_market_local_enabled=True,
+        community_market_sell_ratio=0.73,
+        community_market_grid_export_price=0.04,
+        community_market_import_member_weights={'B0': 8e-10, 'B1': 4e-10, 'B2': 4e-10, 'B3': 4e-10},
+        community_tariffs={},
+        episode_tracker=NS(episode_start_time_step=0),
+    )
+    svc_small = CityLearnKPIService(env_small)
+    exp_small = _reference_settled_cost_series(svc_small, condition_by_building=cond_small)
+    act_small = svc_small._settled_cost_series(condition_by_building=cond_small)
+    for name in exp_small:
+        assert act_small[name].tobytes() == exp_small[name].tobytes(), name
+
+    # Case 2: dynamic-topology subset of 17 active out of 18 buildings (> 8 active cols, C-contiguous reduction).
+    buildings_dyn = []
+    cond_dyn = {}
+    for j in range(18):
+        net = rng.uniform(1.0, 5.0, size=steps) if j < 2 else -rng.uniform(0.5, 3.0, size=steps)
+        price = rng.uniform(0.08, 0.22, size=steps)
+        name = f'B{j}'
+        buildings_dyn.append(NS(name=name, time_step=steps, net_electricity_consumption=net, pricing=NS(electricity_pricing=price)))
+        cond_dyn[name] = EvaluationCondition.WITH_STORAGE_AND_PV
+    active_map = {f'B{j}': np.ones(steps, dtype=bool) for j in range(18)}
+    active_map['B17'][:] = False
+    active_set = {f'B{j}' for j in range(17)}
+    topo = NS(
+        member_active_mask=lambda name, length: active_map[name][:length],
+        active_member_ids_at=lambda t: active_set,
+        _active_member_history={0: tuple(f'B{j}' for j in range(17))},
+    )
+    env_dyn = NS(
+        buildings=buildings_dyn,
+        _all_buildings=buildings_dyn,
+        _topology_service=topo,
+        time_step=steps,
+        topology_mode='dynamic',
+        community_market_local_enabled=True,
+        community_market_sell_ratio=0.73,
+        community_market_grid_export_price=0.04,
+        community_market_import_member_weights={},
+        community_tariffs={},
+        episode_tracker=NS(episode_start_time_step=0),
+    )
+    svc_dyn = CityLearnKPIService(env_dyn)
+    exp_dyn = _reference_settled_cost_series(svc_dyn, condition_by_building=cond_dyn)
+    act_dyn = svc_dyn._settled_cost_series(condition_by_building=cond_dyn)
+    for name in exp_dyn:
+        assert act_dyn[name].tobytes() == exp_dyn[name].tobytes(), name
+
+
+def test_allocate_weighted_share_import_batch_preserves_nan_parity():
+    imports = np.array([[1.0, 2.0, np.nan]], dtype='float64')
+    traded = np.array([1.5], dtype='float64')
+    weights = np.array([1.0, 1.0, 1.0], dtype='float64')
+    ref = CityLearnKPIService._allocate_weighted_share_import(imports[0], float(traded[0]), weights)
+    got = CityLearnKPIService._allocate_weighted_share_import_batch(imports, traded, weights)[0]
+    assert np.array_equal(got, ref, equal_nan=True)

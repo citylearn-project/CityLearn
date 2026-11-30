@@ -821,9 +821,12 @@ class CityLearnKPIService:
 
         # Hoist per-departure constant electrical-service config when no methods are overridden.
         cls = type(self)
-        self_dict = self.__dict__
+        self_dict = getattr(self, '__dict__', None)
         fast_limit = (
-            cls._ev_constraint_limited_charge_power_kw is _BASE_KPI_EV_CONSTRAINT_LIMITED_CHARGE_POWER_KW
+            cls.__getattribute__ is object.__getattribute__
+            and not hasattr(cls, '__getattr__')
+            and self_dict is not None
+            and cls._ev_constraint_limited_charge_power_kw is _BASE_KPI_EV_CONSTRAINT_LIMITED_CHARGE_POWER_KW
             and '_ev_constraint_limited_charge_power_kw' not in self_dict
             and cls._ev_apply_charger_charge_deadband is _BASE_KPI_EV_APPLY_CHARGER_CHARGE_DEADBAND
             and '_ev_apply_charger_charge_deadband' not in self_dict
@@ -838,12 +841,17 @@ class CityLearnKPIService:
         if fast_limit:
             eps = self.EV_DEPARTURE_EPS
             ops = getattr(building, '_ops_service', None)
+            ops_cls = type(ops) if ops is not None else None
+            ops_dict = getattr(ops, '__dict__', None) if ops is not None else None
             no_outage_possible = (
                 building is None
                 or (
                     isinstance(ops, BuildingOpsService)
-                    and type(ops)._power_outage_at_step is _BASE_OPS_POWER_OUTAGE_AT_STEP
-                    and '_power_outage_at_step' not in ops.__dict__
+                    and ops_cls.__getattribute__ is object.__getattribute__
+                    and ops_dict is not None
+                    and ops.building is building
+                    and ops_cls._power_outage_at_step is _BASE_OPS_POWER_OUTAGE_AT_STEP
+                    and '_power_outage_at_step' not in ops_dict
                     and not getattr(building, 'simulate_power_outage', False)
                 )
             )
@@ -905,8 +913,7 @@ class CityLearnKPIService:
             # Service limits apply at the AC charger inlet; battery limits apply
             # downstream of charger losses, inside Battery.charge().
             if fast_limit:
-                outage_step = False if no_outage_possible else self._ev_power_outage_at_step(building, step)
-                if outage_step and (constraints_enabled or audit):
+                if (constraints_enabled or audit) and not no_outage_possible and self._ev_power_outage_at_step(building, step):
                     power_kw = 0.0
                 elif const_power_kw is not None:
                     power_kw = const_power_kw
@@ -1832,7 +1839,7 @@ class CityLearnKPIService:
                 for j in range(col_count):
                     granted_total += granted[:, j]
 
-                prog = granted_total > eps
+                prog = ~(granted_total <= eps)
                 if not prog.all():
                     keep = np.flatnonzero(prog)
                     if keep.size == 0:
@@ -1850,9 +1857,9 @@ class CityLearnKPIService:
         if rem_rows.size == 0:
             return out
 
-        # One-pass vectorized exact path when weights are uniformly 1.0 or all <= eps and no importer caps out.
+        # One-pass vectorized exact path when weights are uniformly 1.0 or sum <= eps and no importer caps out.
         all_one = bool(np.all(clipped_weights == 1.0))
-        all_zero = bool(np.all(clipped_weights <= eps))
+        all_zero = bool(np.all(np.isfinite(clipped_weights))) and float(clipped_weights.sum()) <= eps
         if all_one or all_zero:
             imp_r = imports[rem_rows]
             tr_r = traded[rem_rows]
@@ -2321,8 +2328,8 @@ class CityLearnKPIService:
                         groups.append((slice(start_row, end_row), cols))
 
             for row_slice, columns in groups:
-                imp_g = imports[row_slice] if columns is None else imports[row_slice][:, columns]
-                exp_g = exports[row_slice] if columns is None else exports[row_slice][:, columns]
+                imp_g = imports[row_slice] if columns is None else np.take(imports[row_slice], columns, axis=1)
+                exp_g = exports[row_slice] if columns is None else np.take(exports[row_slice], columns, axis=1)
                 total_import = imp_g.sum(axis=1)
                 total_export = exp_g.sum(axis=1)
                 traded = np.minimum(total_import, total_export)

@@ -22,19 +22,28 @@ _BASE_BUILDING_OPS_OBSERVATIONS = BuildingOpsService.observations
 def _raw_observation_names(building) -> List[str]:
     """Return a building's flat raw observation keys without recomputing values when safe."""
 
+    b_cls = type(building)
+    b_dict = getattr(building, '__dict__', None)
     if (
         isinstance(building, Building)
-        and type(building).observations is _BASE_BUILDING_OBSERVATIONS
-        and type(building).flat_observation_order is _BASE_BUILDING_FLAT_OBSERVATION_ORDER
-        and 'observations' not in building.__dict__
-        and 'flat_observation_order' not in building.__dict__
+        and b_cls.__getattribute__ is object.__getattribute__
+        and not hasattr(b_cls, '__getattr__')
+        and b_dict is not None
+        and b_cls.observations is _BASE_BUILDING_OBSERVATIONS
+        and b_cls.flat_observation_order is _BASE_BUILDING_FLAT_OBSERVATION_ORDER
+        and 'observations' not in b_dict
+        and 'flat_observation_order' not in b_dict
     ):
         ops = getattr(building, '_ops_service', None)
+        ops_cls = type(ops) if ops is not None else None
+        ops_dict = getattr(ops, '__dict__', None) if ops is not None else None
         if (
             ops is not None
-            and type(ops) is BuildingOpsService
-            and type(ops).observations is _BASE_BUILDING_OPS_OBSERVATIONS
-            and 'observations' not in ops.__dict__
+            and ops_cls is BuildingOpsService
+            and ops_cls.__getattribute__ is object.__getattribute__
+            and ops_dict is not None
+            and ops_cls.observations is _BASE_BUILDING_OPS_OBSERVATIONS
+            and 'observations' not in ops_dict
         ):
             return list(building.flat_observation_order)
 
