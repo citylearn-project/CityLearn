@@ -2482,6 +2482,7 @@ class DeferrableAppliance(ElectricDevice):
                     consumption[step] = max(float(consumption[step]) - float(energy_kwh) / ratio, 0.0)
             self._set_cycle_state(cycle_id, 'missed')
             self.__cycle_missed_time_steps[cycle_id] = current_global
+            self._service_ledger.interrupt(cycle_id, step=current_global)
             interrupted += 1
 
         return interrupted
@@ -2914,33 +2915,79 @@ class Escalator(ElectricDevice):
     def _power_for_state(self, state: int) -> float:
         return (self.standby_power, self.slow_power, self.normal_power)[int(state)]
 
-    def preview_state(self, action_value: float) -> int:
+    def preview_state(
+        self,
+        action_value: float,
+        *,
+        available_energy_kwh: Optional[float] = None,
+        power_outage: bool = False,
+    ) -> int:
         """Return the operating state that :py:meth:`set_state` would select for `action_value` at the current step.
 
-        The state is not changed. This applies the same availability rule and minimum dwell time as
-        :py:meth:`set_state`, which uses it.
+        The state is not changed. This applies the same availability rule, minimum dwell time and islanded supply
+        limit during power outages as :py:meth:`set_state`, which uses it.
         """
 
         desired = self.action_to_state(action_value) if self._available() else self.STATE_STANDBY
         if desired == self.__state:
-            return self.state
+            state = self.state
+        else:
+            elapsed = int(self.time_step) - int(self.__state_start_time_step)
+            if elapsed >= self.minimum_state_steps or (not self._available() and desired == self.STATE_STANDBY):
+                state = int(desired)
+            else:
+                state = self.state
 
-        elapsed = int(self.time_step) - int(self.__state_start_time_step)
-        if elapsed >= self.minimum_state_steps or (not self._available() and desired == self.STATE_STANDBY):
-            return int(desired)
+        if power_outage and available_energy_kwh is not None:
+            available = max(float(available_energy_kwh), 0.0)
+            dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+            if self._power_for_state(state) * dt_hours > available + 1.0e-9:
+                # Bypass minimum_state_steps when islanded supply cannot sustain the held state.
+                candidate = min(int(desired), state)
+                while candidate > self.STATE_STANDBY and self._power_for_state(candidate) * dt_hours > available + 1.0e-9:
+                    candidate -= 1
+                state = candidate
 
-        return self.state
+        return state
 
-    def preview_power_kw(self, action_value: float) -> float:
+    def preview_power_kw(
+        self,
+        action_value: float,
+        *,
+        available_energy_kwh: Optional[float] = None,
+        power_outage: bool = False,
+    ) -> float:
         """Return the power in [kW] the escalator would draw at the current step if `action_value` were applied."""
 
-        return self._power_for_state(self.preview_state(action_value))
+        state = self.preview_state(
+            action_value,
+            available_energy_kwh=available_energy_kwh,
+            power_outage=power_outage,
+        )
+        power_kw = self._power_for_state(state)
+        if power_outage and available_energy_kwh is not None:
+            dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+            if dt_hours > 0.0:
+                power_kw = min(power_kw, max(float(available_energy_kwh), 0.0) / dt_hours)
+            else:
+                power_kw = 0.0
+        return power_kw
 
-    def set_state(self, action_value: float):
+    def set_state(
+        self,
+        action_value: float,
+        *,
+        available_energy_kwh: Optional[float] = None,
+        power_outage: bool = False,
+    ):
         """Apply the normalized action and record current-step power/service."""
 
         requested = self.action_to_state(action_value)
-        state = self.preview_state(action_value)
+        state = self.preview_state(
+            action_value,
+            available_energy_kwh=available_energy_kwh,
+            power_outage=power_outage,
+        )
         changed = False
         if state != self.__state:
             self.__state = state
@@ -2953,12 +3000,20 @@ class Escalator(ElectricDevice):
         self.state_changes[self.time_step] = changed
         self.action_applied[self.time_step] = True
         power_kw = self._power_for_state(self.__state)
-        energy_kwh = power_kw * float(self.seconds_per_time_step) / 3600.0
+        dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+        required_energy_kwh = power_kw * dt_hours
+        if power_outage and available_energy_kwh is not None:
+            available = max(float(available_energy_kwh), 0.0)
+            energy_kwh = min(required_energy_kwh, available)
+            powered = required_energy_kwh <= available + 1.0e-9
+        else:
+            energy_kwh = required_energy_kwh
+            powered = True
         self.set_electricity_consumption(energy_kwh)
 
         passengers = max(self._value('passengers_expected_15min'), 0.0)
         required = passengers > self.service_threshold_passengers
-        met = (not required) or (self.__state >= self.STATE_SLOW and self._available())
+        met = (not required) or (self.__state >= self.STATE_SLOW and self._available() and powered)
         self.service_required[self.time_step] = required
         self.service_met[self.time_step] = met
         self.unserved_passengers[self.time_step] = 0.0 if met else passengers
