@@ -86,6 +86,50 @@ def _is_standard_building_series(building_type: type) -> bool:
     return True
 
 
+_BASE_ACTION_PROPS = None
+
+
+def _base_action_props():
+    global _BASE_ACTION_PROPS
+    if _BASE_ACTION_PROPS is None:
+        from citylearn.building import Building, _BASE_ACTIVE_ACTIONS, _BASE_ACTION_METADATA
+        _BASE_ACTION_PROPS = (Building, _BASE_ACTIVE_ACTIONS, _BASE_ACTION_METADATA)
+    return _BASE_ACTION_PROPS
+
+
+def _is_standard_building_actions(building_type: type) -> bool:
+    building_cls, base_active, base_meta = _base_action_props()
+    return (
+        issubclass(building_type, building_cls)
+        and building_type.__getattribute__ is object.__getattribute__
+        and not hasattr(building_type, '__getattr__')
+        and building_type.active_actions is base_active
+        and building_type.action_metadata is base_meta
+    )
+
+
+_BASE_DEMAND_UPDATERS = None
+
+
+def _base_demand_updaters():
+    global _BASE_DEMAND_UPDATERS
+    if _BASE_DEMAND_UPDATERS is None:
+        from citylearn.building import _BASE_UPDATE_COOLING_DEMAND, _BASE_UPDATE_HEATING_DEMAND
+        _BASE_DEMAND_UPDATERS = (_BASE_UPDATE_COOLING_DEMAND, _BASE_UPDATE_HEATING_DEMAND)
+    return _BASE_DEMAND_UPDATERS
+
+
+@lru_cache(maxsize=256)
+def _is_standard_building_dispatch(building_type: type) -> bool:
+    from citylearn.building import Building
+
+    return (
+        issubclass(building_type, Building)
+        and building_type.__getattribute__ is object.__getattribute__
+        and not hasattr(building_type, '__getattr__')
+    )
+
+
 @lru_cache(maxsize=256)
 def _has_feedback_class_attrs(owner_type: type) -> bool:
     if (
@@ -618,6 +662,43 @@ class BuildingOpsService:
 
         return observations
 
+    def _allocate_actions(
+        self,
+        action_cache: Mapping[str, object],
+        electric_vehicle_storage_actions: Optional[dict],
+        electrical_storage_action,
+        deferrable_appliance_actions: Optional[Mapping[str, float]],
+        requested_escalator_actions: Optional[dict],
+        requested_electric_vehicle_storage_actions: Optional[dict],
+        requested_electrical_storage_action,
+    ):
+        building = self.building
+        if building._charging_constraints_enabled:
+            electric_vehicle_storage_actions, electrical_storage_action = self.apply_charging_constraints_to_actions(
+                electric_vehicle_storage_actions,
+                electrical_storage_action,
+                deferrable_appliance_actions,
+                requested_escalator_actions,
+            )
+        else:
+            building._charging_constraint_penalty_kwh = 0.0
+            building._charging_constraint_last_penalty_kwh = 0.0
+
+        if requested_electric_vehicle_storage_actions is not None:
+            charger_by_id = action_cache['charger_by_id']
+            limited_ev = electric_vehicle_storage_actions
+            for charger_id, requested_action in requested_electric_vehicle_storage_actions.items():
+                charger = charger_by_id.get(charger_id)
+                if charger is None:
+                    continue
+                limited_action = limited_ev.get(charger_id, 0.0) if limited_ev else 0.0
+                self._record_charger_action_feedback(charger, requested_action, limited_action)
+
+        if requested_electrical_storage_action is not None:
+            self._record_storage_action_feedback(requested_electrical_storage_action, electrical_storage_action)
+
+        return electric_vehicle_storage_actions, electrical_storage_action
+
     def apply_actions(
         self,
         cooling_or_heating_device_action: float = None,
@@ -636,6 +717,354 @@ class BuildingOpsService:
 
         building = self.building
         action_cache = self._get_apply_action_cache()
+        active_action_set = action_cache['active_action_set']
+
+        power_outage = bool(building.power_outage)
+        ops_dict = self.__dict__
+        standard_ops = (
+            type(self) is BuildingOpsService
+            and BuildingOpsService._suspend_running_deferrable_load is _BASE_OPS_SUSPEND_DEFERRABLE
+            and BuildingOpsService._serve_suspended_deferrable_load is _BASE_OPS_SERVE_DEFERRABLE
+            and BuildingOpsService._limit_outage_control_action is _BASE_OPS_LIMIT_OUTAGE
+            and BuildingOpsService._outage_supply_order is _BASE_OPS_OUTAGE_ORDER
+            and BuildingOpsService._deferrable_start_profile_kwh is _BASE_OPS_DEFERRABLE_PROFILE
+            and '_suspend_running_deferrable_load' not in ops_dict
+            and '_serve_suspended_deferrable_load' not in ops_dict
+            and '_limit_outage_control_action' not in ops_dict
+            and '_outage_supply_order' not in ops_dict
+            and '_deferrable_start_profile_kwh' not in ops_dict
+        )
+        if power_outage or not standard_ops:
+            self._apply_actions_general(
+                action_cache,
+                cooling_or_heating_device_action,
+                cooling_device_action,
+                heating_device_action,
+                cooling_storage_action,
+                heating_storage_action,
+                dhw_storage_action,
+                electrical_storage_action,
+                deferrable_appliance_actions,
+                washing_machine_actions,
+                escalator_actions,
+                electric_vehicle_storage_actions,
+            )
+            return
+
+        self._outage_suspended_deferrable_kwh = 0.0
+
+        if electric_vehicle_storage_actions is not None:
+            requested_electric_vehicle_storage_actions = dict(electric_vehicle_storage_actions)
+            electric_vehicle_storage_actions = (
+                dict(requested_electric_vehicle_storage_actions)
+                if building._charging_constraints_enabled and requested_electric_vehicle_storage_actions
+                else requested_electric_vehicle_storage_actions
+            )
+        else:
+            requested_electric_vehicle_storage_actions = None
+
+        if action_cache['has_coh']:
+            assert not (action_cache['has_cd'] or action_cache['has_hd']), \
+                'cooling_device and heating_device actions must be set to False when cooling_or_heating_device is True.' \
+                ' They will be implicitly set based on the polarity of cooling_or_heating_device.'
+            cooling_device_action = abs(min(cooling_or_heating_device_action, 0.0))
+            heating_device_action = abs(max(cooling_or_heating_device_action, 0.0))
+        else:
+            assert not (action_cache['has_cd'] and action_cache['has_hd']), \
+                'cooling_device and heating_device actions cannot both be set to True to avoid both actions having' \
+                ' values > 0.0 in the same time step. Use cooling_or_heating_device action instead to control' \
+                ' both cooling_device and heating_device in a building.'
+            if not action_cache['has_cd']:
+                cooling_device_action = np.nan
+            if not action_cache['has_hd']:
+                heating_device_action = np.nan
+
+        if not action_cache['has_cs']:
+            cooling_storage_action = 0.0
+        if not action_cache['has_hs']:
+            heating_storage_action = 0.0
+        if not action_cache['has_ds']:
+            dhw_storage_action = 0.0
+        if not action_cache['has_es']:
+            electrical_storage_action = 0.0
+
+        if deferrable_appliance_actions is None:
+            deferrable_appliance_actions = washing_machine_actions
+        requested_electrical_storage_action = electrical_storage_action
+        requested_deferrable_appliance_actions = (
+            None if deferrable_appliance_actions is None else dict(deferrable_appliance_actions)
+        )
+        requested_escalator_actions = None if escalator_actions is None else dict(escalator_actions)
+        appliance_by_action = action_cache['deferrable_appliance_by_action']
+        if deferrable_appliance_actions is not None:
+            deferrable_appliance_actions = self._apply_deferrable_profile_constraints(
+                deferrable_appliance_actions,
+                appliance_by_action=appliance_by_action,
+            )
+
+        # Electrical-service headroom is allocated after the thermal and non-shiftable updates of the step, so
+        # thermal storage charging counts against the limit before EVs and the battery (#230).
+        defer_allocation = (
+            building._charging_constraints_enabled
+            and getattr(building, '_electrical_service_enabled', False)
+        )
+
+        if not defer_allocation:
+            electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
+                action_cache,
+                electric_vehicle_storage_actions,
+                electrical_storage_action,
+                deferrable_appliance_actions,
+                requested_escalator_actions,
+                requested_electric_vehicle_storage_actions,
+                requested_electrical_storage_action,
+            )
+
+        if requested_deferrable_appliance_actions is not None:
+            for action_name, requested_action in requested_deferrable_appliance_actions.items():
+                appliance = appliance_by_action.get(action_name)
+                if appliance is None:
+                    continue
+                limited_action = deferrable_appliance_actions.get(action_name, 0.0) if deferrable_appliance_actions else 0.0
+                self._record_deferrable_action_feedback(appliance, requested_action, limited_action)
+
+        ev_items = None
+        if electric_vehicle_storage_actions:
+            charger_by_id = action_cache['charger_by_id']
+            charger_key_by_id = action_cache['charger_key_by_id']
+            ev_items = []
+            for charger_id, action in electric_vehicle_storage_actions.items():
+                action_key = charger_key_by_id.get(charger_id)
+                if action_key is None:
+                    action_key = f'electric_vehicle_storage_{charger_id}'
+                if action_key not in active_action_set:
+                    raise ValueError('This action should not be applied. Verify')
+                charger = charger_by_id.get(charger_id)
+                if charger is not None:
+                    ev_items.append((charger_id, charger, action))
+
+        def_items = None
+        if deferrable_appliance_actions:
+            def_items = []
+            for action_name, action in deferrable_appliance_actions.items():
+                action_key = action_name if type(action_name) is str else f'{action_name}'
+                if action_key not in active_action_set:
+                    raise ValueError('This action should not be applied. Verify')
+                appliance = appliance_by_action.get(action_key)
+                if appliance is not None:
+                    def_items.append((action_key, appliance, action, action_key.startswith('deferrable_appliance_')))
+
+        esc_items = None
+        if requested_escalator_actions:
+            escalator_by_action = action_cache['escalator_by_action']
+            esc_items = []
+            for action_name, action in requested_escalator_actions.items():
+                action_key = action_name if type(action_name) is str else f'{action_name}'
+                if action_key not in active_action_set:
+                    raise ValueError('This action should not be applied. Verify')
+                escalator = escalator_by_action.get(action_key)
+                if escalator is not None:
+                    esc_items.append((escalator, action))
+
+        es_negative = electrical_storage_action < 0.0
+        cs_negative = cooling_storage_action < 0.0
+        hs_negative = heating_storage_action < 0.0
+        ds_negative = dhw_storage_action < 0.0
+
+        if not defer_allocation and es_negative:
+            try:
+                building.update_electrical_storage(electrical_storage_action)
+                self._record_storage_post_apply_feedback()
+            except NotImplementedError:
+                pass
+
+        b_type = type(building)
+        b_dict = getattr(building, '__dict__', None)
+        if b_dict is not None and _is_standard_building_dispatch(b_type):
+            base_cool_upd, base_heat_upd = _BASE_DEMAND_UPDATERS or _base_demand_updaters()
+            skip_cool_demand = (
+                b_type.update_cooling_demand is base_cool_upd
+                and 'update_cooling_demand' not in b_dict
+            )
+            skip_heat_demand = (
+                b_type.update_heating_demand is base_heat_upd
+                and 'update_heating_demand' not in b_dict
+            )
+        else:
+            skip_cool_demand = False
+            skip_heat_demand = False
+
+        if not skip_cool_demand:
+            try:
+                building.update_cooling_demand(cooling_device_action)
+            except NotImplementedError:
+                pass
+
+        if not skip_heat_demand:
+            try:
+                building.update_heating_demand(heating_device_action)
+            except NotImplementedError:
+                pass
+
+        if cs_negative:
+            try:
+                building.update_cooling_storage(cooling_storage_action)
+            except NotImplementedError:
+                pass
+            try:
+                building.update_energy_from_cooling_device()
+            except NotImplementedError:
+                pass
+        else:
+            try:
+                building.update_energy_from_cooling_device()
+            except NotImplementedError:
+                pass
+            try:
+                building.update_cooling_storage(cooling_storage_action)
+            except NotImplementedError:
+                pass
+
+        if hs_negative:
+            try:
+                building.update_heating_storage(heating_storage_action)
+            except NotImplementedError:
+                pass
+            try:
+                building.update_energy_from_heating_device()
+            except NotImplementedError:
+                pass
+        else:
+            try:
+                building.update_energy_from_heating_device()
+            except NotImplementedError:
+                pass
+            try:
+                building.update_heating_storage(heating_storage_action)
+            except NotImplementedError:
+                pass
+
+        if ds_negative:
+            try:
+                building.update_dhw_storage(dhw_storage_action)
+            except NotImplementedError:
+                pass
+            try:
+                building.update_energy_from_dhw_device()
+            except NotImplementedError:
+                pass
+        else:
+            try:
+                building.update_energy_from_dhw_device()
+            except NotImplementedError:
+                pass
+            try:
+                building.update_dhw_storage(dhw_storage_action)
+            except NotImplementedError:
+                pass
+
+        try:
+            building.update_non_shiftable_load()
+        except NotImplementedError:
+            pass
+
+        if defer_allocation:
+            electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
+                action_cache,
+                electric_vehicle_storage_actions,
+                electrical_storage_action,
+                deferrable_appliance_actions,
+                requested_escalator_actions,
+                requested_electric_vehicle_storage_actions,
+                requested_electrical_storage_action,
+            )
+
+        if defer_allocation or not es_negative:
+            try:
+                building.update_electrical_storage(electrical_storage_action)
+                self._record_storage_post_apply_feedback()
+            except NotImplementedError:
+                pass
+
+        if ev_items:
+            updated_ev = electric_vehicle_storage_actions if defer_allocation else None
+            for charger_id, charger, action in ev_items:
+                if updated_ev is not None:
+                    action = updated_ev.get(charger_id, action)
+                func = charger.update_connected_electric_vehicle_soc
+                try:
+                    func(action)
+                    if getattr(func, '__self__', None) is not None:
+                        self._record_charger_post_apply_feedback(charger)
+                except NotImplementedError:
+                    pass
+
+        if def_items:
+            for action_key, appliance, action, is_def_prefix in def_items:
+                func = appliance.start_cycle
+                if is_def_prefix:
+                    skip_limit = False
+                    if (
+                        type(appliance) is DeferrableAppliance
+                        and DeferrableAppliance.preview_start_profile_kwh is _BASE_DEFERRABLE_PREVIEW_PROFILE
+                        and DeferrableAppliance._is_start_command is _BASE_DEFERRABLE_IS_START
+                        and DeferrableAppliance._update_cycle_states is _BASE_DEFERRABLE_UPDATE_CYCLES
+                        and 'preview_start_profile_kwh' not in appliance.__dict__
+                        and '_is_start_command' not in appliance.__dict__
+                        and '_update_cycle_states' not in appliance.__dict__
+                    ):
+                        scalar = self._safe_scalar(action, 0.0)
+                        if not (scalar > appliance.trigger_threshold):
+                            appliance._update_cycle_states()
+                            skip_limit = True
+                    if not skip_limit:
+                        orig_args = (action,)
+                        limited_args = self._limit_outage_control_action(action_key, func, orig_args)
+                        if limited_args != orig_args:
+                            owner = getattr(func, '__self__', None)
+                            if owner is not None:
+                                requested = self._safe_index(
+                                    getattr(owner, 'action_feedback_last_start_requested', []),
+                                    building.time_step,
+                                    0.0,
+                                )
+                                self._record_deferrable_action_feedback(owner, requested, limited_args[0])
+                                self._set_feedback_reason(owner, 'outage')
+                            action = limited_args[0]
+                try:
+                    func(action)
+                    if is_def_prefix and getattr(func, '__self__', None) is not None:
+                        self._record_deferrable_post_apply_feedback(appliance)
+                except NotImplementedError:
+                    pass
+
+        if esc_items:
+            for escalator, action in esc_items:
+                try:
+                    escalator.set_state(action)
+                except NotImplementedError:
+                    pass
+
+        self._outage_suspended_deferrable_kwh = 0.0
+
+    def _apply_actions_general(
+        self,
+        action_cache: Mapping[str, object],
+        cooling_or_heating_device_action: float = None,
+        cooling_device_action: float = None,
+        heating_device_action: float = None,
+        cooling_storage_action: float = None,
+        heating_storage_action: float = None,
+        dhw_storage_action: float = None,
+        electrical_storage_action: float = None,
+        deferrable_appliance_actions: dict = None,
+        washing_machine_actions: dict = None,
+        escalator_actions: dict = None,
+        electric_vehicle_storage_actions: dict = None,
+    ):
+        """Full dispatch path used during power outages or when dispatch hooks are overridden."""
+
+        building = self.building
         active_action_set = action_cache['active_action_set']
         suspended_deferrable_load = self._suspend_running_deferrable_load()
 
@@ -672,47 +1101,31 @@ class BuildingOpsService:
             None if deferrable_appliance_actions is None else dict(deferrable_appliance_actions)
         )
         requested_escalator_actions = None if escalator_actions is None else dict(escalator_actions)
+        appliance_by_action = action_cache['deferrable_appliance_by_action']
         if deferrable_appliance_actions is not None:
-            deferrable_appliance_actions = self._apply_deferrable_profile_constraints(deferrable_appliance_actions)
+            deferrable_appliance_actions = self._apply_deferrable_profile_constraints(
+                deferrable_appliance_actions,
+                appliance_by_action=appliance_by_action,
+            )
 
-        # Electrical-service headroom is allocated after the thermal and non-shiftable updates of the step, so
-        # thermal storage charging counts against the limit before EVs and the battery (#230).
         defer_allocation = (
             building._charging_constraints_enabled
             and getattr(building, '_electrical_service_enabled', False)
             and not building.power_outage
         )
 
-        def allocate():
-            nonlocal electric_vehicle_storage_actions, electrical_storage_action
-            if building._charging_constraints_enabled:
-                electric_vehicle_storage_actions, electrical_storage_action = self.apply_charging_constraints_to_actions(
-                    electric_vehicle_storage_actions,
-                    electrical_storage_action,
-                    deferrable_appliance_actions,
-                    requested_escalator_actions,
-                )
-            else:
-                building._charging_constraint_penalty_kwh = 0.0
-                building._charging_constraint_last_penalty_kwh = 0.0
-
-            if requested_electric_vehicle_storage_actions is not None:
-                charger_by_id = action_cache['charger_by_id']
-                for charger_id, requested_action in requested_electric_vehicle_storage_actions.items():
-                    charger = charger_by_id.get(charger_id)
-                    if charger is None:
-                        continue
-                    limited_action = (electric_vehicle_storage_actions or {}).get(charger_id, 0.0)
-                    self._record_charger_action_feedback(charger, requested_action, limited_action)
-
-            if requested_electrical_storage_action is not None:
-                self._record_storage_action_feedback(requested_electrical_storage_action, electrical_storage_action)
-
         if not defer_allocation:
-            allocate()
+            electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
+                action_cache,
+                electric_vehicle_storage_actions,
+                electrical_storage_action,
+                deferrable_appliance_actions,
+                requested_escalator_actions,
+                requested_electric_vehicle_storage_actions,
+                requested_electrical_storage_action,
+            )
 
         if requested_deferrable_appliance_actions is not None:
-            appliance_by_action = action_cache['deferrable_appliance_by_action']
             for action_name, requested_action in requested_deferrable_appliance_actions.items():
                 appliance = appliance_by_action.get(action_name)
                 if appliance is None:
@@ -750,7 +1163,6 @@ class BuildingOpsService:
 
         if deferrable_appliance_actions is not None:
             deferrable_appliance_priority_list = []
-            appliance_by_action = action_cache['deferrable_appliance_by_action']
             for action_name, action in deferrable_appliance_actions.items():
                 action_key = f'{action_name}'
                 if action_key not in active_action_set:
@@ -779,7 +1191,7 @@ class BuildingOpsService:
             priority_list.remove(key)
             priority_list = [key] + priority_list
 
-        for key in ['cooling', 'heating', 'dhw']:
+        for key in ('cooling', 'heating', 'dhw'):
             storage = f'{key}_storage'
             device = f'{key}_device'
 
@@ -811,13 +1223,16 @@ class BuildingOpsService:
 
             try:
                 func(*args)
-                owner = getattr(func, '__self__', None)
-                if key.startswith('electric_vehicle_storage_') and owner is not None:
-                    self._record_charger_post_apply_feedback(owner)
-                elif key == 'electrical_storage':
+                if key == 'electrical_storage':
                     self._record_storage_post_apply_feedback()
-                elif key.startswith('deferrable_appliance_') and owner is not None:
-                    self._record_deferrable_post_apply_feedback(owner)
+                elif key.startswith('electric_vehicle_storage_'):
+                    owner = getattr(func, '__self__', None)
+                    if owner is not None:
+                        self._record_charger_post_apply_feedback(owner)
+                elif key.startswith('deferrable_appliance_'):
+                    owner = getattr(func, '__self__', None)
+                    if owner is not None:
+                        self._record_deferrable_post_apply_feedback(owner)
             except NotImplementedError:
                 pass
 
@@ -831,7 +1246,15 @@ class BuildingOpsService:
             if key in self._BASE_LOAD_ACTION_KEYS:
                 run(key)
 
-        allocate()
+        electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
+            action_cache,
+            electric_vehicle_storage_actions,
+            electrical_storage_action,
+            deferrable_appliance_actions,
+            requested_escalator_actions,
+            requested_electric_vehicle_storage_actions,
+            requested_electrical_storage_action,
+        )
         if 'electrical_storage' in actions:
             actions['electrical_storage'] = (actions['electrical_storage'][0], (electrical_storage_action,))
         for charger_id, action in (electric_vehicle_storage_actions or {}).items():
@@ -852,37 +1275,116 @@ class BuildingOpsService:
 
     def _get_apply_action_cache(self) -> Mapping[str, object]:
         building = self.building
+        cache = getattr(self, '_apply_action_cache', None)
+        b_type = type(building)
+        b_dict = getattr(building, '__dict__', None)
+        if (
+            cache is not None
+            and b_dict is not None
+            and _is_standard_building_actions(b_type)
+            and 'active_actions' not in b_dict
+            and 'action_metadata' not in b_dict
+        ):
+            action_metadata = b_dict.get('_Building__action_metadata')
+            if type(action_metadata) is dict:
+                cached_active = cache['active_action_set']
+                same = True
+                active_count = 0
+                for k, v in action_metadata.items():
+                    if v:
+                        if k not in cached_active:
+                            same = False
+                            break
+                        active_count += 1
+                if same and active_count == len(cached_active):
+                    chargers_raw = building.electric_vehicle_chargers
+                    appliances_raw = building.deferrable_appliances
+                    escalators_raw = building.escalators
+                    if (
+                        (chargers_raw is None or type(chargers_raw) is list or type(chargers_raw) is tuple)
+                        and (appliances_raw is None or type(appliances_raw) is list or type(appliances_raw) is tuple)
+                        and (escalators_raw is None or type(escalators_raw) is list or type(escalators_raw) is tuple)
+                    ):
+                        c_sig = cache['chargers_sig']
+                        n_c = len(chargers_raw) if chargers_raw else 0
+                        if n_c != len(c_sig):
+                            same = False
+                        elif n_c:
+                            for i in range(n_c):
+                                c = chargers_raw[i]
+                                cid_id, cid_str = c_sig[i]
+                                if id(c) != cid_id or c.charger_id != cid_str:
+                                    same = False
+                                    break
+                        if same:
+                            a_sig = cache['appliances_sig']
+                            n_a = len(appliances_raw) if appliances_raw else 0
+                            if n_a != len(a_sig):
+                                same = False
+                            elif n_a:
+                                for i in range(n_a):
+                                    a = appliances_raw[i]
+                                    aid_id, aid_str = a_sig[i]
+                                    if id(a) != aid_id or a.name != aid_str:
+                                        same = False
+                                        break
+                        if same:
+                            e_sig = cache['escalators_sig']
+                            n_e = len(escalators_raw) if escalators_raw else 0
+                            if n_e != len(e_sig):
+                                same = False
+                            elif n_e:
+                                for i in range(n_e):
+                                    e = escalators_raw[i]
+                                    eid_id, eid_str = e_sig[i]
+                                    if id(e) != eid_id or e.name != eid_str:
+                                        same = False
+                                        break
+                        if same:
+                            return cache
+
         active_actions = tuple(building.active_actions)
         chargers = tuple(building.electric_vehicle_chargers or ())
         appliances = tuple(building.deferrable_appliances or ())
         escalators = tuple(building.escalators or ())
-        signature = (
-            active_actions,
-            tuple((id(charger), charger.charger_id) for charger in chargers),
-            tuple((id(appliance), appliance.name) for appliance in appliances),
-            tuple((id(escalator), escalator.name) for escalator in escalators),
-        )
-        cache = getattr(self, '_apply_action_cache', None)
+        chargers_sig = tuple([(id(charger), charger.charger_id) for charger in chargers])
+        appliances_sig = tuple([(id(appliance), appliance.name) for appliance in appliances])
+        escalators_sig = tuple([(id(escalator), escalator.name) for escalator in escalators])
+        signature = (active_actions, chargers_sig, appliances_sig, escalators_sig)
 
         if cache is not None and cache.get('signature') == signature:
             return cache
 
         appliance_by_action = {}
         for appliance in appliances:
-            appliance_by_action[appliance.name] = appliance
-            appliance_by_action[f'deferrable_appliance_{appliance.name}'] = appliance
+            name = appliance.name
+            appliance_by_action[name] = appliance
+            appliance_by_action[f'deferrable_appliance_{name}'] = appliance
 
         escalator_by_action = {}
         for escalator in escalators:
-            escalator_by_action[escalator.name] = escalator
-            escalator_by_action[f'escalator_{escalator.name}'] = escalator
+            name = escalator.name
+            escalator_by_action[name] = escalator
+            escalator_by_action[f'escalator_{name}'] = escalator
 
+        active_action_set = set(active_actions)
         cache = {
             'signature': signature,
-            'active_action_set': set(active_actions),
+            'chargers_sig': chargers_sig,
+            'appliances_sig': appliances_sig,
+            'escalators_sig': escalators_sig,
+            'active_action_set': active_action_set,
             'charger_by_id': {charger.charger_id: charger for charger in chargers},
+            'charger_key_by_id': {charger.charger_id: f'electric_vehicle_storage_{charger.charger_id}' for charger in chargers},
             'deferrable_appliance_by_action': appliance_by_action,
             'escalator_by_action': escalator_by_action,
+            'has_coh': 'cooling_or_heating_device' in active_action_set,
+            'has_cd': 'cooling_device' in active_action_set,
+            'has_hd': 'heating_device' in active_action_set,
+            'has_cs': 'cooling_storage' in active_action_set,
+            'has_hs': 'heating_storage' in active_action_set,
+            'has_ds': 'dhw_storage' in active_action_set,
+            'has_es': 'electrical_storage' in active_action_set,
         }
         self._apply_action_cache = cache
         return cache
@@ -1451,6 +1953,9 @@ class BuildingOpsService:
         if not args:
             return args
 
+        if action_key.startswith('escalator_'):
+            return (0.0,) if building.power_outage else args
+
         action = self._safe_scalar(args[0], 0.0)
 
         if action_key.startswith('deferrable_appliance_'):
@@ -1458,15 +1963,22 @@ class BuildingOpsService:
             if appliance is None:
                 return (0.0,)
 
+            if (
+                type(appliance) is DeferrableAppliance
+                and 'preview_start_profile_kwh' not in appliance.__dict__
+                and '_is_start_command' not in appliance.__dict__
+                and '_update_cycle_states' not in appliance.__dict__
+                and not (action > appliance.trigger_threshold)
+            ):
+                appliance._update_cycle_states()
+                return args
+
             profile = self._deferrable_start_profile_kwh(appliance, action)
             if profile.size <= 0:
                 return args
             if building.power_outage and profile[0] > building.downward_electrical_flexibility + 1.0e-9:
                 return (0.0,)
             return args if self._deferrable_profile_feasible(profile) else (0.0,)
-
-        if action_key.startswith('escalator_'):
-            return (0.0,) if building.power_outage else args
 
         if not building.power_outage:
             return args
@@ -1670,14 +2182,35 @@ class BuildingOpsService:
         energy = self._safe_scalar(appliance.preview_start_energy_kwh(action), 0.0)
         return np.array([energy], dtype='float64') if energy > 0.0 else np.zeros(0, dtype='float64')
 
-    def _apply_deferrable_profile_constraints(self, actions: Mapping[str, float]) -> Mapping[str, float]:
+    def _apply_deferrable_profile_constraints(
+        self,
+        actions: Mapping[str, float],
+        *,
+        appliance_by_action: Optional[Mapping[str, object]] = None,
+    ) -> Mapping[str, float]:
+        if not actions:
+            return {}
         adjusted = dict(actions)
+        if appliance_by_action is None:
+            appliance_by_action = self._get_apply_action_cache()['deferrable_appliance_by_action']
         reserved_energy_by_step: Dict[int, float] = {}
 
         for action_name, action in actions.items():
-            appliance = self._find_deferrable_appliance(action_name)
+            key = action_name if type(action_name) is str else str(action_name)
+            appliance = appliance_by_action.get(key)
             if appliance is None:
                 continue
+
+            if (
+                type(appliance) is DeferrableAppliance
+                and 'preview_start_profile_kwh' not in appliance.__dict__
+                and '_is_start_command' not in appliance.__dict__
+                and '_update_cycle_states' not in appliance.__dict__
+            ):
+                scalar = self._safe_scalar(action, nan)
+                if not (isfinite(scalar) and scalar > appliance.trigger_threshold):
+                    appliance._update_cycle_states()
+                    continue
 
             profile = self._deferrable_start_profile_kwh(appliance, action)
             if profile.size <= 0:
@@ -2805,3 +3338,14 @@ class BuildingOpsService:
 
         adjusted_actions = self._apply_legacy_charging_constraints(actions)
         return adjusted_actions, electrical_storage_action
+
+
+_BASE_OPS_SUSPEND_DEFERRABLE = BuildingOpsService._suspend_running_deferrable_load
+_BASE_OPS_SERVE_DEFERRABLE = BuildingOpsService._serve_suspended_deferrable_load
+_BASE_OPS_LIMIT_OUTAGE = BuildingOpsService._limit_outage_control_action
+_BASE_OPS_OUTAGE_ORDER = BuildingOpsService._outage_supply_order
+_BASE_OPS_DEFERRABLE_PROFILE = BuildingOpsService._deferrable_start_profile_kwh
+_BASE_DEFERRABLE_PREVIEW_PROFILE = DeferrableAppliance.preview_start_profile_kwh
+_BASE_DEFERRABLE_IS_START = DeferrableAppliance._is_start_command
+_BASE_DEFERRABLE_UPDATE_CYCLES = DeferrableAppliance._update_cycle_states
+
