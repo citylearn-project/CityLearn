@@ -47,6 +47,7 @@ At each step, ``reset()`` and ``step()`` return:
                "initial_realized_value": 0.0,
                "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                "endogenous": "t_minus_1_settled",
+               "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
            },
            "topology_version": int,
            # Included only when robustness or entity_robustness is enabled (and not hidden_faults):

@@ -712,7 +712,7 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_*_headroom_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_community_operational</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
-<td><p>Import/export headroom aggregates (<code class="docutils literal notranslate"><span class="pre">1e6</span></code> when unlimited, matching building headroom).</p></td>
+<td><p>Import/export headroom aggregates (<code class="docutils literal notranslate"><span class="pre">1e6</span></code> when any active member or phase is unlimited, matching building headroom).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">community_flexible_*_power_capacity_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">community_flexible_energy_*_kwh</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_community_operational</span></code></p></td>
@@ -752,51 +752,56 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dr_baseline_power_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
-<td><p>Frozen baseline net power for the active request when valid (<code class="docutils literal notranslate"><span class="pre">-1.0</span></code> sentinel when active with an invalid baseline, <code class="docutils literal notranslate"><span class="pre">0.0</span></code> when inactive).</p></td>
+<td><p>Frozen signed baseline net power for the active request when <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span> <span class="pre">==</span> <span class="pre">1.0</span></code> (<code class="docutils literal notranslate"><span class="pre">0.0</span></code> when inactive or invalid).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dr_time_remaining_hours</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
+<td class="text-right"><p>binary</p></td>
+<td><p>Explicit validity flag for <code class="docutils literal notranslate"><span class="pre">dr_baseline_power_kw</span></code> (<code class="docutils literal notranslate"><span class="pre">1.0</span></code> when active with a valid baseline, <code class="docutils literal notranslate"><span class="pre">0.0</span></code> when inactive or invalid), avoiding sentinel collisions with negative net-export baselines.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dr_time_remaining_hours</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
 <td class="text-right"><p>hours</p></td>
 <td><p>Time remaining in the inclusive activation window.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dr_activation_price_eur_per_kwh</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dr_activation_price_eur_per_kwh</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
 <td class="text-right"><p>EUR/kWh</p></td>
 <td><p>Credited price for delivered energy.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dr_shortfall_penalty_eur_per_kwh</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dr_shortfall_penalty_eur_per_kwh</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
 <td class="text-right"><p>EUR/kWh</p></td>
 <td><p>Penalty price for shortfall energy.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dr_previous_delivered_power_kw</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dr_previous_delivered_power_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
 <td><p>Delivered power settled at the previous active DR step (including at <code class="docutils literal notranslate"><span class="pre">t_end</span> <span class="pre">+</span> <span class="pre">1</span></code>, then <code class="docutils literal notranslate"><span class="pre">0.0</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dr_previous_shortfall_power_kw</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dr_previous_shortfall_power_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
 <td><p>Shortfall power settled at the previous active DR step (including at <code class="docutils literal notranslate"><span class="pre">t_end</span> <span class="pre">+</span> <span class="pre">1</span></code>, then <code class="docutils literal notranslate"><span class="pre">0.0</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_net_prev_3_mean_kwh_step</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">community_net_prev_3_mean_kwh_step</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_temporal_derived</span></code></p></td>
 <td class="text-right"><p>kWh/step</p></td>
 <td><p>District 3-step rolling mean net energy.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hour_sin/cos</span></code>, <code class="docutils literal notranslate"><span class="pre">day_type_sin/cos</span></code>, <code class="docutils literal notranslate"><span class="pre">month_sin/cos</span></code>, <code class="docutils literal notranslate"><span class="pre">is_weekend</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hour_sin/cos</span></code>, <code class="docutils literal notranslate"><span class="pre">day_type_sin/cos</span></code>, <code class="docutils literal notranslate"><span class="pre">month_sin/cos</span></code>, <code class="docutils literal notranslate"><span class="pre">is_weekend</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_temporal_derived</span></code></p></td>
 <td class="text-right"><p>unitless/flag</p></td>
 <td><p>Cyclical calendar features (emitted on <code class="docutils literal notranslate"><span class="pre">district</span></code> only; <code class="docutils literal notranslate"><span class="pre">hour_sin/cos</span></code> use fractional time of day including minutes and seconds; <code class="docutils literal notranslate"><span class="pre">day_type</span> <span class="pre">==</span> <span class="pre">8</span></code> maps to Sunday with <code class="docutils literal notranslate"><span class="pre">is_weekend</span> <span class="pre">=</span> <span class="pre">1.0</span></code>). Raw <code class="docutils literal notranslate"><span class="pre">time_step</span></code> remains only in payload <code class="docutils literal notranslate"><span class="pre">meta</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">forecast_price_next_*</span></code>, <code class="docutils literal notranslate"><span class="pre">forecast_community_{load,pv,net}_next_*</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">forecast_price_next_*</span></code>, <code class="docutils literal notranslate"><span class="pre">forecast_community_{load,pv,net}_next_*</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_forecasts_derived</span></code></p></td>
 <td class="text-right"><p>mixed</p></td>
 <td><p>Point forecasts at horizons <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">seconds_per_time_step</span></code> (e.g. 15m/1h/3h/6h/24h on 15-minute data, 1h/3h/6h/24h on hourly data); their source is declared in <code class="docutils literal notranslate"><span class="pre">meta.forecast_config</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
-<p>Demand-response <code class="docutils literal notranslate"><span class="pre">request_id</span></code> and baseline validity are exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code> only when demand response or <code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code> is enabled, not as numeric table columns. Similarly, <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> are included only when robustness or <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code> is enabled (and withheld under <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code>). Explicit <code class="docutils literal notranslate"><span class="pre">active:</span> <span class="pre">false</span></code> toggles in <code class="docutils literal notranslate"><span class="pre">schema[&quot;observations&quot;]</span></code> are respected across all flat, legacy, base, deferrable and bundle tables.</p>
+<p>Demand-response <code class="docutils literal notranslate"><span class="pre">request_id</span></code> and structured request metadata are exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code> only when demand response or <code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code> is enabled, while numeric baseline validity is emitted directly as <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code> on <code class="docutils literal notranslate"><span class="pre">district</span></code>. Similarly, <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> are included only when robustness or <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code> is enabled (and withheld under <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code>). Explicit <code class="docutils literal notranslate"><span class="pre">active:</span> <span class="pre">false</span></code> toggles in <code class="docutils literal notranslate"><span class="pre">schema[&quot;observations&quot;]</span></code> are respected across all flat, legacy, base, deferrable and bundle tables.</p>
 </section>
 <section id="building">
 <h3><code class="docutils literal notranslate"><span class="pre">building</span></code><a class="headerlink" href="#building" title="Link to this heading"></a></h3>
@@ -837,7 +842,7 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">building_import/export_headroom_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">import/export_phase_headroom_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
-<td><p>Current local electrical headroom (<code class="docutils literal notranslate"><span class="pre">1e6</span></code> when unlimited).</p></td>
+<td><p>Current local electrical headroom (<code class="docutils literal notranslate"><span class="pre">1e6</span></code> when unlimited or when any active phase is unlimited; reflects live step <code class="docutils literal notranslate"><span class="pre">t</span></code> <code class="docutils literal notranslate"><span class="pre">available_grid_power</span></code> when configured).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">flexible_*_power_capacity_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">flexible_energy_*_kwh</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
@@ -926,7 +931,7 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hours_until_departure</span></code>, <code class="docutils literal notranslate"><span class="pre">time_until_departure_ratio</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
 <td class="text-right"><p>hours/ratio</p></td>
-<td><p>Connected EV time pressure (<code class="docutils literal notranslate"><span class="pre">-1.0</span></code> when unavailable).</p></td>
+<td><p>Connected EV usable remaining charging time until departure, including the current connected step across both 0-based and 1-based schedules (<code class="docutils literal notranslate"><span class="pre">-1.0</span></code> when unavailable).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">energy_to_required_soc_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">required_average_power_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
@@ -946,7 +951,7 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">can_charge</span></code>, <code class="docutils literal notranslate"><span class="pre">can_discharge</span></code>, <code class="docutils literal notranslate"><span class="pre">available_charge/discharge_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">available_charge/discharge_action_normalized</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
 <td class="text-right"><p>mixed</p></td>
-<td><p>Current feasible charger action capacity after SOC, availability, outage and headroom limits. Powers are AC-side, at the charger.</p></td>
+<td><p>Current feasible charger action capacity after EV battery power curves, SOC, availability, outage and headroom limits. Powers are AC-side, at the charger.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_deliverable_energy_until_departure_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">departure_energy_margin_kwh</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
