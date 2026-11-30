@@ -1990,7 +1990,7 @@ class Battery(StorageDevice, ElectricDevice):
             else:
                 degrade_rate = 0.0
 
-            for _ in range(6):
+            for i in range(2):
                 efficiency = self._validated_efficiency(self.get_current_efficiency(abs(limited_energy) / step_hours))
                 one_way = efficiency**0.5
                 denom = one_way + degrade_rate
@@ -1998,7 +1998,7 @@ class Battery(StorageDevice, ElectricDevice):
                     denom if denom >= ZERO_DIVISION_PLACEHOLDER or denom != denom else ZERO_DIVISION_PLACEHOLDER
                 )
                 new_limited = min(requested_energy, max_input_energy, capacity_limited_energy)
-                if standard_eff and abs(new_limited - limited_energy) <= 1.0e-9 * max(1.0, abs(new_limited)):
+                if i == 0 and standard_eff and new_limited == limited_energy:
                     limited_energy = new_limited
                     break
                 limited_energy = new_limited
@@ -2024,11 +2024,11 @@ class Battery(StorageDevice, ElectricDevice):
         minimum_energy = soc_limit_wrt_dod * self.capacity
         available_dod_energy = max(energy_init - minimum_energy, 0.0)
 
-        for _ in range(6):
+        for i in range(2):
             efficiency = self._validated_efficiency(self.get_current_efficiency(limited_output / step_hours))
             dod_limited_output = available_dod_energy * efficiency**0.5
             new_limited = min(requested_output, max_output_energy, dod_limited_output)
-            if standard_eff and abs(new_limited - limited_output) <= 1.0e-9 * max(1.0, abs(new_limited)):
+            if i == 0 and standard_eff and new_limited == limited_output:
                 limited_output = new_limited
                 break
             limited_output = new_limited

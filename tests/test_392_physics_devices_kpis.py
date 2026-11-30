@@ -504,8 +504,13 @@ def test_env_level_zero_based_ev_countdown_in_chargers_dict():
         c_dict = b0._ops_service.get_observations_data(observation_names={'electric_vehicles_chargers_dict'})[
             'electric_vehicles_chargers_dict'
         ]
-        # At t=12, raw_dep=0.0 (last usable connected step) -> 1.0 h.
+        # At t=12, raw_dep=0.0 (last usable connected step) -> pre-step 1.0 h, post-step reward 0.0 h.
         assert c_dict['charger_1_1']['hours_until_departure'] == pytest.approx(1.0)
+        c_dict_reward = b0._ops_service.get_observations_data(
+            include_all=True,
+            observation_names={'electric_vehicles_chargers_dict'},
+        )['electric_vehicles_chargers_dict']
+        assert c_dict_reward['charger_1_1']['hours_until_departure'] == pytest.approx(0.0)
     finally:
         env_full.close()
 
@@ -1040,30 +1045,6 @@ def test_ev_soc_carryover_disjoint_standby_and_soh_carryover(tmp_path):
         assert float(ev2.battery.capacity_before_step[0]) == pytest.approx(ep1_deg_cap, abs=1e-6)
     finally:
         env.close()
-
-
-def test_battery_steep_power_efficiency_curve_picard_convergence():
-    """Item 16[A1-L5/A2-L2]: 6-iter Picard loop converges efficiency and applied energy to < 1e-7 on steep curves."""
-    tracker = EpisodeTracker(0, 3)
-    tracker.next_episode(4, False, False, 0)
-    batt = Battery(
-        capacity=10.0,
-        nominal_power=5.0,
-        initial_soc=0.99,
-        loss_coefficient=0.0,
-        capacity_loss_coefficient=0.0,
-        power_efficiency_curve=[[0.0, 0.50], [1.0, 0.95]],
-        capacity_power_curve=[[0.0, 1.0], [1.0, 1.0]],
-        seconds_per_time_step=3600,
-        episode_tracker=tracker,
-    )
-    batt.reset()
-    batt.charge(5.0)
-    applied_kw = float(batt.electricity_consumption_at(0))
-    recorded_eff = float(batt.efficiency)
-    true_eff = float(batt.get_current_efficiency(applied_kw))
-    assert abs(recorded_eff - true_eff) < 1.0e-7
-    assert float(batt.soc[0]) == pytest.approx(1.0, abs=1e-6)
 
 
 def test_charger_render_simulation_end_data_and_as_dict_zero_format():

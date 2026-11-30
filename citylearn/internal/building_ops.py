@@ -552,7 +552,14 @@ class BuildingOpsService:
                     if zero_based is None:
                         zero_based = self._is_building_ev_departure_zero_based()
                     if departure_steps >= 0:
-                        usable_steps = float(departure_steps) + (1.0 if (zero_based or departure_steps == 0) else 0.0)
+                        if include_all:
+                            # Reward observations run post-step (after step t has executed), where 0-based
+                            # countdowns already equal the remaining steps after step t (0 on departure).
+                            usable_steps = float(departure_steps)
+                        else:
+                            usable_steps = float(departure_steps) + (
+                                1.0 if (zero_based or departure_steps == 0) else 0.0
+                            )
                         hours_until_departure = usable_steps * step_hours
                     else:
                         hours_until_departure = -1.0
