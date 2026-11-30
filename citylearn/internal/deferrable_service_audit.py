@@ -45,6 +45,7 @@ class ServiceLedger:
         self.active = {}
         self.served = {}
         self.finished = set()
+        self.interrupted = set()
         self.excluded = set()
         self.physical_energy = 0.0
 
@@ -52,6 +53,21 @@ class ServiceLedger:
         cid = cycle['cycle_id']
         self.starts[cid] = int(step)
         self.active[cid] = cycle['load_profile']
+
+    def interrupt(self, cycle_id, step=None):
+        """Resolve an active cycle as interrupted after ``step`` (or immediately if ``step`` is None or recorded)."""
+        if cycle_id not in self.starts:
+            return
+        self.interrupted.add(cycle_id)
+        if step is not None and (self.last_step is None or int(step) > self.last_step):
+            profile = self.active.get(cycle_id)
+            if profile is not None:
+                keep = int(step) - self.starts[cycle_id] + 1
+                if keep > 0:
+                    self.active[cycle_id] = profile[:keep]
+                    return
+        self.active.pop(cycle_id, None)
+        self.finished.add(cycle_id)
 
     def record(self, step, energy):
         step = int(step)
@@ -111,8 +127,9 @@ class ServiceLedger:
             remainder = max(requested - served, 0.0)
             unserved = outstanding = 0.0
             if included:
-                if cid in self.finished:
-                    complete = abs(requested - served) <= 1.0e-6 * max(1.0, requested)
+                interrupted = cid in getattr(self, 'interrupted', ())
+                if cid in self.finished or interrupted:
+                    complete = (not interrupted) and abs(requested - served) <= 1.0e-6 * max(1.0, requested)
                     state, reason = ('completed', 'profile_delivered') if complete else ('missed', 'profile_energy_shortfall')
                 elif start is None and self.last_step >= latest:
                     state, reason = 'missed', 'start_window_elapsed'

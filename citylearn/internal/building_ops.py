@@ -10,7 +10,7 @@ from citylearn.internal.scalars import clip_scalar, numpy1_scalar
 from citylearn.internal.service_energy import unserved_energy
 
 from citylearn.electric_vehicle_charger import Charger
-from citylearn.energy_model import DeferrableAppliance, ElectricDevice, HeatPump
+from citylearn.energy_model import DeferrableAppliance, ElectricDevice, Escalator, HeatPump
 from citylearn.preprocessing import Normalize, PeriodicNormalization
 from citylearn.internal.units import power_kw_to_energy_kwh, to_dataset_resolution_energy
 from citylearn.internal import grid_availability
@@ -752,6 +752,7 @@ class BuildingOpsService:
             return
 
         self._outage_suspended_deferrable_kwh = 0.0
+        self._outage_prospective_deferrable_kwh = 0.0
 
         if electric_vehicle_storage_actions is not None:
             requested_electric_vehicle_storage_actions = dict(electric_vehicle_storage_actions)
@@ -796,18 +797,20 @@ class BuildingOpsService:
         )
         requested_escalator_actions = None if escalator_actions is None else dict(escalator_actions)
         appliance_by_action = action_cache['deferrable_appliance_by_action']
-        if deferrable_appliance_actions is not None:
-            deferrable_appliance_actions = self._apply_deferrable_profile_constraints(
-                deferrable_appliance_actions,
-                appliance_by_action=appliance_by_action,
-            )
 
-        # Electrical-service headroom is allocated after the thermal and non-shiftable updates of the step, so
-        # thermal storage charging counts against the limit before EVs and the battery (#230).
-        defer_allocation = (
-            building._charging_constraints_enabled
-            and getattr(building, '_electrical_service_enabled', False)
-        )
+        # Electrical-service headroom and deferrable start feasibility are evaluated after the thermal and
+        # non-shiftable updates of the step, so settled base loads and prospective escalator power count
+        # against the limit before EVs and the battery (#230, #505).
+        electrical_service_enabled = bool(getattr(building, '_electrical_service_enabled', False))
+        defer_allocation = building._charging_constraints_enabled and electrical_service_enabled
+        defer_deferrable = electrical_service_enabled
+
+        if not defer_deferrable:
+            if deferrable_appliance_actions is not None:
+                deferrable_appliance_actions = self._apply_deferrable_profile_constraints(
+                    deferrable_appliance_actions,
+                    appliance_by_action=appliance_by_action,
+                )
 
         if not defer_allocation:
             electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
@@ -820,7 +823,7 @@ class BuildingOpsService:
                 requested_electrical_storage_action,
             )
 
-        if requested_deferrable_appliance_actions is not None:
+        if not defer_deferrable and requested_deferrable_appliance_actions is not None:
             for action_name, requested_action in requested_deferrable_appliance_actions.items():
                 appliance = appliance_by_action.get(action_name)
                 if appliance is None:
@@ -843,16 +846,11 @@ class BuildingOpsService:
                 if charger is not None:
                     ev_items.append((charger_id, charger, action))
 
-        def_items = None
         if deferrable_appliance_actions:
-            def_items = []
-            for action_name, action in deferrable_appliance_actions.items():
+            for action_name in deferrable_appliance_actions:
                 action_key = action_name if type(action_name) is str else f'{action_name}'
                 if action_key not in active_action_set:
                     raise ValueError('This action should not be applied. Verify')
-                appliance = appliance_by_action.get(action_key)
-                if appliance is not None:
-                    def_items.append((action_key, appliance, action, action_key.startswith('deferrable_appliance_')))
 
         esc_items = None
         if requested_escalator_actions:
@@ -968,6 +966,29 @@ class BuildingOpsService:
         except NotImplementedError:
             pass
 
+        if defer_deferrable:
+            if deferrable_appliance_actions is not None:
+                deferrable_appliance_actions = self._apply_deferrable_profile_constraints(
+                    deferrable_appliance_actions,
+                    appliance_by_action=appliance_by_action,
+                    escalator_actions=requested_escalator_actions,
+                )
+            if requested_deferrable_appliance_actions is not None:
+                for action_name, requested_action in requested_deferrable_appliance_actions.items():
+                    appliance = appliance_by_action.get(action_name)
+                    if appliance is None:
+                        continue
+                    limited_action = deferrable_appliance_actions.get(action_name, 0.0) if deferrable_appliance_actions else 0.0
+                    if requested_escalator_actions:
+                        self._record_deferrable_action_feedback(
+                            appliance,
+                            requested_action,
+                            limited_action,
+                            escalator_actions=requested_escalator_actions,
+                        )
+                    else:
+                        self._record_deferrable_action_feedback(appliance, requested_action, limited_action)
+
         if defer_allocation:
             electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
                 action_cache,
@@ -999,42 +1020,24 @@ class BuildingOpsService:
                 except NotImplementedError:
                     pass
 
-        if def_items:
-            for action_key, appliance, action, is_def_prefix in def_items:
+        if deferrable_appliance_actions:
+            for action_name, action in deferrable_appliance_actions.items():
+                action_key = action_name if type(action_name) is str else f'{action_name}'
+                appliance = appliance_by_action.get(action_key)
+                if appliance is None:
+                    continue
+                is_def_prefix = action_key.startswith('deferrable_appliance_')
                 func = appliance.start_cycle
-                if is_def_prefix:
-                    skip_limit = False
-                    if (
-                        type(appliance) is DeferrableAppliance
-                        and DeferrableAppliance.preview_start_profile_kwh is _BASE_DEFERRABLE_PREVIEW_PROFILE
-                        and DeferrableAppliance._is_start_command is _BASE_DEFERRABLE_IS_START
-                        and DeferrableAppliance._update_cycle_states is _BASE_DEFERRABLE_UPDATE_CYCLES
-                        and 'preview_start_profile_kwh' not in appliance.__dict__
-                        and '_is_start_command' not in appliance.__dict__
-                        and '_update_cycle_states' not in appliance.__dict__
-                    ):
-                        scalar = self._safe_scalar(action, 0.0)
-                        if not (scalar > appliance.trigger_threshold):
-                            appliance._update_cycle_states()
-                            skip_limit = True
-                    if not skip_limit:
-                        orig_args = (action,)
-                        limited_args = self._limit_outage_control_action(action_key, func, orig_args)
-                        if limited_args != orig_args:
-                            owner = getattr(func, '__self__', None)
-                            if owner is not None:
-                                requested = self._safe_index(
-                                    getattr(owner, 'action_feedback_last_start_requested', []),
-                                    building.time_step,
-                                    0.0,
-                                )
-                                self._record_deferrable_action_feedback(owner, requested, limited_args[0])
-                                self._set_feedback_reason(owner, 'outage')
-                            action = limited_args[0]
                 try:
                     func(action)
                     if is_def_prefix and getattr(func, '__self__', None) is not None:
-                        self._record_deferrable_post_apply_feedback(appliance)
+                        if requested_escalator_actions:
+                            self._record_deferrable_post_apply_feedback(
+                                appliance,
+                                escalator_actions=requested_escalator_actions,
+                            )
+                        else:
+                            self._record_deferrable_post_apply_feedback(appliance)
                 except NotImplementedError:
                     pass
 
@@ -1046,6 +1049,7 @@ class BuildingOpsService:
                     pass
 
         self._outage_suspended_deferrable_kwh = 0.0
+        self._outage_prospective_deferrable_kwh = 0.0
 
     def _apply_actions_general(
         self,
@@ -1066,6 +1070,7 @@ class BuildingOpsService:
 
         building = self.building
         active_action_set = action_cache['active_action_set']
+        self._outage_prospective_deferrable_kwh = 0.0
         suspended_deferrable_load = self._suspend_running_deferrable_load()
 
         if electric_vehicle_storage_actions is not None:
@@ -1102,17 +1107,16 @@ class BuildingOpsService:
         )
         requested_escalator_actions = None if escalator_actions is None else dict(escalator_actions)
         appliance_by_action = action_cache['deferrable_appliance_by_action']
-        if deferrable_appliance_actions is not None:
+        limit_control_actions = bool(building.power_outage)
+        electrical_service_enabled = bool(getattr(building, '_electrical_service_enabled', False))
+        defer_allocation = building._charging_constraints_enabled and electrical_service_enabled and not limit_control_actions
+        defer_deferrable = electrical_service_enabled and not limit_control_actions
+
+        if not limit_control_actions and not defer_deferrable and deferrable_appliance_actions is not None:
             deferrable_appliance_actions = self._apply_deferrable_profile_constraints(
                 deferrable_appliance_actions,
                 appliance_by_action=appliance_by_action,
             )
-
-        defer_allocation = (
-            building._charging_constraints_enabled
-            and getattr(building, '_electrical_service_enabled', False)
-            and not building.power_outage
-        )
 
         if not defer_allocation:
             electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
@@ -1125,7 +1129,7 @@ class BuildingOpsService:
                 requested_electrical_storage_action,
             )
 
-        if requested_deferrable_appliance_actions is not None:
+        if not defer_deferrable and requested_deferrable_appliance_actions is not None:
             for action_name, requested_action in requested_deferrable_appliance_actions.items():
                 appliance = appliance_by_action.get(action_name)
                 if appliance is None:
@@ -1201,13 +1205,20 @@ class BuildingOpsService:
                 priority_list[storage_ix] = device
                 priority_list[device_ix] = storage
 
-        limit_control_actions = bool(building.power_outage)
         if limit_control_actions:
             priority_list = self._outage_supply_order(priority_list, actions)
 
+        custom_outage_limiter = (
+            BuildingOpsService._limit_outage_control_action is not _BASE_OPS_LIMIT_OUTAGE
+            or '_limit_outage_control_action' in self.__dict__
+        )
+
         def run(key):
             func, args = actions[key]
-            if args and (limit_control_actions or key.startswith('deferrable_appliance_') or key.startswith('escalator_')):
+            if args and (
+                limit_control_actions
+                or (custom_outage_limiter and (key.startswith('deferrable_appliance_') or key.startswith('escalator_')))
+            ):
                 original_args = args
                 args = self._limit_outage_control_action(key, func, args)
                 if args != original_args:
@@ -1222,7 +1233,15 @@ class BuildingOpsService:
                         self._set_feedback_reason(owner, 'outage')
 
             try:
-                func(*args)
+                if limit_control_actions and key.startswith('escalator_'):
+                    owner = getattr(func, '__self__', None)
+                    available = max(self._safe_scalar(building.downward_electrical_flexibility, 0.0), 0.0)
+                    if isinstance(owner, Escalator) and type(owner).set_state is Escalator.set_state and 'set_state' not in owner.__dict__:
+                        func(*args, available_energy_kwh=available, power_outage=True)
+                    else:
+                        func(*args)
+                else:
+                    func(*args)
                 if key == 'electrical_storage':
                     self._record_storage_post_apply_feedback()
                 elif key.startswith('electric_vehicle_storage_'):
@@ -1232,40 +1251,103 @@ class BuildingOpsService:
                 elif key.startswith('deferrable_appliance_'):
                     owner = getattr(func, '__self__', None)
                     if owner is not None:
-                        self._record_deferrable_post_apply_feedback(owner)
+                        if not limit_control_actions and requested_escalator_actions:
+                            self._record_deferrable_post_apply_feedback(
+                                owner,
+                                escalator_actions=requested_escalator_actions,
+                            )
+                        else:
+                            self._record_deferrable_post_apply_feedback(owner)
             except NotImplementedError:
                 pass
 
-        if not defer_allocation:
+        try:
+            if not defer_allocation and not defer_deferrable:
+                backup_keys = set()
+                if limit_control_actions:
+                    if self._safe_scalar(electrical_storage_action, 0.0) < 0.0:
+                        backup_keys.add('electrical_storage')
+                    if building.outage_vehicle_to_building and electric_vehicle_storage_actions:
+                        for charger_id, action in electric_vehicle_storage_actions.items():
+                            if self._safe_scalar(action, 0.0) < 0.0:
+                                backup_keys.add(f'electric_vehicle_storage_{charger_id}')
+
+                prospective_computed = False
+                served_suspended = False
+                for key in priority_list:
+                    if limit_control_actions and not prospective_computed and key in backup_keys:
+                        prospective_computed = True
+                        self._outage_prospective_deferrable_kwh = self._estimate_outage_prospective_deferrable_kwh(
+                            deferrable_appliance_actions,
+                            appliance_by_action,
+                            electrical_storage_action,
+                            electric_vehicle_storage_actions,
+                            action_cache['charger_by_id'],
+                        )
+                    run(key)
+                    if key == 'non_shiftable_load' and not served_suspended:
+                        served_suspended = True
+                        self._serve_suspended_deferrable_load(suspended_deferrable_load)
+                        self._outage_prospective_deferrable_kwh = 0.0
+                if not served_suspended:
+                    self._serve_suspended_deferrable_load(suspended_deferrable_load)
+                return
+
             for key in priority_list:
-                run(key)
+                if key in self._BASE_LOAD_ACTION_KEYS:
+                    run(key)
+
+            if defer_deferrable:
+                if deferrable_appliance_actions is not None:
+                    deferrable_appliance_actions = self._apply_deferrable_profile_constraints(
+                        deferrable_appliance_actions,
+                        appliance_by_action=appliance_by_action,
+                        escalator_actions=requested_escalator_actions,
+                    )
+                    for action_name, action in deferrable_appliance_actions.items():
+                        action_key = f'{action_name}'
+                        if action_key in actions:
+                            actions[action_key] = (actions[action_key][0], (action,))
+                if requested_deferrable_appliance_actions is not None:
+                    for action_name, requested_action in requested_deferrable_appliance_actions.items():
+                        appliance = appliance_by_action.get(action_name)
+                        if appliance is None:
+                            continue
+                        limited_action = (deferrable_appliance_actions or {}).get(action_name, 0.0)
+                        if requested_escalator_actions:
+                            self._record_deferrable_action_feedback(
+                                appliance,
+                                requested_action,
+                                limited_action,
+                                escalator_actions=requested_escalator_actions,
+                            )
+                        else:
+                            self._record_deferrable_action_feedback(appliance, requested_action, limited_action)
+
+            if defer_allocation:
+                electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
+                    action_cache,
+                    electric_vehicle_storage_actions,
+                    electrical_storage_action,
+                    deferrable_appliance_actions,
+                    requested_escalator_actions,
+                    requested_electric_vehicle_storage_actions,
+                    requested_electrical_storage_action,
+                )
+                if 'electrical_storage' in actions:
+                    actions['electrical_storage'] = (actions['electrical_storage'][0], (electrical_storage_action,))
+                for charger_id, action in (electric_vehicle_storage_actions or {}).items():
+                    key = f'electric_vehicle_storage_{charger_id}'
+                    if key in actions:
+                        actions[key] = (actions[key][0], (action,))
+
+            for key in priority_list:
+                if key not in self._BASE_LOAD_ACTION_KEYS:
+                    run(key)
             self._serve_suspended_deferrable_load(suspended_deferrable_load)
-            return
-
-        for key in priority_list:
-            if key in self._BASE_LOAD_ACTION_KEYS:
-                run(key)
-
-        electric_vehicle_storage_actions, electrical_storage_action = self._allocate_actions(
-            action_cache,
-            electric_vehicle_storage_actions,
-            electrical_storage_action,
-            deferrable_appliance_actions,
-            requested_escalator_actions,
-            requested_electric_vehicle_storage_actions,
-            requested_electrical_storage_action,
-        )
-        if 'electrical_storage' in actions:
-            actions['electrical_storage'] = (actions['electrical_storage'][0], (electrical_storage_action,))
-        for charger_id, action in (electric_vehicle_storage_actions or {}).items():
-            key = f'electric_vehicle_storage_{charger_id}'
-            if key in actions:
-                actions[key] = (actions[key][0], (action,))
-
-        for key in priority_list:
-            if key not in self._BASE_LOAD_ACTION_KEYS:
-                run(key)
-        self._serve_suspended_deferrable_load(suspended_deferrable_load)
+        finally:
+            self._outage_suspended_deferrable_kwh = 0.0
+            self._outage_prospective_deferrable_kwh = 0.0
 
     # Updates applied before allocating electrical-service headroom (#230).
     _BASE_LOAD_ACTION_KEYS = frozenset((
@@ -1807,7 +1889,13 @@ class BuildingOpsService:
             else:
                 self._set_feedback_reason(building, 'soc_limit', prefix=_STORAGE_PREFIX)
 
-    def _record_deferrable_action_feedback(self, appliance, requested_action: float, limited_action: float):
+    def _record_deferrable_action_feedback(
+        self,
+        appliance,
+        requested_action: float,
+        limited_action: float,
+        escalator_actions: Optional[Mapping[str, float]] = None,
+    ):
         raw_requested = requested_action
         requested_action = self._safe_scalar(requested_action, 0.0)
         limited_action = (
@@ -1867,7 +1955,12 @@ class BuildingOpsService:
                     arr[t] = False
 
         if blocked:
-            for reason in self._deferrable_block_reasons(appliance, requested_action):
+            block_reasons = (
+                self._deferrable_block_reasons(appliance, requested_action, escalator_actions=escalator_actions)
+                if escalator_actions
+                else self._deferrable_block_reasons(appliance, requested_action)
+            )
+            for reason in block_reasons:
                 attr = _DEFAULT_REASON_MAP.get(reason)
                 if owner_dict is not None and attr is not None:
                     if in_bounds:
@@ -1875,7 +1968,11 @@ class BuildingOpsService:
                 else:
                     self._set_feedback_reason(appliance, reason)
 
-    def _record_deferrable_post_apply_feedback(self, appliance):
+    def _record_deferrable_post_apply_feedback(
+        self,
+        appliance,
+        escalator_actions: Optional[Mapping[str, float]] = None,
+    ):
         t = int(self.building.time_step)
         owner_dict = None if _has_feedback_class_attrs(type(appliance)) else getattr(appliance, '__dict__', None)
         if owner_dict is not None:
@@ -1920,7 +2017,12 @@ class BuildingOpsService:
                 v2[t] = blocked
 
         if blocked:
-            for reason in self._deferrable_block_reasons(appliance, 1.0):
+            block_reasons = (
+                self._deferrable_block_reasons(appliance, 1.0, escalator_actions=escalator_actions)
+                if escalator_actions
+                else self._deferrable_block_reasons(appliance, 1.0)
+            )
+            for reason in block_reasons:
                 attr = _DEFAULT_REASON_MAP.get(reason)
                 if owner_dict is not None and attr is not None:
                     arr = owner_dict.get(attr)
@@ -1978,8 +2080,12 @@ class BuildingOpsService:
             profile = self._deferrable_start_profile_kwh(appliance, action)
             if profile.size <= 0:
                 return args
-            if building.power_outage and profile[0] > building.downward_electrical_flexibility + 1.0e-9:
-                return (0.0,)
+            if building.power_outage:
+                episode_steps = int(getattr(building.episode_tracker, 'episode_time_steps', 0) or 0)
+                if int(building.time_step) + int(profile.size) > episode_steps:
+                    return (0.0,)
+                available = self._safe_scalar(building.downward_electrical_flexibility, 0.0)
+                return (0.0,) if float(profile[0]) > available + 1.0e-6 else args
             return args if self._deferrable_profile_feasible(profile) else (0.0,)
 
         if not building.power_outage:
@@ -2013,8 +2119,9 @@ class BuildingOpsService:
         which draw on them through `downward_electrical_flexibility`. The battery discharges before the
         vehicles.
 
-        Charging thermal storages move after the non-shiftable load, so they take only the supply that the
-        heating, cooling and DHW devices and the non-shiftable load leave, as the charging battery does (#420).
+        Charging thermal storages move after the non-shiftable load (and after deferrable appliances),
+        so they take only the supply that the heating, cooling and DHW devices, the non-shiftable load
+        and deferrable appliances leave, as the charging battery does (#420, #505).
         """
 
         def discharging(key: str) -> bool:
@@ -2025,10 +2132,12 @@ class BuildingOpsService:
 
         thermal_storages = ('cooling_storage', 'heating_storage', 'dhw_storage')
         charging_thermal = [key for key in priority_list if key in thermal_storages and charging(key)]
-        if charging_thermal and 'non_shiftable_load' in priority_list:
-            rest = [key for key in priority_list if key not in charging_thermal]
+        deferrable_keys = [key for key in priority_list if key.startswith('deferrable_appliance_')]
+        if (charging_thermal or deferrable_keys) and 'non_shiftable_load' in priority_list:
+            moved = set(charging_thermal) | set(deferrable_keys)
+            rest = [key for key in priority_list if key not in moved]
             index = rest.index('non_shiftable_load') + 1
-            priority_list = rest[:index] + charging_thermal + rest[index:]
+            priority_list = rest[:index] + deferrable_keys + charging_thermal + rest[index:]
 
         battery = ['electrical_storage'] if discharging('electrical_storage') else []
         vehicles = [
@@ -2090,14 +2199,8 @@ class BuildingOpsService:
                 # The outage cuts the cycle's supply: it stops and is reported as missed.
                 appliance.interrupt_running_cycles()
 
-    def _outage_unserved_load_kw(self) -> float:
-        """Islanded electric load at the current step that local supply does not cover yet, in [kW].
-
-        The load is the non-shiftable load plus, for each thermal end use, the electricity its device needs to serve
-        the demand left after its storage discharge, limited by the device's maximum output. Local supply is
-        `downward_electrical_flexibility`: PV and the battery and EV discharges already applied this step.
-        Deferrable appliances and escalators are not counted; they only run on supply that the other loads leave.
-        """
+    def _outage_base_load_kwh(self) -> float:
+        """Islanded essential load plus suspended running deferrable load for this step, in [kWh]."""
 
         building = self.building
         t = building.time_step
@@ -2125,6 +2228,97 @@ class BuildingOpsService:
 
         # Running deferrable cycles set aside for this outage step; zero otherwise.
         load_kwh += self._safe_scalar(getattr(self, '_outage_suspended_deferrable_kwh', 0.0), 0.0)
+        return float(load_kwh)
+
+    def _estimate_outage_prospective_deferrable_kwh(
+        self,
+        deferrable_appliance_actions: Optional[Mapping[str, float]],
+        appliance_by_action: Mapping[str, object],
+        electrical_storage_action: Optional[float],
+        electric_vehicle_storage_actions: Optional[Mapping[str, float]],
+        charger_by_id: Mapping[str, object],
+    ) -> float:
+        """Current-step energy of requested deferrable starts that PV plus requested backup discharge can cover."""
+
+        if not deferrable_appliance_actions:
+            return 0.0
+
+        building = self.building
+        step_hours = self._step_hours()
+        pv_kwh = max(self._safe_scalar(building.downward_electrical_flexibility, 0.0), 0.0)
+
+        bess_max_kwh = 0.0
+        if electrical_storage_action is not None and self._safe_scalar(electrical_storage_action, 0.0) < 0.0:
+            req_kw = self._storage_requested_power_kw(electrical_storage_action)
+            feas_kw = self._feasible_storage_power_kw(req_kw)
+            bess_max_kwh = max(-feas_kw, 0.0) * step_hours
+
+        v2b_sources: List[Tuple[float, float]] = []
+        if building.outage_vehicle_to_building and electric_vehicle_storage_actions:
+            for charger_id, ev_action in electric_vehicle_storage_actions.items():
+                if self._safe_scalar(ev_action, 0.0) >= 0.0:
+                    continue
+                charger = charger_by_id.get(charger_id)
+                if charger is None or charger.connected_electric_vehicle is None:
+                    continue
+                req_kw = min(self._charger_requested_power_kw(charger, ev_action), 0.0)
+                feas_kw = self._feasible_charger_power_kw(charger, ev_action, req_kw)
+                max_kwh = max(-feas_kw, 0.0) * step_hours
+                if max_kwh <= 0.0:
+                    continue
+                min_kw = max(self._safe_scalar(getattr(charger, 'min_discharging_power', 0.0), 0.0), 0.0)
+                v2b_sources.append((min_kw * step_hours, max_kwh))
+
+        if bess_max_kwh <= 0.0 and not v2b_sources:
+            return 0.0
+
+        base_load_kwh = self._outage_base_load_kwh()
+        current_step = int(building.time_step)
+        episode_steps = int(getattr(building.episode_tracker, 'episode_time_steps', 0) or 0)
+        prospective_kwh = 0.0
+
+        def can_deliver(total_load_kwh: float) -> bool:
+            uncovered = max(total_load_kwh - pv_kwh, 0.0)
+            if uncovered <= 1.0e-9:
+                return True
+            uncovered = max(uncovered - bess_max_kwh, 0.0)
+            if uncovered <= 1.0e-9:
+                return True
+            for min_kwh, max_kwh in v2b_sources:
+                if uncovered + 1.0e-9 >= min_kwh:
+                    uncovered = max(uncovered - max_kwh, 0.0)
+                    if uncovered <= 1.0e-9:
+                        return True
+            return uncovered <= 1.0e-9
+
+        for action_name, action in deferrable_appliance_actions.items():
+            key = action_name if type(action_name) is str else str(action_name)
+            appliance = appliance_by_action.get(key)
+            if appliance is None:
+                continue
+            profile = self._deferrable_start_profile_kwh(appliance, action)
+            if profile.size <= 0 or current_step + int(profile.size) > episode_steps:
+                continue
+            needed = max(float(profile[0]), 0.0)
+            if can_deliver(base_load_kwh + prospective_kwh + needed):
+                prospective_kwh += needed
+
+        return float(prospective_kwh)
+
+    def _outage_unserved_load_kw(self) -> float:
+        """Islanded electric load at the current step that local supply does not cover yet, in [kW].
+
+        The load is the non-shiftable load plus, for each thermal end use, the electricity its device needs to serve
+        the demand left after its storage discharge (limited by the device's maximum output), plus any running
+        deferrable cycle energy set aside for this outage step (`_outage_suspended_deferrable_kwh`) and any feasible
+        requested deferrable start energy (`_outage_prospective_deferrable_kwh`). Local supply is
+        `downward_electrical_flexibility`: PV and the battery and EV discharges already applied this step.
+        Charging devices and escalators are not counted; they only run on surplus local supply left over.
+        """
+
+        building = self.building
+        load_kwh = self._outage_base_load_kwh()
+        load_kwh += self._safe_scalar(getattr(self, '_outage_prospective_deferrable_kwh', 0.0), 0.0)
         supply_kwh = max(self._safe_scalar(building.downward_electrical_flexibility, 0.0), 0.0)
         return self._control_step_energy_to_power_kw(max(load_kwh - supply_kwh, 0.0))
 
@@ -2189,6 +2383,7 @@ class BuildingOpsService:
         actions: Mapping[str, float],
         *,
         appliance_by_action: Optional[Mapping[str, object]] = None,
+        escalator_actions: Optional[Mapping[str, float]] = None,
     ) -> Mapping[str, float]:
         if not actions:
             return {}
@@ -2218,7 +2413,19 @@ class BuildingOpsService:
             if profile.size <= 0:
                 continue
 
-            if self._deferrable_profile_feasible(profile, reserved_energy_by_step=reserved_energy_by_step):
+            feasible = (
+                self._deferrable_profile_feasible(
+                    profile,
+                    reserved_energy_by_step=reserved_energy_by_step,
+                    escalator_actions=escalator_actions,
+                )
+                if escalator_actions
+                else self._deferrable_profile_feasible(
+                    profile,
+                    reserved_energy_by_step=reserved_energy_by_step,
+                )
+            )
+            if feasible:
                 current_step = int(self.building.time_step)
                 for offset, energy_kwh in enumerate(profile):
                     step = current_step + offset
@@ -2327,7 +2534,11 @@ class BuildingOpsService:
 
         return total_kw
 
-    def _estimate_base_power_at_step(self, step: int) -> Tuple[float, Dict[str, float]]:
+    def _estimate_base_power_at_step(
+        self,
+        step: int,
+        escalator_actions: Optional[Mapping[str, float]] = None,
+    ) -> Tuple[float, Dict[str, float]]:
         building = self.building
         phase_names = self._current_phase_names()
         temperature = self._safe_index(building.weather.outdoor_dry_bulb_temperature, step, 0.0)
@@ -2371,7 +2582,7 @@ class BuildingOpsService:
             self._control_step_energy_to_power_kw(self._safe_index(appliance.electricity_consumption, step, 0.0))
             for appliance in building.deferrable_appliances or []
         )
-        escalator_kw = self._escalator_power_kw(step)
+        escalator_kw = self._escalator_power_kw(step, escalator_actions)
 
         base_total_kw = cooling_kw + heating_kw + dhw_kw + non_shiftable_kw + solar_kw + deferrable_kw + escalator_kw
         return float(base_total_kw), {phase: value for phase, value in self._split_unassigned_power(base_total_kw).items() if phase in phase_names}
@@ -2413,6 +2624,7 @@ class BuildingOpsService:
         self,
         profile_kwh: np.ndarray,
         reserved_energy_by_step: Optional[Mapping[int, float]] = None,
+        escalator_actions: Optional[Mapping[str, float]] = None,
     ) -> bool:
         reserved_energy_by_step = reserved_energy_by_step or {}
         current_step = int(self.building.time_step)
@@ -2427,9 +2639,18 @@ class BuildingOpsService:
             if offset > 0:
                 continue
 
+            outage_at_step = self._power_outage_at_step(step)
+            service_enabled = bool(getattr(self.building, '_electrical_service_enabled', False))
+            if not outage_at_step and not service_enabled:
+                continue
+
             total_extra_energy = float(energy_kwh) + float(reserved_energy_by_step.get(step, 0.0))
             total_extra_kw = self._control_step_energy_to_power_kw(total_extra_energy)
-            base_total_kw, base_phase_kw = self._estimate_base_power_at_step(step)
+            base_total_kw, base_phase_kw = (
+                self._estimate_base_power_at_step(step, escalator_actions=escalator_actions)
+                if escalator_actions
+                else self._estimate_base_power_at_step(step)
+            )
             extra_phase_kw = self._split_unassigned_power(total_extra_kw)
             total_kw = base_total_kw + total_extra_kw
             phase_kw = {
@@ -2437,14 +2658,19 @@ class BuildingOpsService:
                 for phase in self._current_phase_names()
             }
 
-            if self._power_outage_at_step(step) and total_kw > 1.0e-9:
+            if outage_at_step and total_kw > 1.0e-9:
                 return False
             if not self._electrical_service_allows(total_kw, phase_kw, step):
                 return False
 
         return True
 
-    def _deferrable_block_reasons(self, appliance, action: float) -> List[str]:
+    def _deferrable_block_reasons(
+        self,
+        appliance,
+        action: float,
+        escalator_actions: Optional[Mapping[str, float]] = None,
+    ) -> List[str]:
         if type(appliance) is DeferrableAppliance and '_is_start_command' not in appliance.__dict__:
             try:
                 scalar = self._safe_scalar(action, nan)
@@ -2483,7 +2709,12 @@ class BuildingOpsService:
         profile = self._deferrable_start_profile_kwh(appliance, action)
         if profile.size <= 0:
             return ['deferrable_window']
-        if self._deferrable_profile_feasible(profile):
+        feasible = (
+            self._deferrable_profile_feasible(profile, escalator_actions=escalator_actions)
+            if escalator_actions
+            else self._deferrable_profile_feasible(profile)
+        )
+        if feasible:
             return []
 
         current_step = int(self.building.time_step)

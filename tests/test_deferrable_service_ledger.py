@@ -107,3 +107,49 @@ def test_deadline_precedes_later_removal():
     ledger.record(0, 0)
     ledger.cancel(1, 'member_removed')
     assert ledger.records([c])[0]['state'] == 'missed'
+
+
+def test_interrupt_resolves_immediately_and_prevents_stealing_subsequent_cycle():
+    c1 = cycle('c1', earliest=0, latest=0, profile=(0.1, 0.2, 0.2, 0.2))
+    c2 = cycle('c2', earliest=2, latest=2, profile=(0.3, 0.3))
+    ledger = ServiceLedger(0, 10)
+    ledger.start(c1, 0)
+    ledger.record(0, 0.1)
+    ledger.interrupt('c1', step=1)
+    ledger.record(1, 0.05)
+
+    # Resolved immediately after step 1, before c1's original end step (step 3).
+    mid = {r['cycle_id']: r for r in ledger.records([c1, c2])}
+    assert (mid['c1']['state'], mid['c1']['reason']) == ('missed', 'profile_energy_shortfall')
+    assert mid['c1']['served_energy_kwh'] == pytest.approx(0.15)
+    assert mid['c1']['final_unserved_energy_kwh'] == pytest.approx(0.55)
+    assert mid['c1']['outstanding_energy_kwh'] == pytest.approx(0.0)
+    assert 'c1' not in ledger.active
+
+    # Starting c2 at step 2 (< start(c1) + duration(c1)) must attribute 100% of c2's energy to c2.
+    ledger.start(c2, 2)
+    ledger.record(2, 0.3)
+    ledger.record(3, 0.3)
+    rows = ledger.records([c1, c2])
+    by_id = {r['cycle_id']: r for r in rows}
+    assert (by_id['c1']['state'], by_id['c1']['reason']) == ('missed', 'profile_energy_shortfall')
+    assert (by_id['c2']['state'], by_id['c2']['reason']) == ('completed', 'profile_delivered')
+    assert by_id['c2']['served_energy_kwh'] == pytest.approx(0.6)
+    summary = summarize(rows, ledger.physical_energy)
+    assert summary['physical_balance_residual_kwh'] == pytest.approx(0.0)
+    assert summary['service_balance_residual_kwh'] == pytest.approx(0.0)
+
+
+def test_interrupt_without_step_removes_from_active_immediately():
+    c1 = cycle('c1', earliest=0, latest=0, profile=(0.1, 0.2, 0.2))
+    ledger = ServiceLedger(0, 10)
+    ledger.start(c1, 0)
+    ledger.record(0, 0.1)
+    ledger.interrupt('c1')
+    assert 'c1' not in ledger.active
+    row = ledger.records([c1])[0]
+    assert (row['state'], row['reason']) == ('missed', 'profile_energy_shortfall')
+    assert row['served_energy_kwh'] == pytest.approx(0.1)
+    assert row['final_unserved_energy_kwh'] == pytest.approx(0.4)
+    assert row['outstanding_energy_kwh'] == pytest.approx(0.0)
+
