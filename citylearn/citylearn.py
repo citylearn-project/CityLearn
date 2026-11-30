@@ -2566,7 +2566,7 @@ class CityLearnEnv(Environment, Env):
                     ev = ev_by_name.get(ev_name)
                     loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
                     ev_last = int(raw_last.get(ev_name, default_last))
-                    gap_steps = max(start - ev_last, 1)
+                    gap_steps = max(start - ev_last, 0)
                     carried_soc[ev_name] = float(min(max(float(soc_val) * ((1.0 - loss) ** gap_steps), 0.0), 1.0))
                 carried_degraded_capacity = {
                     ev_name: float(deg_val)

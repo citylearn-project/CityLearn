@@ -2789,9 +2789,9 @@ class DeferrableAppliance(ElectricDevice):
                 missed_cycle = cycle
 
         if running_cycle is not None:
-            return running_cycle, 'running', False
+            return running_cycle, 'running', missed_cycle is not None
         if pending_cycle is not None:
-            return pending_cycle, 'pending', False
+            return pending_cycle, 'pending', missed_cycle is not None
         if missed_cycle is not None:
             return missed_cycle, 'missed', True
         return None, None, False
@@ -2966,26 +2966,30 @@ class DeferrableAppliance(ElectricDevice):
             if start is not None and current_global > start + int(cycle['duration_steps']) - 1:
                 self._set_cycle_state(cycle_id, 'completed')
                 self.__cycle_completion_time_steps[cycle_id] = current_global - 1
+        needs_scan = not index.ordered_latest
         if index.ordered_latest:
             # Validated non-overlapping calendars have increasing latest-start bounds.
-            # Only requests whose boundary was crossed can change in this call.
+            # Keep the O(1) prefix pop while the head pending cycle is in-horizon and unclamped;
+            # fall back to scanning remaining pending cycles if an out-of-horizon or horizon-clamped
+            # cycle sits at the head so variable-duration or straddling schedules cannot skip later cycles.
             while True:
                 cycle = index.first('pending')
                 if cycle is None:
                     break
-                if not self._cycle_in_episode_horizon(cycle):
+                eff_latest = self._effective_latest_start_time_step(cycle)
+                if not self._cycle_in_episode_horizon(cycle) or eff_latest != int(cycle['latest_start_time_step']):
+                    needs_scan = True
                     break
-                if current_global <= self._effective_latest_start_time_step(cycle):
+                if current_global <= eff_latest:
                     break
                 self._mark_missed(cycle, current_global)
-        else:
-            # Preserve permissive direct-constructor calendars outside the normal parser.
-            terminal_step = self._episode_terminal_global_time_step()
+        if needs_scan:
             for cycle in index.schedule:
-                latest = int(cycle['latest_start_time_step'])
-                duration = int(cycle['duration_steps'])
-                horizon_latest = latest if terminal_step is None else min(latest, terminal_step - duration)
-                if current_global > horizon_latest and int(cycle['earliest_start_time_step']) <= horizon_latest:
+                if (
+                    self.__cycle_state.get(cycle['cycle_id']) == 'pending'
+                    and self._cycle_in_episode_horizon(cycle)
+                    and current_global > self._effective_latest_start_time_step(cycle)
+                ):
                     self._mark_missed(cycle, current_global)
 
     def _mark_missed(self, cycle: Mapping[str, Any], current_global: int):

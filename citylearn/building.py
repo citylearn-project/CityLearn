@@ -3243,8 +3243,11 @@ class Building(Environment):
         -----
         Thermal storage actions (`cooling_storage`, `heating_storage`, `dhw_storage`) are expressed as a
         fraction of tank thermal capacity per hour. Their upper bound is set from the charging device's
-        maximum thermal output power over the simulation window divided by tank capacity (capped at `1.0`),
-        and their lower bound from the peak thermal demand power divided by tank capacity (capped at `1.0`).
+        maximum thermal output power over the simulation window divided by tank capacity (capped at `1.0`
+        unless the tank explicitly declares `max_input_power > capacity`, in which case the high-C buffer
+        tank cap is lifted to `max_charge_power / capacity`), and their lower bound from the peak thermal
+        demand power divided by tank capacity (capped at `1.0` unless the tank explicitly declares
+        `max_output_power > capacity`, in which case it is lifted to `max_discharge_power / capacity`).
         For dynamic buildings whose HVAC device action controls space demand, the lower bound also allows
         discharging up to the device's maximum thermal output.
         """

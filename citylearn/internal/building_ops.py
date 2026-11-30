@@ -237,12 +237,14 @@ class BuildingOpsService:
             observations,
             valid_observation_set,
             building.deferrable_appliances,
+            include_all=include_all,
         )
 
         observations = self.update_escalator_observations(
             observations,
             valid_observation_set,
             building.escalators,
+            include_all=include_all,
         )
 
         if not valid_observation_set.issuperset(observations):
@@ -422,7 +424,13 @@ class BuildingOpsService:
 
         return observations
 
-    def update_deferrable_appliance_observations(self, observations, valid_observations, deferrable_appliances):
+    def update_deferrable_appliance_observations(
+        self,
+        observations,
+        valid_observations,
+        deferrable_appliances,
+        include_all: bool = False,
+    ):
         """Update flat observations for each deferrable appliance."""
 
         for appliance in deferrable_appliances or []:
@@ -430,7 +438,7 @@ class BuildingOpsService:
             if not any(key.startswith(prefix) for key in valid_observations):
                 continue
 
-            appliance_observations = self.deferrable_appliance_observations(appliance)
+            appliance_observations = self.deferrable_appliance_observations(appliance, include_all=include_all)
             for name, value in appliance_observations.items():
                 key = f'deferrable_appliance_{appliance.name}_{name}'
                 if key in valid_observations:
@@ -438,10 +446,10 @@ class BuildingOpsService:
 
         return observations
 
-    def deferrable_appliance_observations(self, appliance) -> Mapping[str, float]:
+    def deferrable_appliance_observations(self, appliance, include_all: bool = False) -> Mapping[str, float]:
         """Return deferrable observations with causal start readiness."""
 
-        terminal_t = getattr(self.building, '_terminal_observation_time_step', None)
+        terminal_t = None if include_all else getattr(self.building, '_terminal_observation_time_step', None)
         if terminal_t is not None:
             try:
                 observations = dict(appliance.observations(time_step=int(terminal_t)))
@@ -458,15 +466,29 @@ class BuildingOpsService:
 
         return observations
 
-    def update_washing_machine_observations(self, observations, valid_observations, washing_machines):
+    def update_washing_machine_observations(
+        self,
+        observations,
+        valid_observations,
+        washing_machines,
+        include_all: bool = False,
+    ):
         """Backward-compatible wrapper for old washing-machine integrations."""
 
-        return self.update_deferrable_appliance_observations(observations, valid_observations, washing_machines)
+        return self.update_deferrable_appliance_observations(
+            observations, valid_observations, washing_machines, include_all=include_all
+        )
 
-    def update_escalator_observations(self, observations, valid_observations, escalators):
+    def update_escalator_observations(
+        self,
+        observations,
+        valid_observations,
+        escalators,
+        include_all: bool = False,
+    ):
         """Update flat observations for each aggregate escalator."""
 
-        terminal_t = getattr(self.building, '_terminal_observation_time_step', None)
+        terminal_t = None if include_all else getattr(self.building, '_terminal_observation_time_step', None)
         for escalator in escalators or []:
             prefix = f'escalator_{escalator.name}_'
             if not any(key.startswith(prefix) for key in valid_observations):
@@ -530,7 +552,7 @@ class BuildingOpsService:
                     if zero_based is None:
                         zero_based = self._is_building_ev_departure_zero_based()
                     if departure_steps >= 0:
-                        usable_steps = float(departure_steps) + (1.0 if zero_based else 0.0)
+                        usable_steps = float(departure_steps) + (1.0 if (zero_based or departure_steps == 0) else 0.0)
                         hours_until_departure = usable_steps * step_hours
                     else:
                         hours_until_departure = -1.0
@@ -571,7 +593,9 @@ class BuildingOpsService:
 
         if requested is None or 'deferrable_appliances_dict' in requested or 'washing_machines_dict' in requested:
             for appliance in building.deferrable_appliances or []:
-                deferrable_appliances_dict[appliance.name] = dict(self.deferrable_appliance_observations(appliance))
+                deferrable_appliances_dict[appliance.name] = dict(
+                    self.deferrable_appliance_observations(appliance, include_all=include_all)
+                )
 
         observations = {}
         settled = include_all or endogenous_t < t
@@ -717,7 +741,7 @@ class BuildingOpsService:
                     step_index = min(max(int(t), 0), max(last, 0))
                     import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, step_index), nan)
                     if isfinite(import_limit):
-                        settled_total_kw = self._safe_scalar(state.get('total_power_kw'), 0.0) if int(t) > 0 else 0.0
+                        settled_total_kw = self._safe_scalar(state.get('total_power_kw'), 0.0) if settled else 0.0
                         observations['charging_building_headroom_kw'] = float(import_limit - settled_total_kw)
                 else:
                     headroom = state.get('building_headroom_kw')
@@ -2025,7 +2049,7 @@ class BuildingOpsService:
                             dc_max_kw = self._safe_scalar(limit_fn(), nan)
                         if (
                             isfinite(dc_max_kw)
-                            and dc_max_kw > 1.0e-9
+                            and dc_max_kw >= 0.0
                             and dc_power_kw >= dc_max_kw - 1.0e-3 * max(1.0, dc_max_kw)
                         ):
                             power_limited = True
@@ -2084,7 +2108,7 @@ class BuildingOpsService:
                     self._set_feedback_reason(building, 'outage', prefix=_STORAGE_PREFIX)
                     return
                 downward_flex = self._safe_scalar(getattr(building, 'downward_electrical_flexibility', np.inf), np.inf)
-                if downward_flex <= 1.0e-6:
+                if downward_flex <= max(1.0e-6, 1.0e-5 * abs(applied_energy)):
                     self._set_feedback_reason(building, 'outage', prefix=_STORAGE_PREFIX)
                     return
 

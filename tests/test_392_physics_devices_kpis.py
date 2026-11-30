@@ -1205,3 +1205,178 @@ def test_provenance_clamps_non_negative_grid_in_and_grid_export():
     for e_kwh, _ in svc.sinks[('B2', 'grid_export')].values():
         assert e_kwh >= 0.0
 
+
+# ---------------------------------------------------------------------------
+# 17. Code-review Must Fix regressions (M5 scan, M15 just_missed, M4 t=0 include_all, H4 float32 residual)
+# ---------------------------------------------------------------------------
+
+def test_update_cycle_states_does_not_skip_later_pending_cycle_after_out_of_horizon_head():
+    """Review Must Fix #1: out-of-horizon or horizon-clamped head pending cycle must not prematurely break miss scan."""
+    from citylearn.data import DeferrableApplianceSimulation
+    from citylearn.energy_model import DeferrableAppliance
+
+    # Episode of 8 steps (global 0..7, terminal_step=7):
+    # c0: earliest=0, latest=0, dur=8, dl=7 -> valid_last = min(0, 0, -1) = -1 < earliest=0 (out of horizon, stays pending).
+    # c1: earliest=1, latest=2, dur=1, dl=2 -> valid_last = 2 (in horizon; must transition to missed at t=3!).
+    # Note: latest is monotonically ordered (0 <= 2), so index.ordered_latest is True.
+    cycles = [
+        {
+            'cycle_id': 'c0_too_long',
+            'earliest_start_time_step': 0,
+            'latest_start_time_step': 0,
+            'deadline_time_step': 0,
+            'duration_steps': 8,
+            'total_energy_kwh': 0.8,
+            'load_profile': np.full(8, 0.1, dtype='float32'),
+            'priority': 1.0,
+            'must_run': False,
+        },
+        {
+            'cycle_id': 'c1_in_horizon',
+            'earliest_start_time_step': 1,
+            'latest_start_time_step': 2,
+            'deadline_time_step': 2,
+            'duration_steps': 1,
+            'total_energy_kwh': 0.2,
+            'load_profile': np.array([0.2], dtype='float32'),
+            'priority': 1.0,
+            'must_run': True,
+        },
+    ]
+    sim = DeferrableApplianceSimulation(cycle_profiles={}, flexibility_schedule=cycles)
+    tracker = EpisodeTracker(0, 7)
+    tracker.next_episode(8, rolling_episode_split=False, random_episode_split=False, random_seed=0)
+    app = DeferrableAppliance(
+        deferrable_appliance_simulation=sim,
+        name='washer_var',
+        episode_tracker=tracker,
+        seconds_per_time_step=900,
+        nominal_power=5.0,
+        random_seed=0,
+    )
+    app.reset()
+    assert app._get_cycle_index().ordered_latest is True
+    app.time_step = 3
+    app._update_cycle_states()
+    assert app.cycle_state['c0_too_long'] == 'pending'
+    assert app.cycle_state['c1_in_horizon'] == 'missed'
+
+
+def test_terminal_obs_preserves_deadline_missed_when_later_cycle_pending():
+    """Review Must Fix #2: _readonly_cycle_view_at keeps deadline_missed=1.0 when a later cycle is pending at obs_T."""
+    from citylearn.data import DeferrableApplianceSimulation
+    from citylearn.energy_model import DeferrableAppliance
+
+    # Episode of 5 steps (0..4, last_action_step=3, terminal obs_T=4):
+    # c0 misses on last_action_step=3 (latest=3, dur=1, dl=3); c1 is announced at step 4 and pending.
+    cycles = [
+        {
+            'cycle_id': 'c0_term_miss',
+            'earliest_start_time_step': 2,
+            'latest_start_time_step': 3,
+            'deadline_time_step': 3,
+            'duration_steps': 1,
+            'total_energy_kwh': 0.2,
+            'load_profile': np.array([0.2], dtype='float32'),
+            'priority': 1.0,
+            'must_run': True,
+        },
+        {
+            'cycle_id': 'c1_future_pending',
+            'earliest_start_time_step': 4,
+            'latest_start_time_step': 5,
+            'deadline_time_step': 6,
+            'duration_steps': 2,
+            'total_energy_kwh': 0.4,
+            'load_profile': np.array([0.2, 0.2], dtype='float32'),
+            'priority': 1.0,
+            'must_run': False,
+        },
+    ]
+    sim = DeferrableApplianceSimulation(cycle_profiles={}, flexibility_schedule=cycles)
+    tracker = EpisodeTracker(0, 4)
+    tracker.next_episode(5, rolling_episode_split=False, random_episode_split=False, random_seed=0)
+    app = DeferrableAppliance(
+        deferrable_appliance_simulation=sim,
+        name='washer_multi',
+        episode_tracker=tracker,
+        seconds_per_time_step=900,
+        nominal_power=5.0,
+        random_seed=0,
+    )
+    app.reset()
+    app.time_step = 3
+    obs_t = app.observations(time_step=4)
+    assert obs_t['pending'] == pytest.approx(1.0)
+    assert obs_t['deadline_missed'] == pytest.approx(1.0)
+    assert obs_t['can_start'] == pytest.approx(0.0)
+
+
+def test_available_grid_power_include_all_at_t0_reflects_settled_power(tmp_path):
+    """Review Must Fix #3: observations(include_all=True) at t=0 subtracts settled step-0 power, while include_all=False does not."""
+    dataset = tmp_path / 'agp_t0_inc'
+    shutil.copytree(MINUTE_DATASET, dataset)
+    df = pd.read_csv(dataset / 'Building_1.csv')
+    df['non_shiftable_load'] = 0.5  # 2.0 kW at 900s
+    df['solar_generation'] = 0.0
+    df['cooling_demand'] = 0.0
+    df['heating_demand'] = 0.0
+    df['dhw_demand'] = 0.0
+    df.to_csv(dataset / 'Building_1.csv', index=False)
+
+    pd.DataFrame({'available_grid_power': [10.0] * len(df)}).to_csv(dataset / 'agp.csv', index=False)
+    schema = json.loads((dataset / 'schema.json').read_text(encoding='utf-8'))
+    schema['root_directory'] = str(dataset)
+    schema['buildings']['Building_1']['electrical_service'] = {
+        'mode': 'single_phase',
+        'limits': {'total': {'import_kw': 10.0, 'export_kw': 10.0}},
+        'available_grid_power': 'agp.csv',
+    }
+    env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=4, random_seed=0, render_mode='none')
+    try:
+        env.reset(seed=0)
+        b = env.buildings[0]
+        # Before step 0 executes: agent-facing (include_all=False) sees full 10.0 kW limit.
+        pre_obs = b._ops_service.get_observations_data(include_all=False, observation_names={'charging_building_headroom_kw'})
+        assert float(pre_obs['charging_building_headroom_kw']) == pytest.approx(10.0, abs=1e-5)
+
+        # Apply actions for step 0 without advancing time_step (same state reward_function reads via include_all=True).
+        b.apply_actions(electrical_storage_action=0.0, electric_vehicle_storage_actions={'charger_1_1': 0.0})
+        assert b.time_step == 0
+        reward_obs = b._ops_service.get_observations_data(include_all=True, observation_names={'charging_building_headroom_kw'})
+        assert float(reward_obs['charging_building_headroom_kw']) == pytest.approx(8.0, abs=1e-5)
+    finally:
+        env.close()
+
+
+def test_bess_outage_charging_handles_float32_downward_flex_residual():
+    """Review Must Fix #4: float32 residual (e.g. 2e-6 on 1.0 kWh) in downward_electrical_flexibility still flags outage."""
+    from citylearn.internal.building_ops import BuildingOpsService
+
+    tracker = EpisodeTracker(0, 3)
+    tracker.next_episode(4, False, False, 0)
+    batt = Battery(
+        capacity=50.0, nominal_power=10.0, initial_soc=0.5, efficiency=1.0,
+        loss_coefficient=0.0, seconds_per_time_step=3600, episode_tracker=tracker,
+    )
+    batt.reset()
+    batt.charge(1.0)  # Applied 1.0 kWh (1.0 kW) while 10.0 kW requested.
+
+    building = SimpleNamespace(
+        time_step=0,
+        episode_tracker=tracker,
+        seconds_per_time_step=3600.0,
+        time_step_ratio=1.0,
+        power_outage=True,
+        downward_electrical_flexibility=2.0e-6,  # Float32 residual > 1e-6 but <= 1e-5 * 1.0 kWh.
+        _electrical_service_enabled=False,
+        _charging_constraints_state={},
+        electrical_storage=batt,
+    )
+    ops = BuildingOpsService(building)
+    ops._record_storage_action_feedback(1.0, 1.0)
+    ops._record_storage_post_apply_feedback()
+    assert bool(building.action_feedback_electrical_storage_clip_reason_outage[0]) is True
+    assert bool(building.action_feedback_electrical_storage_clip_reason_soc_limit[0]) is False
+
+

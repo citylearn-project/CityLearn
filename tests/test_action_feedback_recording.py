@@ -198,7 +198,7 @@ def _ref_record_charger_post_apply_feedback(self, charger):
                         dc_max_kw = self._safe_scalar(limit_fn(), np.nan)
                     if (
                         np.isfinite(dc_max_kw)
-                        and dc_max_kw > 1.0e-9
+                        and dc_max_kw >= 0.0
                         and dc_power_kw >= dc_max_kw - 1.0e-3 * max(1.0, dc_max_kw)
                     ):
                         power_limited = True
@@ -235,7 +235,7 @@ def _ref_record_storage_post_apply_feedback(self):
                 _ref_set_feedback_reason(self, building, 'outage', prefix=prefix)
                 return
             downward_flex = self._safe_scalar(getattr(building, 'downward_electrical_flexibility', np.inf), np.inf)
-            if downward_flex <= 1.0e-6:
+            if downward_flex <= max(1.0e-6, 1.0e-5 * abs(applied_energy)):
                 _ref_set_feedback_reason(self, building, 'outage', prefix=prefix)
                 return
         storage = building.electrical_storage
