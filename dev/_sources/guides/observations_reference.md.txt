@@ -289,24 +289,27 @@ Only present when `entity_core_electrical` is enabled. Like the other core-bundl
 
 | Feature | Unit | Meaning |
 |---|---:|---|
-| `generation_power_kw` | kW | PV generation as power, in the last settled interval (row t). |
-| `generation_energy_kwh_step` | kWh/step | PV generation in the last settled interval (row t when the observation is for t+1); `building.solar_generation` is the upcoming interval (row t+1). |
+| `generation_power_kw` | kW | PV generation as power, in the last settled interval (`t - 1`, `0.0` at `t = 0`). |
+| `generation_energy_kwh_step` | kWh/step | PV generation in the last settled interval (`t - 1`, `0.0` at `t = 0`), aligned with `building.solar_generation`. |
 | `installed_power_kw` | kW | Installed PV power. |
 | `generation_capacity_factor_ratio` | ratio | `generation_power_kw / installed_power_kw`. |
 
 ### `deferrable_appliance`
 
-Base deferrable features are in `entity_base`; see the flat deferrable table above for definitions. Entity deferrables also include `remaining_duration_hours`, `cycle_remaining_fraction_ratio`, `hours_until_earliest_start`, `start_window_width_hours`, `start_energy_kwh_step`, `start_power_kw` and `must_start_now` for RL deadline pressure. With `entity_action_feedback`, deferrables also expose `last_start_requested`, `last_start_applied`, `start_blocked` and `clip_reason_*`.
+Base deferrable features are in `entity_base`; see the flat deferrable table above for definitions. Pending cycles remain hidden until `current_global >= announced_time_step` (defaulting to `earliest_start_time_step` when `announced_time_step` is omitted), and `can_start` uses only the scheduling window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`). Entity deferrables also include `remaining_duration_hours`, `cycle_remaining_fraction_ratio`, `hours_until_earliest_start`, `start_window_width_hours`, `start_energy_kwh_step`, `start_power_kw` and `must_start_now` for RL deadline pressure. With `entity_action_feedback`, deferrables also expose `last_start_requested`, `last_start_applied`, `start_blocked` and `clip_reason_*`.
 
-Derived forecasts default to future dataset values for backward compatibility
-(`load_pv_method = "actual_future"`). A schema can instead set
-`derived_forecasts.load_pv_method = "daily_persistence"`; load and PV then use
-only the corresponding previous-day observation, with a current-step cold
-start. Price respects the declared day-ahead publication boundary: realised
-OMIE values are exposed only after publication and otherwise use the schema's
-causal fallback (daily persistence in the annual REC suite). The exact sources
-are exposed in `meta.forecast_config`; real-world adapters should populate
-equivalent fields from operational forecasts.
+Derived load and PV forecasts default to causal daily persistence
+(`load_pv_method = "daily_persistence"`), stepping back by whole persistence
+periods until the source index is strictly in the past (`<= t - 1`, so a `24h`
+horizon reads `t - steps_per_day`), with a causal Day 0 cold start (`t - 1` for
+`t > 0` and `0.0` at `t = 0`). A schema can explicitly set
+`derived_forecasts.load_pv_method = "actual_future"` for oracle benchmarks.
+Price respects the declared day-ahead publication boundary when configured with
+`publication_aware_day_ahead_market_input`: realised OMIE values are exposed
+only after publication and otherwise use the schema's causal fallback (daily
+persistence in the annual REC suite). The exact sources are exposed in
+`meta.forecast_config`; real-world adapters should populate equivalent fields
+from operational forecasts.
 
 ## Entity Edges
 

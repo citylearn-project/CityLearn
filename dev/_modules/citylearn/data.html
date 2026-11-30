@@ -2045,6 +2045,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">source_label</span> <span class="o">=</span> <span class="n">source_label</span> <span class="ow">or</span> <span class="s1">'deferrable_appliance'</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">cycle_profiles</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cycle_profiles</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">flexibility_schedule</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">flexibility_schedule</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_announced_time_steps</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_non_overlapping_schedule</span><span class="p">()</span>
 
 <div class="viewcode-block" id="DeferrableApplianceSimulation.from_dataframes">
@@ -2152,6 +2153,26 @@
                     <span class="sa">f</span><span class="s2">"started at latest_start_time_step."</span>
                 <span class="p">)</span>
 
+            <span class="n">raw_announced</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s1">'announced_time_step'</span><span class="p">]</span> <span class="k">if</span> <span class="s1">'announced_time_step'</span> <span class="ow">in</span> <span class="n">flexibility_schedule</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">raw_announced</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">pd</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s1">''</span><span class="p">:</span>
+                <span class="n">announced</span> <span class="o">=</span> <span class="n">earliest</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">announced</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be an integer."</span>
+                    <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+                <span class="k">if</span> <span class="n">announced</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be &gt;= 0."</span>
+                    <span class="p">)</span>
+                <span class="k">if</span> <span class="n">announced</span> <span class="o">&gt;</span> <span class="n">earliest</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step "</span>
+                        <span class="sa">f</span><span class="s2">"cannot be greater than earliest_start_time_step."</span>
+                    <span class="p">)</span>
+
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">priority</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'priority'</span><span class="p">])</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -2162,6 +2183,7 @@
             <span class="n">schedule</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
                 <span class="s1">'cycle_id'</span><span class="p">:</span> <span class="n">cycle_id</span><span class="p">,</span>
                 <span class="s1">'profile_id'</span><span class="p">:</span> <span class="n">profile_id</span><span class="p">,</span>
+                <span class="s1">'announced_time_step'</span><span class="p">:</span> <span class="n">announced</span><span class="p">,</span>
                 <span class="s1">'earliest_start_time_step'</span><span class="p">:</span> <span class="n">earliest</span><span class="p">,</span>
                 <span class="s1">'latest_start_time_step'</span><span class="p">:</span> <span class="n">latest</span><span class="p">,</span>
                 <span class="s1">'deadline_time_step'</span><span class="p">:</span> <span class="n">deadline</span><span class="p">,</span>
@@ -2212,6 +2234,29 @@
 
         <span class="k">return</span> <span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_announced_time_steps</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">cycle</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">flexibility_schedule</span><span class="p">:</span>
+            <span class="n">raw_announced</span> <span class="o">=</span> <span class="n">cycle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'announced_time_step'</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">raw_announced</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'cycle_id'</span><span class="p">,</span> <span class="s1">'?'</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">announced</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be an integer."</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="n">earliest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">announced</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be &gt;= 0."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">announced</span> <span class="o">&gt;</span> <span class="n">earliest</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step "</span>
+                    <span class="sa">f</span><span class="s2">"cannot be greater than earliest_start_time_step."</span>
+                <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_non_overlapping_schedule</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="n">previous</span> <span class="o">=</span> <span class="kc">None</span>

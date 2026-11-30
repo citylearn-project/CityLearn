@@ -611,9 +611,9 @@ observations are not listed here: <code class="docutils literal notranslate"><sp
 <span class="w">    </span><span class="nt">"entity_robustness"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"derived_forecasts"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nt">"load_pv_method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"actual_future"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"load_pv_method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"daily_persistence"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"persistence_period_seconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">86400</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"cold_start"</span><span class="p">:</span><span class="w"> </span><span class="s2">"current_step"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"cold_start"</span><span class="p">:</span><span class="w"> </span><span class="s2">"previous_step"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"price_source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"known_future_market_input"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"price_horizon_steps"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">]</span>
 <span class="w">  </span><span class="p">}</span>
@@ -635,9 +635,9 @@ observations are not listed here: <code class="docutils literal notranslate"><sp
 <td><p>Turn on the feature groups you need; <code class="docutils literal notranslate"><span class="pre">entity_base</span></code> is always on.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.load_pv_method</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;actual_future&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;actual_future&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;daily_persistence&quot;</span></code> gives causal load and PV forecasts.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;daily_persistence&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;daily_persistence&quot;</span></code></p></td>
+<td><p>Causal daily persistence (<code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code>); set <code class="docutils literal notranslate"><span class="pre">&quot;actual_future&quot;</span></code> explicitly for oracle load/PV forecasts.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.persistence_period_seconds</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">86400</span></code></p></td>
@@ -645,9 +645,9 @@ observations are not listed here: <code class="docutils literal notranslate"><sp
 <td><p>Persistence period.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.cold_start</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;current_step&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;current_step&quot;</span></code></p></td>
-<td><p>The only value.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;previous_step&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;previous_step&quot;</span></code></p></td>
+<td><p>Causal Day 0 fallback (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> for <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>); legacy <code class="docutils literal notranslate"><span class="pre">&quot;current_step&quot;</span></code> is accepted as an alias.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.price_source</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;known_future_market_input&quot;</span></code></p></td>

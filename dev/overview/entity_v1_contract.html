@@ -205,7 +205,10 @@
         <span class="s2">"seconds_per_time_step"</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
         <span class="s2">"spec_version"</span><span class="p">:</span> <span class="s2">"entity_v1"</span><span class="p">,</span>
         <span class="s2">"temporal_semantics"</span><span class="p">:</span> <span class="p">{</span>
-            <span class="s2">"exogenous"</span><span class="p">:</span> <span class="s2">"t"</span><span class="p">,</span>
+            <span class="s2">"decision_time_inputs"</span><span class="p">:</span> <span class="s2">"t"</span><span class="p">,</span>
+            <span class="s2">"realized_measurements"</span><span class="p">:</span> <span class="s2">"t_minus_1_settled"</span><span class="p">,</span>
+            <span class="s2">"initial_realized_value"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="s2">"exogenous"</span><span class="p">:</span> <span class="s2">"t_decision_inputs_and_t_minus_1_realized"</span><span class="p">,</span>
             <span class="s2">"endogenous"</span><span class="p">:</span> <span class="s2">"t_minus_1_settled"</span><span class="p">,</span>
         <span class="p">},</span>
         <span class="s2">"topology_version"</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
@@ -238,8 +241,10 @@
 <section id="runtime-status-and-fault-evidence">
 <h2>Runtime status and fault evidence<a class="headerlink" href="#runtime-status-and-fault-evidence" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">runtime_status_v1</span></code> is an additive facts-only extension. It reports current
-entity connections, availability, channel quality, event duration, freshness
-and the original <code class="docutils literal notranslate"><span class="pre">fault_mode</span></code>. It does not emit policy health states such as
+entity connections, availability, channel quality, event start step and active
+duration, freshness and the original <code class="docutils literal notranslate"><span class="pre">fault_mode</span></code>. Active event records do
+not expose future recovery steps (<code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> is withheld from
+agent-facing observations). It does not emit policy health states such as
 <code class="docutils literal notranslate"><span class="pre">HEALTHY</span></code>, <code class="docutils literal notranslate"><span class="pre">STALE</span></code> or <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>.</p>
 <p>Fault cause and health classification are intentionally separate. For
 example, <code class="docutils literal notranslate"><span class="pre">fault_mode=&quot;stuck&quot;</span></code> says that a value is frozen; the consumer must

@@ -66,6 +66,15 @@ its EV chargers, deferrable appliances and escalators, grouped by device
 (`Building.flat_observation_order`). Normalise by position with `observation_space.low` and `high`,
 or by name with `observation_names`; both give the same bounds.
 
+## Causal Observation Timing (`flat` and `entity`)
+
+Both `flat` and `entity` enforce the same strict `t - 1` causality boundary at every decision step `t`:
+
+- **Settled interval `t - 1` (emitting `0.0` at `t = 0` before any interval executes):** realized `non_shiftable_load`, `solar_generation`, `load_power_kw`, `load_energy_kwh_step`, `pv_power_kw`, `pv_energy_kwh_step`, `pv.generation_*`, `net_power_kw`, device consumptions, `cooling_demand`, `heating_demand`, `dhw_demand`, realized weather (`outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`), realized `carbon_intensity`, heat-pump COP efficiencies, `entity_action_feedback` and electrical-service headroom (at `t = 0`, headroom starts from declared site and phase limits without reading step `0` load or PV).
+- **Known at decision time `t`:** calendar and clock, current battery and EV SOC, currently connected EV and declared session request, published electricity prices (`electricity_pricing` and `electricity_pricing_predicted_*`), published weather forecasts (`*_predicted_*`), `indoor_dry_bulb_temperature` and set-points, `comfort_band`, `occupant_count`, active `power_outage`, active demand-response request, active robustness faults (without future `end_time_step`) and announced deferrable cycles (`t >= announced_time_step`, defaulting to `earliest_start_time_step`).
+- **`deferrable_appliance.can_start`:** checks the scheduling window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`) without reading step `t` load or PV.
+- **Native BAU and RBC policies:** `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` (as well as the `evaluate_v2()` BAU sidecar) operate on the same causal `t - 1` observations.
+
 ## Entity Mode
 
 ```python

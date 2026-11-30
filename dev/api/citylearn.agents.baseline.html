@@ -226,7 +226,7 @@ to 100%, as the BAU of CityLearn 3.1–3.3 did. With
 user’s requested departure SOC: the last command is limited to the remaining
 energy gap, and when that command is below the charger minimum the last step
 charges at the minimum and crosses the target slightly. Appliances start at the first admissible
-step and the home battery uses observed current-step demand and PV when
+step and the home battery uses settled previous-step demand and PV when
 estimating local surplus or import.</p>
 <p>The HVAC follows <cite>hvac</cite>. With <code class="docutils literal notranslate"><span class="pre">'off'</span></code> the <code class="docutils literal notranslate"><span class="pre">heating_device</span></code>, <code class="docutils literal notranslate"><span class="pre">cooling_device</span></code> and
 <code class="docutils literal notranslate"><span class="pre">cooling_or_heating_device</span></code> actions are zero, as in CityLearn 3.6.0, so on datasets with HVAC actions

@@ -680,23 +680,27 @@ a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 <td class="text-right"><p>string</p></td>
 <td><p>Reference to the profile catalog.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">announced_time_step</span></code></p></td>
+<td class="text-right"><p>global timestep</p></td>
+<td><p>Optional. Step at which the request becomes visible in observations (defaults to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code>; must satisfy <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">&lt;=</span> <span class="pre">announced_time_step</span> <span class="pre">&lt;=</span> <span class="pre">earliest_start_time_step</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code></p></td>
 <td class="text-right"><p>global timestep</p></td>
 <td><p>First allowed start.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">latest_start_time_step</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">latest_start_time_step</span></code></p></td>
 <td class="text-right"><p>global timestep</p></td>
 <td><p>Last allowed start.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_time_step</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_time_step</span></code></p></td>
 <td class="text-right"><p>global timestep</p></td>
 <td><p>Completion deadline.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">priority</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">priority</span></code></p></td>
 <td class="text-right"><p>ratio</p></td>
 <td><p>Priority 0-1, clipped.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">must_run</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">must_run</span></code></p></td>
 <td class="text-right"><p>bool</p></td>
 <td><p>Mandatory request flag.</p></td>
 </tr>

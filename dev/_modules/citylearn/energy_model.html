@@ -3051,10 +3051,21 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_next_pending_cycle</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cycle_index</span><span class="p">()</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="s1">'pending'</span><span class="p">)</span>
 
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_cycle_announced_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="n">announced</span> <span class="o">=</span> <span class="n">cycle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'announced_time_step'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">announced</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">])</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">announced</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_current_or_next_cycle</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
         <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cycle_index</span><span class="p">()</span>
+        <span class="n">current_global</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_global_time_step</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'running'</span><span class="p">,</span> <span class="s1">'pending'</span><span class="p">,</span> <span class="s1">'missed'</span><span class="p">):</span>
-            <span class="n">cycle</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'pending'</span><span class="p">:</span>
+                <span class="n">cycle</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">first_announced_pending</span><span class="p">(</span><span class="n">current_global</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_announced_time_step</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">cycle</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">cycle</span>
         <span class="k">return</span> <span class="kc">None</span>

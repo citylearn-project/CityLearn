@@ -254,7 +254,7 @@
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>This adds district features for active state, previous-step corruption counts and active asset outages. Lightweight metadata is also exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code>.</p>
+<p>This adds district features for active state, previous-step corruption counts and active asset outages. Lightweight metadata is also exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code>. Under <code class="docutils literal notranslate"><span class="pre">known_faults</span></code>, agent-facing <code class="docutils literal notranslate"><span class="pre">runtime_status[&quot;active_events&quot;]</span></code> records expose <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> and <code class="docutils literal notranslate"><span class="pre">active_duration_steps</span></code> but withhold <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> so future fault recovery times are never leaked to controllers; internal event tracking retains <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> for execution, history and audits.</p>
 </section>
 <section id="kpis">
 <h2>KPIs<a class="headerlink" href="#kpis" title="Link to this heading"></a></h2>
