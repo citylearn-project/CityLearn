@@ -191,7 +191,7 @@ passos de controlo).
 | `rolling_episode_split` | bool | `false` | | Com um `episode_time_steps` inteiro, qualquer linha entre o início da janela e `end + 1 - N` pode iniciar um episódio (janelas sobrepostas). Ignorada para uma lista. | `rolling_episode_split` | original |
 | `random_episode_split` | bool | `false` | | Escolhe o episódio ao acaso em cada reset (com reposição), com semente em `random_seed` e no número do episódio. Sem ela, os episódios são usados por ordem e em ciclo. Aplica-se a episódios inteiros e a listas. | `random_episode_split` | original |
 | `episode_split_boundary` | string | `shared` | `shared`, `disjoint` | Para episódios inteiros sem `rolling`. `shared`: a última linha de um episódio é a primeira do seguinte, pelo que todos os intervalos são simulados (passo `N - 1`). `disjoint`: as divisões da 3.6.0 (passo `N`), que saltam o intervalo entre dois episódios. | `episode_split_boundary` | depois da 3.6.0 |
-| `ev_soc_carryover` | bool | `false` | | Começa cada VE de um episódio que continua o anterior no tempo (na última linha dele com `shared`, na linha seguinte com `disjoint`) com o SOC que tinha no fim desse episódio, em vez do SOC do calendário. As divisões sequenciais e as listas explícitas transportam o SOC; as aleatórias e as `rolling` nunca o fazem. Só o SOC dos VE é transportado. Consulte o [guia de migração](migration.md#soc-dos-ve-transportado-entre-divisões-de-episódios). | `ev_soc_carryover` | depois da 3.6.0 |
+| `ev_soc_carryover` | bool | `false` | | Começa cada VE de um episódio que continua o anterior no tempo (na última linha dele com `shared`, na linha seguinte com `disjoint`) com o SOC e o SOH da bateria (`degraded_capacity`) que tinha no fim desse episódio, aplicando o decaimento exato em espera nos intervalos `disjoint`, em vez do SOC do calendário. As divisões sequenciais e as listas explícitas transportam o estado; as aleatórias e as `rolling` nunca o fazem. Só o estado da bateria dos VE (SOC e SOH) é transportado. Consulte o [guia de migração](migration.md#soc-dos-ve-transportado-entre-divisões-de-episódios). | `ev_soc_carryover` | depois da 3.6.0 |
 
 Regras:
 
@@ -453,7 +453,7 @@ temporais existem só na interface entity; consulte [bundles de observação](#i
 | Ação | Nome expandido | Intervalo | 1,0 significa | Precisa de |
 |---|---|---|---|---|
 | `electrical_storage` | o mesmo | [-1, 1] | carregar `nominal_power` durante um passo (negativo descarrega) | uma bateria com `capacity` e `nominal_power` acima de 0; caso contrário `ValueError`, salvo se o edifício listar a ação em `inactive_actions` |
-| `cooling_storage`, `heating_storage`, `dhw_storage` | o mesmo | `[-limite_descarga, limite_carga]`, com `limite_carga = min(potência térmica máxima / capacity do armazenamento, 1)` e `limite_descarga = min(potência de pico da procura térmica / capacity do armazenamento, 1)` (incluindo a potência térmica máxima em edifícios com controlo HVAC dinâmico) | carregar uma capacidade completa por hora | o armazenamento e o seu dispositivo |
+| `cooling_storage`, `heating_storage`, `dhw_storage` | o mesmo | `[-limite_descarga, limite_carga]`, escalado pela potência térmica / pico de procura térmica face à `capacity` (limitado a 1 nos depósitos padrão, e alargado em `StorageTank` térmicos de elevada taxa C em que `max_input_power` ou `max_output_power` excede `capacity`) | carregar uma capacidade completa por hora | o armazenamento e o seu dispositivo |
 | `cooling_device`, `heating_device` | o mesmo | [0, 1] | o dispositivo à potência nominal | um tipo de edifício com dinâmica; em `Building` a ação não tem efeito |
 | `cooling_or_heating_device` | o mesmo | [-1, 1] | negativo arrefece, positivo aquece | um tipo de edifício com dinâmica; não combinar com `cooling_device`/`heating_device` |
 | `electric_vehicle_storage` | `electric_vehicle_storage_<charger>` | [-1, 1], ou [0, 1] quando `max_discharging_power` é 0 | `max_charging_power` (negativo: `max_discharging_power`) | carregadores |
@@ -629,7 +629,7 @@ uma hora).
 | `efficiency` | sorteada em [0,90, 0,98] | ida e volta | Cada sentido usa a raiz quadrada. |
 | `loss_coefficient` | sorteado em [0,001, 0,009] | por hora | Perda em repouso, composta por passo: `1 - (1 - loss) ** (seconds_per_time_step / 3600)`. O atributo e `get_metadata()` dão este valor por hora; `step_loss_fraction` dá a perda composta por passo de controlo. |
 | `initial_soc` | `0` | fração | SOC no início de um episódio. |
-| `max_input_power`, `max_output_power` | `null` (sem limite) | kW | Limites de potência de carga e de descarga. |
+| `max_input_power`, `max_output_power` | `null` (sem limite) | kW | Limites de potência de carga e de descarga. Configurações de `StorageTank` térmico de elevada taxa C com `max_input_power > capacity` ou `max_output_power > capacity` são suportadas pelo espaço de ações de armazenamento térmico. |
 
 ### Bateria
 
@@ -787,7 +787,11 @@ descrevem o último intervalo executado. A margem é repartida proporcionalmente
 conseguem de facto absorver, depois das cargas térmicas e não deslocáveis. Quando a redução proporcional coloca um
 carregador abaixo de `min_charging_power` (ou `min_discharging_power` em descarga V2G), o carregador com menor potência
 alocada na banda morta é desligado de forma determinística (0 kW) e a margem libertada é redistribuída pelos restantes
-carregadores ativos e pela bateria. Durante uma falha de energia (`power_outage`), os limites da ligação à rede não são
+carregadores ativos e pela bateria. Quando a potência média viável por passo de um carregador de VE já está abaixo de
+`min_charging_power` (ou `min_discharging_power`) devido a enchimento final (top-off) ou descarga junto ao limite de
+profundidade de descarga (bottom-off), esse carregador é marcado como `non_scalable`: os controlos escaláveis absorvem
+primeiro o limite elétrico enquanto o top-off corre sem corte à sua potência viável, e só é cortado para `0.0 kW` se não
+restar margem escalável. Durante uma falha de energia (`power_outage`), os limites da ligação à rede não são
 aplicados, registando 0 kW de potência de rede e 0 kWh de violação para que os limites de fornecimento em ilha governem
 a descarga de reserva e o carregamento a partir de excedente solar local.
 
@@ -1002,7 +1006,7 @@ ligação define o SOC do VE que chega. Consulte as [colunas dos carregadores](d
 | `attributes.trigger_threshold` | não | `0.5` | Uma ação acima deste valor arranca o próximo ciclo viável. Limitado a [0, 1]. |
 | `attributes.nominal_power` | não | `0` (sem verificação) | kW. Quando é positivo, o pico de potência de cada ciclo tem de ficar igual ou abaixo dele. |
 
-Um ciclo só fica visível nas observações quando `current_global >= announced_time_step` (por omissão `earliest_start_time_step`), `can_start` verifica apenas a janela, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), e uma falha de energia suspende um ciclo em curso.
+Um ciclo só fica visível nas observações quando `current_global >= announced_time_step` (por omissão `earliest_start_time_step`), `can_start` verifica apenas a janela, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), e uma falha de energia suspende um ciclo em curso. Os campos `priority` e `must_run` em `flexibility_schedule_file` são apenas observacionais: o simulador nunca arranca automaticamente um ciclo `must_run` nem impõe ordenação por prioridade.
 
 ## Escadas rolantes
 
@@ -1205,7 +1209,8 @@ preço de ativação; a penalização é a energia em falta × preço de penaliz
 antes do episódio, ou durante o qual entram ou saem membros, é liquidado com zeros.
 
 O bundle `entity_demand_response` acrescenta o pedido à tabela entity `district` (`dr_active`, `dr_direction`,
-`dr_target_power_kw`, `dr_baseline_power_kw`, ...). O bundle só acrescenta observações: a liquidação corre sem ele. O
+`dr_target_power_kw`, `dr_baseline_power_kw`, `dr_baseline_valid`, ...; quando inativo ou inválido, `dr_baseline_power_kw`
+emite `0.0` em par com `dr_baseline_valid = 0.0`). O bundle só acrescenta observações: a liquidação corre sem ele. O
 `request_id` ativo está em `observations["meta"]["demand_response"]`.
 
 ## Robustez
@@ -1287,7 +1292,7 @@ escrito é ignorado, por isso verifique `env.observation_space` depois da constr
 | `entity_forecasts_derived` | `false` | Previsões pontuais compactas de preço, carga, FV e procura líquida; consulte `derived_forecasts`. |
 | `entity_demand_response` | `false` | Campos do pedido de RP ativo no distrito, baseline congelada e entrega/falta do passo anterior. |
 | `entity_robustness` | `false` | Estado de robustez ativo e contadores de corrupção do passo anterior na tabela do distrito. |
-| `entity_temporal_derived` | `false` | Desfasamentos curtos, médias móveis e características de calendário em seno/cosseno. |
+| `entity_temporal_derived` | `false` | Médias móveis de 3 passos da energia líquida (`district` e `building`) e características cíclicas de calendário em seno/cosseno (apenas em `district`). |
 | `entity_action_feedback` | `false` | Ação pedida, limitada e aplicada, mais as flags do motivo do corte. |
 
 ### `derived_forecasts`
@@ -1313,8 +1318,10 @@ Chave da raiz (ao lado de `observation_bundles`, não dentro dela) que configura
 | `price_source` | `known_future_market_input` | `known_future_market_input`, `publication_aware_day_ahead_market_input`, `daily_persistence` | `known_future_market_input` lê o preço futuro real. `publication_aware_day_ahead_market_input` usa as colunas `electricity_pricing_predicted_*` tal como foram publicadas, e a persistência diária quando um preço ainda não foi publicado. |
 | `price_horizon_steps` | `[1, 2, 3]` | três inteiros positivos crescentes | Antecedência, em passos, de `electricity_pricing_predicted_1`, `_2` e `_3`. |
 
-As chaves desconhecidas são ignoradas: um `load_pv_method` mal escrito volta a `daily_persistence`. As chaves
-`price_publication_time_local` e `price_unpublished_fallback`, escritas por alguns geradores de datasets, não são lidas.
+Nomes de chaves desconhecidas são ignorados (por exemplo, uma chave mal escrita como `load_pv_methd` deixa
+`load_pv_method` na predefinição `daily_persistence`), enquanto um valor inválido para `load_pv_method`, `cold_start` ou
+`price_source` lança `ValueError`. As chaves `price_publication_time_local` e `price_unpublished_fallback`, escritas por
+alguns geradores de datasets, não são lidas.
 
 ## Topologia dinâmica
 
@@ -1444,7 +1451,7 @@ são as mesmas.
 | `null` num limite de `electrical_service` | A simulação trata-o como sem limite, mas o BAU nativo usado por `evaluate()` e `evaluate_v2()` lança `TypeError`. | Deixe a chave de fora para não ter limite. |
 | `render_mode` no schema e outro valor como argumento | Prevalece o schema. | Defina-o num só sítio. |
 | Alterar `env.community_market_*` depois da construção | `evaluate_v2()` lança erro. | Edite `schema["community_market"]` e construa um ambiente novo. |
-| `price_source` ou `load_pv_method` na predefinição num benchmark | O agente lê preços ou cargas futuros. | Use `daily_persistence` ou `publication_aware_day_ahead_market_input`. |
+| `price_source` deixado na predefinição (`known_future_market_input`) num benchmark causal day-ahead | O agente lê preços futuros além da fronteira de publicação do mercado do dia seguinte (`load_pv_method` já usa por omissão `daily_persistence` causal). | Defina `price_source` como `publication_aware_day_ahead_market_input` ou `daily_persistence`. |
 | `noise_std` diferente de zero num edifício sem `pricing` ou `carbon_intensity` | Aparecem preços ou emissões aleatórios. | Acrescente os ficheiros ou mantenha `noise_std` em 0. |
 | Baterias de VE acima de 100 kWh com `connected_electric_vehicle_at_charger_battery_capacity` | A observação ultrapassa o limite do espaço. | Normalize pela capacidade, ou deixe-a inativa. |
 | Um atributo que uma recompensa incluída não usa, como um `exponant` mal escrito | `TypeError` na construção, com o nome válido mais próximo. As recompensas definidas fora de `citylearn.reward_function` continuam a receber chaves desconhecidas. | Corrija o nome, ou retire a chave. |

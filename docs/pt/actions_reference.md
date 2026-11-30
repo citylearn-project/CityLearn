@@ -74,8 +74,9 @@ Um ciclo só arranca quando todas as condições se verificam:
 | Janela de arranque | `earliest_start_time_step <= current_global_time_step <= latest_start_time_step`. |
 | Prazo | `current + duration_steps - 1 <= deadline_time_step`. |
 | Janela do episódio | O ciclo completo cabe dentro do episódio atual. |
+| Margem e corte de energia | Nenhum corte de energia ativo bloqueia o arranque (ou o fornecimento local em ilha cobre-o) e a margem do serviço elétrico do edifício comporta a potência inicial do ciclo (verificada de forma causal em `can_start`). |
 
-Se o agente tentar tarde demais, o arranque é rejeitado. Se `latest_start_time_step` passar sem um arranque válido, o ciclo é marcado como falhado.
+Se o agente tentar tarde demais, o arranque é rejeitado. Se `latest_start_time_step` passar sem um arranque válido, o ciclo é marcado como falhado. Os atributos `must_run` e `priority` do calendário são apenas observacionais: o simulador nunca arranca automaticamente um ciclo `must_run` nem impõe ordenação por prioridade.
 
 Recomendação para controladores: use `deferrable_appliance_can_start` como sinal de prontidão e envie `1.0` apenas quando pretender um arranque.
 
@@ -123,26 +124,18 @@ actions = {
 
 ## Ordem no passo
 
-A ordem simplificada das ações do edifício é:
+A ordem simplificada das ações do edifício (CityLearn 3.9.x) é:
 
-1. Resolver as ações ativas/inativas.
-2. Aplicar as restrições de carregamento/elétricas aos VE e ao BESS.
-3. Atualizar as procuras dinâmicas, quando aplicável.
-4. Atualizar os equipamentos AVAC e o armazenamento térmico.
-5. Atualizar a carga não deslocável.
-6. Atualizar o BESS.
-7. Atualizar os carregadores de VE.
-8. Atualizar os aparelhos diferíveis.
-9. Atualizar as escadas rolantes.
-10. Atualizar o balanço líquido, as recompensas, os KPIs e as observações.
+1. Resolver as ações ativas/inativas e aplicar eventuais falhas de canal de ação/ativo da robustez.
+2. Atualizar as procuras dinâmicas (quando aplicável), os equipamentos AVAC e o armazenamento térmico.
+3. Atualizar a carga não deslocável.
+4. Repartir a margem do serviço elétrico entre as potências viáveis dos ativos elétricos controláveis (BESS, carregadores de VE, aparelhos diferíveis e escadas rolantes).
+5. Atualizar o BESS (quando `electrical_storage_action < 0`, a descarga do BESS tem prioridade sobre os outros consumos elétricos controláveis).
+6. Atualizar os carregadores de VE.
+7. Atualizar os aparelhos diferíveis.
+8. Atualizar as escadas rolantes.
+9. Atualizar o balanço líquido, as recompensas, os KPIs e as observações.
 
-Quando `electrical_storage_action < 0`, a descarga do BESS tem prioridade sobre os outros consumos elétricos.
+(No CityLearn 3.6.0, as restrições elétricas eram aplicadas antes das atualizações térmicas e da carga não deslocável.)
 
-Esta é a ordem do CityLearn 3.6.0. Agora, a atribuição do serviço elétrico reparte a margem
-depois das atualizações térmicas e da carga não deslocável, entre as potências que os equipamentos conseguem de facto
-receber, e durante um corte de energia a bateria e os VE descarregam depois da procura térmica e das descargas do
-armazenamento térmico, até à carga que a produção FV deixa.
-
-Durante um corte de energia, as ações dos carregadores de VE ficam limitadas ao abastecimento local, e uma ação negativa (descarga) é posta a zero, salvo se o `power_outage.vehicle_to_building` do edifício for `true`. Com essa opção, um VE ligado pode descarregar para o edifício. A descarga fica limitada à carga não deslocável mais a eletricidade de que os equipamentos de arrefecimento, aquecimento e AQS precisam para a procura que resta depois da descarga do armazenamento, menos a produção FV e a saída da bateria já disponíveis, pelo que nada é exportado para a rede em falha. É aplicada depois das descargas térmicas e da bateria e antes dessas cargas; os aparelhos diferíveis continuam a arrancar apenas com o abastecimento que essas cargas deixam.
-
-Durante um corte de energia, um armazenamento térmico a carregar (uma ação positiva de `cooling_storage`, `heating_storage` ou `dhw_storage`) é aplicado depois da carga não deslocável, pelo que, tal como a bateria a carregar, usa apenas o abastecimento que os equipamentos de arrefecimento, aquecimento e AQS e a carga não deslocável deixam. Até ao CityLearn 3.8.0 corria logo a seguir ao seu equipamento, antes dos outros equipamentos e da carga não deslocável.
+Durante um corte de energia, os limites da ligação à rede não se aplicam e o fornecimento local em ilha governa o despacho: as descargas do armazenamento térmico correm primeiro, seguidas da descarga do BESS e (quando `power_outage.vehicle_to_building` é `true`) da descarga V2B dos VE limitada à carga do edifício que resta após a produção FV e a saída da bateria (para que nada seja exportado para a rede em falha). De seguida, são servidas as cargas de AVAC e a carga não deslocável, seguidas dos aparelhos diferíveis (`deferrable`) e das cargas das escadas rolantes (`escalator`) antes do carregamento de armazenamento: o carregamento do armazenamento térmico (ação positiva de `cooling_storage`, `heating_storage` ou `dhw_storage`), o carregamento do BESS e o carregamento dos VE correm por último, usando apenas o excedente solar local que resta depois dessas cargas. (Até ao CityLearn 3.8.0, o carregamento do armazenamento térmico corria logo a seguir ao seu equipamento, antes dos outros equipamentos e da carga não deslocável.)

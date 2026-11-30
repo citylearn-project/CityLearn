@@ -20,7 +20,7 @@ from citylearn.__init__ import __version__
 # -- Project information -----------------------------------------------------
 
 project = 'CityLearn'
-copyright = '2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
+copyright = '2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
 author = 'Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
 
 # The full version, including alpha/beta/rc tags

@@ -34,7 +34,7 @@ is not a zero measurement; keep it missing when exporting or comparing.
 |---|---|
 | `eur` | Monetary cost, in the currency of the dataset's prices. |
 | `kwh` | Energy accumulated over the evaluated steps. |
-| `kgco2` | Emissions accumulated over the evaluated steps. |
+| `kgco2` | Carbon emissions in `kgCO2` (kilograms of CO2) accumulated over the evaluated steps (reported as `unit="kgCO2"`). |
 | `kw` | Power. |
 | `ratio` | Dimensionless ratio. |
 | `percent` | Percentage. |
@@ -162,6 +162,8 @@ ratio_to_baseline_x          = control_x / baseline_x
 ratio_to_business_as_usual_x = control_x / business_as_usual_x
 ```
 
+**Sign convention:** all `*_delta*` rows compute `control - reference`, so for lower-is-better quantities (cost, emissions, grid import, violations, wear) a negative delta is an improvement. Two savings metrics use the opposite sign (`reference - control`), where positive is better: `cost_community_market_savings_*_eur` (`counterfactual - settled`) and `equity_benefit_relative_percent` (`100 * (B - C) / B`).
+
 District ratios divide district totals; a mean of building ratios is not a
 district ratio. Where a 3.6.0 value was a mean of building ratios, it is kept as
 the `building_mean` variant (see
@@ -186,9 +188,9 @@ Every ratio uses safe division:
 - **negligible reference:** a total ratio (`*_ratio_to_baseline_*_total_ratio`,
   `*_ratio_to_business_as_usual_*_ratio` of an additive total: cost, emissions,
   grid import, export and net exchange, solar generation and export, EV charge
-  and V2G export, battery charge, discharge and throughput, deferrable-appliance
-  cycles and energy) is undefined when its reference total is negligible but not
-  both totals are zero:
+  and V2G export, battery charge, discharge, throughput, equivalent full cycles
+  and capacity fade, deferrable-appliance cycles and energy) is undefined when
+  its reference total is negligible but not both totals are zero:
 
   ```text
   |reference_x| <= 0.01 * scale_x
@@ -237,7 +239,8 @@ daily_average_x = total_x / days
 At building level, `days` is the length of the member's active window in days:
 the whole episode for a static community, the time the member was present with
 dynamic topology. At district level it is the length of the evaluated episode,
-`steps * seconds_per_time_step / 86400`.
+`steps * seconds_per_time_step / 86400`. When no step has executed (`t = 0`,
+`days = 0`), every daily average is undefined (`NaN`).
 
 ## Cost
 
@@ -301,7 +304,7 @@ penalty   L = mean over windows w of (1 − mean_{t∈w} x_t / max_{t∈w} x_t)
 
 - Non-finite steps are left out of each window. A peak window with no finite value is skipped.
 - A load-factor window whose maximum is ≤ 1e-6 has no penalty and is skipped. `L` is undefined when no window is defined. With `_signed_net`, a negative window mean gives a penalty above 1.
-- `R_avg` is undefined when there is no finite transition.
+- `R_avg` is undefined when there is no finite transition (including `t = 0`, before any step executes). At `t = 0`, `ramping_average_to_baseline_ratio` is also undefined (`NaN`).
 - A net exporter can have a negative peak. The `evaluate_v2()` peak ratios to the baseline and to the BAU therefore use the signed ratio of the [cost section](#cost), `1 + (control − reference) / |reference|` when the reference peak is negative, so a higher control peak never reads as below 1; the legacy `evaluate()` rows keep the plain ratio.
 
 Two sets of rows use different series:
@@ -547,25 +550,28 @@ The activity and wear of the stationary batteries; electric-vehicle batteries ar
 charge     = Σ_t charge_t        energy entering the battery terminals, in kWh
 discharge  = Σ_t discharge_t     energy leaving the battery terminals, in kWh
 T          = charge + discharge  (throughput)
-EFC        = T / (2 · capacity)              undefined when capacity ≤ 0
-fade       = clip((capacity − capacity_deg) / capacity, 0, 1)    undefined when capacity ≤ 0
-capacity      = nominal capacity, summed over the member's batteries with capacity > 0
-capacity_deg  = degraded capacity at the time of evaluation
+EFC        = T / (2 · capacity)              undefined when capacity ≤ 0 or t = 0
+fade       = clip((capacity_start − capacity_end) / capacity, 0, 1)    undefined when capacity ≤ 0 or t = 0
+capacity        = nominal capacity, summed over the member's batteries with capacity > 0
+capacity_start  = capacity before the first step of the evaluated window (`capacity_before_step`, equal to nominal `capacity` at step 0)
+capacity_end    = degraded capacity at the end of the evaluated window
 ```
 
 **District.** The energies are sums over members. Cycles and fade are pooled over capacity:
 
 ```text
 EFC_district  = Σ_b T_b / (2 · Σ_b capacity_b)
-fade_district = Σ_b max(capacity_b − capacity_deg_b, 0) / Σ_b capacity_b
+fade_district = Σ_b max(capacity_start,b − capacity_end,b, 0) / Σ_b capacity_b
 ```
 
 **Portfolio.** Charge, discharge and throughput are summed, and their ratios to the BAU are ratios of the summed totals. Equivalent full cycles are total throughput divided by twice the total nominal battery capacity, independently for the control and BAU runs. The result is undefined when the total nominal capacity is zero. The BAU delta and ratio compare these two portfolio values. Capacity fade, control and BAU, is pooled the same way: the mean of the community values weighted by their nominal capacity, which is the capacity lost over the total nominal capacity; its BAU delta and ratio compare the two pooled values.
 
+**Shared rules.** The BAU ratios for charge, discharge, throughput, equivalent full cycles and capacity fade follow the `#403` negligible-reference rule in [Safe division and undefined values](kpis_reference.md#safe-division-and-undefined-values). Before any step executes (`t = 0`), `EFC` and `fade` are undefined (`NaN`), while `charge`, `discharge` and `throughput` are `0.0`.
+
 **Which KPI.** Use throughput for energy moved and equivalent full cycles for battery activity relative to nominal capacity. Report battery activity alongside cost and service.
 
 **Known limits.**
-- The degraded capacity is read at evaluation time, not at the end of a member's active window.
+- Window-sliced evaluations compute `fade` from `capacity_before_step` across the evaluated window `[t_start, t_final]`; for full-episode evaluations starting at step `0`, `capacity_start` equals nominal `capacity`.
 
 ## Electrical service and phases
 
@@ -670,20 +676,24 @@ The counts are ordered: met ≤ min_acceptable ≤ departures, and within_tolera
 
 ### Legacy feasibility
 
-The `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` rows say whether each threshold could be reached. A threshold is feasible when an isolated replay reaches it. The thresholds are:
+The `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` rows say whether each threshold could be reached. A threshold is feasible when an isolated single-charger replay reaches it (not a joint multi-EV feasibility check). `target` and `min_acceptable` are lower-bound tests, while `within_tolerance` is two-sided:
 
 ```text
 threshold_target         = max(s* - tol_t, 0)
 threshold_min_acceptable = max(s* - tol_s, 0)
-threshold_within         = max(s* - tol_w, 0)
-feasible                 : s_replay + eps >= threshold
+within_lower             = max(s* - tol_w, 0)
+within_upper             = min(s* + tol_w, 1)
+
+feasible (target, min_acceptable) : s_max_replay + eps >= threshold
+feasible (within_tolerance)       : (s_max_replay + eps >= within_lower) and (s_min_replay - eps <= within_upper)
 ```
 
 The replay works as follows:
 - **Start.** It starts from the EV's arrival SOC at the beginning of the connected session. That SOC is the dataset value, or else the simulated SOC at the session start.
-- **Charging.** It charges at the charger's maximum power at every connected step, through the charger efficiency and a copy of the battery model.
-- **Power limits.** When the building enforces charging constraints, the power is capped by the import headroom of the building and of the charger's phase, and it is zero at power-outage steps. The charger's minimum-power deadband always applies.
-- **Permissive cases.** A threshold of 0 counts as feasible. So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.
+- **Maximum charge (`s_max_replay`).** It charges at the charger's maximum power at every connected step, through the charger efficiency and a copy of the battery model.
+- **Minimum reachable SOC (`s_min_replay`).** Used for the `within_tolerance` upper bound `within_upper`. When `s_arrival <= within_upper + eps`, no discharging is needed and `s_min_replay = s_arrival`; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and limits.
+- **Power limits (single-charger).** Each charger session is replayed independently against the building and phase headroom (non-joint across multiple EVs). When the building enforces charging constraints, the power is capped by the import/export headroom of the building and of the charger's phase, and it is zero at power-outage steps. The charger's minimum-power deadband always applies.
+- **Permissive cases.** A lower-bound threshold of 0 counts as feasible (and `within_tolerance` also checks the upper bound when `s_arrival > within_upper + eps`). So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.
 - **Identity.** As a result, feasible + infeasible = `ev_events_departure_count` for every threshold.
 
 The `ev_performance_*_feasible_ratio` rows divide the departures that met the threshold among the feasible ones by the feasible count. They are undefined when the feasible count is 0.
@@ -823,18 +833,22 @@ The audit gives each threshold a status of feasible, infeasible or unknown, so f
 9. unsupported_battery_model (not the native battery model);
 10. invalid_battery_parameters (nominal power < 0, or efficiency, loss coefficient or maximum SOC outside [0, 1]).
 
-**Replay.** When every prerequisite holds, one replay judges all three thresholds:
+**Replay.** When every prerequisite holds, isolated single-charger replays (evaluated per charger session independently, not jointly across multiple EVs) judge all three thresholds:
 - **Start.** The connected interval starts at the session start and moves forward past any step at which this EV was not actually connected. The arrival SOC is the topology connection SOC, else the dataset current SOC at the start, else the dataset estimated arrival SOC, else the initial SOC at step 0. It never uses the simulated SOC history.
-- **Charging.** The replay charges a copy of the battery at the charger's maximum power, with the same headroom limits and deadband as the legacy rule.
+- **Maximum charge (`s_max_replay`).** Charges a copy of the battery at the charger's maximum charging power, with the same headroom limits and deadband as the legacy rule.
+- **Minimum reachable SOC (`s_min_replay`).** Evaluates the `within_tolerance` upper bound `within_upper = min(s* + tol_w, 1)`. When `s_arrival <= within_upper + eps`, `s_min_replay = s_arrival`; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and headroom limits.
 - **Outages.** Power is zero at every power-outage step.
 
 ```text
-feasible : s_replay + eps >= max(s* - tolerance, 0)
+feasible (target, min_acceptable) : s_max_replay + eps >= max(s* - tolerance, 0)
+feasible (within_tolerance)       : (s_max_replay + eps >= max(s* - tol_w, 0)) and (s_min_replay - eps <= min(s* + tol_w, 1))
 ```
 
 **Unknown after the replay.** Two further cases make a threshold unknown:
-- invalid_battery_parameters, when the replay SOC is not finite;
-- outage_supply_not_replayed, when the threshold is not reached and any step of the interval had an outage. Zero outage charging is only a sufficient test: local PV or storage might have supplied the EV.
+- `invalid_battery_parameters`, when the replay SOC is not finite;
+- `outage_supply_not_replayed`, when a threshold is not reached and any step of the interval had an outage:
+  - for a lower-bound failure (`target`, `min_acceptable`, or `within_tolerance` lower bound), zero outage charging is only a sufficient test because local PV or stationary storage might have supplied the EV, so the status becomes `unknown (outage_supply_not_replayed)`;
+  - for a `within_tolerance` upper-bound failure (when the lower bound passes), **both** unidirectional chargers (`max_discharging_power <= eps`) **and** bidirectional chargers with `outage_vehicle_to_building=False` remain `infeasible` even during an outage (an outage cannot add discharge capability or allow V2B discharge); only bidirectional chargers with `outage_vehicle_to_building=True` become `unknown (outage_supply_not_replayed)` because V2B discharge might have lowered SOC during the outage.
 
 The reason counts of a threshold sum to its unknown count.
 

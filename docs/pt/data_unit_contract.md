@@ -76,9 +76,9 @@ Regras práticas:
 | Marcas temporais dos VE | Converta tempos absolutos para os passos de tempo inteiros usados nos horários dos carregadores. |
 | Marcas temporais dos aparelhos diferíveis | Use passos de tempo globais do dataset para `earliest_start_time_step`, `latest_start_time_step` e `deadline_time_step`. |
 | Contagens decrescentes dos carregadores de VE | `electric_vehicle_departure_time` e `electric_vehicle_estimated_arrival_time` são contagens de passos, não horas do relógio. |
-| Previsões derivadas da interface entity | Calculadas a partir de valores futuros do dataset no tempo do simulador, com horizontes convertidos de segundos usando `seconds_per_time_step`. |
+| Previsões derivadas da interface entity | As previsões de carga e FV usam por omissão persistência diária causal (`load_pv_method="daily_persistence"`, com modo oráculo `actual_future` opcional); as previsões de preço seguem `price_source` (`known_future_market_input` por omissão, `publication_aware_day_ahead_market_input` ou `daily_persistence`), com horizontes `>= seconds_per_time_step` convertidos de segundos usando `seconds_per_time_step`. |
 | Retorno das ações na interface entity | As ações pedidas/limitadas são comandos normalizados; os campos de potência pedida/limitada/aplicada estão em `kW`; os campos de energia em janelas curtas estão em `kWh`. |
-| Capacidade de energia do BESS na interface entity | `max_*_energy_kwh_step` é a potência nominal convertida pela duração do passo; `available_*_energy_kwh_step` é a capacidade limitada por SOC/margem/corte de energia no mesmo passo. |
+| Capacidade de potência e energia do BESS na interface entity | As features canónicas de potência `max_{charge,discharge}_power_kw` e `available_{charge,discharge}_power_kw` estão em `kW` (incorporando limites de SOC, margem e corte de energia), juntamente com a margem de energia armazenada `energy_to_full_kwh` e `energy_available_kwh` em `kWh`. |
 | Datasets abaixo do minuto | Inclua a coluna opcional `seconds` em `energy_simulation` sempre que possível. |
 | Indicadores de qualidade como `generated` | Mantenha-os no pipeline de ingestão/conversão; não são campos físicos nativos do CityLearn. |
 
@@ -140,11 +140,12 @@ O formato oficial para cargas diferíveis usa dois ficheiros por aparelho:
 |---|---|---|
 | `cycle_id` | identificador | Pedido/ocorrência único. |
 | `profile_id` | identificador | Referência ao catálogo. |
+| `announced_time_step` | passo de tempo global (opcional) | Primeiro passo em que o ciclo pendente fica visível para o agente (por omissão `earliest_start_time_step` quando omitido). |
 | `earliest_start_time_step` | passo de tempo global | Primeiro passo em que o ciclo pode começar. |
 | `latest_start_time_step` | passo de tempo global | Último passo em que o agente pode iniciar o ciclo. |
 | `deadline_time_step` | passo de tempo global | Último passo até ao qual o ciclo tem de estar concluído. |
-| `priority` | rácio `[0, 1]` | Prioridade/urgência externa do pedido. |
-| `must_run` | bool | Indicador de contrato de serviço. |
+| `priority` | rácio `[0, 1]` | Prioridade/urgência externa do pedido (apenas observacional; não imposto pelo simulador). |
+| `must_run` | bool | Indicador de contrato de serviço (apenas observacional; não imposto pelo simulador). |
 
 A ação de RL é simples: `start`. Se a ação ultrapassar o limiar, o simulador tenta iniciar o próximo ciclo pendente. O ciclo só começa dentro de `[earliest_start_time_step, latest_start_time_step]` e apenas se couber antes de `deadline_time_step`. Se o `latest_start_time_step` passar sem um início válido, o ciclo é marcado como falhado.
 

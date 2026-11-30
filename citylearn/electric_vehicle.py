@@ -16,18 +16,20 @@ EV_SERVICE_SOC_TOLERANCE = 0.005
 LOGGER = logging.getLogger(__name__)
 
 class ElectricVehicle(Environment):
+    """Represents an electric vehicle with an onboard traction battery."""
 
     def __init__(self, episode_tracker: EpisodeTracker,
                  battery: Battery = None, name: str = None, **kwargs):
-        """
-        Initialize the EVCar class.
+        """Initialize an :py:class:`ElectricVehicle` instance.
 
         Parameters
         ----------
-        battery : Battery
-            An instance of the Battery class.
+        episode_tracker : EpisodeTracker
+            Simulation time step tracker shared with the environment.
+        battery : Battery, optional
+            An instance of the :py:class:`citylearn.energy_model.Battery` class.
         name : str, optional
-            Unique Electric_Vehicle name.
+            Unique electric vehicle name.
 
         Other Parameters
         ----------------
@@ -50,13 +52,13 @@ class ElectricVehicle(Environment):
 
     @property
     def name(self) -> str:
-        """Unique building name."""
+        """Unique electric vehicle name."""
 
         return self.__name
 
     @property
     def battery(self) -> Battery:
-        """Battery for Electric_Vehicle."""
+        """Battery for :py:class:`ElectricVehicle`."""
 
         return self.__battery
 

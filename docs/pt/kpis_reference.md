@@ -35,7 +35,7 @@ comparar.
 |---|---|
 | `eur` | Custo monetário, na moeda dos preços do dataset. |
 | `kwh` | Energia acumulada nos steps avaliados. |
-| `kgco2` | Emissões acumuladas nos steps avaliados. |
+| `kgco2` | Emissões de carbono em `kgCO2` (quilogramas de CO2) acumuladas nos passos avaliados (reportado como `unit="kgCO2"`). |
 | `kw` | Potência. |
 | `ratio` | Razão adimensional. |
 | `percent` | Percentagem. |
@@ -164,10 +164,12 @@ ratio_to_baseline_x          = control_x / baseline_x
 ratio_to_business_as_usual_x = control_x / business_as_usual_x
 ```
 
+**Convenção de sinal:** todas as linhas `*_delta*` calculam `control - referência`, pelo que em grandezas em que menor é melhor (custo, emissões, importação da rede, violações, desgaste) um delta negativo representa melhoria. Duas métricas de poupança usam o sinal oposto (`referência - controlo`), em que positivo é melhor: `cost_community_market_savings_*_eur` (`contrafactual - liquidado`) e `equity_benefit_relative_percent` (`100 * (B - C) / B`).
+
 Os ratios de distrito dividem totais de distrito; uma média de ratios dos
 edifícios não é um ratio de distrito. Onde um valor da 3.6.0 era uma média de
 ratios dos edifícios, fica disponível como variante `building_mean` (ver
-[Definições alteradas depois da 3.6.0](#definicoes-alteradas-depois-da-360)).
+[Definições alteradas depois da 3.6.0](#definições-alteradas-depois-da-360)).
 
 ### Divisão segura e valores indefinidos
 
@@ -191,9 +193,9 @@ Todos os ratios usam divisão segura:
   (`*_ratio_to_baseline_*_total_ratio`, `*_ratio_to_business_as_usual_*_ratio`
   de um total aditivo: custo, emissões, importação, exportação e net exchange da
   rede, geração e exportação solar, carga e exportação V2G dos VE, carga,
-  descarga e throughput da bateria, ciclos e energia dos equipamentos
-  diferíveis) é indefinido quando o seu total de referência é desprezável, sem
-  que os dois totais sejam zero:
+  descarga, throughput, ciclos completos equivalentes e perda de capacidade da
+  bateria, ciclos e energia dos equipamentos diferíveis) é indefinido quando o
+  seu total de referência é desprezável, sem que os dois totais sejam zero:
 
   ```text
   |reference_x| <= 0.01 * scale_x
@@ -244,7 +246,8 @@ daily_average_x = total_x / days
 Ao nível do edifício, `days` é a duração da janela ativa do membro, em dias: o
 episódio inteiro numa comunidade estática, o tempo em que o membro esteve
 presente com topologia dinâmica. Ao nível do distrito é a duração do episódio
-avaliado, `steps * seconds_per_time_step / 86400`.
+avaliado, `steps * seconds_per_time_step / 86400`. Quando nenhum passo foi
+executado (`t = 0`, `days = 0`), todas as médias diárias ficam indefinidas (`NaN`).
 
 ## Custo
 
@@ -308,7 +311,7 @@ penalização  L = média sobre as janelas w de (1 − média_{t∈w} x_t / max_
 
 - Os passos não finitos são excluídos de cada janela. Uma janela de pico sem nenhum valor finito é ignorada.
 - Uma janela do fator de carga cujo máximo seja ≤ 1e-6 não tem penalização e é ignorada. `L` é indefinida quando nenhuma janela está definida. Com `_signed_net`, uma janela de média negativa dá uma penalização superior a 1.
-- `R_média` é indefinida quando não há nenhuma transição finita.
+- `R_média` é indefinida quando não há nenhuma transição finita (incluindo `t = 0`, antes da execução de qualquer passo). Em `t = 0`, `ramping_average_to_baseline_ratio` fica também indefinido (`NaN`).
 - Um exportador líquido pode ter um pico negativo. Os rácios de pico do `evaluate_v2()` face à baseline e ao BAU usam por isso o rácio com sinal da [secção de custo](#custo), `1 + (controlo − referência) / |referência|` quando o pico de referência é negativo, pelo que um pico de controlo mais alto nunca fica abaixo de 1; as linhas do `evaluate()` legado mantêm o rácio simples.
 
 Dois conjuntos de linhas usam séries diferentes:
@@ -554,25 +557,28 @@ A atividade e o desgaste das baterias estacionárias; as baterias dos VE não es
 carga        = Σ_t carga_t           energia que entra nos terminais da bateria, em kWh
 descarga     = Σ_t descarga_t        energia que sai dos terminais da bateria, em kWh
 T            = carga + descarga      (energia movimentada)
-EFC          = T / (2 · capacidade)                                       indefinido quando capacidade ≤ 0
-perda        = limitar((capacidade − capacidade_deg) / capacidade, 0, 1)   indefinida quando capacidade ≤ 0
-capacidade      = capacidade nominal, somada sobre as baterias do membro com capacidade > 0
-capacidade_deg  = capacidade degradada no momento da avaliação
+EFC          = T / (2 · capacidade)                                               indefinido quando capacidade ≤ 0 ou t = 0
+perda        = limitar((capacidade_início − capacidade_fim) / capacidade, 0, 1)   indefinida quando capacidade ≤ 0 ou t = 0
+capacidade         = capacidade nominal, somada sobre as baterias do membro com capacidade > 0
+capacidade_início  = capacidade antes do primeiro passo da janela avaliada (`capacity_before_step`, igual à `capacidade` nominal no passo 0)
+capacidade_fim     = capacidade degradada no fim da janela avaliada
 ```
 
 **Distrito.** As energias são somas sobre os membros. Os ciclos e a perda de capacidade são agregados pela capacidade:
 
 ```text
 EFC_distrito   = Σ_b T_b / (2 · Σ_b capacidade_b)
-perda_distrito = Σ_b max(capacidade_b − capacidade_deg_b, 0) / Σ_b capacidade_b
+perda_distrito = Σ_b max(capacidade_início,b − capacidade_fim,b, 0) / Σ_b capacidade_b
 ```
 
 **Portefólio.** A carga, a descarga e a energia movimentada são somadas, e os seus rácios à execução BAU são rácios dos totais somados. Os ciclos completos equivalentes obtêm-se dividindo a energia movimentada total pelo dobro da capacidade nominal total das baterias, separadamente para o controlo e para a execução BAU. O resultado é indefinido quando a capacidade nominal total é zero. A diferença e o rácio face à execução BAU comparam esses dois valores do portefólio. A perda de capacidade, do controlo e BAU, agrega-se da mesma forma: a média dos valores das comunidades ponderada pela sua capacidade nominal, que é a capacidade perdida sobre a capacidade nominal total; a sua diferença e o seu rácio face à execução BAU comparam os dois valores agregados.
 
+**Regras comuns.** Os rácios face ao BAU de carga, descarga, energia movimentada, ciclos completos equivalentes e perda de capacidade seguem a regra `#403` de referência desprezável em [Divisão segura e valores indefinidos](#divisão-segura-e-valores-indefinidos). Antes da execução de qualquer passo (`t = 0`), `EFC` e `perda` ficam indefinidos (`NaN`), enquanto `carga`, `descarga` e `T` são `0.0`.
+
 **Que KPI usar.** Use a energia movimentada para medir a energia que passou pelas baterias e os ciclos completos equivalentes para medir a atividade das baterias em relação à capacidade nominal. Apresente a atividade das baterias juntamente com o custo e o serviço.
 
 **Limitações conhecidas.**
-- A capacidade degradada é lida no momento da avaliação, e não no fim da janela ativa do membro.
+- As avaliações numa subjanela calculam `perda` a partir de `capacity_before_step` na janela `[t_start, t_final]`; numa avaliação de episódio completo desde o passo `0`, `capacidade_início` coincide com a `capacidade` nominal.
 
 ## Serviço elétrico e fases
 
@@ -678,20 +684,24 @@ As contagens estão ordenadas: met ≤ min_acceptable ≤ partidas, e within_tol
 
 ### Viabilidade antiga
 
-As linhas `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` indicam se cada limiar podia ser atingido. Um limiar é viável quando uma simulação isolada o atinge. Os limiares são:
+As linhas `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` indicam se cada limiar podia ser atingido. Um limiar é viável quando uma simulação isolada por carregador o atinge (não é uma verificação conjunta multi-VE). `target` e `min_acceptable` são testes unilaterais de limite inferior, enquanto `within_tolerance` é bilateral:
 
 ```text
 threshold_target         = max(s* - tol_t, 0)
 threshold_min_acceptable = max(s* - tol_s, 0)
-threshold_within         = max(s* - tol_w, 0)
-viável                   : s_simulado + eps >= limiar
+within_lower             = max(s* - tol_w, 0)
+within_upper             = min(s* + tol_w, 1)
+
+viável (target, min_acceptable) : s_max_simulado + eps >= limiar
+viável (within_tolerance)       : (s_max_simulado + eps >= within_lower) e (s_min_simulado - eps <= within_upper)
 ```
 
 A simulação funciona assim:
 - **Início.** Parte do SOC de chegada do VE no início da sessão ligada. Esse SOC é o valor do conjunto de dados ou, na sua falta, o SOC simulado no início da sessão.
-- **Carga.** Carrega à potência máxima do carregador em todos os passos ligados, através da eficiência do carregador e de uma cópia do modelo da bateria.
-- **Limites de potência.** Quando o edifício impõe restrições de carregamento, a potência é limitada pela margem de importação do edifício e da fase do carregador, e é nula nos passos com corte de energia. A zona morta de potência mínima do carregador aplica-se sempre.
-- **Casos permissivos.** Um limiar igual a 0 conta como viável. Também conta uma partida cuja capacidade da bateria, potência do carregador, duração do passo ou SOC de chegada falte ou seja inválido.
+- **Carga máxima (`s_max_simulado`).** Carrega à potência máxima do carregador em todos os passos ligados, através da eficiência do carregador e de uma cópia do modelo da bateria.
+- **SOC mínimo atingível (`s_min_simulado`).** Usado no limite superior `within_upper` de `within_tolerance`. Quando `s_chegada <= within_upper + eps`, não é preciso descarregar e `s_min_simulado = s_chegada`; caso contrário, simula a descarga máxima (ou o decaimento em espera em carregadores unidirecionais) com o mesmo modelo de bateria, zona morta e limites.
+- **Limites de potência (por carregador).** Cada sessão de carregador é simulada de forma independente face à margem do edifício e da fase (sem avaliação conjunta entre vários VE). Quando o edifício impõe restrições de carregamento, a potência é limitada pela margem de importação/exportação do edifício e da fase do carregador, e é nula nos passos com corte de energia. A zona morta de potência mínima do carregador aplica-se sempre.
+- **Casos permissivos.** Um limiar inferior igual a 0 conta como viável (e `within_tolerance` verifica ainda o limite superior quando `s_chegada > within_upper + eps`). Também conta uma partida cuja capacidade da bateria, potência do carregador, duração do passo ou SOC de chegada falte ou seja inválido.
 - **Identidade.** Em consequência, viáveis + inviáveis = `ev_events_departure_count` para cada limiar.
 
 As linhas `ev_performance_*_feasible_ratio` dividem as partidas que cumpriram o limiar entre as viáveis pelo número de viáveis. Ficam indefinidas quando esse número é 0.
@@ -831,18 +841,22 @@ A auditoria atribui a cada limiar o estado viável, inviável ou desconhecido, p
 9. unsupported_battery_model (não é o modelo de bateria nativo);
 10. invalid_battery_parameters (potência nominal < 0, ou eficiência, coeficiente de perdas ou SOC máximo fora de [0, 1]).
 
-**Simulação.** Quando todos os pré-requisitos se verificam, uma única simulação avalia os três limiares:
+**Simulação.** Quando todos os pré-requisitos se verificam, simulações isoladas por carregador (avaliadas de forma independente para cada sessão de carregador, não conjuntamente entre vários VE) avaliam os três limiares:
 - **Início.** O intervalo ligado começa no início da sessão e avança para além de qualquer passo em que este VE não estava efetivamente ligado. O SOC de chegada é o SOC de ligação da topologia ou, na sua falta, o SOC atual do conjunto de dados no início, o SOC de chegada estimado do conjunto de dados, ou o SOC inicial no passo 0. Nunca usa o histórico de SOC simulado.
-- **Carga.** A simulação carrega uma cópia da bateria à potência máxima do carregador, com as mesmas margens e a mesma zona morta da regra antiga.
+- **Carga máxima (`s_max_simulado`).** Carrega uma cópia da bateria à potência máxima de carregamento do carregador, com as mesmas margens e a mesma zona morta da regra antiga.
+- **SOC mínimo atingível (`s_min_simulado`).** Avalia o limite superior `within_upper = min(s* + tol_w, 1)` de `within_tolerance`. Quando `s_chegada <= within_upper + eps`, `s_min_simulado = s_chegada`; caso contrário, simula a descarga máxima (ou o decaimento em espera em carregadores unidirecionais) com o mesmo modelo de bateria, zona morta e margens.
 - **Cortes de energia.** A potência é nula em todos os passos com corte de energia.
 
 ```text
-viável : s_simulado + eps >= max(s* - tolerância, 0)
+viável (target, min_acceptable) : s_max_simulado + eps >= max(s* - tolerância, 0)
+viável (within_tolerance)       : (s_max_simulado + eps >= max(s* - tol_w, 0)) e (s_min_simulado - eps <= min(s* + tol_w, 1))
 ```
 
 **Desconhecido após a simulação.** Há mais dois casos que tornam um limiar desconhecido:
-- invalid_battery_parameters, quando o SOC simulado não é finito;
-- outage_supply_not_replayed, quando o limiar não é atingido e algum passo do intervalo teve corte de energia. A carga nula durante o corte é apenas um teste suficiente: o PV local ou o armazenamento poderiam ter abastecido o VE.
+- `invalid_battery_parameters`, quando o SOC simulado não é finito;
+- `outage_supply_not_replayed`, quando um limiar não é atingido e algum passo do intervalo teve corte de energia:
+  - para uma falha de limite inferior (`target`, `min_acceptable`, ou limite inferior de `within_tolerance`), a carga nula durante o corte é apenas um teste suficiente porque o PV local ou o armazenamento estacionário poderiam ter abastecido o VE, pelo que o estado passa a `unknown (outage_supply_not_replayed)`;
+  - para uma falha do limite superior de `within_tolerance` (quando o limite inferior passa), **tanto** os carregadores unidirecionais (`max_discharging_power <= eps`) **como** os carregadores bidirecionais com `outage_vehicle_to_building=False` permanecem `infeasible` mesmo durante um corte (um corte não acrescenta capacidade de descarga nem permite descarga V2B); apenas carregadores bidirecionais com `outage_vehicle_to_building=True` passam a `unknown (outage_supply_not_replayed)` porque a descarga V2B poderia ter reduzido o SOC durante o corte.
 
 Os motivos de um limiar somam o número de desconhecidas desse limiar.
 
@@ -1714,58 +1728,58 @@ Os membros que participaram são avaliados só nos seus passos ativos:
 
 Limitações conhecidas: o marcador não contém qualquer medição; use as colunas de ciclo de vida, não o seu valor.
 
-## Definicoes alteradas depois da 3.6.0
+## Definições alteradas depois da 3.6.0
 
-A versao das definicoes de KPIs (`kpi_definition_version` nos metadados `energy_accounting` de `evaluate_v2()`) e `2.0.0`. Estas linhas de `evaluate_v2()` mudaram de definicao. Onde um valor da 3.6.0 pode ter sido usado em comparacoes publicadas, fica com um nome proprio, e as linhas legacy de `evaluate()` mantem as suas definicoes da 3.6.0, exceto a baseline dos datasets com carregadores de VE (a linha dos carregadores de VE).
+A versão das definições de KPIs (`kpi_definition_version` nos metadados `energy_accounting` de `evaluate_v2()`) é `2.0.0`. Estas linhas de `evaluate_v2()` mudaram de definição. Onde um valor da 3.6.0 pode ter sido usado em comparações publicadas, fica com um nome próprio, e as linhas legacy de `evaluate()` mantêm as suas definições da 3.6.0, exceto a baseline dos datasets com carregadores de VE (a linha dos carregadores de VE).
 
-| KPI | Nova definicao | Valor da 3.6.0 mantido como |
+| KPI | Nova definição | Valor da 3.6.0 mantido como |
 |---|---|---|
 | `district_energy_grid_ratio_to_baseline_import_total_ratio` | Total de import do distrito sobre o total baseline do distrito. | `district_energy_grid_ratio_to_baseline_import_total_building_mean_ratio`; legacy `electricity_consumption_total` |
 | `district_energy_grid_ratio_to_baseline_net_exchange_total_ratio` | Ratio com sinal dos totais de net exchange do distrito. | `district_energy_grid_ratio_to_baseline_net_exchange_total_building_mean_ratio`; legacy `zero_net_energy` |
-| `district_emissions_ratio_to_baseline_total_ratio` | Total de emissoes do distrito sobre o total baseline do distrito. | `district_emissions_ratio_to_baseline_total_building_mean_ratio`; legacy `carbon_emissions_total` |
-| `district_emissions_total_{control,baseline,business_as_usual}_kgco2` e os seus deltas, medias diarias e ratios | Emissoes do import liquido do distrito. | `district_emissions_total_{control,baseline,business_as_usual}_member_sum_kgco2` |
-| `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_to_baseline_ratio` | Load factor da potencia importada; janelas sem import sao indefinidas. | `..._to_baseline_signed_net_ratio`; legacy `daily_one_minus_load_factor_average`, `monthly_one_minus_load_factor_average` |
+| `district_emissions_ratio_to_baseline_total_ratio` | Total de emissões do distrito sobre o total baseline do distrito. | `district_emissions_ratio_to_baseline_total_building_mean_ratio`; legacy `carbon_emissions_total` |
+| `district_emissions_total_{control,baseline,business_as_usual}_kgco2` e os seus deltas, médias diárias e ratios | Emissões do import líquido do distrito. | `district_emissions_total_{control,baseline,business_as_usual}_member_sum_kgco2` |
+| `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_to_baseline_ratio` | Load factor da potência importada; janelas sem import são indefinidas. | `..._to_baseline_signed_net_ratio`; legacy `daily_one_minus_load_factor_average`, `monthly_one_minus_load_factor_average` |
 | `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_{business_as_usual,delta_to_business_as_usual}_ratio`, `..._to_business_as_usual_ratio` | Como acima. | `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_signed_net_*` |
-| `district_energy_grid_shape_quality_ramping_average_{business_as_usual,delta_to_business_as_usual}_kw` | Rampa ascendente media por transicao de step. O ratio ao BAU nao muda. | `district_energy_grid_shape_quality_ramping_total_{business_as_usual,delta_to_business_as_usual}_kw` |
+| `district_energy_grid_shape_quality_ramping_average_{business_as_usual,delta_to_business_as_usual}_kw` | Rampa ascendente média por transição de step. O ratio ao BAU não muda. | `district_energy_grid_shape_quality_ramping_total_{business_as_usual,delta_to_business_as_usual}_kw` |
 | `*_deferrable_appliance_service_average_start_delay_hours` | Indefinido quando nenhum ciclo foi completado (era 0). | nenhum |
-| Ratios com control ou referencia indefinidos | Indefinidos (eram lidos como 0, ou 1 quando ambos eram indefinidos). | nenhum |
+| Ratios com control ou referência indefinidos | Indefinidos (eram lidos como 0, ou 1 quando ambos eram indefinidos). | nenhum |
 | `*_deferrable_appliance_ratio_to_business_as_usual_*_ratio` com os dois totais a zero | Indefinido (era 1). | nenhum |
 | `*_ev_events_departure_met_count` (antigo `ev_departure_met_events_count`), `*_ev_performance_departure_success_ratio`, `*_ev_performance_departure_success_feasible_ratio`, `*_ev_events_departure_target_{feasible,infeasible}_count`, `*_ev_departure_audit_target_*` | Uma partida cumpre o alvo a menos de 0,005 de SOC (era 1e-6), pelo que um carro que as baselines baseadas em regras param 0,001 abaixo do alvo conta como servido. | nenhum |
 | Linhas de conforto (`*_comfort_resilience_*`, linhas de desconforto `*_thermal_service_audit_*`, `discomfort_*` e `one_minus_thermal_resilience_proportion` antigos) de um edifício sem colunas de set points | Indefinidas (eram avaliadas contra um set point de arrefecimento de 0 °C). | nenhum |
-| `*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio` com os dois totais a zero, e os seus valores de portfólio | Indefinido (era 1). | nenhum |
+| `*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio` com os dois totais a zero, e os seus valores de portefólio | Indefinido (era 1). | nenhum |
 | Ratios de totais face ao baseline ou ao BAU cujo total de referência está abaixo de 1% da média de \|referência\| dos membros (#403) | Indefinido (era o quociente finito, arbitrariamente grande). | nenhum; os totais control e de referência continuam na tabela |
-| `building_demand_response_{shortfall_total_kwh,compliance_ratio}` | Alocados a partir do settlement district. | `building_demand_response_uncapped_contribution_total_kwh` (diagnostico) |
-| Taxas e medias EV de departure, service levels dos deferrable appliances e das escadas rolantes, start delay e self-consumption solar do portefólio (`MultiCommunityEnv`) | Agregadas a partir dos seus denominadores aditivos. | nenhum |
+| `building_demand_response_{shortfall_total_kwh,compliance_ratio}` | Alocados a partir do settlement district. | `building_demand_response_uncapped_contribution_total_kwh` (diagnóstico) |
+| Taxas e médias EV de departure, service levels dos deferrable appliances e das escadas rolantes, start delay e self-consumption solar do portefólio (`MultiCommunityEnv`) | Agregadas a partir dos seus denominadores aditivos. | nenhum |
 | Shares locais do mercado comunitário, compliance de demand response e ratios de cobertura das auditorias de demand response do portefólio (`MultiCommunityEnv`, #285) | Agregados a partir da energia local mais a da rede, da energia pedida válida, da energia pedida e dos intervalos ativos. | nenhum |
 | Ciclos completos equivalentes das baterias estacionárias do portefólio e comparações com a execução BAU (`MultiCommunityEnv`, #330) | Energia movimentada total sobre o dobro da capacidade nominal total. A diferença e o rácio face à execução BAU usam os dois valores do portefólio. | nenhum |
 | Ratios das auditorias das partidas dos VE, do serviço térmico e dos equipamentos flexíveis, cobertura e percentagem de perdedores da auditoria de equidade, ratios de FV útil e perda de capacidade das baterias estacionárias do portefólio, com as comparações BAU (`MultiCommunityEnv`, #428) | Agregados a partir das contagens, energias e capacidades nominais que as auditorias reportam, em vez de médias ponderadas pelo `weight` das comunidades. | nenhum |
 | `energy_provenance_{storage,bus}_max_residual_kwh` do portefólio e as suas linhas BAU e delta (`MultiCommunityEnv`, #428) | Maior valor das comunidades em vez da soma. | nenhum |
-| Nos datasets com carregadores de VE: todas as linhas `*_baseline_*`, `*_delta_*` (exceto `*_delta_to_business_as_usual_*`) e `*_ratio_to_baseline_*`, os KPIs de equidade calculados a partir delas, e toda a tabela legacy de `evaluate()` (#365) | A baseline carrega os VE como o BAU nativo com o alvo `'full'`, em vez de nao os carregar (`baseline_version=2`). | nenhum (a `baseline_version=1` foi removida na 3.8.1) |
+| Nos datasets com carregadores de VE: todas as linhas `*_baseline_*`, `*_delta_*` (exceto `*_delta_to_business_as_usual_*`) e `*_ratio_to_baseline_*`, os KPIs de equidade calculados a partir delas, e toda a tabela legacy de `evaluate()` (#365) | A baseline carrega os VE como o BAU nativo com o alvo `'full'`, em vez de não os carregar (`baseline_version=2`). | nenhum (a `baseline_version=1` foi removida na 3.8.1) |
 | Nos datasets com ações de AVAC: todas as linhas `*_business_as_usual` e todos os valores `*_delta_to_business_as_usual_*` e `*_ratio_to_business_as_usual_*` (#362) | O BAU nativo fornece a procura de aquecimento e de arrefecimento do dataset, em vez de enviar zero às ações de AVAC (`baseline_version=2`). | nenhum (a `baseline_version=1` foi removida na 3.8.1) |
 
-Nas linhas legacy, uma janela de load factor cujo pico com sinal nao e positivo passa a ser indefinida; antes dava uma penalizacao infinita ou negativa, que a safe division reportava como um 0 perfeito.
+Nas linhas legacy, uma janela de load factor cujo pico com sinal não é positivo passa a ser indefinida; antes dava uma penalização infinita ou negativa, que a safe division reportava como um 0 perfeito.
 
-## Auditoria de Resiliencia por Evento de Outage
+## Auditoria de Resiliência por Evento de Outage
 
-Para inspecionar interrupcoes da rede evento a evento em cenarios de topologia estatica sem alterar `evaluate_v2()`, usar `env.evaluate_outage_events()` (devolve `(events_df, summary_df)`) ou `env.get_outage_resilience_audit()` (devolve um dicionario pronto para JSON incluindo `district_windows`).
+Para inspecionar interrupções da rede evento a evento em cenários de topologia estática sem alterar `evaluate_v2()`, usar `env.evaluate_outage_events()` (devolve `(events_df, summary_df)`) ou `env.get_outage_resilience_audit()` (devolve um dicionário pronto para JSON incluindo `district_windows`).
 
-Um evento de corte de um edificio e uma sequencia maxima de timesteps executados consecutivos em que `building.simulate_power_outage` esta ativo e `building.power_outage_signal` e finito e diferente de zero, seguindo a mesma regra do simulador e de `citylearn/internal/service_energy.py` (quando `simulate_power_outage` esta ativo, valores nao finitos em `power_outage`, como celulas em branco, `NaN`, `inf` ou `-inf`, levantam `ValueError` antes da simulacao; quando esta desativado, a coluna e ignorada). Uma janela de corte do distrito (`district_windows`) abrange timesteps executados consecutivos com pelo menos um edificio afetado. A energia de servico esperada, servida e nao servida vem de `citylearn/internal/service_energy.py` (usos finais `cooling`, `heating`, `dhw` e `non_shiftable`, limitados individualmente para que excessos num uso final nunca compensem falhas noutro), coincidindo com o numerador e denominador de `..._resilience_unserved_energy_outage_normalized_ratio`.
+Um evento de corte de um edifício é uma sequência máxima de timesteps executados consecutivos em que `building.simulate_power_outage` está ativo e `building.power_outage_signal` é finito e diferente de zero, seguindo a mesma regra do simulador e de `citylearn/internal/service_energy.py` (quando `simulate_power_outage` está ativo, valores não finitos em `power_outage`, como células em branco, `NaN`, `inf` ou `-inf`, levantam `ValueError` antes da simulação; quando está desativado, a coluna é ignorada). Uma janela de corte do distrito (`district_windows`) abrange timesteps executados consecutivos com pelo menos um edifício afetado. A energia de serviço esperada, servida e não servida vem de `citylearn/internal/service_energy.py` (usos finais `cooling`, `heating`, `dhw` e `non_shiftable`, limitados individualmente para que excessos num uso final nunca compensem falhas noutro), coincidindo com o numerador e denominador de `..._resilience_unserved_energy_outage_normalized_ratio`.
 
-| Campo | Nivel | Unidade | O que mede |
+| Campo | Nível | Unidade | O que mede |
 |---|---|---:|---|
-| `start_time_step`, `end_time_step` | evento, janela do distrito | step | Limites inclusivos (base 0 no episodio) da interrupcao. |
-| `duration_steps`, `duration_hours` | evento, janela do distrito | count / hours | Duracao em steps e em horas (`duration_steps * seconds_per_time_step / 3600`). |
-| `expected_energy_kwh`, `served_energy_kwh`, `unserved_energy_kwh` | evento, janela do distrito, building, district | kWh | Energia esperada, servida e nao servida durante cortes, mais divisao `<end_use>_*_energy_kwh`. |
-| `peak_unserved_power_kw` | evento, janela do distrito, building, district | kW | Maior potencia nao servida num unico step (`max_step_unserved_kwh * 3600 / seconds_per_time_step`); no distrito, coincidente entre edificios simultaneamente afetados. |
-| `fully_served` | evento, janela do distrito | bool | Indica se a energia por servir e nula dentro da tolerancia (`<= 1e-9` kWh). |
-| `building_events_count`, `building_outage_steps_count`, `building_outage_hours`, `worst_building_event_unserved_energy_kwh`, `fully_served_building_events_ratio` | building, district | count / steps / hours / kWh / ratio | Contagem de eventos de edificio, duracao em steps/horas de edificio, pior energia nao servida num evento de edificio e fracao de eventos totalmente servidos (`None` quando `building_events_count == 0`). Na linha `District` agregam os eventos dos edificios membros. |
-| `district_windows_count`, `district_window_steps_count`, `district_window_hours`, `worst_district_window_unserved_energy_kwh`, `fully_served_district_windows_ratio` | district (`NaN` nas linhas building) | count / steps / hours / kWh / ratio | Contagem, duracao contigua em steps/horas, pior energia nao servida e fracao totalmente servida das janelas de corte do distrito com pelo menos um edificio afetado (`None` quando `district_windows_count == 0`). |
+| `start_time_step`, `end_time_step` | evento, janela do distrito | step | Limites inclusivos (base 0 no episódio) da interrupção. |
+| `duration_steps`, `duration_hours` | evento, janela do distrito | count / hours | Duração em steps e em horas (`duration_steps * seconds_per_time_step / 3600`). |
+| `expected_energy_kwh`, `served_energy_kwh`, `unserved_energy_kwh` | evento, janela do distrito, building, district | kWh | Energia esperada, servida e não servida durante cortes, mais divisão `<end_use>_*_energy_kwh`. |
+| `peak_unserved_power_kw` | evento, janela do distrito, building, district | kW | Maior potência não servida num único step (`max_step_unserved_kwh * 3600 / seconds_per_time_step`); no distrito, coincidente entre edifícios simultaneamente afetados. |
+| `fully_served` | evento, janela do distrito | bool | Indica se a energia por servir é nula dentro da tolerância (`<= 1e-9` kWh). |
+| `building_events_count`, `building_outage_steps_count`, `building_outage_hours`, `worst_building_event_unserved_energy_kwh`, `fully_served_building_events_ratio` | building, district | count / steps / hours / kWh / ratio | Contagem de eventos de edifício, duração em steps/horas de edifício, pior energia não servida num evento de edifício e fração de eventos totalmente servidos (`None` quando `building_events_count == 0`). Na linha `District` agregam os eventos dos edifícios membros. |
+| `district_windows_count`, `district_window_steps_count`, `district_window_hours`, `worst_district_window_unserved_energy_kwh`, `fully_served_district_windows_ratio` | district (`NaN` nas linhas building) | count / steps / hours / kWh / ratio | Contagem, duração contígua em steps/horas, pior energia não servida e fração totalmente servida das janelas de corte do distrito com pelo menos um edifício afetado (`None` quando `district_windows_count == 0`). |
 
-## Export
+## Exportação
 
 | Modo | Como obter |
 |---|---|
-| Em memoria | `env.evaluate_v2()` |
+| Em memória | `env.evaluate_v2()` |
 | Export no fim | `CityLearnEnv(..., export_kpis_on_episode_end=True)` |
 | Com render | `render_mode="end"` ou `render_mode="during"` |
 

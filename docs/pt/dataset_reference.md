@@ -15,7 +15,7 @@ CSV e Parquet são intercambiáveis quando o caminho no schema é atualizado e a
 
 ## Datasets públicos e dados locais
 
-Obtenha os nomes disponíveis com `DataSet().get_dataset_names()` ou use a CLI depois
+Obtenha a lista completa dos 36 datasets públicos incluídos com `DataSet().get_dataset_names()` (catálogo autoritativo dos datasets de desafios, bairros, trifásicos, DR, robustez e REC de Portugal) ou use a CLI depois
 de instalar as suas dependências. Passe um nome de dataset ao `CityLearnEnv` para
 descarga e cache automáticas, ou passe o caminho do seu próprio `schema.json` local. Use
 `offline=True` com ficheiros disponíveis localmente para desativar os recursos à rede.
@@ -133,7 +133,7 @@ era lido como 100 % ([#368](https://github.com/citylearn-project/CityLearn/issue
 
 ## Bundles de observação de entidades nos datasets incluídos
 
-Os datasets de entidades a 15 segundos incluídos e `citylearn_challenge_2022_phase_all_plus_evs` ativam todos os bundles de observação de entidades:
+As demos de entidades a 15 segundos incluídas e `citylearn_challenge_2022_phase_all_plus_evs` ativam os seis bundles principais de operação, previsões, características temporais e retorno de ações (`entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived` e `entity_action_feedback`). Os bundles opcionais de serviço são ativados apenas nos cenários correspondentes (`entity_demand_response` em `*_demand_response` e `pt_rec_{30,100}`; `entity_robustness` em `*_robustness`; `citylearn_three_phase_electrical_service_demo` não declara `observation_bundles`):
 
 | Bundle | Finalidade |
 |---|---|
@@ -141,9 +141,9 @@ Os datasets de entidades a 15 segundos incluídos e `citylearn_challenge_2022_ph
 | `entity_community_operational` | Agregados de potência, margem e capacidade flexível da comunidade. |
 | `entity_forecasts_existing` | Observações `*_predicted_*` existentes no dataset. |
 | `entity_forecasts_derived` | Previsões pontuais compactas; a suite REC anual usa persistência diária causal para carga/FV e preços OMIE que respeitam a hora de publicação. |
-| `entity_temporal_derived` | Variáveis de calendário robustas e desfasamentos curtos. |
+| `entity_temporal_derived` | Médias móveis de 3 passos da energia líquida (`district` e `building`) e características cíclicas de calendário (apenas em `district`). |
 | `entity_action_feedback` | Retorno da ação pedida, limitada e aplicada, com os motivos de corte. |
-| `entity_demand_response` | Pedido atual de resposta à procura do distrito, referência e entrega/défice do passo anterior. |
+| `entity_demand_response` | Pedido atual de resposta à procura do distrito, referência (`dr_baseline_power_kw` com `dr_baseline_valid`) e entrega/défice do passo anterior. |
 | `entity_robustness` | Estado de robustez ativo e contadores de corrupção do passo anterior. |
 
 Os outros schemas mantêm o comportamento compatível com a predefinição, salvo se declararem `observation_bundles`.
@@ -212,8 +212,8 @@ Validação:
 | `earliest_start_time_step` | passo de tempo global | Primeiro início permitido. |
 | `latest_start_time_step` | passo de tempo global | Último início permitido. |
 | `deadline_time_step` | passo de tempo global | Prazo de conclusão. |
-| `priority` | rácio | Prioridade 0-1, limitada a esse intervalo. |
-| `must_run` | bool | Indicador de pedido obrigatório. |
+| `priority` | rácio | Prioridade 0-1, limitada a esse intervalo (apenas observacional; não imposto pelo simulador). |
+| `must_run` | bool | Indicador de pedido obrigatório (apenas observacional; não imposto pelo simulador). |
 
 Validação:
 

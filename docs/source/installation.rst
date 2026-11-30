@@ -86,8 +86,8 @@ that names the command to install it. Stable Baselines3 and RLlib are not
 extras: install Stable Baselines3 2.4 or newer to use
 ``StableBaselines3Wrapper`` (see :doc:`usage/rl_training`), and ``ray[rllib]`` to
 use the RLlib wrappers (see :doc:`usage/rllib_training`). The RLlib wrappers are
-tested with Ray 2.60.0 (requiring a checkout of ``master`` or a release newer than
-3.6.0), which supports Python 3.10 to 3.14 and pins gymnasium
+tested with Ray 2.60.0 (requiring CityLearn 3.7.0 or newer), which supports
+Python 3.10 to 3.14 and pins gymnasium
 1.2.2; other Ray releases pin other gymnasium versions.
 
 Datasets, cache and offline use
@@ -103,7 +103,7 @@ names in Python, or with ``citylearn list_datasets``:
    print(DataSet().get_dataset_names())
 
 The cache is a ``citylearn`` folder in the user cache directory, with one
-subfolder per dataset release, for example ``~/.cache/citylearn/v3.6.0`` on
+subfolder per dataset release, for example ``~/.cache/citylearn/v<version>`` on
 Linux; ``DataSet().cache_directory`` returns it and ``DataSet().clear_cache()``
 empties it. Downloads go to its ``datasets`` folder. A complete local copy of a
 dataset, such as ``data/datasets`` in a repository checkout, is copied to
@@ -208,7 +208,7 @@ scikit-learn fails to compile, for example with an OpenMP error on macOS
    Reported for CityLearn 2.3.0 on Python 3.9. Install a current release.
 
 ``ImportError`` naming ``citylearn[dynamics]`` or ``citylearn[rl]``
-   Since the release after 3.6.0, PyTorch and scikit-learn are optional. Install
+   Since CityLearn 3.7.0, PyTorch and scikit-learn are optional. Install
    the extra that the message names; see `Optional dependencies`_.
 
 An old release is required to reproduce earlier results
