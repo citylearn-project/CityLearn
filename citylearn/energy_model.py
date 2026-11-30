@@ -112,20 +112,32 @@ def _interpolate_clamped(curve: np.ndarray, x: float) -> float:
                 x_clamped = x_first
             if x_clamped > x_last:
                 x_clamped = x_last
+            monotonic = True
             if n == 2:
                 idx = 0
+                monotonic = x_first <= x_last
             elif n <= 16:
                 idx = 0
                 last = n - 2
-                while idx < last and x_clamped > curve.item(0, idx + 1):
-                    idx += 1
+                prev_x = x_first
+                for i in range(1, n):
+                    cur_x = curve.item(0, i)
+                    if cur_x < prev_x:
+                        monotonic = False
+                        break
+                    prev_x = cur_x
+                if monotonic:
+                    while idx < last and x_clamped > curve.item(0, idx + 1):
+                        idx += 1
             else:
                 idx = min(n - 2, max(0, int(np.searchsorted(curve[0], x_clamped, side='left')) - 1))
-            x0 = curve.item(0, idx)
-            x1 = curve.item(0, idx + 1)
-            y0 = curve.item(1, idx)
-            y1 = curve.item(1, idx + 1)
-            return y0 + (y1 - y0) * (x_clamped - x0) / (x1 - x0)
+            if monotonic:
+                x0 = curve.item(0, idx)
+                x1 = curve.item(0, idx + 1)
+                if x1 != x0:
+                    y0 = curve.item(1, idx)
+                    y1 = curve.item(1, idx + 1)
+                    return np.float64(y0 + (y1 - y0) * (x_clamped - x0) / (x1 - x0))
 
     curve_x = curve[0]
     curve_y = curve[1]
@@ -294,7 +306,7 @@ class ElectricDevice(Device):
         if (
             type(time_step) is int
             and time_step >= 0
-            and type(self)._scale_electricity_consumption is ElectricDevice._scale_electricity_consumption
+            and type(self)._scale_electricity_consumption is _BASE_SCALE_ELECTRICITY_CONSUMPTION
             and '_scale_electricity_consumption' not in getattr(self, '__dict__', ())
             and self._electricity_consumption_ratio() == 1.0
         ):
@@ -684,7 +696,7 @@ class ElectricHeater(ElectricDevice):
                 m = max_electric_power
             else:
                 m = available_nominal_power
-            return m*self.efficiency
+            return np.float64(m)*self.efficiency
         return np.min([max_electric_power, available_nominal_power], axis=0)*self.efficiency
 
     def get_input_power(self, output_power: Union[float, Iterable[float]]) -> Union[float, Iterable[float]]:
@@ -1223,8 +1235,10 @@ class StorageDevice(Device):
         )
         cls = type(self)
         obj_dict = self.__dict__ if (cls is StorageTank or cls is Battery or cls is StorageDevice) else getattr(self, '__dict__', None)
-        if cls.stored_energy_transfer is _BASE_STORAGE_TRANSFER and (
-            obj_dict is None or 'stored_energy_transfer' not in obj_dict
+        if (
+            cls.__getattribute__ is object.__getattribute__
+            and cls.stored_energy_transfer is _BASE_STORAGE_TRANSFER
+            and (obj_dict is None or 'stored_energy_transfer' not in obj_dict)
         ):
             try:
                 prev_transfer = self.__stored_energy_transfer if self.__transfer_time_step == t else 0.0
@@ -1235,7 +1249,11 @@ class StorageDevice(Device):
         self.__stored_energy_transfer = prev_transfer + stored_change
         self.__transfer_time_step = t
 
-        if cls.energy_init is _BASE_STORAGE_ENERGY_INIT and (obj_dict is None or 'energy_init' not in obj_dict):
+        if (
+            cls.__getattribute__ is object.__getattribute__
+            and cls.energy_init is _BASE_STORAGE_ENERGY_INIT
+            and (obj_dict is None or 'energy_init' not in obj_dict)
+        ):
             after_val = float(soc[t]) * cap
             after_energy = after_val if after_val > 0.0 else 0.0
         else:
@@ -1714,7 +1732,13 @@ class Battery(StorageDevice, ElectricDevice):
 
     @efficiency.setter
     def efficiency(self, efficiency: Union[float, Tuple[float, float]]):
-        if type(efficiency) is float and 0.0 < efficiency <= 1.0:
+        if (
+            type(self) is Battery
+            and type(efficiency) is float
+            and 0.0 < efficiency <= 1.0
+            and StorageDevice.efficiency is _BASE_STORAGE_EFFICIENCY
+            and Device.efficiency is _BASE_DEVICE_EFFICIENCY
+        ):
             self._Device__efficiency = efficiency
             self._efficiency_history.append(efficiency)
             return
@@ -2214,6 +2238,9 @@ class Battery(StorageDevice, ElectricDevice):
         self._step_transfer_output_energy = 0.0
 
 
+_BASE_DEVICE_EFFICIENCY = Device.efficiency
+_BASE_SCALE_ELECTRICITY_CONSUMPTION = ElectricDevice._scale_electricity_consumption
+_BASE_STORAGE_EFFICIENCY = StorageDevice.efficiency
 _BASE_STORAGE_CHARGE = StorageDevice.charge
 _BASE_STORAGE_ENERGY_INIT = StorageDevice.energy_init
 _BASE_STORAGE_TRANSFER = StorageDevice.stored_energy_transfer

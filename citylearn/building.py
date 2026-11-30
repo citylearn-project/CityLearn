@@ -862,7 +862,7 @@ class Building(Environment):
         if (
             type(eb) is np.ndarray
             and eb.ndim == 1
-            and eb.dtype.kind in _NUMERIC_KINDS
+            and eb.dtype.kind == 'f'
             and type(time_step) is int
             and 0 <= time_step < len(eb)
         ):
@@ -2233,7 +2233,7 @@ class Building(Environment):
         # The load series is dataset-resolution kWh; the islanded supply is control-step kWh.
         flex = self.downward_electrical_flexibility
         ratio = self.time_step_ratio
-        if flex == math.inf and (ratio is None or ratio == 0 or float(ratio) > 0.0):
+        if flex == math.inf and (ratio is None or ratio == 0 or 0.0 < float(ratio) < math.inf):
             flex_ds = math.inf
         else:
             flex_ds = to_dataset_resolution_energy(flex, ratio)
@@ -3881,6 +3881,8 @@ _BASE_ENERGY_SIMULATION = Building.energy_simulation
 _BASE_ENERGY_FROM_STORAGE = Building._energy_from_storage
 _BASE_UPDATE_COOLING_DEMAND = Building.update_cooling_demand
 _BASE_UPDATE_HEATING_DEMAND = Building.update_heating_demand
+_BASE_ACTIVE_ACTIONS = Building.active_actions
+_BASE_ACTION_METADATA = Building.action_metadata
 
 
 class DynamicsBuilding(Building):

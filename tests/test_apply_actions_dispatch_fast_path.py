@@ -881,3 +881,67 @@ def test_deepcopy_pickle_and_cache_invalidation():
     b.action_metadata['electrical_storage'] = orig_flag
     cache_restored = b._ops_service._get_apply_action_cache()
     assert cache_restored['has_es'] is orig_flag
+
+
+def test_review_edge_cases_signed_zero_nep50_and_class_patches(monkeypatch):
+    import warnings
+    from citylearn.building import Building
+    from citylearn.energy_model import ElectricDevice, ElectricHeater, _interpolate_clamped
+
+    # 1. ElectricHeater.get_max_output_power signed zero (-0.0 vs +0.0) and float32 NEP-50 promotion.
+    heater = ElectricHeater(nominal_power=0.0, efficiency=np.float32(0.9), seconds_per_time_step=3600.0)
+    heater.episode_tracker = SimpleNamespace(episode_time_steps=4)
+    heater.reset()
+    out_neg_zero = heater.get_max_output_power(max_electric_power=-0.0)
+    ref_neg_zero = np.min([-0.0, 0.0], axis=0) * heater.efficiency
+    assert type(out_neg_zero) is type(ref_neg_zero)
+    _assert_same_float_bits(float(out_neg_zero), float(ref_neg_zero), 'heater.-0.0')
+
+    heater2 = ElectricHeater(nominal_power=10.0, efficiency=np.float32(0.87), seconds_per_time_step=3600.0)
+    heater2.episode_tracker = SimpleNamespace(episode_time_steps=4)
+    heater2.reset()
+    out_f32 = heater2.get_max_output_power(max_electric_power=3.3)
+    ref_f32 = np.min([3.3, 10.0], axis=0) * heater2.efficiency
+    assert type(out_f32) is type(ref_f32)
+    _assert_same_float_bits(float(out_f32), float(ref_f32), 'heater.f32')
+
+    # 2. _interpolate_clamped returns np.float64 and avoids ZeroDivisionError on duplicate x knots.
+    curve = np.array([[0.0, 0.5, 1.0], [0.8, 0.9, 0.95]], dtype=np.float64)
+    val = _interpolate_clamped(curve, 0.25)
+    assert type(val) is np.float64
+    dup_curve = np.array([[0.0, 0.0], [0.8, 0.9]], dtype=np.float64)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        dup_val = _interpolate_clamped(dup_curve, 0.0)
+    assert math.isnan(float(dup_val))
+
+    # 3. _energy_from_storage_at on integer energy_balance matches +0.0 (not -0.0).
+    st_int = SimpleNamespace(energy_balance=np.array([0, 5, -3], dtype=np.int64))
+    _assert_same_float_bits(Building._energy_from_storage_at(st_int, 0), 0.0, 'int_eb.0')
+    _assert_same_float_bits(Building._energy_from_storage_at(st_int, 1), 0.0, 'int_eb.1')
+    _assert_same_float_bits(Building._energy_from_storage_at(st_int, 2), 3.0, 'int_eb.2')
+
+    # 4. Class-level monkeypatch of Building.active_actions and ElectricDevice._scale_electricity_consumption.
+    schema = str(DATASETS / 'pt_rec_4' / 'schema.json')
+    env = CityLearnEnv(
+        schema, interface='entity', central_agent=True,
+        simulation_start_time_step=0, simulation_end_time_step=5, episode_time_steps=6,
+        random_episode_split=False, rolling_episode_split=False, render_mode='none',
+    )
+    try:
+        env.reset(seed=0)
+        b = env.buildings[0]
+        b._ops_service._get_apply_action_cache()
+        monkeypatch.setattr(Building, 'active_actions', property(lambda self: []))
+        cache = b._ops_service._get_apply_action_cache()
+        assert cache['active_action_set'] == frozenset()
+    finally:
+        env.close()
+
+    dev = ElectricDevice(nominal_power=5.0, seconds_per_time_step=3600.0)
+    dev.episode_tracker = SimpleNamespace(episode_time_steps=4)
+    dev.reset()
+    dev.update_electricity_consumption(2.0)
+    monkeypatch.setattr(ElectricDevice, '_scale_electricity_consumption', lambda self, v: v * 2.0)
+    assert float(dev.electricity_consumption_at(0)) == 4.0
+

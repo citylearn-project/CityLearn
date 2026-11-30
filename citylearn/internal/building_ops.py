@@ -86,16 +86,25 @@ def _is_standard_building_series(building_type: type) -> bool:
     return True
 
 
-@lru_cache(maxsize=256)
-def _is_standard_building_actions(building_type: type) -> bool:
-    from citylearn.building import Building
+_BASE_ACTION_PROPS = None
 
+
+def _base_action_props():
+    global _BASE_ACTION_PROPS
+    if _BASE_ACTION_PROPS is None:
+        from citylearn.building import Building, _BASE_ACTIVE_ACTIONS, _BASE_ACTION_METADATA
+        _BASE_ACTION_PROPS = (Building, _BASE_ACTIVE_ACTIONS, _BASE_ACTION_METADATA)
+    return _BASE_ACTION_PROPS
+
+
+def _is_standard_building_actions(building_type: type) -> bool:
+    building_cls, base_active, base_meta = _base_action_props()
     return (
-        issubclass(building_type, Building)
+        issubclass(building_type, building_cls)
         and building_type.__getattribute__ is object.__getattribute__
         and not hasattr(building_type, '__getattr__')
-        and building_type.active_actions is Building.active_actions
-        and building_type.action_metadata is Building.action_metadata
+        and building_type.active_actions is base_active
+        and building_type.action_metadata is base_meta
     )
 
 
@@ -714,10 +723,16 @@ class BuildingOpsService:
         ops_dict = self.__dict__
         standard_ops = (
             type(self) is BuildingOpsService
+            and BuildingOpsService._suspend_running_deferrable_load is _BASE_OPS_SUSPEND_DEFERRABLE
+            and BuildingOpsService._serve_suspended_deferrable_load is _BASE_OPS_SERVE_DEFERRABLE
+            and BuildingOpsService._limit_outage_control_action is _BASE_OPS_LIMIT_OUTAGE
+            and BuildingOpsService._outage_supply_order is _BASE_OPS_OUTAGE_ORDER
+            and BuildingOpsService._deferrable_start_profile_kwh is _BASE_OPS_DEFERRABLE_PROFILE
             and '_suspend_running_deferrable_load' not in ops_dict
             and '_serve_suspended_deferrable_load' not in ops_dict
             and '_limit_outage_control_action' not in ops_dict
             and '_outage_supply_order' not in ops_dict
+            and '_deferrable_start_profile_kwh' not in ops_dict
         )
         if power_outage or not standard_ops:
             self._apply_actions_general(
@@ -976,40 +991,49 @@ class BuildingOpsService:
             for charger_id, charger, action in ev_items:
                 if updated_ev is not None:
                     action = updated_ev.get(charger_id, action)
+                func = charger.update_connected_electric_vehicle_soc
                 try:
-                    charger.update_connected_electric_vehicle_soc(action)
-                    self._record_charger_post_apply_feedback(charger)
+                    func(action)
+                    if getattr(func, '__self__', None) is not None:
+                        self._record_charger_post_apply_feedback(charger)
                 except NotImplementedError:
                     pass
 
         if def_items:
             for action_key, appliance, action, is_def_prefix in def_items:
+                func = appliance.start_cycle
                 if is_def_prefix:
                     skip_limit = False
                     if (
                         type(appliance) is DeferrableAppliance
+                        and DeferrableAppliance.preview_start_profile_kwh is _BASE_DEFERRABLE_PREVIEW_PROFILE
+                        and DeferrableAppliance._is_start_command is _BASE_DEFERRABLE_IS_START
+                        and DeferrableAppliance._update_cycle_states is _BASE_DEFERRABLE_UPDATE_CYCLES
                         and 'preview_start_profile_kwh' not in appliance.__dict__
                         and '_is_start_command' not in appliance.__dict__
                         and '_update_cycle_states' not in appliance.__dict__
                     ):
                         scalar = self._safe_scalar(action, 0.0)
                         if not (scalar > appliance.trigger_threshold):
+                            appliance._update_cycle_states()
                             skip_limit = True
                     if not skip_limit:
                         orig_args = (action,)
-                        limited_args = self._limit_outage_control_action(action_key, appliance.start_cycle, orig_args)
+                        limited_args = self._limit_outage_control_action(action_key, func, orig_args)
                         if limited_args != orig_args:
-                            requested = self._safe_index(
-                                getattr(appliance, 'action_feedback_last_start_requested', []),
-                                building.time_step,
-                                0.0,
-                            )
-                            self._record_deferrable_action_feedback(appliance, requested, limited_args[0])
-                            self._set_feedback_reason(appliance, 'outage')
+                            owner = getattr(func, '__self__', None)
+                            if owner is not None:
+                                requested = self._safe_index(
+                                    getattr(owner, 'action_feedback_last_start_requested', []),
+                                    building.time_step,
+                                    0.0,
+                                )
+                                self._record_deferrable_action_feedback(owner, requested, limited_args[0])
+                                self._set_feedback_reason(owner, 'outage')
                             action = limited_args[0]
                 try:
-                    appliance.start_cycle(action)
-                    if is_def_prefix:
+                    func(action)
+                    if is_def_prefix and getattr(func, '__self__', None) is not None:
                         self._record_deferrable_post_apply_feedback(appliance)
                 except NotImplementedError:
                     pass
@@ -3314,3 +3338,14 @@ class BuildingOpsService:
 
         adjusted_actions = self._apply_legacy_charging_constraints(actions)
         return adjusted_actions, electrical_storage_action
+
+
+_BASE_OPS_SUSPEND_DEFERRABLE = BuildingOpsService._suspend_running_deferrable_load
+_BASE_OPS_SERVE_DEFERRABLE = BuildingOpsService._serve_suspended_deferrable_load
+_BASE_OPS_LIMIT_OUTAGE = BuildingOpsService._limit_outage_control_action
+_BASE_OPS_OUTAGE_ORDER = BuildingOpsService._outage_supply_order
+_BASE_OPS_DEFERRABLE_PROFILE = BuildingOpsService._deferrable_start_profile_kwh
+_BASE_DEFERRABLE_PREVIEW_PROFILE = DeferrableAppliance.preview_start_profile_kwh
+_BASE_DEFERRABLE_IS_START = DeferrableAppliance._is_start_command
+_BASE_DEFERRABLE_UPDATE_CYCLES = DeferrableAppliance._update_cycle_states
+
