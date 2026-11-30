@@ -2794,10 +2794,14 @@ rows from 0.</p>
 battery and EVs discharge after the thermal storage and before the loads are served; see
 <a class="reference internal" href="#what-each-version-changes"><span class="std std-ref">What each version changes</span></a>.</p>
 <p>Charging takes only the supply that the loads leave. The cooling, heating and DHW devices serve
-their demand and the non-shiftable load is served first; then the thermal storages charge, then the
-battery, the EVs and the deferrable appliances, each from what is left. Until CityLearn 3.8.0 a
-charging thermal storage ran before the heating and DHW devices and the non-shiftable load, and
-could leave them unserved.</p>
+their demand and the non-shiftable load is served first; then running deferrable cycles and
+feasible new deferrable starts are served from the remaining islanded supply (including battery
+and <code class="docutils literal notranslate"><span class="pre">vehicle_to_building</span></code> backup discharge); then the thermal storages, the battery and the EVs
+charge, followed by escalators, each from what is left. During an outage an escalator bypasses
+<code class="docutils literal notranslate"><span class="pre">minimum_state_steps</span></code> whenever the remaining islanded supply cannot sustain its held state, clips
+its consumption to the available islanded supply and records passengers as unserved when
+unpowered. Until CityLearn 3.8.0 a charging thermal storage ran before the heating and DHW devices
+and the non-shiftable load, and could leave them unserved.</p>
 </section>
 <section id="community-market-and-settlement">
 <h2>Community market and settlement<a class="headerlink" href="#community-market-and-settlement" title="Link to this heading"></a></h2>
