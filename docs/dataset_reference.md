@@ -206,6 +206,7 @@ Validation:
 |---|---:|---|
 | `cycle_id` | string | Unique request/cycle ID. |
 | `profile_id` | string | Reference to the profile catalog. |
+| `announced_time_step` | global timestep | Optional. Step at which the request becomes visible in observations (defaults to `earliest_start_time_step`; must satisfy `0 <= announced_time_step <= earliest_start_time_step`). |
 | `earliest_start_time_step` | global timestep | First allowed start. |
 | `latest_start_time_step` | global timestep | Last allowed start. |
 | `deadline_time_step` | global timestep | Completion deadline. |

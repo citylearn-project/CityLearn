@@ -12,6 +12,13 @@ class CycleIndex:
         self.running_positions = set()
         latest = [int(cycle['latest_start_time_step']) for cycle in schedule]
         self.ordered_latest = all(a <= b for a, b in zip(latest, latest[1:]))
+        announced = [
+            int(cycle['earliest_start_time_step'])
+            if cycle.get('announced_time_step') is None
+            else int(cycle['announced_time_step'])
+            for cycle in schedule
+        ]
+        self.ordered_announced = all(a <= b for a, b in zip(announced, announced[1:]))
         for i, cycle in enumerate(schedule):
             state = states.get(cycle['cycle_id'])
             if state in self.heaps:
@@ -36,6 +43,22 @@ class CycleIndex:
             if self.states.get(cycle['cycle_id']) == state:
                 return cycle
             heapq.heappop(heap)
+        return None
+
+    def first_announced_pending(self, current_global, announced_fn):
+        """Return the first schedule-order pending cycle visible at ``current_global``."""
+        cycle = self.first('pending')
+        if cycle is None:
+            return None
+        if current_global >= announced_fn(cycle):
+            return cycle
+        if self.ordered_announced:
+            return None
+        start = self.positions[cycle['cycle_id']] + 1
+        for i in range(start, self.size):
+            candidate = self.schedule[i]
+            if self.states.get(candidate['cycle_id']) == 'pending' and current_global >= announced_fn(candidate):
+                return candidate
         return None
 
     def running(self):

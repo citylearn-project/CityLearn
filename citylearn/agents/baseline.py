@@ -366,7 +366,7 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
     user's requested departure SOC: the last command is limited to the remaining
     energy gap, and when that command is below the charger minimum the last step
     charges at the minimum and crosses the target slightly. Appliances start at the first admissible
-    step and the home battery uses observed current-step demand and PV when
+    step and the home battery uses settled previous-step demand and PV when
     estimating local surplus or import.
 
     The HVAC follows `hvac`. With ``'off'`` the ``heating_device``, ``cooling_device`` and
@@ -394,7 +394,7 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
     }
     ENGINE_CLASS = engines.NormalPolicy
     DEFINITION_VERSION = 'immediate-full-charge-v4'
-    _use_current_step_load = True
+    _use_current_step_load = False
     # NormalPolicy and NormalTargetPolicy read no derived forecast, temporal or flexible-capacity feature and no action
     # feedback of the chargers and appliances: building these features was the largest part of the BAU sidecar's
     # observation time (#498). They read the storage action feedback, which stays.
@@ -447,9 +447,9 @@ class _RuleBasedPolicy(_RuleBaselineAgent):
 
     #: Suffix of the definition identifier when the HVAC delivers the dataset demand on a dataset with HVAC.
     HVAC_DEFINITION_SUFFIX: ClassVar[str] = '+hvac-dataset-demand-v1'
-    # Plan the battery, EV and appliance budget from the load and PV of the step being planned, as the BAU
-    # does, instead of the settled observations of the previous step (#400).
-    _use_current_step_load = True
+    # Plan the battery, EV and appliance budget from settled previous-step load and PV,
+    # matching the causal RL/MPC observation boundary (#523).
+    _use_current_step_load = False
 
     def __init__(self, env: CityLearnEnv, hvac: str = 'dataset_demand', **hyperparameters: Any):
         self.hvac = self._validate_hvac(hvac)

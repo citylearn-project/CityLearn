@@ -284,7 +284,10 @@ def build_specs(entity: "CityLearnEntityInterfaceService") -> None:
             ],
         },
         "temporal_semantics": {
-            "exogenous": "t",
+            "decision_time_inputs": "t",
+            "realized_measurements": "t_minus_1_settled",
+            "initial_realized_value": 0.0,
+            "exogenous": "t_decision_inputs_and_t_minus_1_realized",
             "endogenous": "t_minus_1_settled",
             "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
         },

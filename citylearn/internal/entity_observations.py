@@ -127,6 +127,7 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
                 entity._build_temporal_building_metrics(
                     building=building,
                     endogenous_t=endogenous_t,
+                    settled=t > 0,
                 ),
             )
             entity._fill_obs_row_sparse(
@@ -188,6 +189,7 @@ def fill_district_row(entity: "CityLearnEntityInterfaceService", context: Observ
             entity._district_feature_cols,
             entity._build_temporal_district_metrics(
                 endogenous_t=endogenous_t,
+                settled=t > 0,
             ),
         )
         if len(env.buildings) > 0:
@@ -220,10 +222,10 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
         state = entity._safe_index(sim.electric_vehicle_charger_state, t, np.nan)
         connected = charger.connected_electric_vehicle is not None and state == 1
         incoming = charger.incoming_electric_vehicle is not None and state == 2
-        commanded_energy = entity._safe_index(charger.past_charging_action_values_kwh, endogenous_t, 0.0)
+        commanded_energy = entity._safe_index(charger.past_charging_action_values_kwh, endogenous_t, 0.0) if t > 0 else 0.0
         applied_energy = (
             entity._safe_index(charger.electricity_consumption, endogenous_t, 0.0)
-            if core_bundle_enabled else 0.0
+            if (core_bundle_enabled and t > 0) else 0.0
         )
         required_soc = entity._safe_index(sim.electric_vehicle_required_soc_departure, t, -0.1)
         departure_steps = entity._safe_index(sim.electric_vehicle_departure_time, t, -1.0)
@@ -386,6 +388,7 @@ def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: Observation
 def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
     env = entity.env
     endogenous_t, step_hours = context.endogenous_time_step, context.step_hours
+    settled = context.time_step > 0
     core_bundle_enabled, action_feedback_bundle_enabled = context.core, context.action_feedback
     for ref in entity._storage_refs:
         building = env.buildings[ref.building_index]
@@ -410,8 +413,11 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             "soc": soc,
             "capacity_kwh": capacity,
             "nominal_power_kw": nominal_power,
-            "electricity_consumption_kwh": entity._safe_scalar(
-                building.electrical_storage_electricity_consumption[endogenous_t], 0.0
+            "electricity_consumption_kwh": (
+                entity._safe_scalar(
+                    building.electrical_storage_electricity_consumption[endogenous_t], 0.0
+                )
+                if settled else 0.0
             ),
             "min_charge_power_kw": entity._safe_scalar(getattr(storage, "min_charge_power", 0.0), 0.0),
             "min_discharge_power_kw": entity._safe_scalar(getattr(storage, "min_discharge_power", 0.0), 0.0),
@@ -454,10 +460,13 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 ),
                 step_hours=step_hours,
                 include_headroom=True,
-                current_power_kw=entity._safe_scalar(
-                    building.electrical_storage_electricity_consumption[endogenous_t],
-                    0.0,
-                ) / step_hours,
+                current_power_kw=(
+                    entity._safe_scalar(
+                        building.electrical_storage_electricity_consumption[endogenous_t],
+                        0.0,
+                    ) / step_hours
+                    if settled else 0.0
+                ),
                 soc_max=soc_max,
             )
             values["electrical_storage_soc_ratio"] = soc
@@ -479,11 +488,12 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
 def fill_pv_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
     env = entity.env
     endogenous_t, step_hours = context.endogenous_time_step, context.step_hours
+    settled = context.time_step > 0
     if entity._pv_features:
         for ref in entity._pv_refs:
             building = env.buildings[ref.building_index]
             row = entity._pv_obs[ref.row]
-            generation_energy = abs(entity._safe_index(building.solar_generation, endogenous_t, 0.0))
+            generation_energy = abs(entity._safe_index(building.solar_generation, endogenous_t, 0.0)) if settled else 0.0
             installed_power = entity._safe_scalar(getattr(building.pv, "nominal_power", 0.0), 0.0)
             generation_power = generation_energy / step_hours
             entity._fill_obs_row_sparse(row, entity._pv_feature_cols, {
@@ -586,7 +596,10 @@ def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: Observa
             "seconds_per_time_step": float(getattr(env, "seconds_per_time_step", 3600.0)),
             "spec_version": "entity_v1",
             "temporal_semantics": {
-                "exogenous": "t",
+                "decision_time_inputs": "t",
+                "realized_measurements": "t_minus_1_settled",
+                "initial_realized_value": 0.0,
+                "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                 "endogenous": "t_minus_1_settled",
             },
             "forecast_config": entity._forecast_config_meta(),

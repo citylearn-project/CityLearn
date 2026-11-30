@@ -1514,30 +1514,26 @@ class Building(Environment):
             self._charging_constraints_state = None
             return
 
+        # At reset / t = 0 no prior interval has executed, so initialize headroom from declared
+        # electrical limits without peeking at step 0 load or PV (#523).
         base_total_kw = 0.0
         base_phase_kw = {phase['name']: 0.0 for phase in self._phase_limits}
-        if getattr(self, '_electrical_service_enabled', False):
-            try:
-                base_total_kw, base_phase_kw = self._ops_service._estimate_base_power_at_step(self.time_step)
-            except Exception:
-                base_total_kw = 0.0
-                base_phase_kw = {phase['name']: 0.0 for phase in self._phase_limits}
 
-        building_headroom = None if self._building_charger_limit_kw is None else float(self._building_charger_limit_kw) - base_total_kw
+        building_headroom = None if self._building_charger_limit_kw is None else float(self._building_charger_limit_kw)
         if getattr(self, '_available_grid_power', None) is not None:
             import_limit = grid_availability.import_limit_kw(self, self.time_step)
-            building_headroom = None if np.isnan(import_limit) else import_limit - base_total_kw
+            building_headroom = None if np.isnan(import_limit) else float(import_limit)
         building_export_headroom = None
         if getattr(self, '_electrical_service_enabled', False):
             export_limit = self._electrical_service_limits.get('total', {}).get('export_kw')
-            building_export_headroom = None if export_limit is None else float(export_limit) + base_total_kw
+            building_export_headroom = None if export_limit is None else float(export_limit)
 
         phase_headroom = {
-            phase['name']: None if phase.get('import_kw') is None else float(phase.get('import_kw')) - float(base_phase_kw.get(phase['name'], 0.0))
+            phase['name']: None if phase.get('import_kw') is None else float(phase.get('import_kw'))
             for phase in self._phase_limits
         }
         phase_export_headroom = {
-            phase['name']: None if phase.get('export_kw') is None else float(phase.get('export_kw')) + float(base_phase_kw.get(phase['name'], 0.0))
+            phase['name']: None if phase.get('export_kw') is None else float(phase.get('export_kw'))
             for phase in self._phase_limits
         }
         self._charging_constraints_state = {
@@ -2770,14 +2766,14 @@ class Building(Environment):
 
             elif key in ['cooling_device_efficiency']:
                 cop = self.cooling_device.get_cop(data['outdoor_dry_bulb_temperature'], heating=False)
-                low_limit[key] = min(cop)
-                high_limit[key] = max(cop)
+                low_limit[key] = min(min(cop), 0.0)
+                high_limit[key] = max(max(cop), 0.0)
 
             elif key in ['heating_device_efficiency']:
                 if isinstance(self.heating_device, HeatPump):
                     cop = self.heating_device.get_cop(data['outdoor_dry_bulb_temperature'], heating=True)
-                    low_limit[key] = min(cop)
-                    high_limit[key] = max(cop)
+                    low_limit[key] = min(min(cop), 0.0)
+                    high_limit[key] = max(max(cop), 0.0)
                 else:
                     low_limit[key] = self.heating_device.efficiency
                     high_limit[key] = self.heating_device.efficiency
@@ -2866,8 +2862,8 @@ class Building(Environment):
             elif key in ['dhw_device_efficiency']:
                 if isinstance(self.dhw_device, HeatPump):
                     cop = self.dhw_device.get_cop(data['outdoor_dry_bulb_temperature'], heating=True)
-                    low_limit[key] = min(cop)
-                    high_limit[key] = max(cop)
+                    low_limit[key] = min(min(cop), 0.0)
+                    high_limit[key] = max(max(cop), 0.0)
                 else:
                     low_limit[key] = self.dhw_device.efficiency
                     high_limit[key] = self.dhw_device.efficiency
@@ -2966,8 +2962,25 @@ class Building(Environment):
                 )
 
             else:
-                low_limit[key] = self._series_bound(data[key], upper=False)
-                high_limit[key] = self._series_bound(data[key], upper=True)
+                low_val = self._series_bound(data[key], upper=False)
+                high_val = self._series_bound(data[key], upper=True)
+                if key in {
+                    'non_shiftable_load',
+                    'non_shiftable_load_without_control',
+                    'cooling_demand_without_control',
+                    'heating_demand_without_control',
+                    'dhw_demand_without_control',
+                    'solar_generation',
+                    'outdoor_dry_bulb_temperature',
+                    'outdoor_relative_humidity',
+                    'diffuse_solar_irradiance',
+                    'direct_solar_irradiance',
+                    'carbon_intensity',
+                }:
+                    low_val = min(low_val, 0.0)
+                    high_val = max(high_val, 0.0)
+                low_limit[key] = low_val
+                high_limit[key] = high_val
 
         low_limit = {k: as_float(v) - self.observation_space_limit_delta for k, v in low_limit.items()}
         high_limit = {k: as_float(v) + self.observation_space_limit_delta for k, v in high_limit.items()}
@@ -3044,12 +3057,10 @@ class Building(Environment):
                 limit = float(limit)
                 limit_low = limit if limit_low is None else float(limit_low)
                 if getattr(self, '_electrical_service_enabled', False):
-                    min_total_kw = base_power_min_kw - control_margin_kw
-                    max_total_kw = base_power_max_kw + control_margin_kw
-                    if phase or self.simulate_power_outage:
-                        # A phase carries a share of the building power, which can be none of it,
-                        # and an outage takes the base power to zero.
-                        min_total_kw, max_total_kw = min(min_total_kw, 0.0), max(max_total_kw, 0.0)
+                    # At t = 0 headroom starts at the declared electrical limits (base power = 0),
+                    # and phases or outages can also carry zero base power, so include 0.0.
+                    min_total_kw = min(base_power_min_kw - control_margin_kw, 0.0)
+                    max_total_kw = max(base_power_max_kw + control_margin_kw, 0.0)
                     if export:
                         bounds = [limit_low + min_total_kw, limit + max_total_kw]
                     else:

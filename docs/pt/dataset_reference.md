@@ -208,6 +208,7 @@ Validação:
 |---|---:|---|
 | `cycle_id` | string | ID único do pedido/ciclo. |
 | `profile_id` | string | Referência ao catálogo de perfis. |
+| `announced_time_step` | passo de tempo global | Opcional. Passo em que o pedido se torna visível nas observações (por omissão `earliest_start_time_step`; tem de satisfazer `0 <= announced_time_step <= earliest_start_time_step`). |
 | `earliest_start_time_step` | passo de tempo global | Primeiro início permitido. |
 | `latest_start_time_step` | passo de tempo global | Último início permitido. |
 | `deadline_time_step` | passo de tempo global | Prazo de conclusão. |

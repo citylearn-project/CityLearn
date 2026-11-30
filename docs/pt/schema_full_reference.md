@@ -292,9 +292,9 @@ Estas chaves só são lidas com `"interface": "entity"`.
     "entity_robustness": false
   },
   "derived_forecasts": {
-    "load_pv_method": "actual_future",
+    "load_pv_method": "daily_persistence",
     "persistence_period_seconds": 86400,
-    "cold_start": "current_step",
+    "cold_start": "previous_step",
     "price_source": "known_future_market_input",
     "price_horizon_steps": [1, 2, 3]
   }
@@ -304,9 +304,9 @@ Estas chaves só são lidas com `"interface": "entity"`.
 | Chave | Aqui | Predefinição | Notas e alternativas |
 |---|---|---|---|
 | `observation_bundles.<bundle>` | todos `false` | `false` | Ligue os grupos de características de que precisa; `entity_base` está sempre ligado. |
-| `derived_forecasts.load_pv_method` | `"actual_future"` | `"actual_future"` | `"daily_persistence"` dá previsões causais de carga e FV. |
+| `derived_forecasts.load_pv_method` | `"daily_persistence"` | `"daily_persistence"` | Persistência diária causal (`<= t - 1`); defina explicitamente `"actual_future"` para previsões oráculo de carga/FV. |
 | `derived_forecasts.persistence_period_seconds` | `86400` | `86400` | Período da persistência. |
-| `derived_forecasts.cold_start` | `"current_step"` | `"current_step"` | O único valor. |
+| `derived_forecasts.cold_start` | `"previous_step"` | `"previous_step"` | Fallback causal no Dia 0 (`t - 1` para `t > 0`, `0.0` em `t = 0`); o valor legado `"current_step"` é aceite como alias. |
 | `derived_forecasts.price_source` | `"known_future_market_input"` | `"known_future_market_input"` | `"publication_aware_day_ahead_market_input"` ou `"daily_persistence"` para preços causais. |
 | `derived_forecasts.price_horizon_steps` | `[1, 2, 3]` | `[1, 2, 3]` | Antecedência, em passos, das três colunas `electricity_pricing_predicted_*`. |
 

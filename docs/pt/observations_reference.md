@@ -292,25 +292,28 @@ Presente apenas quando `entity_core_electrical` está ativado. Tal como as outra
 
 | Feature | Unidade | Significado |
 |---|---:|---|
-| `generation_power_kw` | kW | Produção FV como potência, no último intervalo liquidado (linha t). |
-| `generation_energy_kwh_step` | kWh/step | Produção FV no último intervalo liquidado (linha t quando a observação é para t+1); `building.solar_generation` é o intervalo seguinte (linha t+1). |
+| `generation_power_kw` | kW | Produção FV como potência, no último intervalo liquidado (`t - 1`, `0.0` em `t = 0`). |
+| `generation_energy_kwh_step` | kWh/step | Produção FV no último intervalo liquidado (`t - 1`, `0.0` em `t = 0`), alinhada com `building.solar_generation`. |
 | `installed_power_kw` | kW | Potência FV instalada. |
 | `generation_capacity_factor_ratio` | rácio | `generation_power_kw / installed_power_kw`. |
 
 ### `deferrable_appliance`
 
-As features base dos aparelhos diferíveis estão em `entity_base`; as definições estão na tabela flat de aparelhos diferíveis acima. Os aparelhos diferíveis entity incluem também `remaining_duration_hours`, `cycle_remaining_fraction_ratio`, `hours_until_earliest_start`, `start_window_width_hours`, `start_energy_kwh_step`, `start_power_kw` e `must_start_now`, para a pressão de prazo em RL. Com `entity_action_feedback`, os aparelhos diferíveis expõem também `last_start_requested`, `last_start_applied`, `start_blocked` e `clip_reason_*`.
+As features base dos aparelhos diferíveis estão em `entity_base`; as definições estão na tabela flat de aparelhos diferíveis acima. Os ciclos pendentes permanecem ocultos até `current_global >= announced_time_step` (por omissão `earliest_start_time_step` quando `announced_time_step` é omitido), e `can_start` usa apenas a janela de escalonamento, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`). Os aparelhos diferíveis entity incluem também `remaining_duration_hours`, `cycle_remaining_fraction_ratio`, `hours_until_earliest_start`, `start_window_width_hours`, `start_energy_kwh_step`, `start_power_kw` e `must_start_now`, para a pressão de prazo em RL. Com `entity_action_feedback`, os aparelhos diferíveis expõem também `last_start_requested`, `last_start_applied`, `start_blocked` e `clip_reason_*`.
 
-As previsões derivadas usam por omissão os valores futuros do dataset, por
-compatibilidade com versões anteriores (`load_pv_method = "actual_future"`).
-Um schema pode antes definir `derived_forecasts.load_pv_method = "daily_persistence"`;
-a carga e o FV usam então apenas a observação correspondente do dia anterior,
-com um arranque a frio (cold start) no passo atual. O preço respeita a
-fronteira de publicação declarada do mercado do dia seguinte: os valores OMIE
-realizados só são expostos depois da publicação e, caso contrário, é usado o
-fallback causal do schema (persistência diária na suite REC anual). As origens
-exatas são expostas em `meta.forecast_config`; os adaptadores para o mundo real
-devem preencher campos equivalentes a partir de previsões operacionais.
+As previsões derivadas de carga e FV usam por omissão persistência diária causal
+(`load_pv_method = "daily_persistence"`), recuando múltiplos inteiros do período
+de persistência até o índice de origem estar estritamente no passado (`<= t - 1`,
+pelo que o horizonte de `24h` lê `t - steps_per_day`), com arranque a frio causal
+no Dia 0 (`t - 1` para `t > 0` e `0.0` em `t = 0`). Um schema pode definir
+explicitamente `derived_forecasts.load_pv_method = "actual_future"` para
+referências oráculo. Quando configurado com
+`publication_aware_day_ahead_market_input`, o preço respeita a fronteira de
+publicação declarada do mercado do dia seguinte: os valores OMIE realizados só
+são expostos depois da publicação e, caso contrário, é usado o fallback causal
+do schema (persistência diária na suite REC anual). As origens exatas são
+expostas em `meta.forecast_config`; os adaptadores para o mundo real devem
+preencher campos equivalentes a partir de previsões operacionais.
 
 ## Arestas entity
 

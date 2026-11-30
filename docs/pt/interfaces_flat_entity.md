@@ -68,6 +68,15 @@ dos seus carregadores de VE, aparelhos diferíveis e escadas rolantes, agrupadas
 (`Building.flat_observation_order`). Normalize por posição com `observation_space.low` e `high`,
 ou por nome com `observation_names`; ambos dão os mesmos limites.
 
+## Temporalidade Causal das Observações (`flat` e `entity`)
+
+Tanto a interface `flat` como a interface `entity` aplicam a mesma fronteira causal estrita em `t - 1` em cada passo de decisão `t`:
+
+- **Intervalo liquidado `t - 1` (emitindo `0.0` em `t = 0`, antes de qualquer intervalo ser executado):** `non_shiftable_load`, `solar_generation`, `load_power_kw`, `load_energy_kwh_step`, `pv_power_kw`, `pv_energy_kwh_step`, `pv.generation_*`, `net_power_kw`, consumos dos equipamentos, `cooling_demand`, `heating_demand`, `dhw_demand`, meteorologia realizada (`outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`), `carbon_intensity` realizada, eficiências (COP) de bombas de calor, `entity_action_feedback` e margens do serviço elétrico (em `t = 0`, as margens partem dos limites declarados do edifício e das fases sem ler a carga nem o FV do passo `0`).
+- **Conhecido no instante de decisão `t`:** calendário e relógio, SOC atual da bateria e dos VE, VE atualmente ligado e pedido de sessão declarado, preços de eletricidade publicados (`electricity_pricing` e `electricity_pricing_predicted_*`), previsões meteorológicas publicadas (`*_predicted_*`), `indoor_dry_bulb_temperature` e set-points, `comfort_band`, `occupant_count`, `power_outage` ativo, pedido ativo de resposta à procura, falhas de robustez ativas (sem o `end_time_step` futuro) e ciclos diferíveis anunciados (`t >= announced_time_step`, por omissão `earliest_start_time_step`).
+- **`deferrable_appliance.can_start`:** verifica a janela de escalonamento, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), sem ler a carga nem o FV do passo `t`.
+- **Políticas nativas BAU e RBC:** `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` e `RBCCommunityPolicy` (bem como a referência BAU nativa de `evaluate_v2()`) operam exatamente sobre as mesmas observações causais em `t - 1`.
+
 ## Modo entity
 
 ```python

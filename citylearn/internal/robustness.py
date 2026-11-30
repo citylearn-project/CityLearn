@@ -713,7 +713,6 @@ class CityLearnRobustnessService:
             "target_id": event.target_id,
             "target_feature": event.target_feature,
             "start_time_step": int(event.start_time_step),
-            "end_time_step": int(event.end_time_step),
             "active_duration_steps": max(int(step) - int(event.start_time_step) + 1, 0),
         }
 

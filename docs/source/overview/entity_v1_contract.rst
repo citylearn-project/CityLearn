@@ -41,7 +41,10 @@ At each step, ``reset()`` and ``step()`` return:
            "seconds_per_time_step": float,
            "spec_version": "entity_v1",
            "temporal_semantics": {
-               "exogenous": "t",
+               "decision_time_inputs": "t",
+               "realized_measurements": "t_minus_1_settled",
+               "initial_realized_value": 0.0,
+               "exogenous": "t_decision_inputs_and_t_minus_1_realized",
                "endogenous": "t_minus_1_settled",
            },
            "topology_version": int,
@@ -73,8 +76,10 @@ Runtime status and fault evidence
 ---------------------------------
 
 ``runtime_status_v1`` is an additive facts-only extension. It reports current
-entity connections, availability, channel quality, event duration, freshness
-and the original ``fault_mode``. It does not emit policy health states such as
+entity connections, availability, channel quality, event start step and active
+duration, freshness and the original ``fault_mode``. Active event records do
+not expose future recovery steps (``end_time_step`` is withheld from
+agent-facing observations). It does not emit policy health states such as
 ``HEALTHY``, ``STALE`` or ``FAILED``.
 
 Fault cause and health classification are intentionally separate. For

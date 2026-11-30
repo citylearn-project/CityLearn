@@ -1829,6 +1829,11 @@
           "legacy": true,
           "unit": "kw"
         },
+        "one_way_efficiency_ratio": {
+          "bundle": "entity_base",
+          "legacy": false,
+          "unit": "ratio"
+        },
         "phase_connection_L1": {
           "bundle": "entity_base",
           "legacy": false,
@@ -1843,11 +1848,6 @@
           "bundle": "entity_base",
           "legacy": false,
           "unit": "scalar"
-        },
-        "one_way_efficiency_ratio": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
         },
         "soc": {
           "bundle": "legacy",
@@ -1954,9 +1954,12 @@
     }
   },
   "temporal_semantics": {
+    "decision_time_inputs": "t",
     "endogenous": "t_minus_1_settled",
     "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
-    "exogenous": "t"
+    "exogenous": "t_decision_inputs_and_t_minus_1_realized",
+    "initial_realized_value": 0.0,
+    "realized_measurements": "t_minus_1_settled"
   },
   "topology": {
     "active_ids": {
