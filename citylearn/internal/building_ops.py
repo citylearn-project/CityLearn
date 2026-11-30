@@ -80,6 +80,23 @@ _REALIZED_WEATHER_OBSERVATIONS = frozenset((
     'diffuse_solar_irradiance',
     'direct_solar_irradiance',
 ))
+_REALIZED_ADDITIONAL_OBSERVATIONS = frozenset((
+    'occupant_interaction_indoor_dry_bulb_temperature_set_point_delta',
+))
+
+
+@lru_cache(maxsize=2048)
+def _ev_charger_observation_names(charger_id: str) -> Tuple[str, ...]:
+    return (
+        f'electric_vehicle_charger_{charger_id}_connected_state',
+        f'connected_electric_vehicle_at_charger_{charger_id}_departure_time',
+        f'connected_electric_vehicle_at_charger_{charger_id}_required_soc_departure',
+        f'connected_electric_vehicle_at_charger_{charger_id}_soc',
+        f'connected_electric_vehicle_at_charger_{charger_id}_battery_capacity',
+        f'electric_vehicle_charger_{charger_id}_incoming_state',
+        f'incoming_electric_vehicle_at_charger_{charger_id}_estimated_arrival_time',
+        f'incoming_electric_vehicle_at_charger_{charger_id}_estimated_soc_arrival',
+    )
 
 
 @lru_cache(maxsize=256)
@@ -195,15 +212,16 @@ class BuildingOpsService:
 
         if observation_names is not None:
             valid_observations = list(observation_names)
-            data = self.get_observations_data(include_all=include_all, observation_names=valid_observations)
+            valid_observation_set = set(valid_observations)
+            data = self.get_observations_data(include_all=include_all, observation_names=valid_observation_set)
         elif include_all:
             data = self.get_observations_data(include_all=include_all)
             valid_observations = list(set(data.keys()) | set(building.active_observations))
+            valid_observation_set = set(valid_observations)
         else:
             valid_observations = self.flat_observation_order()
-            data = self.get_observations_data(include_all=include_all, observation_names=valid_observations)
-
-        valid_observation_set = set(valid_observations)
+            valid_observation_set = set(valid_observations)
+            data = self.get_observations_data(include_all=include_all, observation_names=valid_observation_set)
 
         observations = {k: data[k] for k in valid_observations if k in data}
 
@@ -226,8 +244,9 @@ class BuildingOpsService:
             building.escalators,
         )
 
-        unknown_observations = set(observations.keys()).difference(set(valid_observations))
-        assert len(unknown_observations) == 0, f'Unknown observations: {unknown_observations}'
+        if not valid_observation_set.issuperset(observations):
+            unknown_observations = set(observations.keys()).difference(valid_observation_set)
+            assert len(unknown_observations) == 0, f'Unknown observations: {unknown_observations}'
 
         if observation_names is None and not include_all and list(observations.keys()) != valid_observations:
             # Keep the order that the observation space follows (`flat_observation_order`).
@@ -257,16 +276,7 @@ class BuildingOpsService:
     def ev_charger_observation_names(charger_id: str) -> Tuple[str, ...]:
         """Flat observation names of one charger, in the order they are written."""
 
-        return (
-            f'electric_vehicle_charger_{charger_id}_connected_state',
-            f'connected_electric_vehicle_at_charger_{charger_id}_departure_time',
-            f'connected_electric_vehicle_at_charger_{charger_id}_required_soc_departure',
-            f'connected_electric_vehicle_at_charger_{charger_id}_soc',
-            f'connected_electric_vehicle_at_charger_{charger_id}_battery_capacity',
-            f'electric_vehicle_charger_{charger_id}_incoming_state',
-            f'incoming_electric_vehicle_at_charger_{charger_id}_estimated_arrival_time',
-            f'incoming_electric_vehicle_at_charger_{charger_id}_estimated_soc_arrival',
-        )
+        return _ev_charger_observation_names(charger_id)
 
     def flat_observation_order(self) -> List[str]:
         """Order of the active observations in the flat observation vector.
@@ -466,16 +476,18 @@ class BuildingOpsService:
         """Build base observation dictionary without normalization."""
 
         building = self.building
-        requested: Optional[Set[str]] = None if observation_names is None else set(observation_names)
-
-        def wants(name: str) -> bool:
-            return requested is None or name in requested
+        if observation_names is None:
+            requested: Optional[Set[str]] = None
+        elif isinstance(observation_names, (set, frozenset)):
+            requested = observation_names
+        else:
+            requested = set(observation_names)
 
         electric_vehicle_chargers_dict = {}
         deferrable_appliances_dict = {}
         t, endogenous_t = self._observation_time_steps(include_all)
 
-        if wants('electric_vehicles_chargers_dict'):
+        if requested is None or 'electric_vehicles_chargers_dict' in requested:
             for charger in building.electric_vehicle_chargers or []:
                 charger_id = charger.charger_id
                 connected_car = charger.connected_electric_vehicle
@@ -533,7 +545,7 @@ class BuildingOpsService:
                         'max_discharging_power': charger.max_discharging_power,
                     }
 
-        if wants('deferrable_appliances_dict') or wants('washing_machines_dict'):
+        if requested is None or 'deferrable_appliances_dict' in requested or 'washing_machines_dict' in requested:
             for appliance in building.deferrable_appliances or []:
                 deferrable_appliances_dict[appliance.name] = dict(appliance.observations())
 
@@ -543,106 +555,87 @@ class BuildingOpsService:
             # A copied building rebuilds the views of its own series (Building.__getstate__).
             building._refresh_observation_source_cache()
 
-        for key, series in building._energy_simulation_observation_sources:
-            if not wants(key):
-                continue
-            if key in _REALIZED_ENERGY_SIMULATION_OBSERVATIONS:
-                if not settled:
+        decision_sources = building._decision_observation_sources
+        realized_sources = building._realized_observation_sources
+        if requested is None:
+            for key, series in decision_sources:
+                if t < len(series):
+                    observations[key] = series[t]
+            if settled:
+                for key, series in realized_sources:
+                    if endogenous_t < len(series):
+                        observations[key] = series[endogenous_t]
+            else:
+                for key, _ in realized_sources:
                     observations[key] = 0.0
-                elif endogenous_t < len(series):
-                    observations[key] = series[endogenous_t]
-            elif t < len(series):
-                observations[key] = series[t]
-
-        for key, series in building._weather_observation_sources:
-            if not wants(key):
-                continue
-            if key in _REALIZED_WEATHER_OBSERVATIONS:
-                if not settled:
-                    observations[key] = 0.0
-                elif endogenous_t < len(series):
-                    observations[key] = series[endogenous_t]
-            elif t < len(series):
-                observations[key] = series[t]
-
-        for key, series in building._pricing_observation_sources:
-            if wants(key) and t < len(series):
-                observations[key] = series[t]
-
-        for key, series in building._carbon_observation_sources:
-            if not wants(key):
-                continue
-            if not settled:
-                observations[key] = 0.0
-            elif endogenous_t < len(series):
-                observations[key] = series[endogenous_t]
-
-        for key, series in getattr(building, '_additional_observation_sources', ()):
-            if not wants(key):
-                continue
-            if key == 'occupant_interaction_indoor_dry_bulb_temperature_set_point_delta':
-                if not settled:
-                    observations[key] = 0.0
-                elif endogenous_t < len(series):
-                    observations[key] = series[endogenous_t]
-            elif t < len(series):
-                observations[key] = series[t]
+        else:
+            for key, series in decision_sources:
+                if key in requested and t < len(series):
+                    observations[key] = series[t]
+            if settled:
+                for key, series in realized_sources:
+                    if key in requested and endogenous_t < len(series):
+                        observations[key] = series[endogenous_t]
+            else:
+                for key, _ in realized_sources:
+                    if key in requested:
+                        observations[key] = 0.0
 
         # Realized interval measurements settle after the prior step; at t = 0 emit 0.0.
-        if wants('solar_generation'):
+        if requested is None or 'solar_generation' in requested:
             observations['solar_generation'] = abs(building._Building__solar_generation[endogenous_t]) if settled else 0.0
-        if wants('cooling_storage_soc'):
+        if requested is None or 'cooling_storage_soc' in requested:
             observations['cooling_storage_soc'] = building.cooling_storage.soc[endogenous_t]
-        if wants('heating_storage_soc'):
+        if requested is None or 'heating_storage_soc' in requested:
             observations['heating_storage_soc'] = building.heating_storage.soc[endogenous_t]
-        if wants('dhw_storage_soc'):
+        if requested is None or 'dhw_storage_soc' in requested:
             observations['dhw_storage_soc'] = building.dhw_storage.soc[endogenous_t]
-        if wants('electrical_storage_soc'):
+        if requested is None or 'electrical_storage_soc' in requested:
             observations['electrical_storage_soc'] = building.electrical_storage.soc[endogenous_t]
-        if wants('cooling_demand'):
+        if requested is None or 'cooling_demand' in requested:
             observations['cooling_demand'] = (
                 building.energy_from_cooling_device[endogenous_t] + numpy1_scalar(
                     self._storage_discharge_dataset_energy(building.cooling_storage, endogenous_t)
                 )
             ) if settled else 0.0
-        if wants('heating_demand'):
+        if requested is None or 'heating_demand' in requested:
             observations['heating_demand'] = (
                 building.energy_from_heating_device[endogenous_t] + numpy1_scalar(
                     self._storage_discharge_dataset_energy(building.heating_storage, endogenous_t)
                 )
             ) if settled else 0.0
-        if wants('dhw_demand'):
+        if requested is None or 'dhw_demand' in requested:
             observations['dhw_demand'] = (
                 building.energy_from_dhw_device[endogenous_t] + numpy1_scalar(
                     self._storage_discharge_dataset_energy(building.dhw_storage, endogenous_t)
                 )
             ) if settled else 0.0
-        if wants('net_electricity_consumption'):
+        if requested is None or 'net_electricity_consumption' in requested:
             observations['net_electricity_consumption'] = building.net_electricity_consumption[endogenous_t] if settled else 0.0
-        if wants('cooling_electricity_consumption'):
+        if requested is None or 'cooling_electricity_consumption' in requested:
             observations['cooling_electricity_consumption'] = building.cooling_device.electricity_consumption_at(endogenous_t) if settled else 0.0
-        if wants('heating_electricity_consumption'):
+        if requested is None or 'heating_electricity_consumption' in requested:
             observations['heating_electricity_consumption'] = building.heating_device.electricity_consumption_at(endogenous_t) if settled else 0.0
-        if wants('dhw_electricity_consumption'):
+        if requested is None or 'dhw_electricity_consumption' in requested:
             observations['dhw_electricity_consumption'] = building.dhw_device.electricity_consumption_at(endogenous_t) if settled else 0.0
-        if wants('cooling_storage_electricity_consumption'):
+        if requested is None or 'cooling_storage_electricity_consumption' in requested:
             observations['cooling_storage_electricity_consumption'] = building.storage_electricity_consumption_at('cooling', endogenous_t) if settled else 0.0
-        if wants('heating_storage_electricity_consumption'):
+        if requested is None or 'heating_storage_electricity_consumption' in requested:
             observations['heating_storage_electricity_consumption'] = building.storage_electricity_consumption_at('heating', endogenous_t) if settled else 0.0
-        if wants('dhw_storage_electricity_consumption'):
+        if requested is None or 'dhw_storage_electricity_consumption' in requested:
             observations['dhw_storage_electricity_consumption'] = building.storage_electricity_consumption_at('dhw', endogenous_t) if settled else 0.0
-        if wants('electrical_storage_electricity_consumption'):
+        if requested is None or 'electrical_storage_electricity_consumption' in requested:
             observations['electrical_storage_electricity_consumption'] = building.storage_electricity_consumption_at('electrical', endogenous_t) if settled else 0.0
-        if wants('deferrable_appliance_electricity_consumption'):
+        if requested is None or 'deferrable_appliance_electricity_consumption' in requested:
             observations['deferrable_appliance_electricity_consumption'] = building.deferrable_appliances_electricity_consumption[endogenous_t] if settled else 0.0
-        if wants('washing_machine_electricity_consumption'):
+        if requested is None or 'washing_machine_electricity_consumption' in requested:
             observations['washing_machine_electricity_consumption'] = building.deferrable_appliances_electricity_consumption[endogenous_t] if settled else 0.0
-        if wants('cooling_device_efficiency'):
+        if requested is None or 'cooling_device_efficiency' in requested:
             observations['cooling_device_efficiency'] = (
                 building.cooling_device.get_cop(building.weather.outdoor_dry_bulb_temperature[endogenous_t], heating=False)
                 if settled else 0.0
             )
-        if wants('heating_device_efficiency'):
+        if requested is None or 'heating_device_efficiency' in requested:
             if isinstance(building.heating_device, HeatPump):
                 observations['heating_device_efficiency'] = (
                     building.heating_device.get_cop(building.weather.outdoor_dry_bulb_temperature[endogenous_t], heating=True)
@@ -650,7 +643,7 @@ class BuildingOpsService:
                 )
             else:
                 observations['heating_device_efficiency'] = building.heating_device.efficiency
-        if wants('dhw_device_efficiency'):
+        if requested is None or 'dhw_device_efficiency' in requested:
             if isinstance(building.dhw_device, HeatPump):
                 observations['dhw_device_efficiency'] = (
                     building.dhw_device.get_cop(building.weather.outdoor_dry_bulb_temperature[endogenous_t], heating=True)
@@ -658,33 +651,33 @@ class BuildingOpsService:
                 )
             else:
                 observations['dhw_device_efficiency'] = building.dhw_device.efficiency
-        if wants('indoor_dry_bulb_temperature_cooling_set_point'):
+        if requested is None or 'indoor_dry_bulb_temperature_cooling_set_point' in requested:
             observations['indoor_dry_bulb_temperature_cooling_set_point'] = building.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[t]
-        if wants('indoor_dry_bulb_temperature_heating_set_point'):
+        if requested is None or 'indoor_dry_bulb_temperature_heating_set_point' in requested:
             observations['indoor_dry_bulb_temperature_heating_set_point'] = building.energy_simulation.indoor_dry_bulb_temperature_heating_set_point[t]
-        if wants('indoor_dry_bulb_temperature_cooling_delta'):
+        if requested is None or 'indoor_dry_bulb_temperature_cooling_delta' in requested:
             observations['indoor_dry_bulb_temperature_cooling_delta'] = building.energy_simulation.indoor_dry_bulb_temperature[t] - building.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[t]
-        if wants('indoor_dry_bulb_temperature_heating_delta'):
+        if requested is None or 'indoor_dry_bulb_temperature_heating_delta' in requested:
             observations['indoor_dry_bulb_temperature_heating_delta'] = building.energy_simulation.indoor_dry_bulb_temperature[t] - building.energy_simulation.indoor_dry_bulb_temperature_heating_set_point[t]
-        if wants('comfort_band'):
+        if requested is None or 'comfort_band' in requested:
             observations['comfort_band'] = building.energy_simulation.comfort_band[t]
-        if wants('occupant_count'):
+        if requested is None or 'occupant_count' in requested:
             observations['occupant_count'] = building.energy_simulation.occupant_count[t]
-        if wants('power_outage'):
+        if requested is None or 'power_outage' in requested:
             observations['power_outage'] = building._Building__power_outage_signal[t]
-        if wants('power_outage_unserved_energy'):
+        if requested is None or 'power_outage_unserved_energy' in requested:
             # Agent observations read the last settled step; nothing has been served yet at the first step.
             observations['power_outage_unserved_energy'] = unserved_energy(building, endogenous_t) if settled else 0.0
-        if getattr(building, '_expose_available_grid_power', False) and wants(grid_availability.OBSERVATION_NAME):
+        if getattr(building, '_expose_available_grid_power', False) and (requested is None or grid_availability.OBSERVATION_NAME in requested):
             # The terminal observation may follow the last row; it reports the last limit.
             last = len(building._available_grid_power.values) - 1
             observations[grid_availability.OBSERVATION_NAME] = grid_availability.import_limit_kw(
                 building, min(max(int(t), 0), max(last, 0)))
-        if wants('electric_vehicles_chargers_dict'):
+        if requested is None or 'electric_vehicles_chargers_dict' in requested:
             observations['electric_vehicles_chargers_dict'] = electric_vehicle_chargers_dict
-        if wants('deferrable_appliances_dict'):
+        if requested is None or 'deferrable_appliances_dict' in requested:
             observations['deferrable_appliances_dict'] = deferrable_appliances_dict
-        if wants('washing_machines_dict'):
+        if requested is None or 'washing_machines_dict' in requested:
             observations['washing_machines_dict'] = deferrable_appliances_dict
 
         if (
@@ -694,29 +687,32 @@ class BuildingOpsService:
         ):
             state = building._charging_constraints_state
             headroom = state.get('building_headroom_kw')
-            if headroom is not None and wants('charging_building_headroom_kw'):
+            if headroom is not None and (requested is None or 'charging_building_headroom_kw' in requested):
                 observations['charging_building_headroom_kw'] = headroom
             export_headroom = state.get('building_export_headroom_kw')
-            if export_headroom is not None and wants('charging_building_export_headroom_kw'):
+            if export_headroom is not None and (requested is None or 'charging_building_export_headroom_kw' in requested):
                 observations['charging_building_export_headroom_kw'] = export_headroom
             for phase_name, value in (state.get('phase_headroom_kw') or {}).items():
                 key = f'charging_phase_{phase_name}_headroom_kw'
-                if value is not None and wants(key):
+                if value is not None and (requested is None or key in requested):
                     observations[key] = value
             for phase_name, value in (state.get('phase_export_headroom_kw') or {}).items():
                 key = f'charging_phase_{phase_name}_export_headroom_kw'
-                if value is not None and wants(key):
+                if value is not None and (requested is None or key in requested):
                     observations[key] = value
 
         if getattr(building, '_charging_constraints_enabled', False):
-            if getattr(building, '_expose_charging_violation', False) and wants('charging_constraint_violation_kwh'):
+            if getattr(building, '_expose_charging_violation', False) and (
+                requested is None or 'charging_constraint_violation_kwh' in requested
+            ):
                 observations['charging_constraint_violation_kwh'] = building._charging_constraint_last_penalty_kwh
             if getattr(building, '_phase_encoding_observations', None):
-                observations.update({
-                    key: value
-                    for key, value in building._phase_encoding_observations.items()
-                    if wants(key)
-                })
+                if requested is None:
+                    observations.update(building._phase_encoding_observations)
+                else:
+                    for key, value in building._phase_encoding_observations.items():
+                        if key in requested:
+                            observations[key] = value
 
         return observations
 

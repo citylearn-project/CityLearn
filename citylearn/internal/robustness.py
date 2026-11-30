@@ -57,6 +57,58 @@ class CityLearnRobustnessService:
     """Dataset-driven robustness perturbations for observations, actions and asset availability."""
 
     DEFAULT_MISSING_REPLACEMENT_VALUE = -9999.0
+    UNAVAILABLE_SENTINEL = -1.0
+    _SENTINEL_TOLERANCE = 1.0e-6
+    _SENTINEL_PRESERVING_MODES = frozenset({"noise", "bias", "clip"})
+    _ENTITY_SENTINEL_OBSERVATIONS = {
+        "ev": frozenset({"soc"}),
+        "charger": frozenset({
+            "connected_ev_soc",
+            "connected_ev_required_soc_departure",
+            "connected_ev_battery_capacity_kwh",
+            "connected_ev_departure_time_step",
+            "connected_ev_soc_min_ratio",
+            "hours_until_departure",
+            "time_until_departure_ratio",
+            "departure_feasibility_ratio",
+            "incoming_ev_estimated_soc_arrival",
+            "incoming_ev_estimated_arrival_time_step",
+            "incoming_ev_required_soc_departure",
+            "incoming_ev_departure_time_step",
+            "incoming_ev_hours_until_departure",
+            "incoming_ev_time_until_departure_ratio",
+        }),
+        "deferrable_appliance": frozenset({
+            "hours_until_earliest_start",
+            "hours_until_latest_start",
+            "hours_until_deadline",
+            "slack_steps",
+            "slack_ratio",
+            "urgency_ratio",
+            "earliest_start_time_step",
+            "latest_start_time_step",
+            "deadline_time_step",
+            "cycle_peak_step_offset_ratio",
+        }),
+        "district": frozenset({"dr_baseline_power_kw"}),
+        "building": frozenset({"dr_baseline_power_kw"}),
+    }
+    _FLAT_EV_SENTINEL_PREFIXES = (
+        "connected_electric_vehicle_at_charger_",
+        "incoming_electric_vehicle_at_charger_",
+    )
+    _FLAT_DEFERRABLE_SENTINEL_SUFFIXES = (
+        "_earliest_start_time_step",
+        "_latest_start_time_step",
+        "_deadline_time_step",
+        "_hours_until_earliest_start",
+        "_hours_until_latest_start",
+        "_hours_until_deadline",
+        "_slack_steps",
+        "_slack_ratio",
+        "_urgency_ratio",
+        "_cycle_peak_step_offset_ratio",
+    )
     MODULE_ALIASES = {
         "observation": "observations",
         "forecast": "forecasts",
@@ -858,7 +910,14 @@ class CityLearnRobustnessService:
                     if not self._observation_event_matches(event, descriptor):
                         continue
                     original = float(agent_observations[feature_index])
-                    updated = self._apply_observation_value(event, original, descriptor["target_key"], step)
+                    updated = self._apply_observation_value(
+                        event,
+                        original,
+                        descriptor["target_key"],
+                        step,
+                        target_type=descriptor["target_type"],
+                        feature=descriptor["target_feature"],
+                    )
                     agent_observations[feature_index] = updated
                     kind = "forecast" if event.module == "forecast" else "observation"
                     if event.module == "asset":
@@ -911,7 +970,13 @@ class CityLearnRobustnessService:
                         continue
                     original = float(table[row_index, feature_index])
                     updated = self._apply_observation_value(
-                        event, original, descriptor["target_key"], step, stuck_values=stuck_values
+                        event,
+                        original,
+                        descriptor["target_key"],
+                        step,
+                        stuck_values=stuck_values,
+                        target_type=table_name,
+                        feature=feature,
                     )
                     table[row_index, feature_index] = updated
                     if not record:
@@ -970,12 +1035,42 @@ class CityLearnRobustnessService:
                 if charger_rows:
                     _clear_charger_rows(charger_rows)
 
+    @classmethod
+    def _is_sentinel_bearing_observation(cls, target_type: str, feature: str) -> bool:
+        target_type = str(target_type).lower()
+        feature = str(feature)
+        if feature in cls._ENTITY_SENTINEL_OBSERVATIONS.get(target_type, ()):
+            return True
+        if target_type in {"building", "district"}:
+            if feature.startswith(cls._FLAT_EV_SENTINEL_PREFIXES):
+                return True
+            if feature.startswith("deferrable_appliance_") and feature.endswith(cls._FLAT_DEFERRABLE_SENTINEL_SUFFIXES):
+                return True
+        return False
+
     def _apply_observation_value(
-        self, event: RobustnessEvent, original: float, target_key: str, step: int,
+        self,
+        event: RobustnessEvent,
+        original: float,
+        target_key: str,
+        step: int,
         stuck_values: Optional[Dict[Tuple[str, str], float]] = None,
+        *,
+        target_type: Optional[str] = None,
+        feature: Optional[str] = None,
     ) -> float:
         if event.module == "asset":
             return self._event_replacement_value(event)
+
+        if (
+            event.module == "observation"
+            and event.mode in self._SENTINEL_PRESERVING_MODES
+            and target_type is not None
+            and feature is not None
+            and self._is_sentinel_bearing_observation(target_type, feature)
+            and abs(float(original) - self.UNAVAILABLE_SENTINEL) <= self._SENTINEL_TOLERANCE
+        ):
+            return float(self.UNAVAILABLE_SENTINEL)
 
         if event.mode == "missing":
             return self._event_replacement_value(event)
