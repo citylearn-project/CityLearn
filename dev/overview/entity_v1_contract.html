@@ -232,11 +232,12 @@
 <p><code class="docutils literal notranslate"><span class="pre">entity_specs</span></code> provides stable metadata for tooling/model builders:</p>
 <ul class="simple">
 <li><p>table IDs and feature names,</p></li>
-<li><p>per-feature unit/bundle/legacy tags,</p></li>
+<li><p>explicit per-feature unit/bundle/legacy tags (zero <code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code> units across bundled schemas),</p></li>
+<li><p>sentinel summary (<code class="docutils literal notranslate"><span class="pre">unavailable:</span> <span class="pre">-1.0</span></code>, <code class="docutils literal notranslate"><span class="pre">unlimited_headroom_kw:</span> <span class="pre">1e6</span></code>, <code class="docutils literal notranslate"><span class="pre">masked_contract_value:</span> <span class="pre">-9999.0</span></code>, <code class="docutils literal notranslate"><span class="pre">zero_physical:</span> <span class="pre">0.0</span></code>),</p></li>
 <li><p>action schemas,</p></li>
 <li><p>edge schemas,</p></li>
 <li><p>topology metadata,</p></li>
-<li><p>normalization/encoding policy.</p></li>
+<li><p>normalization/encoding policy,</p></li>
 <li><p>the optional runtime-status and action-execution subcontracts.</p></li>
 </ul>
 </section>
@@ -278,8 +279,8 @@ current action and returned observation.</p>
 <h2>Temporal semantics<a class="headerlink" href="#temporal-semantics" title="Link to this heading"></a></h2>
 <p>In <code class="docutils literal notranslate"><span class="pre">entity_v1</span></code>:</p>
 <ul class="simple">
-<li><p>Exogenous observations are read at current control index <code class="docutils literal notranslate"><span class="pre">t</span></code>.</p></li>
-<li><p>Endogenous observations are read from settled transition <code class="docutils literal notranslate"><span class="pre">t-1</span></code> (clamped at 0 on reset).</p></li>
+<li><p>Decision-time inputs (calendar, current SOC, connected EV request, published prices and weather forecasts, active outages, DR and announced deferrable cycles) are read at current control index <code class="docutils literal notranslate"><span class="pre">t</span></code>.</p></li>
+<li><p>Realized measurements and endogenous observations are read from settled transition <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> (emitting <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> before any interval executes, with <code class="docutils literal notranslate"><span class="pre">meta[&quot;endogenous_time_step&quot;]</span> <span class="pre">==</span> <span class="pre">-1</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> for <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>).</p></li>
 <li><p>In dynamic topology mode, events at <code class="docutils literal notranslate"><span class="pre">time_step=k</span></code> apply after transition <code class="docutils literal notranslate"><span class="pre">k-1</span> <span class="pre">-&gt;</span> <span class="pre">k</span></code> and before observation <code class="docutils literal notranslate"><span class="pre">k</span></code>.</p></li>
 </ul>
 </section>

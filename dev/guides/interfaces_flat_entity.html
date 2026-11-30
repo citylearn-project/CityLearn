@@ -248,8 +248,8 @@ or by name with <code class="docutils literal notranslate"><span class="pre">obs
 <h2>Causal Observation Timing (<code class="docutils literal notranslate"><span class="pre">flat</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code>)<a class="headerlink" href="#causal-observation-timing-flat-and-entity" title="Link to this heading"></a></h2>
 <p>Both <code class="docutils literal notranslate"><span class="pre">flat</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code> enforce the same strict <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> causality boundary at every decision step <code class="docutils literal notranslate"><span class="pre">t</span></code>:</p>
 <ul class="simple">
-<li><p><strong>Settled interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> (emitting <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> before any interval executes):</strong> realized <code class="docutils literal notranslate"><span class="pre">non_shiftable_load</span></code>, <code class="docutils literal notranslate"><span class="pre">solar_generation</span></code>, <code class="docutils literal notranslate"><span class="pre">load_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">load_energy_kwh_step</span></code>, <code class="docutils literal notranslate"><span class="pre">pv_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">pv_energy_kwh_step</span></code>, <code class="docutils literal notranslate"><span class="pre">pv.generation_*</span></code>, <code class="docutils literal notranslate"><span class="pre">net_power_kw</span></code>, device consumptions, <code class="docutils literal notranslate"><span class="pre">cooling_demand</span></code>, <code class="docutils literal notranslate"><span class="pre">heating_demand</span></code>, <code class="docutils literal notranslate"><span class="pre">dhw_demand</span></code>, realized weather (<code class="docutils literal notranslate"><span class="pre">outdoor_dry_bulb_temperature</span></code>, <code class="docutils literal notranslate"><span class="pre">outdoor_relative_humidity</span></code>, <code class="docutils literal notranslate"><span class="pre">diffuse_solar_irradiance</span></code>, <code class="docutils literal notranslate"><span class="pre">direct_solar_irradiance</span></code>), realized <code class="docutils literal notranslate"><span class="pre">carbon_intensity</span></code>, heat-pump COP efficiencies, <code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code> and electrical-service headroom (at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>, headroom starts from declared site and phase limits without reading step <code class="docutils literal notranslate"><span class="pre">0</span></code> load or PV).</p></li>
-<li><p><strong>Known at decision time <code class="docutils literal notranslate"><span class="pre">t</span></code>:</strong> calendar and clock, current battery and EV SOC, currently connected EV and declared session request, published electricity prices (<code class="docutils literal notranslate"><span class="pre">electricity_pricing</span></code> and <code class="docutils literal notranslate"><span class="pre">electricity_pricing_predicted_*</span></code>), published weather forecasts (<code class="docutils literal notranslate"><span class="pre">*_predicted_*</span></code>), <code class="docutils literal notranslate"><span class="pre">indoor_dry_bulb_temperature</span></code> and set-points, <code class="docutils literal notranslate"><span class="pre">comfort_band</span></code>, <code class="docutils literal notranslate"><span class="pre">occupant_count</span></code>, active <code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, active demand-response request, active robustness faults (without future <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code>) and announced deferrable cycles (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code>, defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code>).</p></li>
+<li><p><strong>Settled interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> (emitting <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> before any interval executes, with <code class="docutils literal notranslate"><span class="pre">meta[&quot;endogenous_time_step&quot;]</span> <span class="pre">==</span> <span class="pre">-1</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>):</strong> realized <code class="docutils literal notranslate"><span class="pre">non_shiftable_load</span></code>, <code class="docutils literal notranslate"><span class="pre">solar_generation</span></code>, <code class="docutils literal notranslate"><span class="pre">load_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">pv_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">pv.generation_*</span></code>, <code class="docutils literal notranslate"><span class="pre">net_power_kw</span></code>, device consumptions, <code class="docutils literal notranslate"><span class="pre">cooling_demand</span></code>, <code class="docutils literal notranslate"><span class="pre">heating_demand</span></code>, <code class="docutils literal notranslate"><span class="pre">dhw_demand</span></code>, realized weather (<code class="docutils literal notranslate"><span class="pre">outdoor_dry_bulb_temperature</span></code>, <code class="docutils literal notranslate"><span class="pre">outdoor_relative_humidity</span></code>, <code class="docutils literal notranslate"><span class="pre">diffuse_solar_irradiance</span></code>, <code class="docutils literal notranslate"><span class="pre">direct_solar_irradiance</span></code>), realized <code class="docutils literal notranslate"><span class="pre">carbon_intensity</span></code>, heat-pump COP efficiencies, <code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code> and electrical-service headroom (at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>, headroom starts from declared site and phase limits without reading step <code class="docutils literal notranslate"><span class="pre">0</span></code> load or PV). Counterfactual <code class="docutils literal notranslate"><span class="pre">*_without_control</span></code> series are excluded from observation sources and never exposed to agents.</p></li>
+<li><p><strong>Known at decision time <code class="docutils literal notranslate"><span class="pre">t</span></code>:</strong> calendar and clock (with holiday <code class="docutils literal notranslate"><span class="pre">day_type</span> <span class="pre">==</span> <span class="pre">8</span></code> mapped to Sunday’s cyclic angle and <code class="docutils literal notranslate"><span class="pre">is_weekend</span> <span class="pre">=</span> <span class="pre">1.0</span></code>, matching <code class="docutils literal notranslate"><span class="pre">flat</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code> cyclic phases without a 1-hour shift), current battery and EV SOC, currently connected EV and declared session request, published electricity prices (<code class="docutils literal notranslate"><span class="pre">electricity_pricing</span></code> and <code class="docutils literal notranslate"><span class="pre">electricity_pricing_predicted_*</span></code>), published weather forecasts (<code class="docutils literal notranslate"><span class="pre">*_predicted_*</span></code>), <code class="docutils literal notranslate"><span class="pre">indoor_dry_bulb_temperature</span></code> and set-points, <code class="docutils literal notranslate"><span class="pre">comfort_band</span></code>, <code class="docutils literal notranslate"><span class="pre">occupant_count</span></code>, active <code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, active demand-response request, active robustness faults (without future <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code>) and announced deferrable cycles (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code>, defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">deferrable_appliance.can_start</span></code>:</strong> checks the scheduling window, active outage and settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> headroom (or declared limits at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>) without reading step <code class="docutils literal notranslate"><span class="pre">t</span></code> load or PV.</p></li>
 <li><p><strong>Native BAU and RBC policies:</strong> <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code> and <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> (as well as the <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> BAU sidecar) operate on the same causal <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> observations.</p></li>
 </ul>
@@ -427,24 +427,27 @@ float32 rounding.</p>
 <td><p>Column names.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">units</span></code></p></td>
-<td><p>Inferred units.</p></td>
+<td><p>Explicit physical units from the canonical unit map.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">feature_metadata</span></code></p></td>
 <td><p>Unit, bundle and legacy flag per feature.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">actions</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sentinels</span></code></p></td>
+<td><p>Explicit sentinel conventions (<code class="docutils literal notranslate"><span class="pre">unavailable:</span> <span class="pre">-1.0</span></code>, <code class="docutils literal notranslate"><span class="pre">unlimited_headroom_kw:</span> <span class="pre">1e6</span></code>, <code class="docutils literal notranslate"><span class="pre">masked_contract_value:</span> <span class="pre">-9999.0</span></code>, <code class="docutils literal notranslate"><span class="pre">zero_physical:</span> <span class="pre">0.0</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">actions</span></code></p></td>
 <td><p>Action table IDs, columns and units.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">edges</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">edges</span></code></p></td>
 <td><p>Source/target table metadata.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">topology</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">topology</span></code></p></td>
 <td><p>Active IDs, lifecycle and topology version.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runtime_status_contract</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runtime_status_contract</span></code></p></td>
 <td><p>Status vocabulary, sparse defaults and explicit no-health-state boundary.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">action_execution_contract</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">action_execution_contract</span></code></p></td>
 <td><p>Requested/post-channel/limited/applied action stages.</p></td>
 </tr>
 </tbody>
@@ -459,14 +462,14 @@ float32 rounding.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Exogenous observations</p></td>
-<td><p>Read at timestep <code class="docutils literal notranslate"><span class="pre">t</span></code>. Examples: weather, pricing, schedules.</p></td>
+<tr class="row-even"><td><p>Decision-time inputs</p></td>
+<td><p>Read at timestep <code class="docutils literal notranslate"><span class="pre">t</span></code>. Examples: calendar, current SOC, published prices, weather forecasts, active outages and announced deferrable cycles.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Endogenous observations</p></td>
-<td><p>Read at settled <code class="docutils literal notranslate"><span class="pre">t-1</span></code>. Examples: previous consumption and SOC after the last action.</p></td>
+<tr class="row-odd"><td><p>Realized and endogenous observations</p></td>
+<td><p>Read at settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> (<code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>, with <code class="docutils literal notranslate"><span class="pre">meta[&quot;endogenous_time_step&quot;]</span> <span class="pre">==</span> <span class="pre">-1</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>). Examples: previous load, PV, weather, carbon, consumption and action feedback.</p></td>
 </tr>
 <tr class="row-even"><td><p>Terminal observation</p></td>
-<td><p>Same rule at the final <code class="docutils literal notranslate"><span class="pre">t</span></code>: exogenous and calendar features from the last data row, endogenous ones from the last executed interval. Building series still hold only executed intervals. Charger, deferrable-appliance and escalator states are not advanced and stay at the last executed interval.</p></td>
+<td><p>Same rule at the final <code class="docutils literal notranslate"><span class="pre">t</span></code>: decision-time and calendar features from the last data row, realized and endogenous ones from the last executed interval. Building series still hold only executed intervals. Charger, deferrable-appliance and escalator states are not advanced and stay at the last executed interval.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Topology events</p></td>
 <td><p>Events at <code class="docutils literal notranslate"><span class="pre">k</span></code> are applied after interval <code class="docutils literal notranslate"><span class="pre">k-1</span></code> and before EV association and observation at <code class="docutils literal notranslate"><span class="pre">k</span></code>.</p></td>
@@ -487,18 +490,18 @@ float32 rounding.</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entity_base</span></code></p></td>
 <td class="text-right"><p>always on</p></td>
-<td><p>charger, storage, deferrable_appliance</p></td>
-<td><p>Essential static and service features.</p></td>
+<td><p>charger, storage, pv, deferrable_appliance</p></td>
+<td><p>Essential static, PV and service features.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
 <td class="text-right"><p>off</p></td>
-<td><p>building, charger, ev, storage, pv</p></td>
-<td><p>Power, step energy, efficiency, derived SOC and PV.</p></td>
+<td><p>building, charger, ev, storage</p></td>
+<td><p>Canonical kW powers, efficiency, headroom and flexibility descriptors.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entity_community_operational</span></code></p></td>
 <td class="text-right"><p>off</p></td>
 <td><p>district</p></td>
-<td><p>Aggregates, headroom, counts and topology version.</p></td>
+<td><p>Community kW aggregates, headroom, counts and topology version.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_forecasts_existing</span></code></p></td>
 <td class="text-right"><p>off</p></td>
@@ -508,12 +511,12 @@ float32 rounding.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entity_forecasts_derived</span></code></p></td>
 <td class="text-right"><p>off</p></td>
 <td><p>district, building</p></td>
-<td><p>Compact point forecasts for price, load, PV and net demand (configured by <code class="docutils literal notranslate"><span class="pre">derived_forecasts</span></code>).</p></td>
+<td><p>Compact point forecasts for price, load, PV and net demand at horizons <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">seconds_per_time_step</span></code> (configured by <code class="docutils literal notranslate"><span class="pre">derived_forecasts</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_temporal_derived</span></code></p></td>
 <td class="text-right"><p>off</p></td>
 <td><p>district, building</p></td>
-<td><p>Short lags, rolling means and cyclical calendar features.</p></td>
+<td><p>3-step rolling net-energy means (<code class="docutils literal notranslate"><span class="pre">district</span></code> and <code class="docutils literal notranslate"><span class="pre">building</span></code>) and cyclical calendar features (<code class="docutils literal notranslate"><span class="pre">district</span></code> only).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code></p></td>
 <td class="text-right"><p>off</p></td>
