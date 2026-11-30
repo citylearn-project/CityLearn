@@ -150,12 +150,21 @@ DERIVED_CHANNELS = (
     (
         _BUILDING_NET_ALIASES,
         {('building', 'net_energy_prev_3_mean_kwh_step'), ('district', 'community_net_prev_3_mean_kwh_step')}
+        | _BUILDING_IMPORT_ALIASES
+        | _BUILDING_EXPORT_ALIASES
         | _DISTRICT_NET_ALIASES
         | _DISTRICT_IMPORT_ALIASES
         | _DISTRICT_EXPORT_ALIASES,
     ),
+    (
+        _DISTRICT_NET_ALIASES,
+        _DISTRICT_IMPORT_ALIASES
+        | _DISTRICT_EXPORT_ALIASES
+        | {('district', 'community_net_prev_3_mean_kwh_step')},
+    ),
     (_PV_GENERATION_ALIASES, _DISTRICT_PV_ALIASES),
     (_BESS_POWER_ALIASES, _DISTRICT_BESS_ALIASES),
+    (_CHARGER_APPLIED_POWER_ALIASES, _BUILDING_EV_POWER_ALIASES),
     (_CHARGER_APPLIED_POWER_ALIASES | _BUILDING_EV_POWER_ALIASES, _DISTRICT_EV_ALIASES),
     (
         {('district', 'hour'), ('building', 'hour')},
@@ -341,7 +350,7 @@ def apply(service, payload):
             columns = np.array(cols, dtype=np.intp) if cols else None
         if columns is not None:
             values[:, columns] = masked_value
-    _mask_hidden_edges(service, payload, config.get('features') or {})
+    _mask_hidden_edges(service, payload)
     # Build a safe metadata allowlist, rather than chasing future diagnostic keys.
     meta = payload.get('meta', {})
     payload['meta'] = {k: meta[k] for k in _SAFE_META_KEYS if k in meta}
@@ -349,7 +358,7 @@ def apply(service, payload):
     return payload
 
 
-def _mask_hidden_edges(service, payload, allowed_features):
+def _mask_hidden_edges(service, payload):
     """Mask dynamic charger-to-EV edges when connection telemetry is unavailable or faulted under hidden_faults."""
     edges = payload.get('edges')
     if not isinstance(edges, dict):

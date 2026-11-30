@@ -500,9 +500,9 @@ class CityLearnEntityInterfaceService:
         finish_section("building")
         entity_observations.fill_district_row(self, context, building_data)
         finish_section("district")
-        entity_observations.fill_charger_rows(self, context)
+        connected_ev_names = entity_observations.fill_charger_rows(self, context)
         finish_section("charger")
-        entity_observations.fill_ev_rows(self, context)
+        entity_observations.fill_ev_rows(self, context, connected_ev_names=connected_ev_names)
         finish_section("ev")
         entity_observations.fill_storage_rows(self, context)
         finish_section("storage")
@@ -2824,47 +2824,138 @@ class CityLearnEntityInterfaceService:
                     return True
         return False
 
+    def _building_observation_override_sets(self) -> List[Tuple[Optional[set], set]]:
+        """Resolve per-building (active_observations, inactive_observations) override sets."""
+        overrides = getattr(self.env, "_constructor_overrides", None) or {}
+        env_active = overrides.get("active_observations")
+        if env_active is None:
+            env_active = getattr(self.env, "active_observations", None)
+        env_inactive = overrides.get("inactive_observations")
+        if env_inactive is None:
+            env_inactive = getattr(self.env, "inactive_observations", None)
+        schema = self.env.schema if isinstance(self.env.schema, Mapping) else {}
+        buildings_cfg = schema.get("buildings", {}) if isinstance(schema, Mapping) else {}
+        result: List[Tuple[Optional[set], set]] = []
+        for idx, building in enumerate(self.env.buildings or []):
+            b_active: Optional[set] = None
+            if env_active is not None:
+                if (
+                    isinstance(env_active, (list, tuple))
+                    and len(env_active) > 0
+                    and isinstance(env_active[0], (list, tuple, set))
+                ):
+                    b_active = set(env_active[idx]) if idx < len(env_active) else set()
+                else:
+                    b_active = set(env_active)
+            if env_inactive is not None:
+                if (
+                    isinstance(env_inactive, (list, tuple))
+                    and len(env_inactive) > 0
+                    and isinstance(env_inactive[0], (list, tuple, set))
+                ):
+                    b_inactive = set(env_inactive[idx]) if idx < len(env_inactive) else set()
+                else:
+                    b_inactive = set(env_inactive)
+            else:
+                b_schema = (
+                    buildings_cfg.get(getattr(building, "name", None), {})
+                    if isinstance(buildings_cfg, Mapping)
+                    else {}
+                )
+                raw_b_inactive = b_schema.get("inactive_observations") if isinstance(b_schema, Mapping) else None
+                if raw_b_inactive is None:
+                    raw_b_inactive = getattr(building, "inactive_observations", None)
+                b_inactive = set(raw_b_inactive or ())
+            result.append((b_active, b_inactive))
+        return result
+
+    @staticmethod
+    def _parse_schema_active_flag(entry: Any) -> bool:
+        raw_active = entry.get("active", False) if isinstance(entry, Mapping) else entry
+        if isinstance(raw_active, str):
+            return raw_active.strip().lower() in {"1", "true", "yes", "on"}
+        return bool(raw_active)
+
+    @staticmethod
+    def _observation_key_active_for_building(
+        building: Any,
+        key: str,
+        schema_active: Optional[bool],
+        b_active: Optional[set],
+        b_inactive: set,
+        *,
+        in_schema_obs: bool = False,
+    ) -> Optional[bool]:
+        if key in b_inactive:
+            return False
+        if b_active is not None:
+            return key in b_active
+        meta = getattr(building, "observation_metadata", None) or {}
+        if key in meta:
+            return bool(meta[key])
+        is_charger_helper = (
+            key.startswith("electric_vehicle_charger_")
+            or key.startswith("connected_electric_vehicle_at_charger_")
+            or key.startswith("incoming_electric_vehicle_at_charger_")
+        )
+        if is_charger_helper:
+            prefix_matches = [
+                bool(v) for k, v in meta.items()
+                if (
+                    key.startswith("electric_vehicle_charger_")
+                    and k.startswith("electric_vehicle_charger_")
+                    and k.endswith(key[len("electric_vehicle_charger"):])
+                ) or (
+                    key.startswith("connected_electric_vehicle_at_charger_")
+                    and k.startswith("connected_electric_vehicle_at_charger_")
+                    and k.endswith(key[len("connected_electric_vehicle_at_charger"):])
+                ) or (
+                    key.startswith("incoming_electric_vehicle_at_charger_")
+                    and k.startswith("incoming_electric_vehicle_at_charger_")
+                    and k.endswith(key[len("incoming_electric_vehicle_at_charger"):])
+                )
+            ]
+            if prefix_matches:
+                return any(prefix_matches)
+            if getattr(building, "electric_vehicle_chargers", None):
+                return False
+        is_deferrable_helper = (
+            key.startswith("deferrable_appliance_")
+            and key != "deferrable_appliance_electricity_consumption"
+        )
+        if is_deferrable_helper:
+            suffix = key[len("deferrable_appliance_"):]
+            matches = [
+                bool(v) for k, v in meta.items()
+                if k.startswith("deferrable_appliance_") and k.endswith(f"_{suffix}")
+            ]
+            if matches:
+                return any(matches)
+            if in_schema_obs and getattr(building, "deferrable_appliances", None):
+                return False
+        return schema_active
+
     def _schema_observation_active(self, key: str, *, default: bool) -> bool:
-        """Return whether observation `key` is active according to schema['observations'] and building metadata."""
+        """Return whether observation `key` is active according to schema['observations'], overrides, and metadata."""
         schema = self.env.schema if isinstance(self.env.schema, Mapping) else {}
         obs_cfg = schema.get("observations", {}) if isinstance(schema, Mapping) else {}
-        if isinstance(obs_cfg, Mapping) and key in obs_cfg:
-            entry = obs_cfg[key]
-            active = entry.get("active", False) if isinstance(entry, Mapping) else entry
-            if isinstance(active, str):
-                schema_active = active.strip().lower() in {"1", "true", "yes", "on"}
-            else:
-                schema_active = bool(active)
-        else:
-            schema_active = None
+        in_schema_obs = isinstance(obs_cfg, Mapping) and key in obs_cfg
+        schema_active = self._parse_schema_active_flag(obs_cfg[key]) if in_schema_obs else None
 
-        # Check explicit inactive_observations / active_observations overrides on buildings.
         if self.env.buildings:
+            override_sets = self._building_observation_override_sets()
             building_flags = []
-            for building in self.env.buildings:
-                meta = getattr(building, "observation_metadata", None) or {}
-                if key in meta:
-                    building_flags.append(bool(meta[key]))
-                else:
-                    # Per-charger / per-deferrable expanded names in building.observation_metadata.
-                    prefix_matches = [
-                        bool(v) for k, v in meta.items()
-                        if k == key or (
-                            key.startswith("electric_vehicle_charger_")
-                            and k.startswith("electric_vehicle_charger_")
-                            and k.endswith(key[len("electric_vehicle_charger"):])
-                        ) or (
-                            key.startswith("connected_electric_vehicle_at_charger_")
-                            and k.startswith("connected_electric_vehicle_at_charger_")
-                            and k.endswith(key[len("connected_electric_vehicle_at_charger"):])
-                        ) or (
-                            key.startswith("incoming_electric_vehicle_at_charger_")
-                            and k.startswith("incoming_electric_vehicle_at_charger_")
-                            and k.endswith(key[len("incoming_electric_vehicle_at_charger"):])
-                        )
-                    ]
-                    if prefix_matches:
-                        building_flags.append(any(prefix_matches))
+            for building, (b_active, b_inactive) in zip(self.env.buildings, override_sets):
+                flag = self._observation_key_active_for_building(
+                    building,
+                    key,
+                    schema_active,
+                    b_active,
+                    b_inactive,
+                    in_schema_obs=in_schema_obs,
+                )
+                if flag is not None:
+                    building_flags.append(flag)
             if building_flags:
                 return any(building_flags)
 
@@ -2873,34 +2964,46 @@ class CityLearnEntityInterfaceService:
         return bool(default)
 
     def _explicitly_disabled_schema_observations(self) -> set:
-        """Return observation names explicitly disabled via schema['observations'] or building metadata."""
+        """Return observation names explicitly disabled via schema['observations'], overrides, or building metadata."""
         disabled = set()
         schema = self.env.schema if isinstance(self.env.schema, Mapping) else {}
         obs_cfg = schema.get("observations", {}) if isinstance(schema, Mapping) else {}
+        candidate_keys = set()
+        schema_active_map: Dict[str, bool] = {}
         if isinstance(obs_cfg, Mapping):
             for key, entry in obs_cfg.items():
-                raw_active = entry.get("active", False) if isinstance(entry, Mapping) else entry
-                if isinstance(raw_active, str):
-                    is_active = raw_active.strip().lower() in {"1", "true", "yes", "on"}
-                else:
-                    is_active = bool(raw_active)
+                key_str = str(key)
+                candidate_keys.add(key_str)
+                is_active = self._parse_schema_active_flag(entry)
+                schema_active_map[key_str] = is_active
                 if not is_active:
-                    disabled.add(str(key))
+                    disabled.add(key_str)
 
         if self.env.buildings:
-            all_meta_keys = set()
-            for building in self.env.buildings:
-                all_meta_keys.update((getattr(building, "observation_metadata", None) or {}).keys())
-            for key in all_meta_keys:
-                flags = [
-                    bool((getattr(b, "observation_metadata", None) or {})[key])
-                    for b in self.env.buildings
-                    if key in (getattr(b, "observation_metadata", None) or {})
-                ]
+            override_sets = self._building_observation_override_sets()
+            for building, (_, b_inactive) in zip(self.env.buildings, override_sets):
+                candidate_keys.update(str(k) for k in (getattr(building, "observation_metadata", None) or {}).keys())
+                candidate_keys.update(str(k) for k in b_inactive)
+
+            for key in candidate_keys:
+                schema_active = schema_active_map.get(key)
+                in_schema_obs = key in schema_active_map
+                flags = []
+                for building, (b_active, b_inactive) in zip(self.env.buildings, override_sets):
+                    flag = self._observation_key_active_for_building(
+                        building,
+                        key,
+                        schema_active,
+                        b_active,
+                        b_inactive,
+                        in_schema_obs=in_schema_obs,
+                    )
+                    if flag is not None:
+                        flags.append(flag)
                 if flags and not any(flags):
-                    disabled.add(str(key))
+                    disabled.add(key)
                 elif flags and any(flags):
-                    disabled.discard(str(key))
+                    disabled.discard(key)
 
         return disabled
 
@@ -2923,6 +3026,9 @@ class CityLearnEntityInterfaceService:
             table_disabled["building"].update({
                 "electrical_storage_electricity_consumption", "bess_power_kw", "bess_energy_kwh_step",
             })
+            table_disabled["district"].update({
+                "community_bess_power_kw", "community_bess_energy_kwh_step",
+            })
         if "solar_generation" in disabled:
             table_disabled["building"].update({
                 "solar_generation", "pv_power_kw", "pv_energy_kwh_step",
@@ -2930,6 +3036,9 @@ class CityLearnEntityInterfaceService:
             })
             table_disabled["pv"].update({
                 "generation_power_kw", "generation_energy_kwh_step", "generation_capacity_factor_ratio",
+            })
+            table_disabled["district"].update({
+                "community_pv_power_kw", "community_pv_energy_kwh_step",
             })
         if "non_shiftable_load" in disabled:
             table_disabled["building"].update({
@@ -2943,6 +3052,13 @@ class CityLearnEntityInterfaceService:
                 "export_power_kw", "export_energy_kwh_step",
                 "net_energy_prev_1_kwh_step", "net_energy_prev_3_mean_kwh_step",
                 "import_energy_prev_1_kwh_step", "export_energy_prev_1_kwh_step",
+                "charging_total_service_power_kw",
+            })
+            table_disabled["district"].update({
+                "community_net_power_kw", "community_net_energy_kwh_step",
+                "community_import_power_kw", "community_import_energy_kwh_step",
+                "community_export_power_kw", "community_export_energy_kwh_step",
+                "community_net_prev_1_kwh_step", "community_net_prev_3_mean_kwh_step",
             })
         if "hour" in disabled:
             for tbl in ("district", "building"):

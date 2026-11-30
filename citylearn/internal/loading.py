@@ -371,7 +371,7 @@ class CityLearnLoadingService:
         if max_ev_capacity > 0.0:
             for building in buildings:
                 building._ev_fleet_max_capacity_kwh = max_ev_capacity
-                if getattr(building, 'electric_vehicle_chargers', None):
+                if max_ev_capacity > 100.0 and getattr(building, 'electric_vehicle_chargers', None):
                     building.observation_space = building.estimate_observation_space(include_all=False, normalize=False)
 
         reward_schema = schema['reward_function']

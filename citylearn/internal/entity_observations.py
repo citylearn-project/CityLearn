@@ -8,7 +8,7 @@ observation contract and robustness services at their established outer stages.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Collection, Dict, List, Mapping
+from typing import TYPE_CHECKING, Any, Collection, Dict, List, Mapping, Optional
 
 import numpy as np
 
@@ -209,10 +209,11 @@ def fill_district_row(entity: "CityLearnEntityInterfaceService", context: Observ
         entity._fill_obs_row_sparse(district_row, entity._district_feature_cols, values)
 
 
-def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
+def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> set:
     env = entity.env
     t, endogenous_t, step_hours = context.time_step, context.endogenous_time_step, context.step_hours
     core_bundle_enabled, action_feedback_bundle_enabled = context.core, context.action_feedback
+    connected_ev_names = set()
     for ref in entity._charger_refs:
         charger = env.buildings[ref.building_index]._charger_lookup[ref.charger_id]
         sim = charger.charger_simulation
@@ -246,6 +247,7 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
         discharge_conversion = discharge_efficiency_at_max
         if connected:
             connected_ev = charger.connected_electric_vehicle
+            connected_ev_names.add(connected_ev.name)
             current_soc = entity._safe_scalar(connected_ev.battery.soc[connected_ev.observation_soc_index(endogenous_t)], -0.1)
             battery_capacity = entity._safe_scalar(connected_ev.battery.capacity, -1.0)
             hours_until_departure = departure_steps * step_hours if departure_steps >= 0.0 else -1.0
@@ -360,18 +362,24 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
         if action_feedback_bundle_enabled and context.charger_action_feedback:
             values.update(entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours))
         entity._fill_obs_row_sparse(row, entity._charger_feature_cols, values)
+    return connected_ev_names
 
 
-def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: ObservationContext) -> None:
+def fill_ev_rows(
+    entity: "CityLearnEntityInterfaceService",
+    context: ObservationContext,
+    connected_ev_names: Optional[set] = None,
+) -> None:
     env = entity.env
     t, endogenous_t, core_bundle_enabled = context.time_step, context.endogenous_time_step, context.core
-    connected_ev_names = set()
-    for ref in entity._charger_refs:
-        charger = env.buildings[ref.building_index]._charger_lookup[ref.charger_id]
-        sim = charger.charger_simulation
-        state = entity._safe_index(sim.electric_vehicle_charger_state, t, np.nan)
-        if state == 1 and charger.connected_electric_vehicle is not None:
-            connected_ev_names.add(charger.connected_electric_vehicle.name)
+    if connected_ev_names is None:
+        connected_ev_names = set()
+        for ref in entity._charger_refs:
+            charger = env.buildings[ref.building_index]._charger_lookup[ref.charger_id]
+            sim = charger.charger_simulation
+            state = entity._safe_index(sim.electric_vehicle_charger_state, t, np.nan)
+            if state == 1 and charger.connected_electric_vehicle is not None:
+                connected_ev_names.add(charger.connected_electric_vehicle.name)
 
     for i, ev in enumerate(env.electric_vehicles):
         row = entity._ev_obs[i]
@@ -386,7 +394,7 @@ def fill_ev_rows(entity: "CityLearnEntityInterfaceService", context: Observation
         if core_bundle_enabled:
             soc_min = max(1.0 - depth_of_discharge, 0.0)
             soc_max = entity._soc_max(ev.battery)
-            if is_connected:
+            if is_connected and soc >= 0.0:
                 energy_available = max((soc - soc_min) * max(capacity, 0.0), 0.0)
                 energy_to_full = entity._energy_to_full_kwh(
                     ev.battery, soc, max(capacity, 0.0), max((soc_max - soc) * max(capacity, 0.0), 0.0)

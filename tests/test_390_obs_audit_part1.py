@@ -1,6 +1,6 @@
 """Regression tests for CityLearn 3.9.0 PR3 (#525 Part 1: Priority 0 & Priority 1 audit fixes).
 
-Every test is written to fail against the pre-fix parent commit (8351aa5d) and pass after
+Every test is written to fail against the pre-fix parent commit (3f5b9175) and pass after
 the corresponding Priority 0 (items 1, 2, 3, 8) or Priority 1 (items 9-18) fix.
 """
 from __future__ import annotations
@@ -1092,5 +1092,226 @@ def test_item18e_storage_drops_internal_degradation_and_curve_leaks(tmp_path: Pa
         assert "one_way_efficiency_ratio" not in storage_feats
         assert "capacity_kwh" in storage_feats
         assert "efficiency_ratio" in storage_feats
+    finally:
+        env.close()
+
+
+def test_item2d_derived_channels_block_import_export_district_net_and_building_ev_leaks(tmp_path: Path):
+    """High #3: building net -> import/export, district net -> import/export/prev_3_mean, charger applied -> building EV."""
+    # 1. Faulted building net_power_kw cannot leak via building import_power_kw / export_power_kw.
+    ds1 = _copy_minute_dataset(tmp_path, "item2d_bldg_net")
+    schema1 = _load_schema(ds1, bundles={"entity_core_electrical": True})
+    events1 = ds1 / "rob_events.csv"
+    pd.DataFrame([{
+        "event_id": "e_bldg_net",
+        "start_time_step": 1,
+        "end_time_step": 3,
+        "module": "observation",
+        "target_type": "building",
+        "target_id": "Building_1",
+        "target_feature": "net_power_kw",
+        "mode": "bias",
+        "value": 1.0,
+    }]).to_csv(events1, index=False)
+    schema1["robustness"] = {
+        "enabled": True,
+        "events_file": "rob_events.csv",
+        "agent_observation_contract": {
+            "mode": "hidden_faults",
+            "features": {"building": ["net_power_kw", "import_power_kw"]},
+        },
+    }
+    with pytest.raises(ValueError, match="uncorrupted alternate"):
+        CityLearnEnv(schema1, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+
+    # 2. Faulted district community_net_power_kw cannot leak via community_import_power_kw or community_net_prev_3_mean_kwh_step.
+    ds2 = _copy_minute_dataset(tmp_path, "item2d_dist_net")
+    schema2 = _load_schema(ds2, bundles={"entity_core_electrical": True, "entity_community_operational": True, "entity_temporal_derived": True})
+    events2 = ds2 / "rob_events.csv"
+    pd.DataFrame([{
+        "event_id": "e_dist_net",
+        "start_time_step": 1,
+        "end_time_step": 3,
+        "module": "observation",
+        "target_type": "district",
+        "target_id": "district",
+        "target_feature": "community_net_power_kw",
+        "mode": "bias",
+        "value": 1.0,
+    }]).to_csv(events2, index=False)
+    for leaky_feature in ("community_import_power_kw", "community_export_power_kw", "community_net_prev_3_mean_kwh_step"):
+        s = copy.deepcopy(schema2)
+        s["robustness"] = {
+            "enabled": True,
+            "events_file": "rob_events.csv",
+            "agent_observation_contract": {
+                "mode": "hidden_faults",
+                "features": {"district": ["community_net_power_kw", leaky_feature]},
+            },
+        }
+        with pytest.raises(ValueError, match="uncorrupted alternate"):
+            CityLearnEnv(s, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+
+    # 3. Faulted charger applied_power_kw cannot leak via building ev_charging_power_kw.
+    ds3 = _copy_minute_dataset(tmp_path, "item2d_chg_ev")
+    schema3 = _load_schema(ds3, bundles={"entity_core_electrical": True})
+    events3 = ds3 / "rob_events.csv"
+    pd.DataFrame([{
+        "event_id": "e_chg_pwr",
+        "start_time_step": 1,
+        "end_time_step": 3,
+        "module": "observation",
+        "target_type": "charger",
+        "target_id": "Building_1/charger_1_1",
+        "target_feature": "applied_power_kw",
+        "mode": "bias",
+        "value": 1.0,
+    }]).to_csv(events3, index=False)
+    schema3["robustness"] = {
+        "enabled": True,
+        "events_file": "rob_events.csv",
+        "agent_observation_contract": {
+            "mode": "hidden_faults",
+            "features": {
+                "charger": ["applied_power_kw"],
+                "building": ["ev_charging_power_kw"],
+            },
+        },
+    }
+    with pytest.raises(ValueError, match="uncorrupted alternate"):
+        CityLearnEnv(schema3, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+
+
+def test_item8e_dynamic_topology_preserves_deferrable_appliance_electricity_consumption(tmp_path: Path):
+    """Medium #4: _sync_deferrable_appliance_metadata must not overwrite or expand deferrable_appliance_electricity_consumption."""
+    ds = _copy_minute_dataset(tmp_path, "item8e_dyn_def")
+    schema = _load_schema(ds, interface="entity")
+    schema["observations"]["deferrable_appliance_electricity_consumption"] = {
+        "active": True, "shared_in_central_agent": False,
+    }
+    _add_deferrable_to_schema(ds, schema, profile=[0.5, 0.5])
+    schema["topology_mode"] = "dynamic"
+    schema["topology_events"] = [
+        {
+            "id": "rm_washer",
+            "time_step": 1,
+            "operation": "remove_asset",
+            "target_member_id": "Building_1",
+            "target_asset_type": "deferrable_appliance",
+            "target_asset_id": "washer",
+        },
+    ]
+    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    try:
+        env.reset(seed=0)
+        b = env.buildings[0]
+        assert b.observation_metadata["deferrable_appliance_electricity_consumption"] is True
+        assert "deferrable_appliance_washer_electricity_consumption" not in b.observation_metadata
+        env.step(_zero_entity_actions(env))
+        assert b.observation_metadata["deferrable_appliance_electricity_consumption"] is True
+        assert "deferrable_appliance_washer_electricity_consumption" not in b.observation_metadata
+    finally:
+        env.close()
+
+
+def test_item18f_inactive_and_active_overrides_and_district_bundle_filtering(tmp_path: Path):
+    """Medium #5: inactive_observations/active_observations filter charger/deferrable keys and district bundle aggregates."""
+    # 1. inactive_observations disables charger & deferrable keys even when schema['observations'] has active: true.
+    ds1 = _copy_minute_dataset(tmp_path, "item18f_inactive")
+    schema1 = _load_schema(
+        ds1,
+        bundles={
+            "entity_core_electrical": True,
+            "entity_community_operational": True,
+            "entity_temporal_derived": True,
+        },
+    )
+    _add_deferrable_to_schema(ds1, schema1, profile=[0.5, 0.5])
+    env1 = CityLearnEnv(
+        schema1,
+        inactive_observations=[
+            "connected_electric_vehicle_at_charger_soc",
+            "electric_vehicle_charger_incoming_state",
+            "incoming_electric_vehicle_at_charger_estimated_arrival_time",
+            "deferrable_appliance_pending",
+            "solar_generation",
+            "electrical_storage_electricity_consumption",
+            "net_electricity_consumption",
+        ],
+        episode_time_steps=4,
+        random_seed=0,
+        export_kpis_on_episode_end=False,
+    )
+    try:
+        obs1, _ = env1.reset(seed=0)
+        tables1 = env1.entity_specs["tables"]
+        assert "connected_ev_soc" not in tables1["charger"]["features"]
+        assert "soc" not in tables1["ev"]["features"]
+        assert not any("incoming" in f for f in tables1["charger"]["features"])
+        assert "charger_to_ev_incoming" not in obs1["edges"]
+        assert "pending" not in tables1["deferrable_appliance"]["features"]
+        # District bundle aggregates & building service power are also filtered.
+        d_feats = set(tables1["district"]["features"])
+        b_feats = set(tables1["building"]["features"])
+        assert not (d_feats & {"community_pv_power_kw", "community_pv_energy_kwh_step"})
+        assert not (d_feats & {"community_bess_power_kw", "community_bess_energy_kwh_step"})
+        assert not (d_feats & {
+            "community_net_power_kw", "community_net_energy_kwh_step",
+            "community_import_power_kw", "community_import_energy_kwh_step",
+            "community_export_power_kw", "community_export_energy_kwh_step",
+            "community_net_prev_1_kwh_step", "community_net_prev_3_mean_kwh_step",
+        })
+        assert "charging_total_service_power_kw" not in b_feats
+    finally:
+        env1.close()
+
+    # 2. Per-building inactive_observations in schema also disables charger keys.
+    ds2 = _copy_minute_dataset(tmp_path, "item18f_per_bldg")
+    schema2 = _load_schema(ds2, bundles={"entity_core_electrical": True})
+    schema2["buildings"]["Building_1"]["inactive_observations"] = ["connected_electric_vehicle_at_charger_soc"]
+    env2 = CityLearnEnv(schema2, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    try:
+        env2.reset(seed=0)
+        assert "connected_ev_soc" not in env2.entity_specs["tables"]["charger"]["features"]
+        assert "soc" not in env2.entity_specs["tables"]["ev"]["features"]
+    finally:
+        env2.close()
+
+    # 3. active_observations whitelist disables unlisted charger/deferrable keys.
+    ds3 = _copy_minute_dataset(tmp_path, "item18f_active_only")
+    schema3 = _load_schema(ds3, bundles={"entity_core_electrical": True})
+    env3 = CityLearnEnv(
+        schema3,
+        active_observations=["hour", "net_electricity_consumption"],
+        episode_time_steps=4,
+        random_seed=0,
+        export_kpis_on_episode_end=False,
+    )
+    try:
+        env3.reset(seed=0)
+        assert "connected_ev_soc" not in env3.entity_specs["tables"]["charger"]["features"]
+        assert "solar_generation" not in env3.entity_specs["tables"]["building"]["features"]
+    finally:
+        env3.close()
+
+
+def test_item1_nan_ev_soc_does_not_produce_energy_to_full_exceeding_capacity(tmp_path: Path):
+    """Low #6: NaN SOC fallback (-0.1) for a connected EV must yield energy_to_full_kwh == 0.0."""
+    ds = _copy_minute_dataset(tmp_path, "item1_nan_soc")
+    schema = _load_schema(ds, bundles={"entity_core_electrical": True})
+    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    try:
+        env.reset(seed=0)
+        # Force the connected EV's battery SOC to NaN and rebuild observations.
+        charger = env.buildings[0].electric_vehicle_chargers[0]
+        assert charger.connected_electric_vehicle is not None
+        ev = charger.connected_electric_vehicle
+        ev.battery._StorageDevice__soc[0] = np.nan
+        obs = env.observations
+        ev_feats = env.entity_specs["tables"]["ev"]["features"]
+        ev_idx = env.entity_specs["tables"]["ev"]["ids"].index(ev.name)
+        assert obs["tables"]["ev"][ev_idx, ev_feats.index("soc")] == pytest.approx(-0.1)
+        assert obs["tables"]["ev"][ev_idx, ev_feats.index("energy_to_full_kwh")] == pytest.approx(0.0)
+        assert obs["tables"]["ev"][ev_idx, ev_feats.index("energy_available_kwh")] == pytest.approx(0.0)
     finally:
         env.close()

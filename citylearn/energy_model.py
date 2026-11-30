@@ -2296,6 +2296,7 @@ class DeferrableAppliance(ElectricDevice):
         self.__cycle_completion_time_steps: Dict[str, int] = {}
         self.__cycle_missed_time_steps: Dict[str, int] = {}
         self.__cycle_missed_observation_steps: Dict[str, int] = {}
+        self.__cycle_missed_by_observation_step: Dict[int, List[str]] = {}
         self.__cycle_cancelled_time_steps: Dict[str, int] = {}
         super().__init__(**kwargs)
 
@@ -2334,6 +2335,7 @@ class DeferrableAppliance(ElectricDevice):
         self.__cycle_completion_time_steps = {}
         self.__cycle_missed_time_steps = {}
         self.__cycle_missed_observation_steps = {}
+        self.__cycle_missed_by_observation_step = {}
         self.__cycle_cancelled_time_steps = {}
         from citylearn.internal.deferrable_service_audit import ServiceLedger
         episode_start = int(self.episode_tracker.episode_start_time_step or 0)
@@ -2500,7 +2502,7 @@ class DeferrableAppliance(ElectricDevice):
                     consumption[step] = max(float(consumption[step]) - float(energy_kwh) / ratio, 0.0)
             self._set_cycle_state(cycle_id, 'missed')
             self.__cycle_missed_time_steps[cycle_id] = current_global
-            self.__cycle_missed_observation_steps[cycle_id] = current_global + 1
+            self._record_missed_observation_step(cycle_id, current_global + 1)
             self._service_ledger.interrupt(cycle_id, step=current_global)
             interrupted += 1
 
@@ -2732,15 +2734,48 @@ class DeferrableAppliance(ElectricDevice):
             return int(cycle['earliest_start_time_step'])
         return int(announced)
 
+    def _record_missed_observation_step(self, cycle_id: str, obs_step: int) -> None:
+        obs_step = int(obs_step)
+        self.__cycle_missed_observation_steps[cycle_id] = obs_step
+        by_step = getattr(self, '_DeferrableAppliance__cycle_missed_by_observation_step', None)
+        if by_step is None:
+            by_step = {}
+            self.__cycle_missed_by_observation_step = by_step
+        bucket = by_step.setdefault(obs_step, [])
+        if cycle_id not in bucket:
+            bucket.append(cycle_id)
+
     def _just_missed_cycle(self, current_global: int) -> Optional[Mapping[str, Any]]:
-        obs_steps = getattr(self, '_DeferrableAppliance__cycle_missed_observation_steps', None) or {}
+        by_step = getattr(self, '_DeferrableAppliance__cycle_missed_by_observation_step', None)
+        if by_step is not None:
+            candidates = by_step.get(current_global)
+            if not candidates:
+                return None
+            index = self._get_cycle_index()
+            best_pos = None
+            best_cycle = None
+            for cycle_id in candidates:
+                if self.__cycle_state.get(cycle_id) != 'missed':
+                    continue
+                pos = index.positions.get(cycle_id)
+                if pos is not None and (best_pos is None or pos < best_pos):
+                    best_pos = pos
+                    best_cycle = index.schedule[pos]
+            return best_cycle
+
+        obs_steps = getattr(self, '_DeferrableAppliance__cycle_missed_observation_steps', None)
         if not obs_steps:
             return None
-        for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
-            cycle_id = cycle['cycle_id']
-            if self.__cycle_state.get(cycle_id) == 'missed' and obs_steps.get(cycle_id) == current_global:
-                return cycle
-        return None
+        index = self._get_cycle_index()
+        best_pos = None
+        best_cycle = None
+        for cycle_id, obs_step in obs_steps.items():
+            if obs_step == current_global and self.__cycle_state.get(cycle_id) == 'missed':
+                pos = index.positions.get(cycle_id)
+                if pos is not None and (best_pos is None or pos < best_pos):
+                    best_pos = pos
+                    best_cycle = index.schedule[pos]
+        return best_cycle
 
     def _current_or_next_cycle(self) -> Optional[Mapping[str, Any]]:
         index = self._get_cycle_index()
@@ -2803,7 +2838,7 @@ class DeferrableAppliance(ElectricDevice):
         if self.__cycle_state.get(cycle_id) == 'pending':
             self._set_cycle_state(cycle_id, 'missed')
             self.__cycle_missed_time_steps[cycle_id] = int(current_global)
-            self.__cycle_missed_observation_steps[cycle_id] = int(current_global)
+            self._record_missed_observation_step(cycle_id, current_global)
 
     def _current_cycle_energy(self, cycle: Mapping[str, Any]) -> float:
         cycle_id = cycle['cycle_id']

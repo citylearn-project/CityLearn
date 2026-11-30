@@ -273,7 +273,7 @@ def reference_fill_ev_rows(entity: Entity, context: ObservationContext) -> None:
         if core_bundle_enabled:
             soc_min = max(1.0 - depth_of_discharge, 0.0)
             soc_max = entity._soc_max(ev.battery)
-            if is_connected:
+            if is_connected and soc >= 0.0:
                 energy_available = max((soc - soc_min) * max(capacity, 0.0), 0.0)
                 energy_to_full = entity._energy_to_full_kwh(
                     ev.battery, soc, max(capacity, 0.0), max((soc_max - soc) * max(capacity, 0.0), 0.0)
