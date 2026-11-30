@@ -804,3 +804,112 @@ def test_524_derived_forecasts_end_to_end_zero_at_t0_and_causal_at_24h():
                 ), f"24h/horizon derived forecast leaked step 25 in {feat}"
     finally:
         env.close()
+
+
+# ---------------------------------------------------------------------------
+# Review follow-up regressions
+# ---------------------------------------------------------------------------
+
+
+def test_523_without_control_realized_observations_include_zero_in_bounds(tmp_path: Path):
+    """*_without_control realized observations emit 0.0 at t=0 and stay within observation_space."""
+    schema_path = _copy_minute_dataset(tmp_path, name="without_control_bounds")
+    b_path = schema_path.parent / "Building_1.csv"
+    df = pd.read_csv(b_path)
+    df["non_shiftable_load"] = 1.5
+    df["cooling_demand"] = 0.8
+    df["heating_demand"] = 0.0
+    df["dhw_demand"] = 0.6
+    df.to_csv(b_path, index=False)
+
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    wc_keys = (
+        "non_shiftable_load_without_control",
+        "cooling_demand_without_control",
+        "heating_demand_without_control",
+        "dhw_demand_without_control",
+    )
+    for key in wc_keys:
+        schema["observations"][key] = {"active": True, "shared_in_central_agent": False}
+    schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
+
+    env = CityLearnEnv(str(schema_path), interface="flat", central_agent=True, episode_time_steps=4, random_seed=0)
+    try:
+        obs, _ = env.reset(seed=0)
+        obs_map = dict(zip(env.observation_names[0], obs[0]))
+        for key in wc_keys:
+            assert obs_map[key] == pytest.approx(0.0, abs=1e-6)
+        assert env.observation_space[0].contains(np.asarray(obs[0], dtype=np.float32))
+    finally:
+        env.close()
+
+
+def test_523_deferrable_can_start_recovers_when_available_grid_power_recovers_at_step_t(tmp_path: Path):
+    """When available_grid_power drops to 0 at t=0 and recovers at t=1, can_start must be 1.0 at t=1."""
+    cycles = [
+        {
+            "cycle_id": "c1",
+            "profile_id": "std",
+            "earliest_start_time_step": 0,
+            "latest_start_time_step": 2,
+            "deadline_time_step": 3,
+            "priority": 0.9,
+            "must_run": True,
+        }
+    ]
+    schema_path = _copy_minute_dataset(
+        tmp_path,
+        name="grid_recovery_can_start",
+        with_electrical_service=True,
+        with_deferrable={"cycles": cycles, "profile": [0.2, 0.2]},
+    )
+    dataset_dir = schema_path.parent
+    b_path = dataset_dir / "Building_1.csv"
+    df = pd.read_csv(b_path)
+    df["non_shiftable_load"] = 0.25  # 1.0 kW
+    df["solar_generation"] = 0.0
+    df["cooling_demand"] = 0.0
+    df["heating_demand"] = 0.0
+    df["dhw_demand"] = 0.0
+    df.to_csv(b_path, index=False)
+
+    # Grid power is 0.0 kW at step 0, then recovers to 10.0 kW at step 1+.
+    pd.DataFrame({"available_grid_power": [0.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0]}).to_csv(
+        dataset_dir / "grid_avail.csv", index=False
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema["buildings"]["Building_1"]["electrical_service"]["available_grid_power"] = {
+        "filename": "grid_avail.csv",
+        "column": "available_grid_power",
+    }
+    schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
+
+    env = CityLearnEnv(str(schema_path), interface="flat", central_agent=True, episode_time_steps=5, random_seed=0)
+    try:
+        obs0, _ = env.reset(seed=0)
+        cs_ix = env.observation_names[0].index("deferrable_appliance_washer_1_can_start")
+        # Step 0: available_grid_power[0] == 0.0 kW blocks start.
+        assert float(obs0[0][cs_ix]) == 0.0
+
+        obs1, *_ = env.step(_zero_flat_actions(env))
+        # Step 1: available_grid_power[1] == 10.0 kW > settled_load(1.0) + start(0.8) -> can_start recovers to 1.0.
+        assert float(obs1[0][cs_ix]) == 1.0
+    finally:
+        env.close()
+
+
+def test_524_derived_forecasts_normalizes_legacy_cold_start_current_step_to_previous_step():
+    """Schemas specifying legacy cold_start='current_step' report normalized 'previous_step' in metadata."""
+    service = CityLearnEntityInterfaceService.__new__(CityLearnEntityInterfaceService)
+    service.env = SimpleNamespace(
+        seconds_per_time_step=900,
+        schema={
+            "derived_forecasts": {
+                "load_pv_method": "daily_persistence",
+                "cold_start": "current_step",
+            }
+        },
+    )
+    meta = service._forecast_config_meta()
+    assert meta["cold_start"] == "previous_step"
+

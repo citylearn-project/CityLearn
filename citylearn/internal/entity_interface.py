@@ -968,6 +968,8 @@ class CityLearnEntityInterfaceService:
             raise ValueError(
                 "derived_forecasts.cold_start must be one of {'previous_step', 'current_step'}."
             )
+        if cold_start == "current_step":
+            cold_start = "previous_step"
 
         price_source = str(
             raw.get("price_source", "known_future_market_input")

@@ -2966,6 +2966,10 @@ class Building(Environment):
                 high_val = self._series_bound(data[key], upper=True)
                 if key in {
                     'non_shiftable_load',
+                    'non_shiftable_load_without_control',
+                    'cooling_demand_without_control',
+                    'heating_demand_without_control',
+                    'dhw_demand_without_control',
                     'solar_generation',
                     'outdoor_dry_bulb_temperature',
                     'outdoor_relative_humidity',

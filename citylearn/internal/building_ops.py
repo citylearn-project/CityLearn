@@ -2723,14 +2723,14 @@ class BuildingOpsService:
         tolerance = 1.0e-6
         state = getattr(building, '_charging_constraints_state', None)
         if isinstance(state, Mapping):
-            building_headroom = self._safe_scalar(state.get('building_headroom_kw'), nan)
-            if isfinite(building_headroom) and start_power_kw > building_headroom + tolerance:
-                return False
-
             if getattr(building, '_available_grid_power', None) is not None:
                 import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, t), nan)
                 settled_total_kw = self._safe_scalar(state.get('total_power_kw'), 0.0) if t > 0 else 0.0
                 if isfinite(import_limit) and settled_total_kw + start_power_kw > import_limit + tolerance:
+                    return False
+            else:
+                building_headroom = self._safe_scalar(state.get('building_headroom_kw'), nan)
+                if isfinite(building_headroom) and start_power_kw > building_headroom + tolerance:
                     return False
 
             phase_headroom = state.get('phase_headroom_kw') or {}
