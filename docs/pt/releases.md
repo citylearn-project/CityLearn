@@ -3,6 +3,35 @@
 Alterações, compatibilidade, validação e medições da versão atual do CityLearn.
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## v3.9.1 - 2026-11-30
+
+### Novidades
+
+A 3.9.1 é uma versão corretiva cirúrgica que resolve todos os seis casos limite de severidade alta e os principais achados de precisão identificados na auditoria de domínio pós-3.9.0 em VE, carregadores, aparelhos diferíveis, escadas rolantes, baterias estacionárias, alocadores de serviço elétrico, resposta à procura, contratos de robustez, controladores RBC e KPIs.
+
+### Alterações
+
+- **Indicador explícito `dr_baseline_valid` em `entity_demand_response`.** Adicionada a feature `dr_baseline_valid` (`0.0`/`1.0`) a `DEMAND_RESPONSE_DISTRICT_FEATURES` e `FEATURE_UNIT_MAP`, passando `dr_baseline_power_kw` a emitir `0.0` quando o pedido de resposta à procura está inativo ou a linha de base é inválida, e removida `dr_baseline_power_kw` da preservação de sentinelas de robustez para que referências válidas de exportação líquida de `-1.0 kW` sejam perturbadas normalmente ([#546](https://github.com/citylearn-project/CityLearn/pull/546)).
+- **Exequibilidade bidirecional `within_tolerance` nos VE e contagens regressivas base 0/base 1 consistentes.** Atualizados `ev_departure_audit` e `kpi.py` para avaliar tanto o SOC máximo alcançável em carga como o SOC mínimo em descarga em `within_tolerance`, classificando como inexequíveis chegadas acima de `target + within_tolerance` em carregadores unidirecionais ([#545](https://github.com/citylearn-project/CityLearn/pull/545)). As agendas de carregadores de base 0 passaram a ser detetadas na construção do layout de entidades para que `hours_until_departure` e as métricas de viabilidade reflitam sempre os passos utilizáveis incluindo o passo atual, mantendo inalteradas as agendas de base 1 (`pt_rec_*`) ([#546](https://github.com/citylearn-project/CityLearn/pull/546)).
+- **Documentação do corte automático de produção FV apenas em modo ilhado.** Documentado em inglês e português (`docs/interfaces_flat_entity.md` e `docs/pt/interfaces_flat_entity.md`) que o corte automático pelo inversor (`pv_curtailment > 0`) ocorre apenas durante cortes de energia em modo ilhado (`power_outage == 1`), enquanto a exportação FV acima de `export_kw` em modo ligado à rede é registada como excedência do serviço elétrico sem corte automático ([#545](https://github.com/citylearn-project/CityLearn/pull/545)).
+
+### Correções
+
+- **Escala de unidades FV e margens nos controladores RBC.** Multiplicado por `step_hours` o alias `solar_generation` a partir de `pv_power_kw` em `EntityObservationFlattener`, dada prioridade a `pv_power_kw` em `RulePolicyBase._pv_generation_power_kw()`, divididos os fallbacks em energia por `step_hours` em `_local_pv_surplus_kw()` (corrigindo sobrestimação de 4x a 240x quando `solar_generation` está desativada) e substituída a chave obsoleta `phase_headroom_kw` em `_baseline_engine.py` por `import_phase_headroom_kw` dando prioridade a `building_import_headroom_kw` ([#546](https://github.com/citylearn-project/CityLearn/pull/546)).
+- **Fecho dos canais derivados restantes em `hidden_faults`.** Fechados os oito vetores de fuga restantes em `observation_contract.py`, cobrindo contagens regressivas de partida de VE, deltas de temperatura interior, janelas de 15 minutos de ação aplicada em carregadores e baterias, potências dinâmicas `charging_phase_*_power_kw`, telemetria de ligação em `charger` e `ev`, agregados de margem de edifício para comunidade e a dependência unidirecional `dr_baseline_valid -> dr_baseline_power_kw` ([#546](https://github.com/citylearn-project/CityLearn/pull/546)).
+- **Precisão das observações entity.** Somada a carga positiva de VE por carregador em `load_power_kw` (evitando compensação por V2G multi-carregador), refletida a potência `available_grid_power` no passo `t` em `building_import_headroom_kw` e `charging_building_headroom_kw` (com recorte no passo terminal), emitido `UNLIMITED_HEADROOM_KW` (`1e6`) em agregados comunitários mistos com membros ou fases ilimitados, limitadas as potências disponíveis dos carregadores pelas curvas de potência da bateria do VE, alinhados `soc` e a guarda float32 de carga completa das baterias estacionárias com `Battery.charge()`, e sincronizado `"event_boundary"` em `obs["meta"]["temporal_semantics"]` ([#546](https://github.com/citylearn-project/CityLearn/pull/546)).
+- **Ações de escadas rolantes em corte de energia, acabamentos na zona morta, resolução terminal diferível, carry-over e casos limite de KPIs.** Preservadas as ações nativas de `Escalator` em falhas de energia para permitir operação `SLOW`/`NORMAL` com excedente FV ilhado e reportada `power_kw` liquidada em `Escalator.observations()`; protegidos carregamentos de acabamento de VE quase cheios (e descargas simétricas perto do limite de DoD) sob congestionamento ligeiro com pré-descarte de controlos `non_scalable` inviáveis na sua fase e tolerância alinhada de `1.0e-9` entre `allocate_electrical_service()` e `_charger_action_from_power_kw()`; alinhado `DeferrableAppliance.service_summary()` com `ServiceLedger` nos ciclos falhados no passo terminal e aplicado o filtro causal de `can_start` em `deferrable_appliances_dict`; corrigido `evaluate_v2()` em `t = 0` para KPIs de forma BAU e `battery_health` de edifício e distrito, aplicadas máscaras de topologia dinâmica em `compute_bess_metrics()`, estendido o filtro `#403` de 1% aos rácios BAU de `equivalent_full_cycles` e `capacity_fade`; e aplicada consistentemente a perda de standby na fronteira em divisões `disjoint` e `shared` de `ev_soc_carryover` ([#545](https://github.com/citylearn-project/CityLearn/pull/545)).
+
+### Validação
+
+Nos dois pull requests de código (`#545` e `#546`) e no pull request da versão, a matriz completa de CI passou em Python 3.10 a 3.14 (NumPy 2), Python 3.10 (NumPy 1), Windows, macOS, auditorias de datasets/contrato/física/runtime, notebooks e construção da documentação Sphinx. Todas as correções foram validadas com testes de regressão confirmados a falhar antes e a passar depois (57 novos testes em `tests/test_391_physics_kpis.py` e `tests/test_391_obs_contract_rbc_dr.py`), `scripts/audit/audit_entity_contract.py --strict` confirmou zero unidades `unknown` e três rondas alternadas em `pt_rec_4` confirmaram desempenho inalterado face à `v3.9.0`.
+
+### Contribuidores
+
+- **Tiago Fonseca** ([@calofonseca](https://github.com/calofonseca)): [#545](https://github.com/citylearn-project/CityLearn/pull/545) e [#546](https://github.com/citylearn-project/CityLearn/pull/546).
+
+[Changelog completo](https://github.com/citylearn-project/CityLearn/compare/v3.9.0...v3.9.1)
+
 ## v3.9.0 - 2026-11-30
 
 ### Novidades
