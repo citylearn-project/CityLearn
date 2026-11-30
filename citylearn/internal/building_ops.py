@@ -1657,6 +1657,8 @@ class BuildingOpsService:
             return []
 
         building = self.building
+        if getattr(building, 'power_outage', False) and getattr(building, '_electrical_service_enabled', False):
+            return []
         state = getattr(building, '_charging_constraints_state', {}) or {}
         reasons: List[str] = []
 

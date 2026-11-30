@@ -267,6 +267,9 @@ def test_outage_bypasses_zero_export_service_limit_for_battery_and_v2b(tmp_path)
         assert float(building.net_electricity_consumption[0]) == pytest.approx(0.0, abs=1.0e-6)
         assert float(building._charging_constraint_violation_history[0]) == pytest.approx(0.0, abs=1.0e-9)
         assert float(building._charging_total_power_history_kw[0]) == pytest.approx(0.0, abs=1.0e-9)
+        assert bool(charger.action_feedback_clip_reason_outage[0]) is True
+        assert bool(charger.action_feedback_clip_reason_export_headroom[0]) is False
+        assert bool(charger.action_feedback_clip_reason_power_limit[0]) is False
         kpis = env_v2b.evaluate_v2(include_business_as_usual=False)
         district = kpis[kpis['name'] == 'District'].set_index('cost_function')['value']
         assert float(district['district_electrical_service_phase_violations_energy_total_kwh']) == pytest.approx(0.0, abs=1.0e-9)

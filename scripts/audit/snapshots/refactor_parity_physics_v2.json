@@ -66928,7 +66928,6 @@
                 "applied_power_kw": 0.0,
                 "applied_value": null,
                 "limitation_reasons": [
-                  "power_limit",
                   "outage"
                 ],
                 "limited_value": 0.0,
