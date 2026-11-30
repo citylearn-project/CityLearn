@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.building &mdash; CityLearn 3.8.3 documentation</title>
+  <title>citylearn.building &mdash; CityLearn 3.8.4 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=a3779bd5"></script>
+      <script src="../../_static/documentation_options.js?v=68fe0b18"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.3<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -145,7 +145,9 @@
            <div itemprop="articleBody">
              
   <h1>Source code for citylearn.building</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="kn">import</span> <span class="n">spaces</span>
@@ -167,8 +169,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.service_energy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SERVICE_ENERGY_COMPONENTS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.units</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">energy_kwh_to_power_kw</span><span class="p">,</span>
-    <span class="n">normalized_capacity_action_to_energy_kwh</span><span class="p">,</span>
-    <span class="n">normalized_power_action_to_energy_kwh</span><span class="p">,</span>
     <span class="n">power_kw_to_energy_kwh</span><span class="p">,</span>
     <span class="n">to_dataset_resolution_energy</span><span class="p">,</span>
 <span class="p">)</span>
@@ -184,6 +184,18 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_bool</span>
 
 <span class="n">LOGGER</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+<span class="n">_NP_FLOAT32</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span>
+<span class="n">_NP_FLOAT64</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span>
+<span class="n">_NUMERIC_KINDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">((</span><span class="s1">'f'</span><span class="p">,</span> <span class="s1">'i'</span><span class="p">,</span> <span class="s1">'u'</span><span class="p">))</span>
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">256</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">issubclass</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">Building</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="fm">__getattribute__</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s1">'__getattr__'</span><span class="p">)</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
@@ -996,6 +1008,25 @@
 <span class="w">        </span><span class="sd">"""Energy supplied by `storage` (its discharge) over `time_steps`, in [kWh]."""</span>
 
         <span class="k">return</span> <span class="n">storage</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="n">time_steps</span><span class="p">]</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="nb">max</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">*</span> <span class="o">-</span><span class="mi">1</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_energy_from_storage_at</span><span class="p">(</span><span class="n">storage</span><span class="p">:</span> <span class="n">StorageDevice</span><span class="p">,</span> <span class="n">time_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Single-step equivalent of ``_energy_from_storage(storage, slice(time_step, time_step + 1))[0]``."""</span>
+
+        <span class="n">eb</span> <span class="o">=</span> <span class="n">storage</span><span class="o">.</span><span class="n">energy_balance</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">type</span><span class="p">(</span><span class="n">eb</span><span class="p">)</span> <span class="ow">is</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+            <span class="ow">and</span> <span class="n">eb</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span>
+            <span class="ow">and</span> <span class="n">eb</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s1">'f'</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+            <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">time_step</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">eb</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">eb</span><span class="p">[</span><span class="n">time_step</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">val</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="k">return</span> <span class="o">-</span><span class="n">val</span>
+            <span class="k">return</span> <span class="o">-</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">val</span> <span class="o">==</span> <span class="n">val</span> <span class="k">else</span> <span class="n">val</span>
+
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">Building</span><span class="o">.</span><span class="n">_energy_from_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="n">time_step</span><span class="p">,</span> <span class="n">time_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">])</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">indoor_dry_bulb_temperature</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -2040,41 +2071,67 @@
 <span class="sd">        `downward_electrical_flexibility` is control-step energy in [kWh]; device limits take power.</span>
 <span class="sd">        """</span>
 
-        <span class="k">return</span> <span class="n">energy_kwh_to_power_kw</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">downward_electrical_flexibility</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">flex</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">downward_electrical_flexibility</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span>
+        <span class="k">if</span> <span class="n">flex</span> <span class="o">==</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span> <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">seconds</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span>
+        <span class="k">return</span> <span class="n">energy_kwh_to_power_kw</span><span class="p">(</span><span class="n">flex</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_device_power_to_dataset_energy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">power_kw</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Convert a device power limit in [kW] to energy per dataset step in [kWh], the unit of the demand series."""</span>
 
-        <span class="k">return</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="n">power_kw</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
+        <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">power_kw</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">power_kw</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">power_kw</span><span class="p">))</span> <span class="o">*</span> <span class="n">hours</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">energy</span>
+        <span class="k">return</span> <span class="n">energy</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Building.update_energy_from_cooling_device">
 <a class="viewcode-back" href="../../api/citylearn.building.html#citylearn.building.Building.update_energy_from_cooling_device">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">update_energy_from_cooling_device</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Update cooling device electricity consumption and energy tranfer for current time step's cooling demand."""</span>
 
-        <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cooling_demand</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">b_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Building</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">std_cls</span> <span class="o">=</span> <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">std_cls</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+            <span class="ow">and</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">cooling_demand</span> <span class="ow">is</span> <span class="n">_BASE_COOLING_DEMAND</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_simulation</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_SIMULATION</span>
+            <span class="ow">and</span> <span class="s1">'cooling_demand'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+            <span class="ow">and</span> <span class="s1">'energy_simulation'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+        <span class="p">):</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="n">cooling_demand</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cooling_demand</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+        <span class="n">storage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_storage</span>
         <span class="c1"># Storage balances are control-step kWh; demand and device output are dataset-resolution kWh.</span>
-        <span class="n">storage_output</span> <span class="o">=</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cooling_storage</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="k">if</span> <span class="n">std_cls</span> <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_energy_from_storage</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_FROM_STORAGE</span> <span class="ow">and</span> <span class="s1">'_energy_from_storage'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span><span class="p">:</span>
+            <span class="n">storage_discharge</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage_at</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">storage_discharge</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">storage_output</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">storage_discharge</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">storage_discharge</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span>
         <span class="n">max_electric_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_outage_electric_power_kw</span><span class="p">()</span>
         <span class="n">max_device_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_power_to_dataset_energy</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">___demand_limit_check</span><span class="p">(</span><span class="s1">'cooling'</span><span class="p">,</span> <span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
-        <span class="n">device_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_from_cooling_device</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">device_output</span>
-        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-        <span class="c1"># LOGGER.debug(</span>
-        <span class="c1">#     'timestep:', self.time_step, 'bldg:', self.name, 'demand:', demand, 'temperature:', temperature, </span>
-        <span class="c1">#     'storage_capacity:', self.cooling_storage.capacity, 'prev_soc:', self.cooling_storage.soc[self.time_step - 1], </span>
-        <span class="c1">#     'curr_soc:', self.cooling_storage.soc[self.time_step], 'storage_output:', storage_output, </span>
-        <span class="c1">#     'max_electric_power:', max_electric_power, 'max_device_output:', max_device_output, 'device_output:', </span>
-        <span class="c1">#     device_output, 'consumption:', electricity_consumption</span>
-        <span class="c1"># )</span>
+        <span class="n">remaining_demand</span> <span class="o">=</span> <span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">___demand_limit_check</span><span class="p">(</span><span class="s1">'cooling'</span><span class="p">,</span> <span class="n">remaining_demand</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
+        <span class="n">device_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">remaining_demand</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_from_cooling_device</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">device_output</span>
+        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">___electricity_consumption_polarity_check</span><span class="p">(</span><span class="s1">'cooling'</span><span class="p">,</span> <span class="n">device_output</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">))</span></div>
+        <span class="n">device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Building.update_cooling_storage">
@@ -2088,34 +2145,50 @@
 <span class="sd">            Fraction of `cooling_storage` `capacity` to charge/discharge by.</span>
 <span class="sd">        """</span>
 
-        <span class="n">energy</span> <span class="o">=</span> <span class="n">normalized_capacity_action_to_energy_kwh</span><span class="p">(</span>
-            <span class="n">action</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">cooling_storage</span><span class="o">.</span><span class="n">capacity</span><span class="p">,</span>
-            <span class="n">seconds_per_time_step</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span>
-            <span class="n">scale_with_time</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">storage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_storage</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">step_hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
+        <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">action</span><span class="p">)</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">capacity</span><span class="p">))</span> <span class="o">*</span> <span class="n">step_hours</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">energy</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
             <span class="c1"># `energy` is control-step kWh; the device limit is power in kW.</span>
             <span class="n">max_electric_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_outage_electric_power_kw</span><span class="p">()</span>
-            <span class="n">max_output</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">),</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">max_output</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="p">)</span> <span class="o">*</span> <span class="n">step_hours</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_output</span><span class="p">,</span> <span class="n">energy</span><span class="p">)</span>
 
         <span class="k">else</span><span class="p">:</span>
             <span class="c1"># `energy` is control-step kWh; the demand series is dataset-resolution kWh.</span>
-            <span class="n">demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_energy_to_control_step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cooling_demand</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
+            <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="n">b_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Building</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+                <span class="ow">and</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+                <span class="ow">and</span> <span class="n">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">cooling_demand</span> <span class="ow">is</span> <span class="n">_BASE_COOLING_DEMAND</span>
+                <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_simulation</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_SIMULATION</span>
+                <span class="ow">and</span> <span class="s1">'cooling_demand'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+                <span class="ow">and</span> <span class="s1">'energy_simulation'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+            <span class="p">):</span>
+                <span class="n">raw_demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="n">cooling_demand</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">raw_demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_demand</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_energy_to_control_step</span><span class="p">(</span><span class="n">raw_demand</span><span class="p">)</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="n">demand</span><span class="p">,</span> <span class="n">energy</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">cooling_storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cooling_storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span>
-        <span class="n">charged_energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cooling_storage</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span>
+        <span class="n">charged_energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="n">t</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="c1"># `charged_energy` is control-step kWh; `update_electricity_consumption` stores dataset-resolution kWh.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span>
-            <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooling_device</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span>
+        <span class="n">device_ratio</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">ec_f</span> <span class="o">=</span> <span class="n">electricity_consumption</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span>
+        <span class="n">device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span>
+            <span class="n">ec_f</span> <span class="k">if</span> <span class="n">device_ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">device_ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">device_ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">ec_f</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">device_ratio</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
@@ -2132,24 +2205,50 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">update_energy_from_heating_device</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Update heating device electricity consumption and energy tranfer for current time step's heating demand."""</span>
 
-        <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_demand</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">b_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Building</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">std_cls</span> <span class="o">=</span> <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">std_cls</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+            <span class="ow">and</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">heating_demand</span> <span class="ow">is</span> <span class="n">_BASE_HEATING_DEMAND</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_simulation</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_SIMULATION</span>
+            <span class="ow">and</span> <span class="s1">'heating_demand'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+            <span class="ow">and</span> <span class="s1">'energy_simulation'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+        <span class="p">):</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="n">heating_demand</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_demand</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+        <span class="n">storage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_storage</span>
         <span class="c1"># Storage balances are control-step kWh; demand and device output are dataset-resolution kWh.</span>
-        <span class="n">storage_output</span> <span class="o">=</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_storage</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="k">if</span> <span class="n">std_cls</span> <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_energy_from_storage</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_FROM_STORAGE</span> <span class="ow">and</span> <span class="s1">'_energy_from_storage'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span><span class="p">:</span>
+            <span class="n">storage_discharge</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage_at</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">storage_discharge</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">storage_output</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">storage_discharge</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">storage_discharge</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span>
+        <span class="n">is_hp</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span>
         <span class="n">max_electric_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_outage_electric_power_kw</span><span class="p">()</span>
         <span class="n">max_device_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_power_to_dataset_energy</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">___demand_limit_check</span><span class="p">(</span><span class="s1">'heating'</span><span class="p">,</span> <span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
-        <span class="n">device_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_from_heating_device</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">device_output</span>
-        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> \
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">)</span>
+        <span class="n">remaining_demand</span> <span class="o">=</span> <span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">___demand_limit_check</span><span class="p">(</span><span class="s1">'heating'</span><span class="p">,</span> <span class="n">remaining_demand</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
+        <span class="n">device_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">remaining_demand</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_from_heating_device</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">device_output</span>
+        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">___electricity_consumption_polarity_check</span><span class="p">(</span><span class="s1">'heating'</span><span class="p">,</span> <span class="n">device_output</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">))</span></div>
+        <span class="n">device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Building.update_heating_storage">
@@ -2163,35 +2262,54 @@
 <span class="sd">            Fraction of `heating_storage` `capacity` to charge/discharge by.</span>
 <span class="sd">        """</span>
 
-        <span class="n">energy</span> <span class="o">=</span> <span class="n">normalized_capacity_action_to_energy_kwh</span><span class="p">(</span>
-            <span class="n">action</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">heating_storage</span><span class="o">.</span><span class="n">capacity</span><span class="p">,</span>
-            <span class="n">seconds_per_time_step</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span>
-            <span class="n">scale_with_time</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">storage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_storage</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span>
+        <span class="n">is_hp</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">step_hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
+        <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">action</span><span class="p">)</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">capacity</span><span class="p">))</span> <span class="o">*</span> <span class="n">step_hours</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">energy</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
             <span class="c1"># `energy` is control-step kWh; the device limit is power in kW.</span>
             <span class="n">max_electric_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_outage_electric_power_kw</span><span class="p">()</span>
-            <span class="n">max_output</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">),</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">max_output</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="p">)</span> <span class="o">*</span> <span class="n">step_hours</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_output</span><span class="p">,</span> <span class="n">energy</span><span class="p">)</span>
 
         <span class="k">else</span><span class="p">:</span>
             <span class="c1"># `energy` is control-step kWh; the demand series is dataset-resolution kWh.</span>
-            <span class="n">demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_energy_to_control_step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_demand</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
+            <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="n">b_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Building</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+                <span class="ow">and</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+                <span class="ow">and</span> <span class="n">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">heating_demand</span> <span class="ow">is</span> <span class="n">_BASE_HEATING_DEMAND</span>
+                <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_simulation</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_SIMULATION</span>
+                <span class="ow">and</span> <span class="s1">'heating_demand'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+                <span class="ow">and</span> <span class="s1">'energy_simulation'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+            <span class="p">):</span>
+                <span class="n">raw_demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="n">heating_demand</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">raw_demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_demand</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_energy_to_control_step</span><span class="p">(</span><span class="n">raw_demand</span><span class="p">)</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="n">demand</span><span class="p">,</span> <span class="n">energy</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">heating_storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span>
-        <span class="n">charged_energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_storage</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> \
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span>
-            <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">heating_device</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span>
+        <span class="n">storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span>
+        <span class="n">charged_energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="n">t</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">device_ratio</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">ec_f</span> <span class="o">=</span> <span class="n">electricity_consumption</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span>
+        <span class="n">device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span>
+            <span class="n">ec_f</span> <span class="k">if</span> <span class="n">device_ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">device_ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">device_ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">ec_f</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">device_ratio</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
@@ -2200,24 +2318,50 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">update_energy_from_dhw_device</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Update dhw device electricity consumption and energy tranfer for current time step's dhw demand."""</span>
 
-        <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_demand</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">b_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Building</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">std_cls</span> <span class="o">=</span> <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">std_cls</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+            <span class="ow">and</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">dhw_demand</span> <span class="ow">is</span> <span class="n">_BASE_DHW_DEMAND</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_simulation</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_SIMULATION</span>
+            <span class="ow">and</span> <span class="s1">'dhw_demand'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+            <span class="ow">and</span> <span class="s1">'energy_simulation'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+        <span class="p">):</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="n">dhw_demand</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_demand</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+        <span class="n">storage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_storage</span>
         <span class="c1"># Storage balances are control-step kWh; demand and device output are dataset-resolution kWh.</span>
-        <span class="n">storage_output</span> <span class="o">=</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_storage</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="k">if</span> <span class="n">std_cls</span> <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_energy_from_storage</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_FROM_STORAGE</span> <span class="ow">and</span> <span class="s1">'_energy_from_storage'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span><span class="p">:</span>
+            <span class="n">storage_discharge</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage_at</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">storage_discharge</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_energy_from_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="nb">slice</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">storage_output</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">storage_discharge</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">storage_discharge</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span>
+        <span class="n">is_hp</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span>
         <span class="n">max_electric_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_outage_electric_power_kw</span><span class="p">()</span>
         <span class="n">max_device_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_power_to_dataset_energy</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">___demand_limit_check</span><span class="p">(</span><span class="s1">'dhw'</span><span class="p">,</span> <span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
-        <span class="n">device_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_from_dhw_device</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">device_output</span>
-        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> \
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">)</span>
+        <span class="n">remaining_demand</span> <span class="o">=</span> <span class="n">demand</span> <span class="o">-</span> <span class="n">storage_output</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">___demand_limit_check</span><span class="p">(</span><span class="s1">'dhw'</span><span class="p">,</span> <span class="n">remaining_demand</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
+        <span class="n">device_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">remaining_demand</span><span class="p">,</span> <span class="n">max_device_output</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_from_dhw_device</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">device_output</span>
+        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">device_output</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">___electricity_consumption_polarity_check</span><span class="p">(</span><span class="s1">'dhw'</span><span class="p">,</span> <span class="n">device_output</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">))</span></div>
+        <span class="n">device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Building.update_dhw_storage">
@@ -2231,35 +2375,54 @@
 <span class="sd">            Fraction of `dhw_storage` `capacity` to charge/discharge by.</span>
 <span class="sd">        """</span>
 
-        <span class="n">energy</span> <span class="o">=</span> <span class="n">normalized_capacity_action_to_energy_kwh</span><span class="p">(</span>
-            <span class="n">action</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">dhw_storage</span><span class="o">.</span><span class="n">capacity</span><span class="p">,</span>
-            <span class="n">seconds_per_time_step</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span>
-            <span class="n">scale_with_time</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">storage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_storage</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span>
+        <span class="n">is_hp</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">step_hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
+        <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">action</span><span class="p">)</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">capacity</span><span class="p">))</span> <span class="o">*</span> <span class="n">step_hours</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weather</span><span class="o">.</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">energy</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
             <span class="c1"># `energy` is control-step kWh; the device limit is power in kW.</span>
             <span class="n">max_electric_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_outage_electric_power_kw</span><span class="p">()</span>
-            <span class="n">max_output</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">),</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">max_output</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">max_electric_power</span><span class="o">=</span><span class="n">max_electric_power</span><span class="p">)</span>
+            <span class="p">)</span> <span class="o">*</span> <span class="n">step_hours</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_output</span><span class="p">,</span> <span class="n">energy</span><span class="p">)</span>
 
         <span class="k">else</span><span class="p">:</span>
             <span class="c1"># `energy` is control-step kWh; the demand series is dataset-resolution kWh.</span>
-            <span class="n">demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_energy_to_control_step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_demand</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
+            <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="n">b_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Building</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+                <span class="ow">and</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+                <span class="ow">and</span> <span class="n">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">dhw_demand</span> <span class="ow">is</span> <span class="n">_BASE_DHW_DEMAND</span>
+                <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_simulation</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_SIMULATION</span>
+                <span class="ow">and</span> <span class="s1">'dhw_demand'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+                <span class="ow">and</span> <span class="s1">'energy_simulation'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+            <span class="p">):</span>
+                <span class="n">raw_demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="n">dhw_demand</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">raw_demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_demand</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_energy_to_control_step</span><span class="p">(</span><span class="n">raw_demand</span><span class="p">)</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="n">demand</span><span class="p">,</span> <span class="n">energy</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">dhw_storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span>
-        <span class="n">charged_energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_storage</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> \
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="p">,</span> <span class="n">HeatPump</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span>
-            <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dhw_device</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span>
+        <span class="n">storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span>
+        <span class="n">charged_energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="n">t</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">electricity_consumption</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">heating</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_hp</span> <span class="k">else</span> <span class="n">device</span><span class="o">.</span><span class="n">get_input_power</span><span class="p">(</span><span class="n">charged_energy</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">device_ratio</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">ec_f</span> <span class="o">=</span> <span class="n">electricity_consumption</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span>
+        <span class="n">device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span>
+            <span class="n">ec_f</span> <span class="k">if</span> <span class="n">device_ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">device_ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">device_ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">ec_f</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">device_ratio</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
@@ -2268,12 +2431,31 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">update_non_shiftable_load</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Update non shiftable loads electricity consumption for current time step non shiftable load."""</span>
 
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">b_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Building</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">b_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+            <span class="ow">and</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="n">_is_standard_building_cls</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">non_shiftable_load</span> <span class="ow">is</span> <span class="n">_BASE_NON_SHIFTABLE_LOAD</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_simulation</span> <span class="ow">is</span> <span class="n">_BASE_ENERGY_SIMULATION</span>
+            <span class="ow">and</span> <span class="s1">'non_shiftable_load'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+            <span class="ow">and</span> <span class="s1">'energy_simulation'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b_dict</span>
+        <span class="p">):</span>
+            <span class="n">load</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="n">non_shiftable_load</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">load</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">non_shiftable_load</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
         <span class="c1"># The load series is dataset-resolution kWh; the islanded supply is control-step kWh.</span>
-        <span class="n">demand</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">non_shiftable_load</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">],</span>
-            <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">downward_electrical_flexibility</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">),</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_to_non_shiftable_load</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">demand</span>
+        <span class="n">flex</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">downward_electrical_flexibility</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="k">if</span> <span class="n">flex</span> <span class="o">==</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span> <span class="ow">and</span> <span class="p">(</span><span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">):</span>
+            <span class="n">flex_ds</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">flex_ds</span> <span class="o">=</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">flex</span><span class="p">,</span> <span class="n">ratio</span><span class="p">)</span>
+        <span class="n">demand</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">load</span><span class="p">,</span> <span class="n">flex_ds</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__energy_to_non_shiftable_load</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">demand</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">non_shiftable_load_device</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="n">demand</span><span class="p">)</span></div>
 
 
@@ -2290,32 +2472,37 @@
 <span class="sd">        """</span>
 
         <span class="n">action</span> <span class="o">=</span> <span class="n">clip_scalar</span><span class="p">(</span><span class="n">action</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-        <span class="n">energy</span> <span class="o">=</span> <span class="n">normalized_power_action_to_energy_kwh</span><span class="p">(</span>
-            <span class="n">action</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">electrical_storage</span><span class="o">.</span><span class="n">nominal_power</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="n">storage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">electrical_storage</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">step_hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
+        <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">action</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">nominal_power</span><span class="p">))</span> <span class="o">*</span> <span class="n">step_hours</span>
 
         <span class="c1"># Optionally clamp to flexibility range if needed</span>
         <span class="n">energy</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">downward_electrical_flexibility</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">power_outage</span> <span class="ow">and</span> <span class="n">energy</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">energy</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">power_outage</span><span class="p">:</span>
             <span class="c1"># The battery discharges after this step's demand and thermal storage discharges, so the</span>
             <span class="c1"># islanded load left for the devices is known; PV covers it first (#229).</span>
             <span class="n">base_total_kw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ops_service</span><span class="o">.</span><span class="n">_outage_unserved_load_kw</span><span class="p">()</span>
 
-            <span class="n">local_load_kwh</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">base_total_kw</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+            <span class="n">local_load_kwh</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">base_total_kw</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">step_hours</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="o">-</span><span class="n">local_load_kwh</span><span class="p">)</span>
 
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">electrical_storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">electrical_storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span></div>
+        <span class="n">storage</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_convert_energy_for_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">energy</span><span class="p">))</span></div>
 
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_convert_energy_for_storage</span><span class="p">(</span><span class="n">storage</span><span class="p">:</span> <span class="n">StorageDevice</span><span class="p">,</span> <span class="n">energy</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Convert energy for storage models that expect dataset-resolution values."""</span>
 
-        <span class="n">ratio</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="s1">'time_step_ratio'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="n">ratio</span><span class="p">)</span>
+        <span class="n">st</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">st</span> <span class="ow">is</span> <span class="n">StorageTank</span> <span class="ow">or</span> <span class="n">st</span> <span class="ow">is</span> <span class="n">Battery</span> <span class="ow">or</span> <span class="n">st</span> <span class="ow">is</span> <span class="n">StorageDevice</span><span class="p">:</span>
+            <span class="n">ratio</span> <span class="o">=</span> <span class="n">storage</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">ratio</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="s1">'time_step_ratio'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">energy_f</span> <span class="o">=</span> <span class="n">energy</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">energy_f</span>
+        <span class="k">return</span> <span class="n">energy_f</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_hvac_cap_step_hours</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Keyword argument that makes an HVAC device compare an energy cap with its power over the dataset step.</span>
@@ -2340,10 +2527,12 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_dataset_energy_to_control_step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">energy</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Convert dataset-resolution kWh (a value or a time series) to the active control-step kWh."""</span>
 
-        <span class="n">ratio</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ratio</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="p">(</span><span class="n">ratio</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">))</span>
 
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="o">*</span> <span class="n">ratio</span>
+        <span class="n">et</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">et</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">or</span> <span class="n">et</span> <span class="ow">is</span> <span class="n">_NP_FLOAT32</span> <span class="ow">or</span> <span class="n">et</span> <span class="ow">is</span> <span class="n">_NP_FLOAT64</span> <span class="ow">or</span> <span class="n">et</span> <span class="ow">is</span> <span class="nb">int</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">energy</span> <span class="k">if</span> <span class="n">et</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">))</span> <span class="o">*</span> <span class="n">ratio</span>
 
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="o">*</span> <span class="n">ratio</span>
 
@@ -2427,7 +2616,7 @@
 <span class="sd">        is expected, so it is not reported here.</span>
 <span class="sd">        """</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">power_outage</span> <span class="ow">or</span> <span class="n">demand</span> <span class="o">&lt;=</span> <span class="n">max_device_output</span> <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="n">demand</span> <span class="o">-</span> <span class="n">max_device_output</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">TOLERANCE</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">demand</span> <span class="o">&lt;=</span> <span class="n">max_device_output</span> <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="n">demand</span> <span class="o">-</span> <span class="n">max_device_output</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">TOLERANCE</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">power_outage</span><span class="p">:</span>
             <span class="k">return</span>
 
         <span class="n">warned</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__demand_limit_warnings</span>
@@ -2445,9 +2634,11 @@
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">___electricity_consumption_polarity_check</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">end_use</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">device_output</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">electricity_consumption</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
-        <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'timestep: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="si">}</span><span class="s1">, building: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1">, device_output: </span><span class="si">{</span><span class="n">device_output</span><span class="si">}</span><span class="s1">, electricity_consumption: </span><span class="si">{</span><span class="n">electricity_consumption</span><span class="si">}</span><span class="s1">'</span>
-        <span class="k">assert</span> <span class="n">electricity_consumption</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">TOLERANCE</span><span class="p">,</span> \
-            <span class="sa">f</span><span class="s1">'negative electricity consumption for </span><span class="si">{</span><span class="n">end_use</span><span class="si">}</span><span class="s1"> demand | </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s1">'</span>
+        <span class="k">assert</span> <span class="n">electricity_consumption</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">TOLERANCE</span><span class="p">,</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s1">'negative electricity consumption for </span><span class="si">{</span><span class="n">end_use</span><span class="si">}</span><span class="s1"> demand | '</span>
+            <span class="sa">f</span><span class="s1">'timestep: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="si">}</span><span class="s1">, building: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1">, '</span>
+            <span class="sa">f</span><span class="s1">'device_output: </span><span class="si">{</span><span class="n">device_output</span><span class="si">}</span><span class="s1">, electricity_consumption: </span><span class="si">{</span><span class="n">electricity_consumption</span><span class="si">}</span><span class="s1">'</span>
+        <span class="p">)</span>
 
 <div class="viewcode-block" id="Building.estimate_observation_space">
 <a class="viewcode-back" href="../../api/citylearn.building.html#citylearn.building.Building.estimate_observation_space">[docs]</a>
@@ -3962,6 +4153,18 @@
 
             <span class="n">result</span><span class="p">[</span><span class="s1">'simulation_data'</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">time_step_data</span><span class="p">)</span></div>
 </div>
+
+
+<span class="n">_BASE_COOLING_DEMAND</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">cooling_demand</span>
+<span class="n">_BASE_HEATING_DEMAND</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">heating_demand</span>
+<span class="n">_BASE_DHW_DEMAND</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">dhw_demand</span>
+<span class="n">_BASE_NON_SHIFTABLE_LOAD</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">non_shiftable_load</span>
+<span class="n">_BASE_ENERGY_SIMULATION</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">energy_simulation</span>
+<span class="n">_BASE_ENERGY_FROM_STORAGE</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">_energy_from_storage</span>
+<span class="n">_BASE_UPDATE_COOLING_DEMAND</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">update_cooling_demand</span>
+<span class="n">_BASE_UPDATE_HEATING_DEMAND</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">update_heating_demand</span>
+<span class="n">_BASE_ACTIVE_ACTIONS</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">active_actions</span>
+<span class="n">_BASE_ACTION_METADATA</span> <span class="o">=</span> <span class="n">Building</span><span class="o">.</span><span class="n">action_metadata</span>
 
 
 <div class="viewcode-block" id="DynamicsBuilding">

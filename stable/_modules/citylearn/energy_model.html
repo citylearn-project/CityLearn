@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.energy_model &mdash; CityLearn 3.8.3 documentation</title>
+  <title>citylearn.energy_model &mdash; CityLearn 3.8.4 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=a3779bd5"></script>
+      <script src="../../_static/documentation_options.js?v=68fe0b18"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.3<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.8.4<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -167,7 +167,6 @@
     <span class="n">WashingMachineSimulation</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.units</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">energy_kwh_to_power_kw</span><span class="p">,</span>
     <span class="n">power_kw_to_energy_kwh</span><span class="p">,</span>
     <span class="n">seconds_to_hours</span><span class="p">,</span>
     <span class="n">to_dataset_resolution_energy</span><span class="p">,</span>
@@ -181,11 +180,21 @@
 <span class="c1"># env advanced the caller's random stream.</span>
 <span class="n">PLACEHOLDER_DEVICE_RANDOM_SEED</span> <span class="o">=</span> <span class="mi">0</span>
 
+<span class="n">_NP_FLOAT32</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span>
+<span class="n">_NP_FLOAT64</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span>
+<span class="n">_FAST_SCALAR_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">_NP_FLOAT32</span><span class="p">,</span> <span class="n">_NP_FLOAT64</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_finite_energy</span><span class="p">(</span><span class="n">energy</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">device</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Reject a NaN or infinite charge request: ``min``/``max`` limits would pass it through."""</span>
 
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">energy</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">device</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">.charge() received non-finite energy </span><span class="si">{</span><span class="n">energy</span><span class="si">!r}</span><span class="s1">.'</span><span class="p">)</span>
+
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">finite</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">)))</span>
+        <span class="n">finite</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">))</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
         <span class="k">return</span>
 
@@ -245,6 +254,43 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_interpolate_clamped</span><span class="p">(</span><span class="n">curve</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Linear interpolation of a 2 x N curve, held at its end values outside its x range, as `np.interp` does."""</span>
+
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">curve</span><span class="p">)</span> <span class="ow">is</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="ow">and</span> <span class="n">curve</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">curve</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">curve</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">_NP_FLOAT64</span><span class="p">:</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">x_first</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">x_last</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">x_clamped</span> <span class="o">=</span> <span class="n">x</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">x_clamped</span> <span class="o">&lt;</span> <span class="n">x_first</span><span class="p">:</span>
+                <span class="n">x_clamped</span> <span class="o">=</span> <span class="n">x_first</span>
+            <span class="k">if</span> <span class="n">x_clamped</span> <span class="o">&gt;</span> <span class="n">x_last</span><span class="p">:</span>
+                <span class="n">x_clamped</span> <span class="o">=</span> <span class="n">x_last</span>
+            <span class="n">monotonic</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">idx</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="n">monotonic</span> <span class="o">=</span> <span class="n">x_first</span> <span class="o">&lt;=</span> <span class="n">x_last</span>
+            <span class="k">elif</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">16</span><span class="p">:</span>
+                <span class="n">idx</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="n">last</span> <span class="o">=</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">2</span>
+                <span class="n">prev_x</span> <span class="o">=</span> <span class="n">x_first</span>
+                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+                    <span class="n">cur_x</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">cur_x</span> <span class="o">&lt;</span> <span class="n">prev_x</span><span class="p">:</span>
+                        <span class="n">monotonic</span> <span class="o">=</span> <span class="kc">False</span>
+                        <span class="k">break</span>
+                    <span class="n">prev_x</span> <span class="o">=</span> <span class="n">cur_x</span>
+                <span class="k">if</span> <span class="n">monotonic</span><span class="p">:</span>
+                    <span class="k">while</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="n">last</span> <span class="ow">and</span> <span class="n">x_clamped</span> <span class="o">&gt;</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">idx</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+                        <span class="n">idx</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">idx</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">curve</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">x_clamped</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s1">'left'</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">monotonic</span><span class="p">:</span>
+                <span class="n">x0</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
+                <span class="n">x1</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">idx</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">x1</span> <span class="o">!=</span> <span class="n">x0</span><span class="p">:</span>
+                    <span class="n">y0</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
+                    <span class="n">y1</span> <span class="o">=</span> <span class="n">curve</span><span class="o">.</span><span class="n">item</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">idx</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="n">y0</span> <span class="o">+</span> <span class="p">(</span><span class="n">y1</span> <span class="o">-</span> <span class="n">y0</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">x_clamped</span> <span class="o">-</span> <span class="n">x0</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">x1</span> <span class="o">-</span> <span class="n">x0</span><span class="p">))</span>
 
     <span class="n">curve_x</span> <span class="o">=</span> <span class="n">curve</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">curve_y</span> <span class="o">=</span> <span class="n">curve</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
@@ -337,6 +383,11 @@
 <span class="w">        </span><span class="sd">"""Returns `value` if it is a float or a number in the uniform distribution whose limits are defined by `value`. If `value`</span>
 <span class="sd">        is `None`, the defalut value is used. Ideal and primarily used for stochastically setting device parameters."""</span>
 
+        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="o">==</span> <span class="n">value</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">value</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">numpy_random_state</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">*</span><span class="n">default_value</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">default_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="n">default_value</span>
+
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">default_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
                 <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">numpy_random_state</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">*</span><span class="n">default_value</span><span class="p">)</span>
@@ -388,7 +439,9 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_electricity_consumption_ratio</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
-        <span class="k">return</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">1.0</span>
+        <span class="k">return</span> <span class="n">ratio</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_scale_electricity_consumption</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electricity_consumption_ratio</span><span class="p">()</span>
@@ -413,6 +466,14 @@
 <span class="sd">        """</span>
 
         <span class="n">time_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="k">if</span> <span class="n">time_step</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">time_step</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">type</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+            <span class="ow">and</span> <span class="n">time_step</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="n">_scale_electricity_consumption</span> <span class="ow">is</span> <span class="n">_BASE_SCALE_ELECTRICITY_CONSUMPTION</span>
+            <span class="ow">and</span> <span class="s1">'_scale_electricity_consumption'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="p">())</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electricity_consumption_ratio</span><span class="p">()</span> <span class="o">==</span> <span class="mf">1.0</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__electricity_consumption</span><span class="p">[</span><span class="n">time_step</span><span class="p">]</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale_electricity_consumption</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__electricity_consumption</span><span class="p">[</span><span class="n">time_step</span><span class="p">:</span><span class="n">time_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
@@ -424,11 +485,16 @@
 <span class="sd">        control step before it is subtracted from `nominal_power` in [kW]. The two only coincide at 3600 s steps.</span>
 <span class="sd">        """</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">nominal_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span>
+        <span class="k">if</span> <span class="n">nominal_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
 
         <span class="n">consumption</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__electricity_consumption</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electricity_consumption_ratio</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">as_float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span><span class="p">)</span> <span class="o">-</span> <span class="n">energy_kwh_to_power_kw</span><span class="p">(</span><span class="n">consumption</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
+        <span class="n">hours</span> <span class="o">=</span> <span class="mf">1.0e-12</span> <span class="k">if</span> <span class="n">hours</span> <span class="o">&lt;</span> <span class="mf">1.0e-12</span> <span class="k">else</span> <span class="n">hours</span>
+        <span class="n">npow</span> <span class="o">=</span> <span class="n">nominal_power</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span> <span class="k">else</span> <span class="n">as_float</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">npow</span> <span class="o">-</span> <span class="n">consumption</span> <span class="o">/</span> <span class="n">hours</span>
 
 
 <div class="viewcode-block" id="ElectricDevice.get_metadata">
@@ -455,11 +521,18 @@
 <span class="sd">            allow electricity discharge thus, cause negative electricity consumption.</span>
 <span class="sd">        """</span>
 
-        <span class="n">enforce_polarity</span> <span class="o">=</span> <span class="kc">True</span> <span class="k">if</span> <span class="n">enforce_polarity</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">enforce_polarity</span>
-        <span class="k">assert</span> <span class="ow">not</span> <span class="n">enforce_polarity</span> <span class="ow">or</span> <span class="n">electricity_consumption</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">,</span>\
-            <span class="sa">f</span><span class="s1">'electricity_consumption must be &gt;= 0 but value: </span><span class="si">{</span><span class="n">electricity_consumption</span><span class="si">}</span><span class="s1"> was provided.'</span>
+        <span class="k">if</span> <span class="n">enforce_polarity</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">enforce_polarity</span><span class="p">:</span>
+            <span class="k">assert</span> <span class="n">electricity_consumption</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">,</span> \
+                <span class="sa">f</span><span class="s1">'electricity_consumption must be &gt;= 0 but value: </span><span class="si">{</span><span class="n">electricity_consumption</span><span class="si">}</span><span class="s1"> was provided.'</span>
         <span class="c1"># Add in float64 before storing: NumPy 2 (NEP 50) would otherwise add a Python float in float32.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__electricity_consumption</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__electricity_consumption</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span> <span class="o">+</span> <span class="n">as_float</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span></div>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">ec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__electricity_consumption</span>
+        <span class="n">val</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">electricity_consumption</span>
+            <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span>
+            <span class="k">else</span> <span class="n">as_float</span><span class="p">(</span><span class="n">electricity_consumption</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">ec</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ec</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">+</span> <span class="n">val</span></div>
 
 
 <div class="viewcode-block" id="ElectricDevice.set_electricity_consumption">
@@ -598,22 +671,22 @@
 <span class="sd">        cooling_cop = (`t_target_cooling` + 273.15)*`efficiency`/(outdoor_dry_bulb_temperature - `t_target_cooling`)</span>
 <span class="sd">        """</span>
 
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">):</span>
-            <span class="n">outdoor_temperature</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">)</span>
+        <span class="n">t_type</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">t_type</span> <span class="ow">in</span> <span class="n">_FAST_SCALAR_TYPES</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">):</span>
+            <span class="n">outdoor_temperature</span> <span class="o">=</span> <span class="n">outdoor_dry_bulb_temperature</span> <span class="k">if</span> <span class="n">t_type</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">)</span>
 
             <span class="k">if</span> <span class="n">heating</span><span class="p">:</span>
-                <span class="n">denominator</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_heating_temperature</span> <span class="o">-</span> <span class="n">outdoor_temperature</span>
-                <span class="n">cop</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">denominator</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">inf</span> <span class="k">if</span> <span class="n">denominator</span> <span class="o">==</span> <span class="mf">0.0</span>
-                    <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span><span class="o">*</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_heating_temperature</span> <span class="o">+</span> <span class="mf">273.15</span><span class="p">)</span><span class="o">/</span><span class="n">denominator</span>
-                <span class="p">)</span>
+                <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_heating_temperature</span>
+                <span class="n">denominator</span> <span class="o">=</span> <span class="n">target</span> <span class="o">-</span> <span class="n">outdoor_temperature</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">denominator</span> <span class="o">=</span> <span class="n">outdoor_temperature</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_cooling_temperature</span>
-                <span class="n">cop</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">denominator</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">inf</span> <span class="k">if</span> <span class="n">denominator</span> <span class="o">==</span> <span class="mf">0.0</span>
-                    <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span><span class="o">*</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_cooling_temperature</span> <span class="o">+</span> <span class="mf">273.15</span><span class="p">)</span><span class="o">/</span><span class="n">denominator</span>
-                <span class="p">)</span>
+                <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_cooling_temperature</span>
+                <span class="n">denominator</span> <span class="o">=</span> <span class="n">outdoor_temperature</span> <span class="o">-</span> <span class="n">target</span>
 
+            <span class="k">if</span> <span class="n">denominator</span> <span class="o">!=</span> <span class="n">denominator</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+            <span class="k">if</span> <span class="n">denominator</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="k">return</span> <span class="mi">20</span>
+            <span class="n">cop</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span> <span class="o">*</span> <span class="p">(</span><span class="n">target</span> <span class="o">+</span> <span class="mf">273.15</span><span class="p">)</span> <span class="o">/</span> <span class="n">denominator</span>
             <span class="k">if</span> <span class="n">cop</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">cop</span> <span class="o">&gt;</span> <span class="mi">20</span><span class="p">:</span>
                 <span class="n">cop</span> <span class="o">=</span> <span class="mi">20</span>
             <span class="k">return</span> <span class="n">cop</span>
@@ -669,8 +742,12 @@
 
         <span class="k">if</span> <span class="n">max_electric_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">available_nominal_power</span><span class="o">*</span><span class="n">cop</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">max_electric_power</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">available_nominal_power</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">as_float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">max_electric_power</span><span class="p">,</span> <span class="n">available_nominal_power</span><span class="p">))</span><span class="o">*</span><span class="n">cop</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">max_electric_power</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_FAST_SCALAR_TYPES</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">max_electric_power</span><span class="p">))</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">available_nominal_power</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_FAST_SCALAR_TYPES</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">available_nominal_power</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="n">m</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_electric_power</span><span class="p">,</span> <span class="n">available_nominal_power</span><span class="p">)</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">m</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span> <span class="k">else</span> <span class="n">as_float</span><span class="p">(</span><span class="n">m</span><span class="p">))</span><span class="o">*</span><span class="n">cop</span>
 
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">max_electric_power</span><span class="p">,</span> <span class="n">available_nominal_power</span><span class="p">)</span><span class="o">*</span><span class="n">cop</span></div>
 
@@ -701,7 +778,8 @@
 <span class="sd">        input_power = output_power/cop</span>
 <span class="sd">        """</span>
 
-        <span class="k">return</span> <span class="n">as_float</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span><span class="o">/</span><span class="bp">self</span><span class="o">.</span><span class="n">get_cop</span><span class="p">(</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">,</span> <span class="n">heating</span><span class="p">)</span></div>
+        <span class="n">op</span> <span class="o">=</span> <span class="n">output_power</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span> <span class="k">else</span> <span class="n">as_float</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">op</span><span class="o">/</span><span class="bp">self</span><span class="o">.</span><span class="n">get_cop</span><span class="p">(</span><span class="n">outdoor_dry_bulb_temperature</span><span class="p">,</span> <span class="n">heating</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="HeatPump.autosize">
@@ -810,8 +888,15 @@
 
         <span class="k">if</span> <span class="n">max_electric_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">available_nominal_power</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">([</span><span class="n">max_electric_power</span><span class="p">,</span> <span class="n">available_nominal_power</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span></div>
+        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">max_electric_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">available_nominal_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">max_electric_power</span> <span class="o">!=</span> <span class="n">max_electric_power</span> <span class="ow">or</span> <span class="n">available_nominal_power</span> <span class="o">!=</span> <span class="n">available_nominal_power</span><span class="p">:</span>
+                <span class="n">m</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span>
+            <span class="k">elif</span> <span class="n">max_electric_power</span> <span class="o">&lt;</span> <span class="n">available_nominal_power</span><span class="p">:</span>
+                <span class="n">m</span> <span class="o">=</span> <span class="n">max_electric_power</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">m</span> <span class="o">=</span> <span class="n">available_nominal_power</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="n">m</span><span class="p">)</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">([</span><span class="n">max_electric_power</span><span class="p">,</span> <span class="n">available_nominal_power</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span></div>
 
 
 <div class="viewcode-block" id="ElectricHeater.get_input_power">
@@ -837,6 +922,11 @@
 <span class="sd">        """</span>
 
         <span class="c1"># A scalar stays a float64 scalar, as under NumPy 1; NEP 50 would keep a float32 input in float32.</span>
+        <span class="n">op_type</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">op_type</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">or</span> <span class="n">op_type</span> <span class="ow">is</span> <span class="nb">int</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">output_power</span><span class="o">/</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span>
+        <span class="k">if</span> <span class="n">op_type</span> <span class="ow">is</span> <span class="n">_NP_FLOAT32</span> <span class="ow">or</span> <span class="n">op_type</span> <span class="ow">is</span> <span class="n">_NP_FLOAT64</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span><span class="o">/</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span>
         <span class="k">return</span> <span class="n">as_float</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span><span class="o">/</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">output_power</span><span class="p">)</span><span class="o">/</span><span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span></div>
 
 
@@ -1159,15 +1249,20 @@
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">energy_init</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Physical stored energy in [kWh], including states below the reserve."""</span>
-        <span class="n">initialized</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_StorageDevice__soc_initialized'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">initialized</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="o">&gt;</span> <span class="mi">0</span>
-            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">initialized</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="n">initialized</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
-        <span class="p">):</span>
-            <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__soc</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="o">-</span> <span class="mi">1</span><span class="p">])</span><span class="o">*</span><span class="n">as_float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity</span><span class="p">))</span>
-        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__soc</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span><span class="o">*</span><span class="n">as_float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity</span><span class="p">))</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">initialized</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__soc_initialized</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="n">initialized</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">initialized</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">t</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">initialized</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">initialized</span><span class="p">[</span><span class="n">t</span><span class="p">]:</span>
+            <span class="n">soc_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__soc</span><span class="p">[</span><span class="n">t</span> <span class="o">-</span> <span class="mi">1</span><span class="p">])</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">soc_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__soc</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">capacity</span>
+        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">float</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">int</span><span class="p">:</span>
+            <span class="n">cap</span> <span class="o">=</span> <span class="n">as_float</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span>
+        <span class="n">val</span> <span class="o">=</span> <span class="n">soc_val</span> <span class="o">*</span> <span class="n">cap</span>
+        <span class="k">return</span> <span class="n">val</span> <span class="k">if</span> <span class="n">val</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="mf">0.0</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">stored_energy_transfer</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1176,7 +1271,11 @@
 <span class="sd">        Includes every charge/discharge call at its own efficiency. Excludes</span>
 <span class="sd">        standby losses and exogenous SOC assignments such as vehicle arrivals.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_StorageDevice__transfer_time_step'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">transfer_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__transfer_time_step</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">0.0</span>
+        <span class="k">if</span> <span class="n">transfer_step</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">:</span>
             <span class="k">return</span> <span class="mf">0.0</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__stored_energy_transfer</span>
 
@@ -1195,19 +1294,39 @@
 
 <span class="sd">        This bounded journal is passive: it never feeds the physical model.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_energy_event_step'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">event_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_energy_event_step</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">event_step</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[]</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_energy_events</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_record_energy_event</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="n">after</span><span class="p">,</span> <span class="n">terminal</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
-        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_energy_event_step'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">:</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">event_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_energy_event_step</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="n">event_step</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">event_step</span> <span class="o">!=</span> <span class="n">t</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_energy_events</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_energy_event_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_energy_events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span> <span class="n">before</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">before</span><span class="p">),</span> <span class="n">after</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">after</span><span class="p">),</span>
-                                       <span class="n">terminal</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">terminal</span><span class="p">),</span> <span class="n">bus</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">terminal</span><span class="p">)))</span>
-        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s1">'transfer'</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_charge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_charge</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_charge</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span> <span class="o">+</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">terminal</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_discharge</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_discharge</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span> <span class="o">+</span> <span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">terminal</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_energy_event_step</span> <span class="o">=</span> <span class="n">t</span>
+        <span class="n">t_f</span> <span class="o">=</span> <span class="n">terminal</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">terminal</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">terminal</span><span class="p">)</span>
+        <span class="n">b_f</span> <span class="o">=</span> <span class="n">before</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">before</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">before</span><span class="p">)</span>
+        <span class="n">a_f</span> <span class="o">=</span> <span class="n">after</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">after</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">after</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_energy_events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span> <span class="s1">'before'</span><span class="p">:</span> <span class="n">b_f</span><span class="p">,</span> <span class="s1">'after'</span><span class="p">:</span> <span class="n">a_f</span><span class="p">,</span> <span class="s1">'terminal'</span><span class="p">:</span> <span class="n">t_f</span><span class="p">,</span> <span class="s1">'bus'</span><span class="p">:</span> <span class="n">t_f</span><span class="p">})</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s1">'transfer'</span><span class="p">:</span>
+            <span class="n">gc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_charge</span>
+            <span class="k">if</span> <span class="n">gc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">t_f</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                    <span class="n">gc</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">gc</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">+</span> <span class="n">t_f</span>
+                <span class="k">elif</span> <span class="n">t_f</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                    <span class="n">gd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_discharge</span>
+                    <span class="n">gd</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">gd</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="n">t_f</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">t_f</span> <span class="o">!=</span> <span class="n">t_f</span><span class="p">:</span>
+                    <span class="n">gc</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">gc</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">+</span> <span class="n">t_f</span>
+                    <span class="n">gd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__gross_energy_discharge</span>
+                    <span class="n">gd</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">gd</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="n">t_f</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">energy_balance</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -1307,33 +1426,69 @@
 <span class="sd">        If charging, soc = min(`soc_init` + energy*`one_way_efficiency`, `capacity`)</span>
 <span class="sd">        If discharging, soc = max(0, `soc_init` + energy/`one_way_efficiency`)</span>
 <span class="sd">        """</span>
-        <span class="n">energy</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
-        <span class="n">energy_init</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_init</span> <span class="k">if</span> <span class="n">energy_init</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy_init</span><span class="p">)</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">energy</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">energy_init</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_init</span> <span class="k">if</span> <span class="n">energy_init</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">energy_init</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy_init</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy_init</span><span class="p">))</span>
         <span class="n">one_way_efficiency</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">one_way_efficiency</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">capacity</span>
+        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">float</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">int</span><span class="p">:</span>
+            <span class="n">cap</span> <span class="o">=</span> <span class="n">as_float</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span>
         <span class="c1"># A reserve limits discharge; it must never raise the measured stored energy.</span>
-        <span class="n">energy_final</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">energy_init</span> <span class="o">+</span> <span class="n">energy</span><span class="o">*</span><span class="n">one_way_efficiency</span><span class="p">,</span> <span class="n">as_float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity</span><span class="p">))</span> <span class="k">if</span> <span class="n">energy</span> <span class="o">&gt;=</span> <span class="mi">0</span>\
-            <span class="k">else</span> <span class="nb">max</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_minimum_energy</span><span class="p">(),</span> <span class="n">energy_init</span><span class="p">),</span> <span class="n">energy_init</span> <span class="o">+</span> <span class="n">energy</span><span class="o">/</span><span class="n">one_way_efficiency</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">energy</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">energy_final</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">energy_init</span> <span class="o">+</span> <span class="n">energy</span><span class="o">*</span><span class="n">one_way_efficiency</span><span class="p">,</span> <span class="n">cap</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">energy_final</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_minimum_energy</span><span class="p">(),</span> <span class="n">energy_init</span><span class="p">),</span> <span class="n">energy_init</span> <span class="o">+</span> <span class="n">energy</span><span class="o">/</span><span class="n">one_way_efficiency</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">__soc</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">energy_final</span><span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="n">as_float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity</span><span class="p">),</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__soc_initialized</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">soc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__soc</span>
+        <span class="n">soc</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">energy_final</span> <span class="o">/</span> <span class="p">(</span><span class="n">cap</span> <span class="k">if</span> <span class="n">cap</span> <span class="o">&gt;=</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span> <span class="ow">or</span> <span class="n">cap</span> <span class="o">!=</span> <span class="n">cap</span> <span class="k">else</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__soc_initialized</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="n">delta_energy</span> <span class="o">=</span> <span class="n">energy_final</span> <span class="o">-</span> <span class="n">energy_init</span>
         <span class="n">call_balance</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">delta_energy</span> <span class="o">/</span> <span class="n">one_way_efficiency</span> <span class="k">if</span> <span class="n">delta_energy</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">delta_energy</span> <span class="o">*</span> <span class="n">one_way_efficiency</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_balance_time_step'</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">:</span>
-            <span class="n">terminal_energy</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">call_balance</span><span class="p">))</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span> <span class="o">+</span> <span class="n">terminal_energy</span>
+        <span class="n">eb</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__energy_balance</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">balance_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_balance_time_step</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="n">balance_step</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="k">if</span> <span class="n">balance_step</span> <span class="o">==</span> <span class="n">t</span><span class="p">:</span>
+            <span class="n">terminal_energy</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">_NP_FLOAT32</span><span class="p">(</span><span class="n">call_balance</span><span class="p">))</span>
+            <span class="n">eb</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">eb</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">+</span> <span class="n">terminal_energy</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">call_balance</span>
-            <span class="n">terminal_energy</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_balance_time_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+            <span class="n">eb</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">call_balance</span>
+            <span class="n">terminal_energy</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">eb</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_balance_time_step</span> <span class="o">=</span> <span class="n">t</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span> <span class="o">=</span> <span class="n">terminal_energy</span>
-        <span class="n">stored_change</span> <span class="o">=</span> <span class="p">(</span><span class="n">terminal_energy</span> <span class="o">*</span> <span class="n">one_way_efficiency</span> <span class="k">if</span> <span class="n">terminal_energy</span> <span class="o">&gt;=</span> <span class="mf">0.0</span>
-                         <span class="k">else</span> <span class="n">terminal_energy</span> <span class="o">/</span> <span class="n">one_way_efficiency</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__stored_energy_transfer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">stored_energy_transfer</span> <span class="o">+</span> <span class="n">stored_change</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__transfer_time_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">stored_change</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">terminal_energy</span> <span class="o">*</span> <span class="n">one_way_efficiency</span> <span class="k">if</span> <span class="n">terminal_energy</span> <span class="o">&gt;=</span> <span class="mf">0.0</span>
+            <span class="k">else</span> <span class="n">terminal_energy</span> <span class="o">/</span> <span class="n">one_way_efficiency</span>
+        <span class="p">)</span>
+        <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">obj_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="p">(</span><span class="bp">cls</span> <span class="ow">is</span> <span class="n">StorageTank</span> <span class="ow">or</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">Battery</span> <span class="ow">or</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">StorageDevice</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">cls</span><span class="o">.</span><span class="fm">__getattribute__</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">stored_energy_transfer</span> <span class="ow">is</span> <span class="n">_BASE_STORAGE_TRANSFER</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">obj_dict</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s1">'stored_energy_transfer'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">obj_dict</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">prev_transfer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__stored_energy_transfer</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__transfer_time_step</span> <span class="o">==</span> <span class="n">t</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+                <span class="n">prev_transfer</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">prev_transfer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">stored_energy_transfer</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__stored_energy_transfer</span> <span class="o">=</span> <span class="n">prev_transfer</span> <span class="o">+</span> <span class="n">stored_change</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__transfer_time_step</span> <span class="o">=</span> <span class="n">t</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">_record_energy_event</span><span class="p">(</span><span class="s1">'transfer'</span><span class="p">,</span> <span class="n">energy_init</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_init</span><span class="p">,</span> <span class="n">terminal_energy</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">cls</span><span class="o">.</span><span class="fm">__getattribute__</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span>
+            <span class="ow">and</span> <span class="bp">cls</span><span class="o">.</span><span class="n">energy_init</span> <span class="ow">is</span> <span class="n">_BASE_STORAGE_ENERGY_INIT</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">obj_dict</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s1">'energy_init'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">obj_dict</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">after_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">soc</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">*</span> <span class="n">cap</span>
+            <span class="n">after_energy</span> <span class="o">=</span> <span class="n">after_val</span> <span class="k">if</span> <span class="n">after_val</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">after_energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_init</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record_energy_event</span><span class="p">(</span><span class="s1">'transfer'</span><span class="p">,</span> <span class="n">energy_init</span><span class="p">,</span> <span class="n">after_energy</span><span class="p">,</span> <span class="n">terminal_energy</span><span class="p">)</span>
 
 <div class="viewcode-block" id="StorageDevice.force_set_soc">
 <a class="viewcode-back" href="../../api/citylearn.energy_model.html#citylearn.energy_model.StorageDevice.force_set_soc">[docs]</a>
@@ -1523,42 +1678,57 @@
         <span class="n">_require_finite_energy</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
         <span class="c1"># The power limits give one control step of transfer time: a later transfer in the same step gets</span>
         <span class="c1"># only what the earlier transfers, in either direction, left of it.</span>
-        <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_balance_time_step'</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
-        <span class="n">max_input_energy</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_input_power</span> <span class="ow">is</span> <span class="kc">None</span> \
-            <span class="k">else</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_input_power</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
-        <span class="n">max_output_energy</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_output_power</span> <span class="ow">is</span> <span class="kc">None</span> \
-            <span class="k">else</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_output_power</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">energy</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">max_input_energy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">same_step_transfer</span><span class="p">:</span>
-                    <span class="n">max_input_energy</span> <span class="o">=</span> <span class="n">_remaining_step_budget</span><span class="p">(</span>
-                        <span class="n">max_input_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
-                        <span class="n">max_output_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
-                    <span class="p">)</span>
-                <span class="n">energy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">([</span><span class="n">energy</span><span class="p">,</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">max_input_energy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)])</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">max_output_energy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">same_step_transfer</span><span class="p">:</span>
-                    <span class="n">max_output_energy</span> <span class="o">=</span> <span class="n">_remaining_step_budget</span><span class="p">(</span>
-                        <span class="n">max_output_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
-                        <span class="n">max_input_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
-                    <span class="p">)</span>
-                <span class="n">energy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">([</span><span class="o">-</span><span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">max_output_energy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">),</span> <span class="n">energy</span><span class="p">])</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_balance_time_step</span> <span class="o">==</span> <span class="n">t</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">mip</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_input_power</span>
+        <span class="n">mop</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_output_power</span>
+        <span class="k">if</span> <span class="n">mip</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">mop</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">seconds</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span>
+            <span class="n">max_input_energy</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">mip</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="n">mip</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span>
+            <span class="n">max_output_energy</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">mop</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="n">mop</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">energy</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">max_input_energy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">same_step_transfer</span><span class="p">:</span>
+                        <span class="n">max_input_energy</span> <span class="o">=</span> <span class="n">_remaining_step_budget</span><span class="p">(</span>
+                            <span class="n">max_input_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+                            <span class="n">max_output_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+                        <span class="p">)</span>
+                    <span class="n">limit</span> <span class="o">=</span> <span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">max_input_energy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">limit</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">limit</span> <span class="o">==</span> <span class="n">limit</span> <span class="ow">and</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="n">energy</span><span class="p">:</span>
+                            <span class="n">energy</span> <span class="o">=</span> <span class="n">limit</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">energy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">([</span><span class="n">energy</span><span class="p">,</span> <span class="n">limit</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">max_output_energy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">same_step_transfer</span><span class="p">:</span>
+                        <span class="n">max_output_energy</span> <span class="o">=</span> <span class="n">_remaining_step_budget</span><span class="p">(</span>
+                            <span class="n">max_output_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+                            <span class="n">max_input_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+                        <span class="p">)</span>
+                    <span class="n">limit</span> <span class="o">=</span> <span class="o">-</span><span class="n">to_dataset_resolution_energy</span><span class="p">(</span><span class="n">max_output_energy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">limit</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">limit</span> <span class="o">==</span> <span class="n">limit</span> <span class="ow">and</span> <span class="n">limit</span> <span class="o">&gt;</span> <span class="n">energy</span><span class="p">:</span>
+                            <span class="n">energy</span> <span class="o">=</span> <span class="n">limit</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">energy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">([</span><span class="n">limit</span><span class="p">,</span> <span class="n">energy</span><span class="p">])</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">same_step_transfer</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_input_energy</span> <span class="o">=</span> <span class="mf">0.0</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="mf">0.0</span>
 
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_input_energy</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span>
-            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">mip</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">mop</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="n">StorageTank</span> <span class="ow">and</span> <span class="n">StorageDevice</span><span class="o">.</span><span class="n">charge</span> <span class="ow">is</span> <span class="n">_BASE_STORAGE_CHARGE</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_charge</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span>
-            <span class="p">)</span></div>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">charge</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span>
+        <span class="n">last</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span>
+        <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_input_energy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="n">last</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-</span> <span class="n">last</span></div>
 
 
 <div class="viewcode-block" id="StorageTank.reset">
@@ -1819,6 +1989,16 @@
 
     <span class="nd">@efficiency</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">efficiency</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">efficiency</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]):</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="n">Battery</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">efficiency</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span>
+            <span class="ow">and</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">efficiency</span> <span class="o">&lt;=</span> <span class="mf">1.0</span>
+            <span class="ow">and</span> <span class="n">StorageDevice</span><span class="o">.</span><span class="n">efficiency</span> <span class="ow">is</span> <span class="n">_BASE_STORAGE_EFFICIENCY</span>
+            <span class="ow">and</span> <span class="n">Device</span><span class="o">.</span><span class="n">efficiency</span> <span class="ow">is</span> <span class="n">_BASE_DEVICE_EFFICIENCY</span>
+        <span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_Device__efficiency</span> <span class="o">=</span> <span class="n">efficiency</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_efficiency_history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">efficiency</span><span class="p">)</span>
+            <span class="k">return</span>
         <span class="n">StorageDevice</span><span class="o">.</span><span class="n">efficiency</span><span class="o">.</span><span class="n">fset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">efficiency</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_efficiency_history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">efficiency</span><span class="p">)</span>
 
@@ -1938,11 +2118,17 @@
 <span class="sd">        """</span>
         <span class="n">_require_finite_energy</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity_before_step</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">capacity_before_step</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">degraded_capacity</span>
-        <span class="n">energy_init</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_init</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
         <span class="n">degraded_capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">degraded_capacity</span>
-        <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_balance_time_step'</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">cbs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">capacity_before_step</span>
+        <span class="n">cbs_val</span> <span class="o">=</span> <span class="n">cbs</span><span class="p">[</span><span class="n">t</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">cbs_val</span> <span class="o">!=</span> <span class="n">cbs_val</span><span class="p">:</span>
+            <span class="n">cbs</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">degraded_capacity</span>
+        <span class="n">energy_init</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_init</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_balance_time_step</span> <span class="o">==</span> <span class="n">t</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="n">energy</span><span class="p">,</span> <span class="n">efficiency</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_limit_charge_energy</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="n">energy_init</span><span class="p">,</span> <span class="n">degraded_capacity</span><span class="p">)</span>
         <span class="c1"># One efficiency entry per operation: the efficiency at the power finally applied.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span> <span class="o">=</span> <span class="n">efficiency</span>
@@ -1952,21 +2138,21 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_input_energy</span> <span class="o">=</span> <span class="mf">0.0</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_charge</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="n">energy_init</span><span class="o">=</span><span class="n">energy_init</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_input_energy</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span>
-            <span class="p">)</span>
+        <span class="n">last</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span>
+        <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_input_energy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="n">last</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span>
-            <span class="p">)</span>
-        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="mf">1.0</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-</span> <span class="n">last</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="n">ratio</span>
         <span class="k">if</span> <span class="n">same_step_transfer</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">degraded_capacity</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">degrade</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
-            <span class="n">dataset_resolution_balance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span> <span class="o">/</span> <span class="n">ratio</span>
+            <span class="n">deg</span> <span class="o">=</span> <span class="n">degraded_capacity</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">degrade</span><span class="p">(</span><span class="n">last</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">deg</span> <span class="k">if</span> <span class="n">deg</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">deg</span> <span class="o">!=</span> <span class="n">deg</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="n">dataset_resolution_balance</span> <span class="o">=</span> <span class="n">last</span> <span class="o">/</span> <span class="n">ratio</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">degraded_capacity</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">degrade</span><span class="p">(),</span> <span class="mf">0.0</span><span class="p">))</span>
-            <span class="n">dataset_resolution_balance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">/</span> <span class="n">ratio</span>
+            <span class="n">deg</span> <span class="o">=</span> <span class="n">degraded_capacity</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">degrade</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">deg</span> <span class="k">if</span> <span class="n">deg</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">deg</span> <span class="o">!=</span> <span class="n">deg</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="n">dataset_resolution_balance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">/</span> <span class="n">ratio</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="n">dataset_resolution_balance</span><span class="p">,</span> <span class="n">enforce_polarity</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
 
 
@@ -2024,53 +2210,84 @@
 <span class="sd">        """</span>
 
         <span class="c1"># Public control paths pass dataset-resolution kWh; physical limits are per control step.</span>
-        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="mf">1.0</span>
-        <span class="n">requested_energy</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="o">*</span> <span class="n">ratio</span>
-        <span class="n">step_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span><span class="p">,</span> <span class="mf">1.0e-12</span><span class="p">)</span>
-        <span class="n">efficiency</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span>
-        <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_balance_time_step'</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="n">ratio</span>
+        <span class="n">requested_energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">energy</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">))</span> <span class="o">*</span> <span class="n">ratio</span>
+        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">raw_hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
+        <span class="n">step_hours</span> <span class="o">=</span> <span class="mf">1.0e-12</span> <span class="k">if</span> <span class="n">raw_hours</span> <span class="o">&lt;</span> <span class="mf">1.0e-12</span> <span class="k">else</span> <span class="n">raw_hours</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_balance_time_step</span> <span class="o">==</span> <span class="n">t</span>
+        <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+            <span class="n">same_step_transfer</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="n">budget_energy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_start_energy'</span><span class="p">,</span> <span class="n">energy_init</span><span class="p">)</span> <span class="k">if</span> <span class="n">same_step_transfer</span> <span class="k">else</span> <span class="n">energy_init</span>
+        <span class="n">standard_eff</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="n">Battery</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="n">get_current_efficiency</span> <span class="ow">is</span> <span class="n">_BASE_BATTERY_GET_CURRENT_EFFICIENCY</span>
+            <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="n">_validated_efficiency</span> <span class="ow">is</span> <span class="n">_BASE_BATTERY_VALIDATED_EFFICIENCY</span>
+            <span class="ow">and</span> <span class="s1">'get_current_efficiency'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span>
+            <span class="ow">and</span> <span class="s1">'_validated_efficiency'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span>
+        <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">requested_energy</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">max_input_power</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_max_input_power</span><span class="p">(</span><span class="n">energy_init</span><span class="o">=</span><span class="n">budget_energy</span><span class="p">)),</span> <span class="mf">0.0</span><span class="p">)</span>
-            <span class="n">max_input_energy</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="n">max_input_power</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+            <span class="n">raw_in</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_max_input_power</span><span class="p">(</span><span class="n">energy_init</span><span class="o">=</span><span class="n">budget_energy</span><span class="p">))</span>
+            <span class="n">max_input_power</span> <span class="o">=</span> <span class="n">raw_in</span> <span class="k">if</span> <span class="n">raw_in</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">raw_in</span> <span class="o">!=</span> <span class="n">raw_in</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="n">max_input_energy</span> <span class="o">=</span> <span class="n">max_input_power</span> <span class="o">*</span> <span class="n">raw_hours</span>
             <span class="k">if</span> <span class="n">same_step_transfer</span><span class="p">:</span>
                 <span class="n">output_used</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
-                <span class="n">max_output_energy</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span>
-                    <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_step_share_power</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">budget_energy</span><span class="p">)),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span>
-                <span class="p">)</span> <span class="k">if</span> <span class="n">output_used</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">output_used</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                    <span class="n">raw_out</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_step_share_power</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">budget_energy</span><span class="p">))</span>
+                    <span class="n">max_output_energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw_out</span> <span class="k">if</span> <span class="n">raw_out</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">raw_out</span> <span class="o">!=</span> <span class="n">raw_out</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">raw_hours</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">max_output_energy</span> <span class="o">=</span> <span class="kc">None</span>
                 <span class="n">max_input_energy</span> <span class="o">=</span> <span class="n">_remaining_step_budget</span><span class="p">(</span>
                     <span class="n">max_input_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">max_output_energy</span><span class="p">,</span> <span class="n">output_used</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="n">limited_energy</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">requested_energy</span><span class="p">,</span> <span class="n">max_input_energy</span><span class="p">)</span>
+            <span class="n">energy_wrt_degrade</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">degraded_capacity</span> <span class="o">-</span> <span class="n">energy_init</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 
-            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
                 <span class="n">efficiency</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validated_efficiency</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_current_efficiency</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">limited_energy</span><span class="p">)</span> <span class="o">/</span> <span class="n">step_hours</span><span class="p">))</span>
-                <span class="n">energy_wrt_degrade</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">degraded_capacity</span> <span class="o">-</span> <span class="n">energy_init</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
-                <span class="n">capacity_limited_energy</span> <span class="o">=</span> <span class="n">energy_wrt_degrade</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">efficiency</span><span class="o">**</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
-                <span class="n">limited_energy</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">requested_energy</span><span class="p">,</span> <span class="n">max_input_energy</span><span class="p">,</span> <span class="n">capacity_limited_energy</span><span class="p">)</span>
+                <span class="n">one_way</span> <span class="o">=</span> <span class="n">efficiency</span><span class="o">**</span><span class="mf">0.5</span>
+                <span class="n">capacity_limited_energy</span> <span class="o">=</span> <span class="n">energy_wrt_degrade</span> <span class="o">/</span> <span class="p">(</span>
+                    <span class="n">one_way</span> <span class="k">if</span> <span class="n">one_way</span> <span class="o">&gt;=</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span> <span class="ow">or</span> <span class="n">one_way</span> <span class="o">!=</span> <span class="n">one_way</span> <span class="k">else</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span>
+                <span class="p">)</span>
+                <span class="n">new_limited</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">requested_energy</span><span class="p">,</span> <span class="n">max_input_energy</span><span class="p">,</span> <span class="n">capacity_limited_energy</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">standard_eff</span> <span class="ow">and</span> <span class="n">new_limited</span> <span class="o">==</span> <span class="n">limited_energy</span><span class="p">:</span>
+                    <span class="n">limited_energy</span> <span class="o">=</span> <span class="n">new_limited</span>
+                    <span class="k">break</span>
+                <span class="n">limited_energy</span> <span class="o">=</span> <span class="n">new_limited</span>
 
             <span class="k">return</span> <span class="n">limited_energy</span> <span class="o">/</span> <span class="n">ratio</span><span class="p">,</span> <span class="n">efficiency</span>
 
-        <span class="n">max_output_power</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">energy_init</span><span class="o">=</span><span class="n">budget_energy</span><span class="p">)),</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">max_output_energy</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span><span class="n">max_output_power</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">raw_out</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_max_output_power</span><span class="p">(</span><span class="n">energy_init</span><span class="o">=</span><span class="n">budget_energy</span><span class="p">))</span>
+        <span class="n">max_output_power</span> <span class="o">=</span> <span class="n">raw_out</span> <span class="k">if</span> <span class="n">raw_out</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">raw_out</span> <span class="o">!=</span> <span class="n">raw_out</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="n">max_output_energy</span> <span class="o">=</span> <span class="n">max_output_power</span> <span class="o">*</span> <span class="n">raw_hours</span>
         <span class="k">if</span> <span class="n">same_step_transfer</span><span class="p">:</span>
             <span class="n">input_used</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_input_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
-            <span class="n">max_input_energy</span> <span class="o">=</span> <span class="n">power_kw_to_energy_kwh</span><span class="p">(</span>
-                <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_step_share_power</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">budget_energy</span><span class="p">)),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span>
-            <span class="p">)</span> <span class="k">if</span> <span class="n">input_used</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">input_used</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="n">raw_in</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_step_share_power</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">budget_energy</span><span class="p">))</span>
+                <span class="n">max_input_energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw_in</span> <span class="k">if</span> <span class="n">raw_in</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">raw_in</span> <span class="o">!=</span> <span class="n">raw_in</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">raw_hours</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">max_input_energy</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="n">max_output_energy</span> <span class="o">=</span> <span class="n">_remaining_step_budget</span><span class="p">(</span>
                 <span class="n">max_output_energy</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">max_input_energy</span><span class="p">,</span> <span class="n">input_used</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">requested_output</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">requested_energy</span><span class="p">)</span>
         <span class="n">limited_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">requested_output</span><span class="p">,</span> <span class="n">max_output_energy</span><span class="p">)</span>
+        <span class="n">soc_limit_wrt_dod</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">depth_of_discharge</span>
+        <span class="n">minimum_energy</span> <span class="o">=</span> <span class="n">soc_limit_wrt_dod</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">capacity</span>
+        <span class="n">available_dod_energy</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">energy_init</span> <span class="o">-</span> <span class="n">minimum_energy</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
             <span class="n">efficiency</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validated_efficiency</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_current_efficiency</span><span class="p">(</span><span class="n">limited_output</span> <span class="o">/</span> <span class="n">step_hours</span><span class="p">))</span>
-            <span class="n">soc_limit_wrt_dod</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">depth_of_discharge</span>
-            <span class="n">minimum_energy</span> <span class="o">=</span> <span class="n">soc_limit_wrt_dod</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">capacity</span>
-            <span class="n">dod_limited_output</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">energy_init</span> <span class="o">-</span> <span class="n">minimum_energy</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">efficiency</span><span class="o">**</span><span class="mf">0.5</span>
-            <span class="n">limited_output</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">requested_output</span><span class="p">,</span> <span class="n">max_output_energy</span><span class="p">,</span> <span class="n">dod_limited_output</span><span class="p">)</span>
+            <span class="n">dod_limited_output</span> <span class="o">=</span> <span class="n">available_dod_energy</span> <span class="o">*</span> <span class="n">efficiency</span><span class="o">**</span><span class="mf">0.5</span>
+            <span class="n">new_limited</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">requested_output</span><span class="p">,</span> <span class="n">max_output_energy</span><span class="p">,</span> <span class="n">dod_limited_output</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">standard_eff</span> <span class="ow">and</span> <span class="n">new_limited</span> <span class="o">==</span> <span class="n">limited_output</span><span class="p">:</span>
+                <span class="n">limited_output</span> <span class="o">=</span> <span class="n">new_limited</span>
+                <span class="k">break</span>
+            <span class="n">limited_output</span> <span class="o">=</span> <span class="n">new_limited</span>
 
         <span class="k">return</span> <span class="o">-</span><span class="n">limited_output</span> <span class="o">/</span> <span class="n">ratio</span><span class="p">,</span> <span class="n">efficiency</span>
 
@@ -2141,8 +2358,9 @@
 <span class="sd">        Outside its x range the curve keeps its end values.</span>
 <span class="sd">        """</span>
 
-        <span class="n">soc</span> <span class="o">=</span> <span class="n">energy_init</span><span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">soc</span><span class="p">):</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">capacity</span>
+        <span class="n">soc</span> <span class="o">=</span> <span class="n">energy_init</span> <span class="o">/</span> <span class="p">(</span><span class="n">cap</span> <span class="k">if</span> <span class="n">cap</span> <span class="o">&gt;=</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span> <span class="ow">or</span> <span class="n">cap</span> <span class="o">!=</span> <span class="n">cap</span> <span class="k">else</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">soc</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span><span class="o">*</span><span class="n">_interpolate_clamped</span><span class="p">(</span><span class="n">curve</span><span class="p">,</span> <span class="n">soc</span><span class="p">)</span>
@@ -2160,8 +2378,17 @@
 
         <span class="c1"># Efficiency curves are defined on normalized average power, not kWh per step.</span>
         <span class="c1"># Outside its x range the curve keeps its end values.</span>
-        <span class="n">power_normalized</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">power</span><span class="p">))</span><span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">power_normalized</span><span class="p">):</span>
+        <span class="n">npow</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span>
+        <span class="n">p_f</span> <span class="o">=</span> <span class="n">power</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">power</span><span class="p">)</span>
+        <span class="n">denom</span> <span class="o">=</span> <span class="n">npow</span> <span class="k">if</span> <span class="n">npow</span> <span class="o">&gt;=</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span> <span class="ow">or</span> <span class="n">npow</span> <span class="o">!=</span> <span class="n">npow</span> <span class="k">else</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">p_f</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span>
+        <span class="k">if</span> <span class="n">ratio</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="n">power_normalized</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">elif</span> <span class="n">ratio</span> <span class="o">&gt;</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="n">power_normalized</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">power_normalized</span> <span class="o">=</span> <span class="n">ratio</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">power_normalized</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
 
         <span class="k">return</span> <span class="n">_interpolate_clamped</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">power_efficiency_curve</span><span class="p">,</span> <span class="n">power_normalized</span><span class="p">)</span></div>
@@ -2305,6 +2532,17 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_input_energy</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="mf">0.0</span></div>
 </div>
+
+
+
+<span class="n">_BASE_DEVICE_EFFICIENCY</span> <span class="o">=</span> <span class="n">Device</span><span class="o">.</span><span class="n">efficiency</span>
+<span class="n">_BASE_SCALE_ELECTRICITY_CONSUMPTION</span> <span class="o">=</span> <span class="n">ElectricDevice</span><span class="o">.</span><span class="n">_scale_electricity_consumption</span>
+<span class="n">_BASE_STORAGE_EFFICIENCY</span> <span class="o">=</span> <span class="n">StorageDevice</span><span class="o">.</span><span class="n">efficiency</span>
+<span class="n">_BASE_STORAGE_CHARGE</span> <span class="o">=</span> <span class="n">StorageDevice</span><span class="o">.</span><span class="n">charge</span>
+<span class="n">_BASE_STORAGE_ENERGY_INIT</span> <span class="o">=</span> <span class="n">StorageDevice</span><span class="o">.</span><span class="n">energy_init</span>
+<span class="n">_BASE_STORAGE_TRANSFER</span> <span class="o">=</span> <span class="n">StorageDevice</span><span class="o">.</span><span class="n">stored_energy_transfer</span>
+<span class="n">_BASE_BATTERY_GET_CURRENT_EFFICIENCY</span> <span class="o">=</span> <span class="n">Battery</span><span class="o">.</span><span class="n">get_current_efficiency</span>
+<span class="n">_BASE_BATTERY_VALIDATED_EFFICIENCY</span> <span class="o">=</span> <span class="n">Battery</span><span class="o">.</span><span class="n">_validated_efficiency</span>
 
 
 <div class="viewcode-block" id="DeferrableAppliance">
