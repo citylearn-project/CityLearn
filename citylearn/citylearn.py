@@ -1061,7 +1061,7 @@ class CityLearnEnv(Environment, Env):
             return self._robustness_service.apply_observations(self._entity_service.observation_payload())
 
         if self._observations_cache is not None and self._observations_cache_time_step == self.time_step:
-            return self._observations_cache
+            return [list(row) for row in self._observations_cache]
 
         building_observations = [
             b.observations(
@@ -1089,10 +1089,11 @@ class CityLearnEnv(Environment, Env):
         else:
             observations = [list(o.values()) for o in building_observations]
 
+        observations = self._robustness_service.apply_observations(observations)
         self._observations_cache = observations
         self._observations_cache_time_step = self.time_step
 
-        return self._robustness_service.apply_observations(observations)
+        return [list(row) for row in observations]
 
     @property
     def observation_names(self) -> List[List[str]]:

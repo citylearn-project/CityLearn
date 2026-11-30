@@ -14,13 +14,24 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.building import Building
 
 
-def _observation_space_key(env: CityLearnEnv) -> Tuple[Any, ...]:
-    """What the flat observation spaces derived by the wrappers depend on: the buildings and their active observations."""
+def _observation_space_key(env: CityLearnEnv, *, include_robustness: bool = True) -> Tuple[Any, ...]:
+    """What the flat observation spaces derived by the wrappers depend on: buildings, active observations and robustness."""
+
+    robustness_key = None
+    if include_robustness:
+        robustness = getattr(env, '_robustness_service', None)
+        if robustness is not None and robustness.enabled:
+            robustness_key = (
+                float(robustness.missing_replacement_value),
+                tuple(sorted(robustness.modules_enabled.items())),
+                tuple(robustness.events),
+            )
 
     return (
         bool(env.central_agent),
         tuple(env.shared_observations),
         tuple((id(b), tuple(b.active_observations)) for b in env.buildings),
+        robustness_key,
     )
 
 
@@ -233,8 +244,8 @@ class NormalizedObservationWrapper(ObservationWrapper):
         """Returns observation space for normalized observations.
 
         The space is cached: estimating it reads every building's data window, which is too slow to repeat each
-        step. Normalized limits are always 0 and 1, so the space only changes with the building set and the active
-        observations, which form the cache key.
+        step. Nominal normalized limits are 0 and 1, widened when robustness telemetry faults are active, so the
+        space only changes with the building set, active observations and robustness configuration.
         """
 
         key = _observation_space_key(self.env.unwrapped)
@@ -246,7 +257,19 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         return list(cache[1])
 
-    def _estimate_normalized_observation_space(self) -> List[spaces.Box]:
+    def _nominal_observation_space(self) -> List[spaces.Box]:
+        """Returns finite nominal [0, 1] normalized observation spaces without robustness widening."""
+
+        key = _observation_space_key(self.env.unwrapped, include_robustness=False)
+        cache = self.__dict__.get('_nominal_normalized_observation_space_cache')
+
+        if cache is None or cache[0] != key:
+            cache = (key, self._estimate_normalized_observation_space(include_robustness=False))
+            self._nominal_normalized_observation_space_cache = cache
+
+        return list(cache[1])
+
+    def _estimate_normalized_observation_space(self, *, include_robustness: bool = True) -> List[spaces.Box]:
         low_limit = []
         high_limit = []
 
@@ -275,7 +298,12 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         else:
             observation_space = [b.estimate_observation_space(normalize=True) for b in self.env.unwrapped.buildings]
-        
+
+        if include_robustness:
+            robustness = getattr(self.env.unwrapped, '_robustness_service', None)
+            if robustness is not None and robustness.enabled:
+                observation_space = robustness.adjust_normalized_observation_space(observation_space)
+
         return observation_space
 
     def observation(self, observations: List[List[float]]) -> List[List[float]]:
@@ -474,21 +502,58 @@ class DiscreteObservationWrapper(ObservationWrapper):
 
         return cache[1]
 
+    def _nominal_observation_space(self) -> List[spaces.Box]:
+        """Finite nominal observation spaces matching the wrapped env's observation layout."""
+
+        env = self.env
+
+        while isinstance(env, Wrapper):
+            if isinstance(env, NormalizedObservationWrapper):
+                return env._nominal_observation_space()
+
+            env = env.env
+
+        return env._get_flat_observation_space()
+
     def _bin_edges(self) -> List[List[Tuple[np.ndarray, int]]]:
         # Bin edges for every observation, rebuilt only when the wrapped limits or the bin sizes change.
         wrapped_space = self.env.observation_space
         discrete_space = self._discrete_observation_space()
+        has_nonfinite = any(
+            not (np.all(np.isfinite(cs.low)) and np.all(np.isfinite(cs.high)))
+            for cs in wrapped_space
+        )
+        nominal_space = self._nominal_observation_space() if has_nonfinite else None
         key = (
             self._discrete_observation_space_cache[0],
             tuple((cs.low.tobytes(), cs.high.tobytes()) for cs in wrapped_space),
+            None if nominal_space is None else tuple((ns.low.tobytes(), ns.high.tobytes()) for ns in nominal_space),
         )
         cache = self.__dict__.get('_bin_edges_cache')
 
         if cache is None or cache[0] != key:
-            edges = [
-                [(np.linspace(ll, hl, b.n), b.n) for ll, hl, b in zip(cs.low, cs.high, ds)]
-                for cs, ds in zip(wrapped_space, discrete_space)
-            ]
+            edges = []
+            for idx, (cs, ds) in enumerate(zip(wrapped_space, discrete_space)):
+                ns = nominal_space[idx] if nominal_space is not None else None
+                building_edges = []
+                for feat_idx, (ll, hl, b) in enumerate(zip(cs.low, cs.high, ds)):
+                    low = float(ll)
+                    high = float(hl)
+                    if not np.isfinite(low) or not np.isfinite(high):
+                        nom_low = float(ns.low[feat_idx])
+                        nom_high = float(ns.high[feat_idx])
+                        if not np.isfinite(low):
+                            low = nom_low
+                        if not np.isfinite(high):
+                            high = nom_high
+                        if low > high:
+                            low, high = nom_low, nom_high
+                    if not (np.isfinite(low) and np.isfinite(high)):
+                        raise ValueError(
+                            f'DiscreteObservationWrapper requires finite bounds for discretization, got [{low}, {high}].'
+                        )
+                    building_edges.append((np.linspace(low, high, b.n), b.n))
+                edges.append(building_edges)
             cache = (key, edges)
             self._bin_edges_cache = cache
 
@@ -895,7 +960,7 @@ class RLlibSingleAgentWrapper(StableBaselines3Wrapper):
     """
 
     def __init__(self, env_config: Mapping[str, Any]):
-        env_kwargs = env_config['env_kwargs']
+        env_kwargs = dict(env_config['env_kwargs'])
         env_kwargs['central_agent'] = True
         assert 'schema' in env_kwargs, 'missing schema key in env_kwargs.'
         env = CityLearnEnv(**env_kwargs)
@@ -1047,7 +1112,7 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
             pass
 
         super().__init__()
-        env_kwargs = env_config['env_kwargs']
+        env_kwargs = dict(env_config['env_kwargs'])
         env_kwargs['central_agent'] = False
         assert 'schema' in env_kwargs, 'missing schema key in env_kwargs.'
         env = CityLearnEnv(**env_kwargs)

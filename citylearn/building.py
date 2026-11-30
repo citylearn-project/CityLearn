@@ -4302,7 +4302,8 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
                 # The demand series holds energy per dataset step, which is converted to the control step
                 # later. Scale the requested power by the dataset step's duration only, so the conversion
                 # is applied once; the control-step duration would scale it a second time.
-                electric_power = as_float(action) * self.cooling_device.nominal_power * self._dataset_step_hours()
+                action = clip_scalar(as_float(action), 0.0, 1.0)
+                electric_power = action * self.cooling_device.nominal_power * self._dataset_step_hours()
                 demand = self.cooling_device.get_max_output_power(
                     self.weather.outdoor_dry_bulb_temperature[self.time_step],
                     heating=False,
@@ -4340,7 +4341,8 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
         if ('heating_device' in self.active_actions or 'cooling_or_heating_device' in self.active_actions) and self.simulate_dynamics:
             if self.energy_simulation.hvac_mode[self.time_step] in [2, 3]:
                 # Same scaling as `update_cooling_demand`: energy per dataset step.
-                electric_power = as_float(action) * self.heating_device.nominal_power * self._dataset_step_hours()
+                action = clip_scalar(as_float(action), 0.0, 1.0)
+                electric_power = action * self.heating_device.nominal_power * self._dataset_step_hours()
                 demand = self.heating_device.get_max_output_power(
                     self.weather.outdoor_dry_bulb_temperature[self.time_step],
                     heating=True,
