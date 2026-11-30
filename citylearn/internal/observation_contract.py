@@ -1,6 +1,12 @@
 """Explicit agent input contracts; audit metadata stays available to the researcher."""
 
+import numpy as np
+
 DEFINITION_VERSION = 'agent-observation-contract-v1'
+_SAFE_META_KEYS = (
+    'time_step', 'endogenous_time_step', 'seconds_per_time_step',
+    'spec_version', 'temporal_semantics', 'topology_version',
+)
 # Direct alternate representations of the same measurement. This is not a model
 # of inference through independent sensors or the system's physical equations.
 ALIASES = (
@@ -14,6 +20,64 @@ ALIASES = (
 ) + tuple({(table, direction+'_power_kw'), (table, direction+'_energy_kwh_step')}
           for table in ('building', 'district') for direction in ('net', 'import', 'export'))
 
+
+def _features_signature(features):
+    if not isinstance(features, dict) or not features:
+        return None
+    items = []
+    for table, names in features.items():
+        if not isinstance(table, str) or not isinstance(names, list) or any(not isinstance(n, str) for n in names):
+            return None
+        items.append((table, tuple(names)))
+    return tuple(items)
+
+
+def _cache_signature(service, config):
+    mode = config.get('mode', 'known_faults')
+    if mode != 'hidden_faults':
+        return None
+    env = service.env
+    if getattr(env, 'interface', None) != 'entity':
+        return None
+    features_sig = _features_signature(config.get('features', {}))
+    if features_sig is None:
+        return None
+    specs = env.entity_specs['tables']
+    tables_sig = tuple((table, tuple(spec['features'])) for table, spec in specs.items())
+    tracker = getattr(env, 'episode_tracker', None)
+    episode_window = (
+        None if tracker is None
+        else (tracker.episode_start_time_step, tracker.episode_end_time_step)
+    )
+    modules_enabled = getattr(service, 'modules_enabled', None) or {}
+    modules_sig = tuple(sorted((k, bool(v)) for k, v in modules_enabled.items()))
+    events = getattr(service, '_events', None) or ()
+    events_sig = tuple(
+        (event.module, event.target_type, event.target_feature, event.start_time_step, event.end_time_step)
+        for event in events
+    )
+    return (
+        DEFINITION_VERSION,
+        mode,
+        features_sig,
+        getattr(env, 'interface', None),
+        getattr(env, 'topology_mode', None),
+        int(getattr(env, 'topology_version', 0) or 0),
+        tables_sig,
+        episode_window,
+        bool(getattr(service, 'enabled', False)),
+        modules_sig,
+        events_sig,
+    )
+
+
+def _build_masked_columns(specs, features):
+    masked_columns = {}
+    for table, spec in specs.items():
+        allowed = set(features.get(table, ()))
+        columns = [i for i, name in enumerate(spec['features']) if name not in allowed]
+        masked_columns[table] = np.array(columns, dtype=np.intp) if columns else None
+    return masked_columns
 
 
 def configuration(env):
@@ -42,6 +106,15 @@ def configuration(env):
 
 
 def validate(service):
+    config = (service.env.schema.get('robustness') or {}).get('agent_observation_contract') or {}
+    if config.get('mode', 'known_faults') == 'known_faults':
+        service._observation_contract_cache = None
+        return
+    sig = _cache_signature(service, config)
+    cache = getattr(service, '_observation_contract_cache', None)
+    if sig is not None and cache is not None and cache[0] == sig:
+        return
+    service._observation_contract_cache = None
     contract = configuration(service.env)
     if contract['mode'] != 'hidden_faults':
         return
@@ -68,24 +141,43 @@ def validate(service):
                 for pair in selected:
                     if pair in group and pair not in targets:
                         raise ValueError('hidden_faults selects an uncorrupted alternate to '+event.target_feature)
-
+    if sig is not None:
+        service._observation_contract_cache = (
+            sig,
+            _build_masked_columns(tables, contract['features']),
+            contract['masked_value'],
+        )
 
 
 def apply(service, payload):
-    contract = configuration(service.env)
-    if contract['mode'] != 'hidden_faults':
+    config = (service.env.schema.get('robustness') or {}).get('agent_observation_contract') or {}
+    if config.get('mode', 'known_faults') == 'known_faults':
         return payload
-    validate(service)
-    specs = service.env.entity_specs['tables']
+    sig = _cache_signature(service, config)
+    cache = getattr(service, '_observation_contract_cache', None)
+    if sig is None or cache is None or cache[0] != sig:
+        validate(service)
+        cache = getattr(service, '_observation_contract_cache', None)
+    if sig is not None and cache is not None and cache[0] == sig:
+        _, masked_columns, masked_value = cache
+    else:
+        contract = configuration(service.env)
+        if contract['mode'] != 'hidden_faults':
+            return payload
+        masked_columns = _build_masked_columns(service.env.entity_specs['tables'], contract['features'])
+        masked_value = contract['masked_value']
     for table, values in payload['tables'].items():
-        allowed = set(contract['features'].get(table, []))
-        features = specs[table]['features']
-        columns = [i for i, name in enumerate(features) if name not in allowed]
-        if columns:
-            values[:, columns] = contract['masked_value']
+        if table in masked_columns:
+            columns = masked_columns[table]
+        else:
+            allowed = set((config.get('features') or {}).get(table, ()))
+            features = service.env.entity_specs['tables'][table]['features']
+            cols = [i for i, name in enumerate(features) if name not in allowed]
+            columns = np.array(cols, dtype=np.intp) if cols else None
+        if columns is not None:
+            values[:, columns] = masked_value
     # Build a safe metadata allowlist, rather than chasing future diagnostic keys.
     meta = payload.get('meta', {})
-    payload['meta'] = {k: meta[k] for k in ('time_step', 'endogenous_time_step', 'seconds_per_time_step',
-                                         'spec_version', 'temporal_semantics', 'topology_version') if k in meta}
+    payload['meta'] = {k: meta[k] for k in _SAFE_META_KEYS if k in meta}
     payload['meta']['agent_observation_contract'] = {'definition_version': DEFINITION_VERSION, 'mode': 'hidden_faults'}
     return payload

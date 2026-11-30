@@ -2545,52 +2545,67 @@ class BuildingOpsService:
         escalator_actions: Optional[Mapping[str, float]] = None,
     ) -> Tuple[float, Dict[str, float]]:
         building = self.building
-        phase_names = self._current_phase_names()
         temperature = self._safe_index(building.weather.outdoor_dry_bulb_temperature, step, 0.0)
+        ratio = getattr(building, 'time_step_ratio', None)
+        ratio = 1.0 if ratio in (None, 0) else float(ratio)
+        step_hours = self._step_hours()
 
-        cooling_demand = self._dataset_energy_to_control_step(
-            self._building_series_value('energy_from_cooling_device', 'energy_from_cooling_device', step, 0.0)
-        ) + self._storage_charging_energy(building.cooling_storage, step)
+        cooling_demand = (
+            float(self._building_series_value('energy_from_cooling_device', 'energy_from_cooling_device', step, 0.0))
+            * ratio
+            + self._storage_charging_energy(building.cooling_storage, step)
+        )
         cooling_energy = self._safe_scalar(
             building.cooling_device.get_input_power(cooling_demand, temperature, heating=False),
             0.0,
         )
-        cooling_kw = self._control_step_energy_to_power_kw(cooling_energy)
+        cooling_kw = float(cooling_energy) / step_hours
 
-        heating_demand = self._dataset_energy_to_control_step(
-            self._building_series_value('energy_from_heating_device', 'energy_from_heating_device', step, 0.0)
-        ) + self._storage_charging_energy(building.heating_storage, step)
-        if isinstance(building.heating_device, HeatPump):
+        heating_demand = (
+            float(self._building_series_value('energy_from_heating_device', 'energy_from_heating_device', step, 0.0))
+            * ratio
+            + self._storage_charging_energy(building.heating_storage, step)
+        )
+        heating_device = building.heating_device
+        if isinstance(heating_device, HeatPump):
             heating_energy = self._safe_scalar(
-                building.heating_device.get_input_power(heating_demand, temperature, heating=True),
+                heating_device.get_input_power(heating_demand, temperature, heating=True),
                 0.0,
             )
         else:
-            heating_energy = self._safe_scalar(building.heating_device.get_input_power(heating_demand), 0.0)
-        heating_kw = self._control_step_energy_to_power_kw(heating_energy)
+            heating_energy = self._safe_scalar(heating_device.get_input_power(heating_demand), 0.0)
+        heating_kw = float(heating_energy) / step_hours
 
-        dhw_demand = self._dataset_energy_to_control_step(
-            self._building_series_value('energy_from_dhw_device', 'energy_from_dhw_device', step, 0.0)
-        ) + self._storage_charging_energy(building.dhw_storage, step)
-        if isinstance(building.dhw_device, HeatPump):
-            dhw_energy = self._safe_scalar(building.dhw_device.get_input_power(dhw_demand, temperature, heating=True), 0.0)
+        dhw_demand = (
+            float(self._building_series_value('energy_from_dhw_device', 'energy_from_dhw_device', step, 0.0))
+            * ratio
+            + self._storage_charging_energy(building.dhw_storage, step)
+        )
+        dhw_device = building.dhw_device
+        if isinstance(dhw_device, HeatPump):
+            dhw_energy = self._safe_scalar(dhw_device.get_input_power(dhw_demand, temperature, heating=True), 0.0)
         else:
-            dhw_energy = self._safe_scalar(building.dhw_device.get_input_power(dhw_demand), 0.0)
-        dhw_kw = self._control_step_energy_to_power_kw(dhw_energy)
+            dhw_energy = self._safe_scalar(dhw_device.get_input_power(dhw_demand), 0.0)
+        dhw_kw = float(dhw_energy) / step_hours
 
-        non_shiftable_energy = self._dataset_energy_to_control_step(
-            self._building_series_value('energy_to_non_shiftable_load', 'energy_to_non_shiftable_load', step, 0.0)
+        non_shiftable_energy = (
+            float(self._building_series_value('energy_to_non_shiftable_load', 'energy_to_non_shiftable_load', step, 0.0))
+            * ratio
         )
-        non_shiftable_kw = self._control_step_energy_to_power_kw(non_shiftable_energy)
-        solar_kw = self._control_step_energy_to_power_kw(self._solar_generation_energy_at_step(step))
-        deferrable_kw = sum(
-            self._control_step_energy_to_power_kw(self._safe_index(appliance.electricity_consumption, step, 0.0))
-            for appliance in building.deferrable_appliances or []
-        )
+        non_shiftable_kw = float(non_shiftable_energy) / step_hours
+        solar_kw = float(self._solar_generation_energy_at_step(step)) / step_hours
+        appliances = building.deferrable_appliances
+        if appliances:
+            deferrable_kw = sum(
+                float(self._safe_index(appliance.electricity_consumption, step, 0.0)) / step_hours
+                for appliance in appliances
+            )
+        else:
+            deferrable_kw = 0.0
         escalator_kw = self._escalator_power_kw(step, escalator_actions)
 
         base_total_kw = cooling_kw + heating_kw + dhw_kw + non_shiftable_kw + solar_kw + deferrable_kw + escalator_kw
-        return float(base_total_kw), {phase: value for phase, value in self._split_unassigned_power(base_total_kw).items() if phase in phase_names}
+        return float(base_total_kw), self._split_unassigned_power(base_total_kw)
 
     def _electrical_service_allows(self, total_kw: float, phase_kw: Mapping[str, float], step: int = None) -> bool:
         building = self.building
