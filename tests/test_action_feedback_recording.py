@@ -84,6 +84,8 @@ def _ref_constraint_clip_reasons(
     if abs(requested_power_kw - limited_power_kw) <= 1.0e-6:
         return []
     building = self.building
+    if getattr(building, 'power_outage', False) and getattr(building, '_electrical_service_enabled', False):
+        return []
     state = getattr(building, '_charging_constraints_state', {}) or {}
     phases = _ref_connected_phase_names(self, phase_connection)
     exhausted = lambda value: np.isfinite(value) and value <= 1.0e-6  # noqa: E731

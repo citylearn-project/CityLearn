@@ -24,7 +24,8 @@ STEP_HOURS = 0.25  # the dataset and the control step are 900 s
 
 
 def _env(tmp_path: Path, vehicle_to_building, non_shiftable_load=2.0, solar_generation=0.0,
-         cooling_demand=0.0, interface='flat', *, outage_signal=1.0) -> CityLearnEnv:
+         cooling_demand=0.0, interface='flat', *, outage_signal=1.0,
+         electrical_service=None, battery_initial_soc=0.0) -> CityLearnEnv:
     dataset = tmp_path / 'v2b'
     shutil.copytree(MINUTE_DATASET, dataset)
     frame = pd.read_csv(dataset / 'Building_1.csv')
@@ -42,7 +43,9 @@ def _env(tmp_path: Path, vehicle_to_building, non_shiftable_load=2.0, solar_gene
     building['power_outage'] = {'simulate_power_outage': True}
     if vehicle_to_building is not None:
         building['power_outage']['vehicle_to_building'] = vehicle_to_building
-    building['electrical_storage']['attributes']['initial_soc'] = 0.0
+    building['electrical_storage']['attributes']['initial_soc'] = battery_initial_soc
+    if electrical_service is not None:
+        building['electrical_service'] = electrical_service
     # Absolute mode: the solar_generation column is the PV output in kWh per row.
     building['pv'] = {'type': 'citylearn.energy_model.PV', 'autosize': False,
                       'attributes': {'generation_mode': 'absolute', 'nominal_power': 20.0}}
@@ -189,5 +192,117 @@ def test_entity_charger_observations_report_vehicle_to_building_discharge(tmp_pa
         else:
             assert can_discharge == 0.0
             assert available_kw == 0.0
+    finally:
+        env.close()
+
+
+def _step_actions(env: CityLearnEnv, **named_actions: float):
+    names = env.action_names[0]
+    action = np.zeros(len(names), dtype='float32')
+    for name, value in named_actions.items():
+        action[names.index(name)] = value
+    env.step([action.tolist()])
+
+
+def test_outage_bypasses_zero_export_service_limit_for_battery_and_v2b(tmp_path):
+    """Regression test for #504: export_kw=0.0 must not block islanded backup discharge or record violations."""
+    zero_export_service = {
+        'mode': 'three_phase',
+        'default_split': 'L1',
+        'limits': {
+            'total': {'import_kw': 6.9, 'export_kw': 0.0},
+            'per_phase': {
+                'L1': {'import_kw': 6.9, 'export_kw': 0.0},
+                'L2': {'import_kw': 0.0, 'export_kw': 0.0},
+                'L3': {'import_kw': 0.0, 'export_kw': 0.0},
+            },
+        },
+        'observations': {'headroom': True, 'headroom_export': True, 'violation': True},
+    }
+
+    # Subcase 1: stationary battery backup discharge serves islanded load despite export_kw = 0.0.
+    env_bess = _env(
+        tmp_path / 'bess',
+        vehicle_to_building=False,
+        non_shiftable_load=1.0,
+        solar_generation=0.0,
+        electrical_service=zero_export_service,
+        battery_initial_soc=0.8,
+    )
+    try:
+        building = env_bess.buildings[0]
+        _step_actions(env_bess, electrical_storage=-1.0)
+        assert float(building.electrical_storage.electricity_consumption[0]) < -0.5
+        assert float(building.non_shiftable_load_device.electricity_consumption[0]) == pytest.approx(
+            -float(building.electrical_storage.electricity_consumption[0]), rel=1.0e-5
+        )
+        assert float(building.net_electricity_consumption[0]) == pytest.approx(0.0, abs=1.0e-6)
+        assert float(building._charging_constraint_violation_history[0]) == pytest.approx(0.0, abs=1.0e-9)
+        assert float(building._charging_total_power_history_kw[0]) == pytest.approx(0.0, abs=1.0e-9)
+        for phase_vals in building._charging_phase_power_history_kw.values():
+            assert float(phase_vals[0]) == pytest.approx(0.0, abs=1.0e-9)
+
+        kpis = env_bess.evaluate_v2(include_business_as_usual=False)
+        district = kpis[kpis['name'] == 'District'].set_index('cost_function')['value']
+        assert float(district['district_electrical_service_phase_violations_energy_total_kwh']) == pytest.approx(0.0, abs=1.0e-9)
+        assert float(district['district_electrical_service_phase_requested_pressure_energy_total_kwh']) == pytest.approx(0.0, abs=1.0e-9)
+    finally:
+        env_bess.close()
+
+    # Subcase 2: V2B backup discharge serves islanded load despite export_kw = 0.0.
+    env_v2b = _env(
+        tmp_path / 'v2b_backup',
+        vehicle_to_building=True,
+        non_shiftable_load=1.0,
+        solar_generation=0.0,
+        electrical_service=zero_export_service,
+        battery_initial_soc=0.0,
+    )
+    try:
+        building = env_v2b.buildings[0]
+        charger = building.electric_vehicle_chargers[0]
+        _step_actions(env_v2b, electric_vehicle_storage_charger_1_1=-1.0)
+        assert float(charger.electricity_consumption[0]) == pytest.approx(-1.0, abs=1.0e-5)
+        assert float(building.non_shiftable_load_device.electricity_consumption[0]) == pytest.approx(1.0, abs=1.0e-5)
+        assert float(building.net_electricity_consumption[0]) == pytest.approx(0.0, abs=1.0e-6)
+        assert float(building._charging_constraint_violation_history[0]) == pytest.approx(0.0, abs=1.0e-9)
+        assert float(building._charging_total_power_history_kw[0]) == pytest.approx(0.0, abs=1.0e-9)
+        assert bool(charger.action_feedback_clip_reason_outage[0]) is True
+        assert bool(charger.action_feedback_clip_reason_export_headroom[0]) is False
+        assert bool(charger.action_feedback_clip_reason_power_limit[0]) is False
+        kpis = env_v2b.evaluate_v2(include_business_as_usual=False)
+        district = kpis[kpis['name'] == 'District'].set_index('cost_function')['value']
+        assert float(district['district_electrical_service_phase_violations_energy_total_kwh']) == pytest.approx(0.0, abs=1.0e-9)
+        assert float(district['district_electrical_service_phase_requested_pressure_energy_total_kwh']) == pytest.approx(0.0, abs=1.0e-9)
+    finally:
+        env_v2b.close()
+
+
+def test_outage_bypasses_import_limit_for_local_pv_surplus_charging(tmp_path):
+    """Regression test for #504: local PV surplus charging during outage must not be clipped by grid import_kw."""
+    tight_service = {
+        'mode': 'single_phase',
+        'limits': {'total': {'import_kw': 1.0, 'export_kw': 0.0}},
+        'observations': {'headroom': True, 'headroom_export': True, 'violation': True},
+    }
+    # 1.5 kWh PV per 900 s = 6.0 kW local solar surplus, far above the 1.0 kW grid import limit.
+    env = _env(
+        tmp_path,
+        vehicle_to_building=False,
+        non_shiftable_load=0.0,
+        solar_generation=1.5,
+        electrical_service=tight_service,
+        battery_initial_soc=0.0,
+    )
+    try:
+        building = env.buildings[0]
+        charger = building.electric_vehicle_chargers[0]
+        _step_actions(env, electric_vehicle_storage_charger_1_1=1.0)
+        # Charger absorbs the full 1.5 kWh local PV surplus (6.0 kW), not clipped to 0.25 kWh (1.0 kW).
+        assert float(charger.electricity_consumption[0]) == pytest.approx(1.5, abs=1.0e-5)
+        assert float(building.net_electricity_consumption[0]) == pytest.approx(0.0, abs=1.0e-6)
+        assert float(building._charging_constraint_violation_history[0]) == pytest.approx(0.0, abs=1.0e-9)
+        assert float(building._charging_total_power_history_kw[0]) == pytest.approx(0.0, abs=1.0e-9)
+        assert building._ops_service._electrical_service_allows(-6.0, {'L1': -6.0}, 0) is True
     finally:
         env.close()

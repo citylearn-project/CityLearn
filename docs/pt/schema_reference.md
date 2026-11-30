@@ -783,8 +783,13 @@ consulte [Erros comuns](#erros-comuns-e-o-que-evitar)).
 
 Os carregadores e a bateria são colocados numa fase com `phase_connection` nos respetivos `attributes` (`L1`, `L2`, `L3`
 ou `all_phases`; predefinição `L1` nos serviços monofásicos e `all_phases` nos trifásicos). As observações das margens
-descrevem o último intervalo executado. A margem é repartida pelas potências que os dispositivos conseguem de facto
-absorver, depois das cargas térmicas e não deslocáveis.
+descrevem o último intervalo executado. A margem é repartida proporcionalmente pelas potências que os dispositivos
+conseguem de facto absorver, depois das cargas térmicas e não deslocáveis. Quando a redução proporcional coloca um
+carregador abaixo de `min_charging_power` (ou `min_discharging_power` em descarga V2G), o carregador com menor potência
+alocada na banda morta é desligado de forma determinística (0 kW) e a margem libertada é redistribuída pelos restantes
+carregadores ativos e pela bateria. Durante uma falha de energia (`power_outage`), os limites da ligação à rede não são
+aplicados, registando 0 kW de potência de rede e 0 kWh de violação para que os limites de fornecimento em ilha governem
+a descarga de reserva e o carregamento a partir de excedente solar local.
 
 ### Potência de rede disponível
 

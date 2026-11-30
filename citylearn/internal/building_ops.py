@@ -1657,6 +1657,8 @@ class BuildingOpsService:
             return []
 
         building = self.building
+        if getattr(building, 'power_outage', False) and getattr(building, '_electrical_service_enabled', False):
+            return []
         state = getattr(building, '_charging_constraints_state', {}) or {}
         reasons: List[str] = []
 
@@ -2378,6 +2380,11 @@ class BuildingOpsService:
         building = self.building
         if not getattr(building, '_electrical_service_enabled', False):
             return True
+        if step is None:
+            if getattr(building, 'power_outage', False):
+                return True
+        elif self._power_outage_at_step(int(step)):
+            return True
 
         total_limits = grid_availability.total_limits_at(
             building, building._electrical_service_limits.get('total', {}), step)
@@ -2963,7 +2970,21 @@ class BuildingOpsService:
         escalator_actions: Optional[Mapping[str, float]] = None,
     ) -> Tuple[Optional[Mapping[str, float]], Optional[float]]:
         building = self.building
-        phase_names = _THREE_PHASES if getattr(building, '_electrical_service_mode', 'single_phase') == 'three_phase' else _SINGLE_PHASE
+        three_phase = getattr(building, '_electrical_service_mode', 'single_phase') == 'three_phase'
+        if getattr(building, 'power_outage', False):
+            # During an islanded outage there is no grid exchange, so grid service limits do not apply;
+            # islanded supply limits (_outage_unserved_load_kw, downward_electrical_flexibility) govern dispatch (#504).
+            zero_phase_kw = {'L1': 0.0, 'L2': 0.0, 'L3': 0.0} if three_phase else {'L1': 0.0}
+            service_limits = building._electrical_service_limits
+            total_limits = service_limits.get('total', {})
+            if getattr(building, '_available_grid_power', None) is not None:
+                total_limits = grid_availability.total_limits_at(building, total_limits, getattr(building, 'time_step', None))
+            per_phase_limits = service_limits.get('per_phase', {})
+            building._electrical_service_allocation = (int(getattr(building, 'time_step', 0)), 0.0)
+            self._set_electrical_service_state(0.0, zero_phase_kw, total_limits, per_phase_limits, 0.0)
+            return (None if actions is None else dict(actions)), electrical_storage_action
+
+        phase_names = _THREE_PHASES if three_phase else _SINGLE_PHASE
         base_total_kw, base_phase_kw = self._estimate_non_controllable_base_power(deferrable_appliance_actions, escalator_actions)
         if len(phase_names) == 1:
             if len(base_phase_kw) != 1 or 'L1' not in base_phase_kw:
@@ -2998,10 +3019,27 @@ class BuildingOpsService:
                     charger_phase_map = building._charger_phase_map
                 phase_connection = charger_phase_map.get(charger_id)
                 request_phase_kw = self._split_power_by_connection(request_total_kw, phase_connection)
-                controls[charger_id] = {
-                    'request_total_kw': request_total_kw,
-                    'request_phase_kw': request_phase_kw,
-                }
+                raw_min = (
+                    getattr(charger, 'min_charging_power', 0.0)
+                    if request_total_kw > 0.0
+                    else getattr(charger, 'min_discharging_power', 0.0)
+                )
+                min_power_kw = (
+                    (raw_min if isfinite(raw_min) else 0.0)
+                    if type(raw_min) is float
+                    else self._safe_scalar(raw_min, 0.0)
+                )
+                if min_power_kw > 0.0:
+                    controls[charger_id] = {
+                        'request_total_kw': request_total_kw,
+                        'request_phase_kw': request_phase_kw,
+                        'min_power_kw': min_power_kw,
+                    }
+                else:
+                    controls[charger_id] = {
+                        'request_total_kw': request_total_kw,
+                        'request_phase_kw': request_phase_kw,
+                    }
 
         storage_control_id = '__electrical_storage__'
         request_storage_kw = self._storage_requested_power_kw(electrical_storage_action)
@@ -3179,7 +3217,6 @@ class BuildingOpsService:
         if (
             not getattr(building, '_charging_constraints_enabled', False)
             or not getattr(building, '_electrical_service_enabled', False)
-            or building.power_outage
         ):
             return
 
@@ -3190,6 +3227,16 @@ class BuildingOpsService:
             return
 
         three_phase = getattr(building, '_electrical_service_mode', 'single_phase') == 'three_phase'
+        if building.power_outage:
+            zero_phase_kw = {'L1': 0.0, 'L2': 0.0, 'L3': 0.0} if three_phase else {'L1': 0.0}
+            service_limits = building._electrical_service_limits
+            total_limits = service_limits.get('total', {})
+            if getattr(building, '_available_grid_power', None) is not None:
+                total_limits = grid_availability.total_limits_at(building, total_limits, t)
+            per_phase_limits = service_limits.get('per_phase', {})
+            self._set_electrical_service_state(0.0, zero_phase_kw, total_limits, per_phase_limits, 0.0)
+            return
+
         phase_names = _THREE_PHASES if three_phase else _SINGLE_PHASE
         step_hours = self._step_hours()
         b_dict = (
