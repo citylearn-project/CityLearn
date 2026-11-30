@@ -10,6 +10,7 @@ from citylearn.energy_model import validate_curve
 from citylearn.internal.units import (
     energy_kwh_to_power_kw,
     normalized_power_action_to_energy_kwh,
+    power_kw_to_energy_kwh,
     to_dataset_resolution_energy,
 )
 
@@ -468,15 +469,15 @@ class Charger(Environment):
         """Charger efficiency and AC energy, in control-step kWh, for the energy the EV battery accepted.
 
         When the battery limits the transfer, the efficiency curve is evaluated at the applied AC power instead
-        of at the commanded power, by fixed-point iteration until the AC energy times the efficiency at its power
-        equals the accepted energy (#424). A constant efficiency, or a transfer the battery does not limit, is
-        unchanged.
+        of at the commanded power, by bracketed root-finding clamped to the charger's rated power until the AC
+        energy and efficiency at its power match the accepted battery energy (#424, #511). A constant efficiency,
+        or a transfer the battery does not limit, is unchanged.
         """
 
-        def to_ac(efficiency: float) -> float:
+        def to_ac(eff: float) -> float:
             return (
-                battery_energy_kwh / max(efficiency, ZERO_DIVISION_PLACEHOLDER)
-                if battery_energy_kwh >= 0 else battery_energy_kwh * efficiency
+                battery_energy_kwh / max(eff, ZERO_DIVISION_PLACEHOLDER)
+                if battery_energy_kwh >= 0 else battery_energy_kwh * eff
             )
 
         ac_energy = to_ac(efficiency)
@@ -485,16 +486,56 @@ class Charger(Environment):
         if curve is None or not limited:
             return efficiency, ac_energy
 
-        max_power_kw = self.max_charging_power if charging else self.max_discharging_power
-        for _ in range(50):
-            normalized_power = abs(energy_kwh_to_power_kw(ac_energy, self.seconds_per_time_step))\
-                /max(max_power_kw, ZERO_DIVISION_PLACEHOLDER)
-            efficiency = float(self.get_efficiency(normalized_power, charging))
-            previous, ac_energy = ac_energy, to_ac(efficiency)
-            if abs(ac_energy - previous) <= 1.0e-12*max(1.0, abs(ac_energy)):
-                break
+        if battery_energy_kwh == 0.0:
+            return float(self.get_efficiency(0.0, charging)), 0.0
 
-        return efficiency, ac_energy
+        max_power_kw = float(self.max_charging_power if charging else self.max_discharging_power)
+        max_ac_energy = power_kw_to_energy_kwh(max(max_power_kw, 0.0), self.seconds_per_time_step)
+        if max_ac_energy <= 0.0:
+            return float(self.get_efficiency(0.0, charging)), 0.0
+
+        sign = 1.0 if battery_energy_kwh >= 0.0 else -1.0
+        target_dc = abs(float(battery_energy_kwh))
+        power_denom = max(max_power_kw, ZERO_DIVISION_PLACEHOLDER)
+
+        def eff_at(ac_mag: float) -> float:
+            normalized_power = abs(energy_kwh_to_power_kw(ac_mag, self.seconds_per_time_step)) / power_denom
+            return float(self.get_efficiency(normalized_power, charging))
+
+        def residual(ac_mag: float) -> Tuple[float, float]:
+            eff_val = eff_at(ac_mag)
+            if charging:
+                return ac_mag * eff_val - target_dc, eff_val
+            return ac_mag - target_dc * eff_val, eff_val
+
+        # Bracket within [0, commanded_ac_mag] <= [0, max_ac_energy]: residual(0) <= 0 and
+        # residual(upper) >= 0 whenever target_dc is within the charger's rated transfer.
+        commanded_ac_mag = (
+            abs(commanded_battery_energy_kwh) / max(efficiency, ZERO_DIVISION_PLACEHOLDER)
+            if charging else abs(commanded_battery_energy_kwh) * efficiency
+        )
+        hi = min(max(commanded_ac_mag, 0.0), max_ac_energy)
+        res_hi, eff_hi = residual(hi)
+        if res_hi < 0.0:
+            hi = max_ac_energy
+            res_hi, eff_hi = residual(hi)
+            if res_hi < 0.0:
+                return eff_hi, sign * hi
+
+        lo = 0.0
+        mid = hi
+        eff_mid = eff_hi
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            res_mid, eff_mid = residual(mid)
+            if abs(res_mid) <= 1.0e-12 * max(1.0, target_dc) or (hi - lo) <= 1.0e-12 * max(1.0, hi):
+                break
+            if res_mid < 0.0:
+                lo = mid
+            else:
+                hi = mid
+
+        return eff_mid, sign * mid
 
     def preview_power_kw(self, action_value: float) -> float:
         """Signed AC power in [kW] that :py:meth:`update_connected_electric_vehicle_soc` would draw, without applying it.

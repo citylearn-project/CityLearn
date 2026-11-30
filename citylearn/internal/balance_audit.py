@@ -7,10 +7,12 @@ terminals and stored energy. This is model-consistency evidence, not calibration
 
 from collections import defaultdict
 import csv
+import math
 from pathlib import Path
 
 import numpy as np
 
+from citylearn.internal import grid_availability
 from citylearn.internal.versions import parse_version
 
 DEFINITION_VERSION = "independent-flow-audit-v1"
@@ -324,6 +326,7 @@ class IndependentBalanceAudit:
         self.rtol = float(relative_tolerance)
         self.flow_rtol = float(flow_relative_tolerance)
         self.stocks = {}
+        self.thermal_stocks = {}
         # Sources are kept per label; sink, transfer and stock bags are arrays over `space` (#401).
         self.space = LabelSpace()
         self.sources = {}
@@ -486,7 +489,216 @@ class IndependentBalanceAudit:
                     stock["mix"] = stock["mix"] * ratio
                 stock["cursor"] += 1
             self.check("boundary inventory", total(stock["mix"]), battery.energy_init)
+        self._boundary_thermal_stocks()
         self._check_cohorts()
+
+    def _boundary_thermal_stocks(self):
+        """Track thermal storage standby decay across interval boundaries (#510)."""
+        active = {}
+        for b in self.env.buildings:
+            for attr in ("cooling_storage", "heating_storage", "dhw_storage"):
+                storage = getattr(b, attr, None)
+                if storage is not None and float(getattr(storage, "capacity", 0.0) or 0.0) > 0.0:
+                    active[id(storage)] = (b.name, attr, storage)
+        for key in list(self.thermal_stocks):
+            if key not in active:
+                del self.thermal_stocks[key]
+        for key, (owner, attr, storage) in active.items():
+            label = f"thermal storage {owner}.{attr}"
+            if key not in self.thermal_stocks:
+                self.thermal_stocks[key] = dict(
+                    storage=storage,
+                    owner=owner,
+                    attr=attr,
+                    energy=float(storage.energy_init),
+                    step=storage.time_step,
+                    cursor=len(storage.energy_provenance_events),
+                )
+                continue
+            stock = self.thermal_stocks[key]
+            for event in self._pending_storage(stock):
+                if event["kind"] == "transfer":
+                    raise BalanceAuditError(f"Unobserved transfer at an interval boundary ({label})")
+                self.check(f"{label} boundary energy", stock["energy"], event["before"])
+                if event["kind"] == "external":
+                    stock["energy"] = float(event["after"])
+                else:
+                    loss = float(getattr(storage, "step_loss_fraction", 0.0) or 0.0)
+                    expected_after = min(max(stock["energy"] * (1.0 - loss), 0.0), float(storage.capacity))
+                    self.check(
+                        f"{label} standby loss",
+                        float(event["after"]),
+                        expected_after,
+                        scale=float(storage.capacity),
+                    )
+                    stock["energy"] = float(event["after"])
+                stock["cursor"] += 1
+            self.check(
+                f"{label} boundary inventory",
+                stock["energy"],
+                float(storage.energy_init),
+                scale=float(storage.capacity),
+            )
+
+    @staticmethod
+    def _pending_storage(stock):
+        storage = stock["storage"]
+        if stock["step"] != storage.time_step:
+            stock["step"], stock["cursor"] = storage.time_step, 0
+        return storage.energy_provenance_events[stock["cursor"] :]
+
+    def _check_thermal_stocks_record(self, t: int):
+        """Verify thermal storage transfer conservation and capacity bounds at step ``t`` (#510)."""
+        for stock in self.thermal_stocks.values():
+            storage = stock["storage"]
+            cap = float(storage.capacity)
+            one_way = max(float(getattr(storage, "one_way_efficiency", 1.0) or 1.0), 1.0e-12)
+            label = f"thermal storage {stock['owner']}.{stock['attr']}"
+            current = stock["energy"]
+            transferred = 0.0
+            for event in self._pending_storage(stock):
+                self.check(f"{label} initial energy", current, event["before"], scale=cap)
+                after = float(event["after"])
+                if event["kind"] == "external":
+                    current = after
+                elif event["kind"] == "transfer":
+                    term = float(event["terminal"])
+                    transferred += term
+                    expected_delta = term * one_way if term >= 0.0 else term / one_way
+                    self.check(
+                        f"{label} transfer energy",
+                        after - current,
+                        expected_delta,
+                        scale=max(cap, abs(expected_delta)),
+                    )
+                    current = after
+                else:
+                    loss = float(getattr(storage, "step_loss_fraction", 0.0) or 0.0)
+                    expected_after = min(max(current * (1.0 - loss), 0.0), cap)
+                    self.check(f"{label} standby energy", after, expected_after, scale=cap)
+                    current = after
+                stock["cursor"] += 1
+            stock["energy"] = current
+            self.check(f"{label} final inventory", current, float(storage.energy_init), scale=cap)
+            balance = float(storage.energy_balance[t]) if t < len(storage.energy_balance) else 0.0
+            self.check(f"{label} terminal balance", balance, transferred, scale=cap)
+
+    def _check_electrical_service_limits(self, b, t: int):
+        """Verify three-phase and single-phase electrical-service limit enforcement (#510)."""
+        if not getattr(b, "_electrical_service_enabled", False) or bool(getattr(b, "power_outage", False)):
+            return
+        allocation = getattr(b, "_electrical_service_allocation", None)
+        if allocation is None or allocation[0] != t:
+            return
+
+        step_hours = max(float(getattr(b, "seconds_per_time_step", 3600.0) or 3600.0), 1.0e-9) / 3600.0
+        three_phase = getattr(b, "_electrical_service_mode", "single_phase") == "three_phase"
+        phase_names = ("L1", "L2", "L3") if three_phase else ("L1",)
+        split_mode = str(getattr(b, "_electrical_service_default_split", "balanced")).strip().lower()
+
+        def _add_conn(target, value, conn):
+            if not three_phase:
+                target["L1"] += value
+                return
+            if conn in ("L1", "L2", "L3"):
+                target[conn] += value
+            elif conn == "all_phases":
+                share = value / 3.0
+                target["L1"] += share
+                target["L2"] += share
+                target["L3"] += share
+            elif split_mode in ("l1", "l2", "l3"):
+                target[split_mode.upper()] += value
+            else:
+                share = value / 3.0
+                target["L1"] += share
+                target["L2"] += share
+                target["L3"] += share
+
+        total_kw = float(b.net_electricity_consumption[t]) / step_hours
+        storage_kw = float(b.electrical_storage_electricity_consumption[t]) / step_hours
+        phase_kw = {p: 0.0 for p in phase_names}
+        ctrl_imp_phase = {p: 0.0 for p in phase_names}
+        ctrl_exp_phase = {p: 0.0 for p in phase_names}
+
+        storage_conn = getattr(b, "electrical_storage_phase_connection", None)
+        _add_conn(phase_kw, storage_kw, storage_conn)
+        if storage_kw > 0.0:
+            _add_conn(ctrl_imp_phase, storage_kw, storage_conn)
+        elif storage_kw < 0.0:
+            _add_conn(ctrl_exp_phase, -storage_kw, storage_conn)
+
+        assigned_kw = storage_kw
+        ctrl_imp_total = max(storage_kw, 0.0)
+        ctrl_exp_total = max(-storage_kw, 0.0)
+        charger_phase_map = getattr(b, "_charger_phase_map", {}) or {}
+        for charger in b.electric_vehicle_chargers or []:
+            c_kw = float(charger.electricity_consumption[t]) / step_hours
+            assigned_kw += c_kw
+            conn = charger_phase_map.get(charger.charger_id)
+            _add_conn(phase_kw, c_kw, conn)
+            if c_kw > 0.0:
+                ctrl_imp_total += c_kw
+                _add_conn(ctrl_imp_phase, c_kw, conn)
+            elif c_kw < 0.0:
+                ctrl_exp_total += -c_kw
+                _add_conn(ctrl_exp_phase, -c_kw, conn)
+
+        _add_conn(phase_kw, total_kw - assigned_kw, None)
+
+        self.check(
+            "electrical service phase sum " + b.name,
+            sum(phase_kw.values()),
+            total_kw,
+            scale=abs(total_kw),
+        )
+
+        service_limits = getattr(b, "_electrical_service_limits", {}) or {}
+        total_limits = service_limits.get("total", {}) or {}
+        if getattr(b, "_available_grid_power", None) is not None:
+            total_limits = grid_availability.total_limits_at(b, total_limits, t)
+        per_phase_limits = service_limits.get("per_phase", {}) or {}
+
+        scopes = [
+            (
+                "total",
+                total_kw,
+                ctrl_imp_total,
+                ctrl_exp_total,
+                total_limits.get("import_kw"),
+                total_limits.get("export_kw"),
+            )
+        ]
+        for phase in phase_names:
+            limits = per_phase_limits.get(phase, {}) or {}
+            scopes.append((
+                "phase " + phase,
+                phase_kw[phase],
+                ctrl_imp_phase[phase],
+                ctrl_exp_phase[phase],
+                limits.get("import_kw"),
+                limits.get("export_kw"),
+            ))
+
+        # Power tolerance scales from energy tolerance divided by step_hours (at least 5e-4 kW).
+        power_tol = max(self.atol / step_hours, 5.0e-4)
+        for scope_label, power_kw, ctrl_imp, ctrl_exp, raw_imp, raw_exp in scopes:
+            if raw_imp is not None and math.isfinite(float(raw_imp)):
+                imp_lim = float(raw_imp)
+                tol = power_tol + 1.0e-5 * max(abs(power_kw), abs(imp_lim))
+                if power_kw > imp_lim + tol and ctrl_imp > tol:
+                    raise BalanceAuditError(
+                        f"electrical service {scope_label} import limit exceeded for {b.name}: "
+                        f"power={power_kw:.6f} kW, limit={imp_lim:.6f} kW, controllable_import={ctrl_imp:.6f} kW"
+                    )
+            if raw_exp is not None and math.isfinite(float(raw_exp)):
+                exp_lim = float(raw_exp)
+                tol = power_tol + 1.0e-5 * max(abs(power_kw), abs(exp_lim))
+                if -power_kw > exp_lim + tol and ctrl_exp > tol:
+                    raise BalanceAuditError(
+                        f"electrical service {scope_label} export limit exceeded for {b.name}: "
+                        f"power={power_kw:.6f} kW, limit={-exp_lim:.6f} kW, controllable_export={ctrl_exp:.6f} kW"
+                    )
 
     def __enter__(self):
         runtime = self.env._runtime_service
@@ -571,13 +783,22 @@ class IndependentBalanceAudit:
                 duty = sum(abs(v) for v in movements) / power if power > 0 else 0.0
             else:
                 port = stock["connection"]
-                duty = sum(
-                    v / port.max_charging_power
-                    if v >= 0
-                    else -v / port.max_discharging_power
-                    for v in movements
-                    if v
-                )
+                duty = 0.0
+                for v in movements:
+                    if not v:
+                        continue
+                    if v > 0.0:
+                        if port.max_charging_power <= 0.0:
+                            raise BalanceAuditError(
+                                f"EV charger charged with zero max_charging_power ({stock['owner']}:{port.charger_id})"
+                            )
+                        duty += v / port.max_charging_power
+                    else:
+                        if port.max_discharging_power <= 0.0:
+                            raise BalanceAuditError(
+                                f"EV charger discharged with zero max_discharging_power ({stock['owner']}:{port.charger_id})"
+                            )
+                        duty += -v / port.max_discharging_power
             self.check(
                 "interval nameplate duty",
                 max(duty - float(env.seconds_per_time_step) / 3600.0, 0.0),
@@ -618,6 +839,7 @@ class IndependentBalanceAudit:
                 float(b.net_electricity_consumption[t]),
                 net,
             )
+            self._check_electrical_service_limits(b, t)
             rows[b.name] = dict(
                 load=load,
                 pv=pv,
@@ -784,6 +1006,30 @@ class IndependentBalanceAudit:
                     current = after
                 else:
                     ac = float(event["bus"]) if event["kind"] == "transfer" else 0.0
+                    if event["kind"] == "transfer" and stock["kind"] == "ev":
+                        port = stock["connection"]
+                        dc = float(event["terminal"])
+                        step_seconds = max(float(getattr(port, "seconds_per_time_step", env.seconds_per_time_step)), 1.0e-9)
+                        if ac >= 0.0:
+                            max_p = float(port.max_charging_power)
+                            norm_p = (abs(ac) * 3600.0 / step_seconds) / max(max_p, 1.0e-12) if max_p > 0.0 else 0.0
+                            eff = float(port.get_efficiency(norm_p, True))
+                            self.check(
+                                "ev charger ac/dc conversion " + owner,
+                                dc,
+                                ac * eff,
+                                scale=abs(ac),
+                            )
+                        else:
+                            max_p = float(port.max_discharging_power)
+                            norm_p = (abs(ac) * 3600.0 / step_seconds) / max(max_p, 1.0e-12) if max_p > 0.0 else 0.0
+                            eff = float(port.get_efficiency(norm_p, False))
+                            self.check(
+                                "ev charger dc/ac conversion " + owner,
+                                ac,
+                                dc * eff,
+                                scale=abs(dc),
+                            )
                     loss = current + ac - after
                     if loss < -self.atol:
                         raise BalanceAuditError(
@@ -813,6 +1059,7 @@ class IndependentBalanceAudit:
             self.check(
                 "operation final inventory", current, stock["battery"].energy_init
             )
+        self._check_thermal_stocks_record(t)
         result, concentrations, labels, singular = graph.solve(self.check, self.check_many)
         self.singular_networks += int(singular > 0)
         for (owner, destination), bag in result.items():

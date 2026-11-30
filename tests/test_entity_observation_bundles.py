@@ -642,13 +642,15 @@ def test_faded_ev_reports_the_energy_its_battery_accepts(tmp_path, soc):
             return _payload_value(env, payload, table, name)
 
         energy_before = battery.energy_init
+        degraded_before = battery.degraded_capacity
         battery.charge(charger.max_charging_power * 0.25)
         accepted = battery.energy_init - energy_before
+        step_fade = degraded_before - battery.degraded_capacity
 
-        assert value("charger", "connected_ev_energy_to_full_kwh") == pytest.approx(accepted, abs=1.0e-5)
-        assert value("ev", "energy_to_full_kwh") == pytest.approx(accepted, abs=1.0e-5)
+        assert value("charger", "connected_ev_energy_to_full_kwh") == pytest.approx(accepted + step_fade, abs=1.0e-5)
+        assert value("ev", "energy_to_full_kwh") == pytest.approx(accepted + step_fade, abs=1.0e-5)
         assert value("building", "flexible_energy_to_full_kwh") == pytest.approx(
-            value("storage", "energy_to_full_kwh") + accepted, abs=1.0e-5
+            value("storage", "energy_to_full_kwh") + accepted + step_fade, abs=1.0e-5
         )
         if soc == 0.995:
             assert accepted == 0.0
