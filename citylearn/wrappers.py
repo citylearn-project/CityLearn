@@ -30,7 +30,7 @@ def _observation_space_key(env: CityLearnEnv, *, include_robustness: bool = True
     return (
         bool(env.central_agent),
         tuple(env.shared_observations),
-        tuple((id(b), tuple(b.active_observations)) for b in env.buildings),
+        tuple((id(b), tuple(b.active_observations), id(b.periodic_normalized_observation_space_limits)) for b in env.buildings),
         robustness_key,
     )
 

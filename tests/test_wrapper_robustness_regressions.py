@@ -10,7 +10,10 @@ from pathlib import Path
 import warnings
 
 from gymnasium import Env
-from gymnasium.wrappers.env_checker import PassiveEnvChecker
+try:
+    from gymnasium.wrappers import PassiveEnvChecker
+except ImportError:
+    from gymnasium.wrappers.env_checker import PassiveEnvChecker
 import numpy as np
 import pandas as pd
 import pytest
@@ -20,6 +23,7 @@ from citylearn import wrappers
 from citylearn.wrappers import (
     DiscreteObservationWrapper,
     NormalizedObservationWrapper,
+    NormalizedSpaceWrapper,
     RLlibMultiAgentEnv,
     RLlibSingleAgentWrapper,
     StableBaselines3Wrapper,
@@ -370,7 +374,7 @@ def test_lstm_dynamics_building_handles_unclipped_robustness_cooling_action_faul
         env.close()
 
 
-def test_lstm_dynamics_building_direct_cooling_and_heating_demand_clamps_action(tmp_path):
+def test_lstm_dynamics_building_direct_cooling_and_heating_demand_clamps_action():
     pytest.importorskip('torch')
     schema = json.loads((DATASET_2023 / 'schema.json').read_text(encoding='utf-8'))
     schema['root_directory'] = str(DATASET_2023)
@@ -546,6 +550,99 @@ def test_step_reclips_robustness_perturbed_actions_to_action_space(tmp_path, mon
             runtime_service(env).step_without_feedback([[0.8]])
         else:
             env.step([[0.8]])
+        assert len(seen) == 1
+        assert seen[0]['electrical_storage_action'] == pytest.approx(1.0)
+    finally:
+        env.close()
+
+
+def test_normalized_observation_wrapper_invalidates_cache_when_building_limits_change(tmp_path):
+    schema = _schema_with_robustness(
+        tmp_path,
+        [_event(event_id='missing_temp', mode='missing', value=0.0)],
+        buildings=['Building_1'],
+        observations=['outdoor_dry_bulb_temperature'],
+    )
+    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+    wrapped = NormalizedObservationWrapper(env)
+    try:
+        obs0, _ = wrapped.reset(seed=0)
+        assert wrapped.observation_space[0].contains(np.asarray(obs0[0], dtype=np.float32))
+        building = env.buildings[0]
+        building.observation_space_limit_delta = 0.0
+        obs1, _, _, _, _ = wrapped.step(_zero_actions(env))
+        assert wrapped.observation_space[0].contains(np.asarray(obs1[0], dtype=np.float32))
+    finally:
+        wrapped.close()
+
+
+def test_discrete_over_normalized_space_wrapper_handles_infinite_noise_bounds(tmp_path):
+    schema = _schema_with_robustness(
+        tmp_path,
+        [_event(event_id='noise_temp', mode='noise', std=2.0)],
+        buildings=['Building_1'],
+        observations=['outdoor_dry_bulb_temperature'],
+    )
+    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+    wrapped = DiscreteObservationWrapper(NormalizedSpaceWrapper(env), default_bin_size=8)
+    try:
+        obs, _ = wrapped.reset(seed=0)
+        assert wrapped.observation_space[0].contains(obs[0])
+        for _ in range(3):
+            obs, _, terminated, truncated, _ = wrapped.step(_zero_actions(env))
+            assert wrapped.observation_space[0].contains(obs[0])
+            if terminated or truncated:
+                break
+    finally:
+        wrapped.close()
+
+
+@pytest.mark.parametrize('interface', ['flat', 'entity'])
+def test_step_reclips_robustness_perturbed_actions_multi_agent_and_entity(tmp_path, monkeypatch, interface):
+    schema = _schema_with_robustness(
+        tmp_path,
+        [
+            _event(
+                event_id='storage_bias_high',
+                module='action',
+                target_type='storage',
+                target_id='Building_1',
+                target_feature='electrical_storage',
+                start_time_step=0,
+                end_time_step=3,
+                mode='bias',
+                value=0.9,
+            )
+        ],
+        buildings=['Building_1', 'Building_2'],
+        actions=['electrical_storage'],
+    )
+    env = CityLearnEnv(
+        schema,
+        central_agent=False,
+        interface=interface,
+        episode_time_steps=4,
+        random_seed=0,
+    )
+    seen = []
+    orig_apply = env.buildings[0].apply_actions
+
+    def spy_apply_actions(**kwargs):
+        seen.append(dict(kwargs))
+        return orig_apply(**kwargs)
+
+    monkeypatch.setattr(env.buildings[0], 'apply_actions', spy_apply_actions)
+    try:
+        env.reset(seed=0)
+        if interface == 'entity':
+            actions = {
+                'tables': {
+                    'building': np.array([[0.8], [0.0]], dtype=np.float32),
+                }
+            }
+        else:
+            actions = [[0.8], [0.0]]
+        env.step(actions)
         assert len(seen) == 1
         assert seen[0]['electrical_storage_action'] == pytest.approx(1.0)
     finally:
