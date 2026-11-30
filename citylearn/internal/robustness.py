@@ -120,6 +120,7 @@ class CityLearnRobustnessService:
         # Stuck values of entity_observation_view(), kept apart from the env's own.
         self._view_stuck_values: Dict[Tuple[str, str], float] = {}
         self._action_history: Dict[str, List[Tuple[int, float]]] = {}
+        self._applied_action_history: Dict[str, List[Tuple[int, float]]] = {}
         self._flat_layout_cache = None
         self._validated_layout_signature = None
         self._declared_target_validator = None
@@ -188,6 +189,7 @@ class CityLearnRobustnessService:
         self._stuck_values = {}
         self._view_stuck_values = {}
         self._action_history = {}
+        self._applied_action_history = {}
         self._flat_layout_cache = None
         self._validated_layout_signature = None
         self._declared_target_validator = None
@@ -375,25 +377,43 @@ class CityLearnRobustnessService:
                 or (event.module == "asset" and event.target_feature in self.CONTROL_FEATURES)
             )
         ]
-        delay_events = [
-            event for event in self._events
-            if event.module == "action"
-            and event.mode == "delay"
-            and self._module_enabled(event.module)
-        ]
+        actions_module_enabled = self._module_enabled("action")
+        delay_events = (
+            [
+                event for event in self._events
+                if event.module == "action" and event.mode == "delay"
+            ]
+            if actions_module_enabled
+            else []
+        )
+        hold_events = (
+            [
+                event for event in self._events
+                if event.module == "action" and event.mode in {"dropout", "stuck"}
+            ]
+            if actions_module_enabled
+            else []
+        )
 
-        if not active and not delay_events:
+        if not active and not delay_events and not hold_events:
+            return parsed_actions
+
+        if not active:
+            descriptors = self._action_descriptors(parsed_actions)
+            for descriptor in descriptors:
+                if delay_events and any(self._action_event_matches(event, descriptor) for event in delay_events):
+                    self._append_action_history(descriptor["target_key"], step, descriptor["get"]())
+                if hold_events and any(self._action_event_matches(event, descriptor) for event in hold_events):
+                    self._record_applied_action(descriptor["target_key"], step, descriptor["get"]())
             return parsed_actions
 
         actions = deepcopy(parsed_actions)
         descriptors = self._action_descriptors(actions)
 
-        for descriptor in descriptors:
-            if any(self._action_event_matches(event, descriptor) for event in delay_events):
-                self._append_action_history(descriptor["target_key"], step, descriptor["get"]())
-
-        if not active:
-            return actions
+        if delay_events:
+            for descriptor in descriptors:
+                if any(self._action_event_matches(event, descriptor) for event in delay_events):
+                    self._append_action_history(descriptor["target_key"], step, descriptor["get"]())
 
         # Channel transforms keep file order (e.g. bias then clip). Asset
         # availability is a final control constraint, never a transform that
@@ -425,6 +445,11 @@ class CityLearnRobustnessService:
             for building, descriptor in self._pv_outage_targets(event):
                 building._set_pv_out_of_service(building.time_step)
                 self._record_application(event, "asset", descriptor, mode="unavailable")
+
+        if hold_events:
+            for descriptor in descriptors:
+                if any(self._action_event_matches(event, descriptor) for event in hold_events):
+                    self._record_applied_action(descriptor["target_key"], step, descriptor["get"]())
 
         return actions
 
@@ -759,7 +784,11 @@ class CityLearnRobustnessService:
     def _runtime_quality_fields(event: RobustnessEvent, step: int) -> Mapping[str, Any]:
         unavailable = event.mode in {"missing", "dropout", "unavailable"}
         if event.mode == "stuck":
-            last_fresh = int(event.start_time_step)
+            last_fresh = (
+                max(int(event.start_time_step) - 1, 0)
+                if event.module == "action"
+                else int(event.start_time_step)
+            )
         elif event.mode == "delay":
             last_fresh = max(int(step) - max(int(event.delay_steps), 1), 0)
         elif unavailable or event.mode in {"noise", "bias", "clip"}:
@@ -911,7 +940,7 @@ class CityLearnRobustnessService:
 
     def _apply_action_value(self, event: RobustnessEvent, original: float, target_key: str, step: int) -> float:
         if event.mode == "dropout":
-            return 0.0
+            return self._last_applied_action_before(target_key, step)
         if event.mode == "noise":
             std = 0.0 if event.std is None else float(event.std)
             return float(original) + float(self._noise(event, target_key, step, std))
@@ -920,7 +949,7 @@ class CityLearnRobustnessService:
         if event.mode == "stuck":
             key = (event.event_id, target_key)
             if key not in self._stuck_values:
-                self._stuck_values[key] = float(original)
+                self._stuck_values[key] = self._last_applied_action_before(target_key, step)
             return self._stuck_values[key]
         if event.mode == "delay":
             history = self._action_history.get(target_key, [])
@@ -1396,6 +1425,25 @@ class CityLearnRobustnessService:
         max_len = max(self._max_delay_steps + 2, 3)
         if len(history) > max_len:
             del history[:-max_len]
+
+    def _record_applied_action(self, target_key: str, step: int, value: float):
+        step_int = int(step)
+        val = float(value)
+        history = self._applied_action_history.setdefault(target_key, [])
+        if history and history[-1][0] == step_int:
+            history[-1] = (step_int, val)
+        else:
+            history.append((step_int, val))
+        if len(history) > 2:
+            del history[:-2]
+
+    def _last_applied_action_before(self, target_key: str, step: int) -> float:
+        step_int = int(step)
+        history = self._applied_action_history.get(target_key, ())
+        for recorded_step, value in reversed(history):
+            if recorded_step < step_int:
+                return float(value)
+        return 0.0
 
     def _noise(self, event: RobustnessEvent, target_key: str, step: int, std: float) -> float:
         if std == 0.0:
