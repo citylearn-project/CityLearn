@@ -19,9 +19,11 @@ if TYPE_CHECKING:
 
 
 def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
-    upper = kpi._last_executed_step(building) if hasattr(kpi, '_last_executed_step') else int(max(building.time_step, 0))
     t_start = int(max(t_start, 0))
-    t_final = upper if t_final is None else min(int(t_final), upper)
+    if t_final is None:
+        t_final = kpi._last_executed_step(building) if hasattr(kpi, '_last_executed_step') else int(max(building.time_step, 0))
+    else:
+        t_final = min(int(t_final), int(max(building.time_step, 0)))
     if t_final < t_start:
         capacity = kpi._to_scalar(getattr(getattr(building, 'electrical_storage', None), 'capacity', 0.0), 0.0)
         return {
@@ -483,7 +485,8 @@ class EquipmentKPIAccumulator:
         self.ev_connected_soc_gain_total += ev_metrics['ev_connected_soc_gain_total_kwh']
         self.ev_energy_accounting_shortfall_total += ev_metrics['ev_energy_accounting_shortfall_kwh']
 
-        bess_metrics = run(progress, 'battery', kpi._compute_bess_metrics, building, t_start=t_start, t_final=t_end)
+        bess_t_final = min(int(t_end), kpi._last_executed_step(building)) if hasattr(kpi, '_last_executed_step') else t_end
+        bess_metrics = run(progress, 'battery', kpi._compute_bess_metrics, building, t_start=t_start, t_final=bess_t_final)
         extended_building_rows.extend([
             kpi._metric('bess_charge_total_kwh', bess_metrics['bess_charge_total_kwh'], building.name, 'building'),
             kpi._metric('bess_discharge_total_kwh', bess_metrics['bess_discharge_total_kwh'], building.name, 'building'),

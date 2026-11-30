@@ -794,11 +794,13 @@ def test_evaluate_v2_at_t0_does_not_leak_passive_load_into_shape_or_bess_kpis():
         ):
             assert pd.isna(val('District', metric)), f'{metric} leaked non-NaN at t=0: {val("District", metric)}'
 
-        # F3: compute_bess_metrics with explicit t_final=0 at env.time_step==0 must cap at _last_executed_step (-1).
+        # F3: compute_bess_metrics with default t_final=None at env.time_step==0 caps at _last_executed_step (-1).
         b0 = env.buildings[0]
-        bess_t0 = compute_bess_metrics(env._kpi_service, b0, t_start=0, t_final=0)
+        bess_t0 = compute_bess_metrics(env._kpi_service, b0, t_start=0, t_final=None)
         assert bess_t0['bess_equivalent_full_cycles'] is None
         assert bess_t0['bess_capacity_fade_ratio'] is None
+        assert pd.isna(val(b0.name, 'building_battery_health_equivalent_full_cycles_count'))
+        assert pd.isna(val(b0.name, 'building_battery_health_capacity_fade_ratio'))
     finally:
         env.close()
 
