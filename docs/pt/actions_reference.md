@@ -24,9 +24,9 @@ Versão em inglês: [../actions_reference.md](../actions_reference.md).
 | `cooling_or_heating_device` | `[-1, 1]` | building | Negativo controla o arrefecimento, positivo controla o aquecimento. Mutuamente exclusiva com ações separadas de arrefecimento/aquecimento. |
 | `cooling_device` | `[0, 1]` | building | Controla a procura/setpoint de arrefecimento em edifícios dinâmicos. |
 | `heating_device` | `[0, 1]` | building | Controla a procura/setpoint de aquecimento em edifícios dinâmicos. |
-| `cooling_storage` | `[-limit, limit]` | building | Carrega/descarrega o armazenamento térmico de arrefecimento. |
-| `heating_storage` | `[-limit, limit]` | building | Carrega/descarrega o armazenamento térmico de aquecimento. |
-| `dhw_storage` | `[-limit, limit]` | building | Carrega/descarrega o armazenamento de água quente sanitária. |
+| `cooling_storage` | `[-limite_descarga, limite_carga]` | building | Carrega/descarrega o armazenamento térmico de arrefecimento (limitado em unidades térmicas pela potência térmica máxima do dispositivo e pelo pico da procura face à capacidade do depósito, com máximo `1.0`). |
+| `heating_storage` | `[-limite_descarga, limite_carga]` | building | Carrega/descarrega o armazenamento térmico de aquecimento (limitado em unidades térmicas pela potência térmica máxima do dispositivo e pelo pico da procura face à capacidade do depósito, com máximo `1.0`). |
+| `dhw_storage` | `[-limite_descarga, limite_carga]` | building | Carrega/descarrega o armazenamento de água quente sanitária (limitado em unidades térmicas pela potência térmica máxima do dispositivo e pelo pico da procura face à capacidade do depósito, com máximo `1.0`). |
 | `electrical_storage` | `[-1, 1]` | building | Controla o BESS do edifício. |
 | `electric_vehicle_storage_{charger_id}` | `[-1, 1]` ou `[0, 1]` | charger | Controla o VE ligado a um carregador. O limite negativo depende de `max_discharging_power`. |
 | `deferrable_appliance_{appliance_id}` | `[0, 1]` | appliance | Comando binário de arranque (`0` desligado, `1` ligado) para o próximo ciclo viável. |

@@ -2356,6 +2356,8 @@ class CityLearnEnv(Environment, Env):
         self._render_buffer.clear()
         self._refresh_action_cache()
         self.update_variables()
+        if hasattr(self, '_physics_invariant_service') and self._physics_invariant_service is not None:
+            self._physics_invariant_service.reset()
         if bool(getattr(self, 'physics_invariant_checks', False)):
             self._physics_invariant_service.assert_step_invariants(int(self.time_step))
         self._entity_service.reset()
@@ -2460,10 +2462,26 @@ class CityLearnEnv(Environment, Env):
                         sim = charger.charger_simulation
                         if kpi._ev_session_connected_before_window(sim):
                             continuing.append(str(sim.electric_vehicle_id[0]))
+            carried_soc = {}
+            if carried:
+                raw_soc = previous_episode_end['soc']
+                if self.episode_split_boundary == 'shared':
+                    # The previous episode stopped before `ev.next_time_step()` on its terminal transition,
+                    # so apply the one boundary standby-loss step to match a single continuous run (#511).
+                    ev_by_name = {
+                        ev.name: ev
+                        for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or [])
+                    }
+                    for ev_name, soc_val in raw_soc.items():
+                        ev = ev_by_name.get(ev_name)
+                        loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
+                        carried_soc[ev_name] = float(min(max(float(soc_val) * (1.0 - loss), 0.0), 1.0))
+                else:
+                    carried_soc = dict(raw_soc)
             next_start = self._ev_soc_carryover_next_start()
             context = dict(
                 carried_in=bool(carried),
-                soc=dict(previous_episode_end['soc']) if carried else {},
+                soc=carried_soc,
                 continuing=sorted(continuing),
                 # A session still connected on the next episode's first row is scored there, with the
                 # carried SOC, so the last step only counts those that leave before that row.

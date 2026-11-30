@@ -1285,12 +1285,10 @@ class CityLearnRuntimeService:
                 curr_state = sim.electric_vehicle_charger_state[t] if t < len(sim.electric_vehicle_charger_state) else np.nan
                 next_state = sim.electric_vehicle_charger_state[t + 1] if t + 1 < len(sim.electric_vehicle_charger_state) else np.nan
 
-                if isinstance(curr_id, str) and curr_id == next_id and curr_state == 1:
-                    charger_event_by_ev_id.setdefault(curr_id, ('connected', None))
-                    continue
-
-                if isinstance(curr_id, str) and curr_state == 1:
-                    charger_event_by_ev_id.setdefault(curr_id, ('connected', None))
+                if isinstance(curr_id, str) and curr_id.strip() not in {'', 'nan'} and curr_state == 1:
+                    charger_event_by_ev_id[curr_id] = ('connected', None)
+                    if curr_id == next_id:
+                        continue
 
                 is_connecting = (
                     isinstance(next_id, str)
@@ -1298,7 +1296,7 @@ class CityLearnRuntimeService:
                     and next_state == 1
                     and curr_state != 1
                 )
-                if not is_connecting:
+                if not is_connecting or next_id in charger_event_by_ev_id:
                     continue
 
                 # The same estimate the connection at t + 1 starts from.
@@ -1307,7 +1305,7 @@ class CityLearnRuntimeService:
                     sim.electric_vehicle_estimated_soc_arrival, t + 1, getattr(sim, 'electric_vehicle_session_id', None),
                 )
                 soc = np.nan if soc_index is None else sim.electric_vehicle_estimated_soc_arrival[soc_index]
-                charger_event_by_ev_id.setdefault(next_id, ('connecting', soc))
+                charger_event_by_ev_id[next_id] = ('connecting', soc)
 
         for ev in env.electric_vehicles:
             if continuing_evs is not None and ev not in continuing_evs:

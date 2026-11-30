@@ -1974,12 +1974,23 @@ class Battery(StorageDevice, ElectricDevice):
                 )
             limited_energy = min(requested_energy, max_input_energy)
             energy_wrt_degrade = max(degraded_capacity - energy_init, 0.0)
+            clc = self.capacity_loss_coefficient
+            if clc > 0.0:
+                deg_denom = (
+                    degraded_capacity
+                    if degraded_capacity >= ZERO_DIVISION_PLACEHOLDER or degraded_capacity != degraded_capacity
+                    else ZERO_DIVISION_PLACEHOLDER
+                )
+                degrade_rate = clc * self.capacity / (2.0 * deg_denom)
+            else:
+                degrade_rate = 0.0
 
             for i in range(2):
                 efficiency = self._validated_efficiency(self.get_current_efficiency(abs(limited_energy) / step_hours))
                 one_way = efficiency**0.5
+                denom = one_way + degrade_rate
                 capacity_limited_energy = energy_wrt_degrade / (
-                    one_way if one_way >= ZERO_DIVISION_PLACEHOLDER or one_way != one_way else ZERO_DIVISION_PLACEHOLDER
+                    denom if denom >= ZERO_DIVISION_PLACEHOLDER or denom != denom else ZERO_DIVISION_PLACEHOLDER
                 )
                 new_limited = min(requested_energy, max_input_energy, capacity_limited_energy)
                 if i == 0 and standard_eff and new_limited == limited_energy:
@@ -3102,6 +3113,10 @@ class WashingMachine(ElectricDevice):
             episode_start_time_step = 0
         current_global_time_step = int(episode_start_time_step) + int(self.time_step)
 
+        last_active_step = max(int(self.episode_tracker.episode_time_steps) - 1, 0)
+        if self.time_step >= last_active_step:
+            return
+
         if not self.initiated and action_value > 0 and start_time_step != -1 and end__time_step != -1 and start_time_step <= current_global_time_step <= end__time_step:
             load_profile = self.washing_machine_simulation.load_profile[self.time_step]
             if len(load_profile) == 0:
@@ -3109,12 +3124,15 @@ class WashingMachine(ElectricDevice):
                 return
 
             self.__initiated = True
+            ratio = self.time_step_ratio if self.time_step_ratio not in (None, 0) else 1.0
 
-            # Apply load profile across future timesteps
+            # Apply load profile across future active control timesteps (excluding the terminal step).
             for offset, load in enumerate(load_profile):
                 step = self.time_step + offset
-                if step < self.episode_tracker.episode_time_steps:
-                    self._ElectricDevice__electricity_consumption[step] += float(load)
+                if 0 <= step < last_active_step:
+                    self._ElectricDevice__electricity_consumption[step] = (
+                        float(self._ElectricDevice__electricity_consumption[step]) + float(load) / ratio
+                    )
 
     def observations(self) -> Mapping[str, float]:
         """Return the current observation dictionary including simulation inputs and machine state."""

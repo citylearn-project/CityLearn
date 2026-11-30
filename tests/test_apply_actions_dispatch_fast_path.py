@@ -160,10 +160,14 @@ def _ref_battery_limit_charge_energy(battery: Battery, energy: float, energy_ini
                 max_input_energy, getattr(battery, '_step_transfer_input_energy', 0.0), max_output_energy, output_used,
             )
         limited_energy = min(requested_energy, max_input_energy)
+        degrade_rate = (
+            battery.capacity_loss_coefficient * battery.capacity / (2.0 * max(degraded_capacity, ZERO_DIVISION_PLACEHOLDER))
+            if battery.capacity_loss_coefficient > 0.0 else 0.0
+        )
         for _ in range(2):
             efficiency = battery._validated_efficiency(battery.get_current_efficiency(abs(limited_energy) / step_hours))
             energy_wrt_degrade = max(degraded_capacity - energy_init, 0.0)
-            capacity_limited_energy = energy_wrt_degrade / max(efficiency**0.5, ZERO_DIVISION_PLACEHOLDER)
+            capacity_limited_energy = energy_wrt_degrade / max(efficiency**0.5 + degrade_rate, ZERO_DIVISION_PLACEHOLDER)
             limited_energy = min(requested_energy, max_input_energy, capacity_limited_energy)
         return limited_energy / ratio, efficiency
 

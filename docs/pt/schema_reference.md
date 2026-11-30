@@ -453,7 +453,7 @@ temporais existem só na interface entity; consulte [bundles de observação](#i
 | Ação | Nome expandido | Intervalo | 1,0 significa | Precisa de |
 |---|---|---|---|---|
 | `electrical_storage` | o mesmo | [-1, 1] | carregar `nominal_power` durante um passo (negativo descarrega) | uma bateria com `capacity` e `nominal_power` acima de 0; caso contrário `ValueError`, salvo se o edifício listar a ação em `inactive_actions` |
-| `cooling_storage`, `heating_storage`, `dhw_storage` | o mesmo | [-limite, limite], limite = `min(nominal_power do dispositivo / capacity do armazenamento, 1)` | carregar uma capacidade completa por hora | o armazenamento e o seu dispositivo |
+| `cooling_storage`, `heating_storage`, `dhw_storage` | o mesmo | `[-limite_descarga, limite_carga]`, com `limite_carga = min(potência térmica máxima / capacity do armazenamento, 1)` e `limite_descarga = min(potência de pico da procura térmica / capacity do armazenamento, 1)` (incluindo a potência térmica máxima em edifícios com controlo HVAC dinâmico) | carregar uma capacidade completa por hora | o armazenamento e o seu dispositivo |
 | `cooling_device`, `heating_device` | o mesmo | [0, 1] | o dispositivo à potência nominal | um tipo de edifício com dinâmica; em `Building` a ação não tem efeito |
 | `cooling_or_heating_device` | o mesmo | [-1, 1] | negativo arrefece, positivo aquece | um tipo de edifício com dinâmica; não combinar com `cooling_device`/`heating_device` |
 | `electric_vehicle_storage` | `electric_vehicle_storage_<charger>` | [-1, 1], ou [0, 1] quando `max_discharging_power` é 0 | `max_charging_power` (negativo: `max_discharging_power`) | carregadores |

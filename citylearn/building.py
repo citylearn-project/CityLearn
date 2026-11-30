@@ -196,6 +196,9 @@ class Building(Environment):
         self.deferrable_appliances = deferrable_appliances if deferrable_appliances is not None else washing_machines
         self.escalators = escalators
         self.electric_vehicle_chargers = electric_vehicle_chargers
+        for devices in (self.electric_vehicle_chargers, self.deferrable_appliances, self.escalators):
+            for device in devices or ():
+                device.time_step_ratio = self.time_step_ratio
         self.energy_simulation = energy_simulation
         self.weather = weather
         self.carbon_intensity = carbon_intensity
@@ -1653,7 +1656,14 @@ class Building(Environment):
         self.dhw_storage.time_step_ratio = self.time_step_ratio
         self.electrical_storage.time_step_ratio = self.time_step_ratio
         self.non_shiftable_load_device.time_step_ratio = self.time_step_ratio
-        self.pv.time_step_ratio = self.time_step_ratio    
+        self.pv.time_step_ratio = self.time_step_ratio
+        for devices in (
+            getattr(self, '_Building__electric_vehicle_chargers', None),
+            getattr(self, '_Building__deferrable_appliances', None),
+            getattr(self, '_Building__escalators', None),
+        ):
+            for device in devices or ():
+                device.time_step_ratio = self.time_step_ratio
 
     def get_metadata(self) -> Mapping[str, Any]:
         n_years = max(1, (self.episode_tracker.episode_time_steps * self.seconds_per_time_step) / (8760 * 3600))
@@ -2449,7 +2459,7 @@ class Building(Environment):
         return spaces.Box(low=np.array(low_limit, dtype='float32'), high=np.array(high_limit, dtype='float32'), dtype='float32')
 
     def _controlled_demand_observation_high_limit(self, key: str, data: Mapping[str, Any]) -> float:
-        """Largest demand an action can set, in [kWh] per control step; 0 when actions do not set the demand."""
+        """Largest demand an action can set, in [kWh] per dataset step; 0 when actions do not set the demand."""
 
         return 0.0
 
@@ -3088,13 +3098,40 @@ class Building(Environment):
 
         Notes
         -----
-        The lower and upper bounds for the `cooling_storage`, `heating_storage` and `dhw_storage` actions are set to (+/-) 1/maximum_demand for each respective end use, 
-        as the energy storage device can't provide the building with more energy than it will ever need for a given time step. . 
-        For example, if `cooling_storage` capacity is 20 kWh and the maximum `cooling_demand` is 5 kWh, its actions will be bounded between -5/20 and 5/20.
-        These boundaries should speed up the learning process of the agents and make them more stable compared to setting them to -1 and 1. 
+        Thermal storage actions (`cooling_storage`, `heating_storage`, `dhw_storage`) are expressed as a
+        fraction of tank thermal capacity per hour. Their upper bound is set from the charging device's
+        maximum thermal output power over the simulation window divided by tank capacity (capped at `1.0`),
+        and their lower bound from the peak thermal demand power divided by tank capacity (capped at `1.0`).
+        For dynamic buildings whose HVAC device action controls space demand, the lower bound also allows
+        discharging up to the device's maximum thermal output.
         """
 
         low_limit, high_limit = [], []
+        thermal_storage_specs = {
+            'cooling_storage': (
+                self.cooling_storage,
+                self.cooling_device,
+                'cooling_demand',
+                False,
+                ('cooling_device', 'cooling_or_heating_device'),
+            ),
+            'heating_storage': (
+                self.heating_storage,
+                self.heating_device,
+                'heating_demand',
+                True,
+                ('heating_device', 'cooling_or_heating_device'),
+            ),
+            'dhw_storage': (
+                self.dhw_storage,
+                self.dhw_device,
+                'dhw_demand',
+                True,
+                (),
+            ),
+        }
+        outdoor_temperature = None
+        step_hours = max(max(as_float(self.seconds_per_time_step), 0.0) / 3600.0, ZERO_DIVISION_PLACEHOLDER)
 
         for key in self.active_actions:
             if key == 'cooling_or_heating_device':
@@ -3130,72 +3167,59 @@ class Building(Environment):
                 low_limit.append(0.0)
                 high_limit.append(1.0)
 
-            elif 'storage' in key:
-                if key == 'electrical_storage':
-                    limit = 1
+            elif key == 'electrical_storage':
+                low_limit.append(-1.0)
+                high_limit.append(1.0)
 
+            elif key in thermal_storage_specs:
+                storage, device, demand_key, heating, dynamic_actions = thermal_storage_specs[key]
+                capacity = as_float(storage.capacity)
+                nominal_power = max(as_float(getattr(device, 'nominal_power', 0.0)), 0.0)
+
+                if isinstance(device, HeatPump):
+                    if outdoor_temperature is None:
+                        outdoor_temperature = self.weather.__getattr__(
+                            'outdoor_dry_bulb_temperature',
+                            start_time_step=self.episode_tracker.simulation_start_time_step,
+                            end_time_step=self.episode_tracker.simulation_end_time_step,
+                        )
+                    cop = np.atleast_1d(np.asarray(device.get_cop(outdoor_temperature, heating), dtype='float64'))
+                    max_cop = max(self._series_bound(cop, upper=True), 0.0)
+                    max_charge_power = nominal_power * max_cop
                 else:
-                    if key == 'cooling_storage':
-                        capacity = self.cooling_storage.capacity
-                        power = self.cooling_device.nominal_power
+                    efficiency = as_float(getattr(device, 'efficiency', 1.0))
+                    max_charge_power = nominal_power * max(efficiency if np.isfinite(efficiency) else 1.0, 0.0)
 
-                    elif key == 'heating_storage':
-                        capacity = self.heating_storage.capacity
-                        power = self.heating_device.nominal_power
+                if getattr(storage, 'max_input_power', None) is not None:
+                    max_charge_power = min(max_charge_power, max(as_float(storage.max_input_power), 0.0))
 
-                    elif key == 'dhw_storage':
-                        capacity = self.dhw_storage.capacity
-                        power = self.dhw_device.nominal_power
+                demand_series = self.energy_simulation.__getattr__(
+                    demand_key,
+                    start_time_step=self.episode_tracker.simulation_start_time_step,
+                    end_time_step=self.episode_tracker.simulation_end_time_step,
+                )
+                peak_demand_dataset = max(self._series_bound(demand_series, upper=True), 0.0)
+                max_discharge_power = as_float(self._dataset_energy_to_control_step(peak_demand_dataset)) / step_hours
 
-                    else:
-                        raise Exception(f'Unknown action: {key}')
+                if (
+                    dynamic_actions
+                    and isinstance(self, DynamicsBuilding)
+                    and not getattr(self, 'ignore_dynamics', True)
+                    and any(a in self.active_actions for a in dynamic_actions)
+                ):
+                    max_discharge_power = max(max_discharge_power, max_charge_power)
 
-                    limit = as_float(power)/max(as_float(capacity), ZERO_DIVISION_PLACEHOLDER)
+                if getattr(storage, 'max_output_power', None) is not None:
+                    max_discharge_power = min(max_discharge_power, max(as_float(storage.max_output_power), 0.0))
 
-                limit = min(limit, 1.0)
-                low_limit.append(-limit)
-                high_limit.append(limit)
+                denom = max(capacity, ZERO_DIVISION_PLACEHOLDER)
+                charge_limit = min(max(max_charge_power, 0.0) / denom, 1.0)
+                discharge_limit = min(max(max_discharge_power, 0.0) / denom, 1.0)
+                low_limit.append(-discharge_limit)
+                high_limit.append(charge_limit)
 
             else:
-                if key == 'cooling_storage':
-                    capacity = self.cooling_storage.capacity
-                    cooling_demand = self.energy_simulation.__getattr__(
-                        'cooling_demand',
-                        start_time_step=self.episode_tracker.simulation_start_time_step,
-                        end_time_step=self.episode_tracker.simulation_end_time_step
-                    )
-                    maximum_demand = cooling_demand.max()
-
-                elif key == 'heating_storage':
-                    capacity = self.heating_storage.capacity
-                    heating_demand = self.energy_simulation.__getattr__(
-                        'heating_demand',
-                        start_time_step=self.episode_tracker.simulation_start_time_step,
-                        end_time_step=self.episode_tracker.simulation_end_time_step
-                    )
-                    maximum_demand = heating_demand.max()
-
-                elif key == 'dhw_storage':
-                    capacity = self.dhw_storage.capacity
-                    dhw_demand = self.energy_simulation.__getattr__(
-                        'dhw_demand',
-                        start_time_step=self.episode_tracker.simulation_start_time_step,
-                        end_time_step=self.episode_tracker.simulation_end_time_step
-                    )
-                    maximum_demand = dhw_demand.max()
-
-                else:
-                    raise Exception(f'Unknown action: {key}')
-
-                maximum_demand_ratio = maximum_demand / max(capacity, ZERO_DIVISION_PLACEHOLDER)
-
-                try:
-                    low_limit.append(max(-maximum_demand_ratio, -1.0))
-                    high_limit.append(min(maximum_demand_ratio, 1.0))
-
-                except ZeroDivisionError:
-                    low_limit.append(-1.0)
-                    high_limit.append(1.0)
+                raise Exception(f'Unknown action: {key}')
 
         return spaces.Box(low=np.array(low_limit, dtype='float32'), high=np.array(high_limit, dtype='float32'),
                           dtype='float32')
@@ -4210,7 +4234,9 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
         # leave out the oldest set of observations and keep only the previous n
         # where n is the lookback + 1 (to include current time step observations)
         self.dynamics._model_input = [
-            l[-self.dynamics.lookback:] + [(as_float(observations[k]) - min_) / (max_ - min_)]
+            l[-self.dynamics.lookback:] + [
+                0.0 if max_ == min_ else (as_float(observations[k]) - min_) / (max_ - min_)
+            ]
             for l, k, min_, max_ in zip(
                 self.dynamics._model_input,
                 self.dynamics.input_observation_names,
@@ -4267,7 +4293,7 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
 
         output = electric_energy * cop
 
-        return max(high, as_float(self._dataset_energy_to_control_step(output)))
+        return max(high, as_float(output))
 
     def update_cooling_demand(self, action: float):
         """Update space cooling demand for current time step.
