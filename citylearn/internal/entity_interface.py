@@ -1499,8 +1499,11 @@ class CityLearnEntityInterfaceService:
         if not getattr(building, "_charging_constraints_enabled", False):
             return np.nan
         state = getattr(building, "_charging_constraints_state", {}) or {}
-        if getattr(building, "_available_grid_power", None) is not None:
-            import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, control_t), np.nan)
+        available_grid = getattr(building, "_available_grid_power", None)
+        if available_grid is not None:
+            last = len(available_grid.values) - 1
+            step_index = min(max(int(control_t), 0), max(last, 0))
+            import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, step_index), np.nan)
             if not isfinite(import_limit):
                 return np.nan
             settled_total_kw = self._safe_scalar(state.get("total_power_kw"), 0.0) if int(control_t) > 0 else 0.0
@@ -1508,15 +1511,19 @@ class CityLearnEntityInterfaceService:
         return self._safe_scalar(state.get("building_headroom_kw"), np.nan)
 
     def _unlimited_headroom_values(self, building, *, control_t: Optional[int] = None) -> Mapping[str, float]:
-        """Headroom features of ``building`` whose quantity has no limit."""
+        """Headroom features of ``building`` whose quantity has no limit (plus live ``available_grid_power`` headroom)."""
         state = getattr(building, "_charging_constraints_state", {}) or {}
         if not getattr(building, "_charging_constraints_enabled", False):
             state = {}
         unlimited = self.UNLIMITED_HEADROOM_KW
         resolved_control_t = int(getattr(self.env, "time_step", 0)) if control_t is None else int(control_t)
         values: Dict[str, float] = {}
-        if not isfinite(self._live_building_import_headroom_kw(building, control_t=resolved_control_t)):
+        live_headroom = self._live_building_import_headroom_kw(building, control_t=resolved_control_t)
+        if not isfinite(live_headroom):
             values.update(dict.fromkeys(("charging_building_headroom_kw", "building_import_headroom_kw"), unlimited))
+        elif getattr(building, "_available_grid_power", None) is not None:
+            values["charging_building_headroom_kw"] = live_headroom
+            values["building_import_headroom_kw"] = live_headroom
         if not isfinite(self._safe_scalar(state.get("building_export_headroom_kw"), np.nan)):
             values.update(dict.fromkeys(("charging_building_export_headroom_kw", "building_export_headroom_kw"), unlimited))
         for key, direction, aggregate in (
@@ -1696,21 +1703,19 @@ class CityLearnEntityInterfaceService:
         discharge_power_by_soc = energy_available * discharge_efficiency / max(step_hours, 1.0e-6)
 
         if charger_charge_eff is None:
-            charger_charge_eff = self._safe_scalar(
+            charger_charge_eff = (
                 charger.get_efficiency(1.0, True)
                 if hasattr(charger, "get_efficiency")
-                else getattr(charger, "efficiency", 1.0),
-                1.0,
+                else getattr(charger, "efficiency", 1.0)
             )
-        charger_charge_eff = max(float(charger_charge_eff), 1.0e-6)
+        charger_charge_eff = max(self._safe_scalar(charger_charge_eff, 1.0), 1.0e-6)
         if charger_discharge_eff is None:
-            charger_discharge_eff = self._safe_scalar(
+            charger_discharge_eff = (
                 charger.get_efficiency(1.0, False)
                 if hasattr(charger, "get_efficiency")
-                else getattr(charger, "efficiency", 1.0),
-                1.0,
+                else getattr(charger, "efficiency", 1.0)
             )
-        charger_discharge_eff = max(float(charger_discharge_eff), 1.0e-6)
+        charger_discharge_eff = max(self._safe_scalar(charger_discharge_eff, 1.0), 1.0e-6)
         battery_charge_power_ac = float("inf")
         if battery is not None and hasattr(battery, "get_max_input_power"):
             battery_in_dc = self._safe_scalar(battery.get_max_input_power(), np.nan)

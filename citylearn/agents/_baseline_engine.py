@@ -863,7 +863,7 @@ class _OperationalBaselinePolicy(RulePolicyBase):
         if not math.isfinite(load_kwh):
             return None
 
-        # The flattener can alias missing solar_generation to settled PV in kW.
+        # The flattener aliases missing solar_generation from settled pv_power_kw scaled by step_hours.
         pv_kwh = float("nan")
         solar_idx = obs_map.get("solar_generation")
         if solar_idx is not None and solar_idx != obs_map.get("pv_power_kw"):
@@ -965,8 +965,8 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             obs,
             obs_map,
             [
-                "charging_building_headroom_kw",
                 "building_import_headroom_kw",
+                "charging_building_headroom_kw",
                 "import_phase_headroom_kw",
                 "district__community_building_headroom_kw",
                 "district__community_phase_headroom_kw",
@@ -2795,8 +2795,8 @@ class RBCSmartLocalPolicy(_EconomicSmartPolicy):
 
     def _get_headroom_kw(self, obs: np.ndarray, obs_map: Mapping[str, int]) -> float:
         exact_names = (
-            "charging_building_headroom_kw",
             "building_import_headroom_kw",
+            "charging_building_headroom_kw",
             "import_phase_headroom_kw",
         )
         for name in exact_names:

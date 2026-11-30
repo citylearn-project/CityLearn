@@ -761,3 +761,110 @@ def test_group5f_obs_meta_temporal_semantics_matches_entity_specs(tmp_path: Path
         assert obs0["meta"]["temporal_semantics"] == env.entity_specs["temporal_semantics"]
     finally:
         env.close()
+
+
+def test_group5b_agp_nan_to_finite_without_static_limit_updates_both_headroom_columns(tmp_path: Path):
+    # Verify _baseline_engine prefers canonical building_import_headroom_kw ahead of charging_building_headroom_kw.
+    obs_map = {"charging_building_headroom_kw": 0, "building_import_headroom_kw": 1}
+    obs_vec = np.array([12.0, 1.5], dtype=np.float64)
+    assert object.__new__(_OperationalBaselinePolicy)._get_headroom_kw(obs_vec, obs_map) == pytest.approx(1.5)
+    assert object.__new__(RBCSmartLocalPolicy)._get_headroom_kw(obs_vec, obs_map) == pytest.approx(1.5)
+
+    for core_enabled, col_name in ((True, "building_import_headroom_kw"), (False, "charging_building_headroom_kw")):
+        ds = _copy_minute(tmp_path, f"agp_nan_to_fin_{int(core_enabled)}")
+        b_df = pd.read_csv(ds / "Building_1.csv")
+        b_df["non_shiftable_load"] = 0.25  # 1.0 kW
+        b_df["solar_generation"] = 0.0
+        b_df.to_csv(ds / "Building_1.csv", index=False)
+        pd.DataFrame({"Building_1": [12.0, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5]}).to_csv(
+            ds / "agp.csv", index=False
+        )
+        schema = _load_schema(ds, bundles={"entity_core_electrical": core_enabled})
+        schema["buildings"]["Building_1"]["electrical_service"] = {
+            "mode": "single_phase",
+            "limits": {},
+            "available_grid_power": {"filename": "agp.csv", "column": "Building_1"},
+            "observations": {"headroom": True, "violation": True},
+        }
+        env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+        try:
+            # Replace step 0 with NaN so t=0 has no limit (state['building_headroom_kw'] is None) and t=1 transitions NaN -> 2.5 kW.
+            agp = env.buildings[0]._available_grid_power
+            agp.data.replace_column("Building_1", np.array([np.nan, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5]))
+            obs0, _ = env.reset(seed=0)
+            assert _table_val(env, obs0, "building", col_name) == pytest.approx(
+                CityLearnEntityInterfaceService.UNLIMITED_HEADROOM_KW
+            )
+            obs1, *_ = env.step(_zero_entity_actions(env))
+            # t=1: agp[1]=2.5 kW minus settled t=0 load 1.0 kW = 1.5 kW (never 0.0!).
+            assert _table_val(env, obs1, "building", col_name) == pytest.approx(1.5, abs=1e-4)
+        finally:
+            env.close()
+
+
+def test_group5b_agp_terminal_step_clamps_to_last_row_not_unlimited(tmp_path: Path):
+    ds = _copy_minute(tmp_path, "agp_terminal_clamp")
+    b_df = pd.read_csv(ds / "Building_1.csv")
+    b_df["non_shiftable_load"] = 0.25  # 1.0 kW
+    b_df["solar_generation"] = 0.0
+    b_df.to_csv(ds / "Building_1.csv", index=False)
+    pd.DataFrame({"Building_1": [10.0, 6.0, 4.0, 3.0, 3.0, 3.0, 3.0, 3.0]}).to_csv(
+        ds / "agp.csv", index=False
+    )
+    schema = _load_schema(ds, bundles={"entity_core_electrical": True})
+    schema["buildings"]["Building_1"]["electrical_service"] = {
+        "mode": "single_phase",
+        "limits": {},
+        "available_grid_power": {"filename": "agp.csv", "column": "Building_1"},
+        "observations": {"headroom": True, "violation": True},
+    }
+    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    try:
+        env.reset(seed=0)
+        for _ in range(3):
+            env.step(_zero_entity_actions(env))
+        # Simulate a terminal observation past the end of available_grid_power.values.
+        building = env.buildings[0]
+        last_t = len(building._available_grid_power.values)
+        live = env._entity_service._live_building_import_headroom_kw(building, control_t=last_t)
+        assert live == pytest.approx(2.0, abs=1e-4)  # last row 3.0 kW - settled 1.0 kW, never UNLIMITED_HEADROOM_KW!
+    finally:
+        env.close()
+
+
+def test_group2_hidden_faults_dr_baseline_valid_blocks_power_kw_one_way(tmp_path: Path):
+    def _build(sub: str, target_feature: str, selected_features: list[str]):
+        ds = _copy_minute(tmp_path, sub)
+        pd.DataFrame([{
+            "request_id": "dr_1", "issuer": "dso", "direction": "down",
+            "start_time_step": 0, "end_time_step": 2, "target_power_kw": 1.0,
+            "activation_price_eur_per_kwh": 2.0, "shortfall_penalty_eur_per_kwh": 5.0, "tolerance_power_kw": 0.0,
+        }]).to_csv(ds / "dr.csv", index=False)
+        pd.DataFrame([{
+            "event_id": f"e_{sub}", "module": "observation", "target_type": "district",
+            "target_id": "*", "target_feature": target_feature,
+            "start_time_step": 0, "end_time_step": 2, "mode": "bias", "value": 1.0,
+        }]).to_csv(ds / "events.csv", index=False)
+        schema = _load_schema(ds, bundles={"entity_demand_response": True})
+        schema["demand_response"] = {"enabled": True, "requests_file": "dr.csv"}
+        schema["robustness"] = {
+            "enabled": True,
+            "events_file": "events.csv",
+            "agent_observation_contract": {
+                "mode": "hidden_faults",
+                "features": {"district": selected_features},
+            },
+        }
+        return CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+
+    # Faulting dr_baseline_valid must block uncorrupted dr_baseline_power_kw.
+    with pytest.raises(ValueError, match="uncorrupted alternate"):
+        _build("dr_valid_fault", "dr_baseline_valid", ["dr_baseline_valid", "dr_baseline_power_kw"])
+
+    # Reverse direction is allowed: faulting dr_baseline_power_kw may still expose dr_baseline_valid (and both are not aliases).
+    env = _build("dr_power_fault", "dr_baseline_power_kw", ["dr_baseline_valid", "dr_baseline_power_kw"])
+    try:
+        obs, _ = env.reset(seed=0)
+        assert env.observation_space.contains(obs)
+    finally:
+        env.close()

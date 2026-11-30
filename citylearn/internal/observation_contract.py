@@ -263,6 +263,7 @@ DERIVED_CHANNELS = (
     (_BUILDING_EXPORT_HEADROOM_ALIASES, {('district', 'community_building_export_headroom_kw')}),
     ({('building', 'import_phase_headroom_kw')}, {('district', 'community_phase_headroom_kw')}),
     ({('building', 'export_phase_headroom_kw')}, {('district', 'community_phase_export_headroom_kw')}),
+    ({('district', 'dr_baseline_valid')}, {('district', 'dr_baseline_power_kw')}),
     (
         {
             ('district', 'hour'), ('building', 'hour'),
