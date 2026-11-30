@@ -450,7 +450,12 @@ class _OperationalBaselinePolicy(RulePolicyBase):
     ) -> None:
         current_net = None
         if self._current_step_load_ratios:
-            current_net = self._current_step_passive_net_kw(obs, obs_map, self._current_step_load_ratios[agent_idx])
+            current_net = self._current_step_passive_net_kw(
+                obs,
+                obs_map,
+                self._current_step_load_ratios[agent_idx],
+                agent_idx=agent_idx,
+            )
         if current_net is None:
             local_surplus = self._pv_surplus_kw(obs, obs_map)
             local_import = self._get_import_power(obs, obs_map)
@@ -855,8 +860,38 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             return observed_min, observed_max
         return min_soc, max_soc
 
+    def _is_aliased_solar_generation(
+        self,
+        obs_map: Mapping[str, int],
+        agent_idx: Optional[int] = None,
+    ) -> bool:
+        aliased_by_agent = getattr(self, "_aliased_obs_names", None)
+        if aliased_by_agent:
+            if agent_idx is not None and 0 <= agent_idx < len(aliased_by_agent):
+                if "solar_generation" in aliased_by_agent[agent_idx]:
+                    return True
+            elif agent_idx is None:
+                obs_index = getattr(self, "_obs_index", None) or ()
+                for idx, candidate_map in enumerate(obs_index):
+                    if candidate_map is obs_map and idx < len(aliased_by_agent):
+                        if "solar_generation" in aliased_by_agent[idx]:
+                            return True
+                        break
+        solar_idx = obs_map.get("solar_generation")
+        if solar_idx is None:
+            return False
+        if solar_idx == obs_map.get("pv_power_kw"):
+            return True
+        flex_idx = obs_map.get("electric_vehicle_is_flexible")
+        return flex_idx is not None and solar_idx > flex_idx
+
     def _current_step_passive_net_kw(
-        self, obs: np.ndarray, obs_map: Mapping[str, int], time_step_ratio: float,
+        self,
+        obs: np.ndarray,
+        obs_map: Mapping[str, int],
+        time_step_ratio: float,
+        *,
+        agent_idx: Optional[int] = None,
     ) -> Optional[float]:
         """Use current-step load and PV only when both terms are observable."""
         load_kwh = self._get_value(obs, obs_map, "non_shiftable_load", default=float("nan"))
@@ -866,7 +901,7 @@ class _OperationalBaselinePolicy(RulePolicyBase):
         # The flattener aliases missing solar_generation from settled pv_power_kw scaled by step_hours.
         pv_kwh = float("nan")
         solar_idx = obs_map.get("solar_generation")
-        if solar_idx is not None and solar_idx != obs_map.get("pv_power_kw"):
+        if solar_idx is not None and not self._is_aliased_solar_generation(obs_map, agent_idx=agent_idx):
             pv_kwh = self._get_value(obs, obs_map, "solar_generation", default=float("nan"))
         if not math.isfinite(pv_kwh):
             if self._get_value(obs, obs_map, "active_pvs_count", default=float("nan")) != 0.0:

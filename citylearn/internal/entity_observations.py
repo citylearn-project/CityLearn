@@ -254,7 +254,7 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
         if connected:
             connected_ev = charger.connected_electric_vehicle
             connected_ev_names.add(connected_ev.name)
-            current_soc = entity._safe_scalar(connected_ev.battery.soc[connected_ev.observation_soc_index(endogenous_t)], unavailable)
+            current_soc = entity._current_storage_soc(connected_ev.battery, endogenous_t, fallback=unavailable)
             battery_capacity = entity._safe_scalar(connected_ev.battery.capacity, unavailable)
             usable_departure_steps = (
                 departure_steps + (1.0 if (departure_offset > 0.0 or departure_steps == 0.0) else 0.0)
@@ -276,21 +276,13 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                     if energy_to_required_soc > 0.0 else 0.0
                 )
                 charging_slack = max_charging_power - required_average_power
-                if hours_until_departure == 0.0 and energy_to_required_soc > 0.0:
-                    # Departing now with energy missing: the division above reached ~1e7 kW, far outside the
-                    # observation bound. Saturate within the bound and keep the meaning "not deliverable in time":
-                    # the required power is at least the charger's and the slack is negative.
-                    required_average_power = max(
-                        max(battery_capacity, 0.0) / (max(step_hours, 1.0e-6) * charge_conversion), max_charging_power
-                    )
-                    charging_slack = -required_average_power
                 if hours_until_departure < 0.0:
                     # Unknown deadline: no prescribed average rate or urgency.
                     required_average_power = 0.0
                     charging_slack = charging_priority = 0.0
                 elif energy_to_required_soc <= 0.0:
                     charging_priority = 0.0
-                elif hours_until_departure <= 0.0 or max_charging_power <= 0.0:
+                elif max_charging_power <= 0.0:
                     charging_priority = 1.0
                 else:
                     charging_priority = np.clip(required_average_power / max(max_charging_power, 1.0e-6), 0.0, 1.0)
@@ -366,7 +358,7 @@ def fill_charger_rows(entity: "CityLearnEntityInterfaceService", context: Observ
                 else unavailable
             )
         if action_feedback_bundle_enabled and context.charger_action_feedback:
-            values.update(entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours))
+            values.update(entity._charger_action_feedback_metrics(charger, endogenous_t, step_hours, settled=t > 0))
         entity._fill_obs_row_sparse(row, entity._charger_feature_cols, values)
     return connected_ev_names
 
@@ -394,7 +386,7 @@ def fill_ev_rows(
         depth_of_discharge = entity._safe_scalar(ev.battery.depth_of_discharge, 0.0)
         is_connected = ev.name in connected_ev_names
         if is_connected:
-            soc = entity._safe_scalar(ev.battery.soc[ev.observation_soc_index(endogenous_t)], unavailable)
+            soc = entity._current_storage_soc(ev.battery, endogenous_t, fallback=unavailable)
         else:
             soc = unavailable
         values = {"soc": soc, "battery_capacity_kwh": capacity, "depth_of_discharge_ratio": depth_of_discharge}
@@ -500,7 +492,7 @@ def fill_storage_rows(entity: "CityLearnEntityInterfaceService", context: Observ
             values.update(decision_metrics)
             values["soc_min_ratio"] = soc_min
         if action_feedback_bundle_enabled:
-            values.update(entity._storage_action_feedback_metrics(building, endogenous_t, step_hours))
+            values.update(entity._storage_action_feedback_metrics(building, endogenous_t, step_hours, settled=settled))
         entity._fill_obs_row_sparse(row, entity._storage_feature_cols, values)
 
 
@@ -542,7 +534,7 @@ def fill_deferrable_rows(entity: "CityLearnEntityInterfaceService", context: Obs
             entity._fill_obs_row_sparse(
                 row,
                 entity._deferrable_appliance_feature_cols,
-                entity._deferrable_action_feedback_metrics(appliance, endogenous_t),
+                entity._deferrable_action_feedback_metrics(appliance, endogenous_t, settled=context.time_step > 0),
             )
 
 
@@ -619,12 +611,8 @@ def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: Observa
     }
 
     dr_service = getattr(env, "_demand_response_service", None)
-    if context.demand_response or (dr_service is not None and getattr(dr_service, "enabled", False)):
-        meta["demand_response"] = (
-            dr_service.observation_meta()
-            if dr_service is not None
-            else {"enabled": False, "active_request_id": None}
-        )
+    if dr_service is not None and getattr(dr_service, "enabled", False):
+        meta["demand_response"] = dr_service.observation_meta()
 
     rob_service = getattr(env, "_robustness_service", None)
     if context.robustness or (rob_service is not None and getattr(rob_service, "enabled", False)):

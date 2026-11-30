@@ -456,7 +456,11 @@ class CityLearnRobustnessService:
                 if delay_events and any(self._action_event_matches(event, descriptor) for event in delay_events):
                     self._append_action_history(descriptor["target_key"], step, descriptor["get"]())
                 if hold_events and any(self._action_event_matches(event, descriptor) for event in hold_events):
-                    self._record_applied_action(descriptor["target_key"], step, descriptor["get"]())
+                    self._record_applied_action(
+                        descriptor["target_key"],
+                        step,
+                        self._clip_descriptor_action(descriptor, descriptor["get"]()),
+                    )
             return parsed_actions
 
         actions = deepcopy(parsed_actions)
@@ -510,7 +514,11 @@ class CityLearnRobustnessService:
                     (target_key not in dropped_targets or target_key in unavailable_targets)
                     and any(self._action_event_matches(event, descriptor) for event in hold_events)
                 ):
-                    self._record_applied_action(target_key, step, descriptor["get"]())
+                    self._record_applied_action(
+                        target_key,
+                        step,
+                        self._clip_descriptor_action(descriptor, descriptor["get"]()),
+                    )
 
         return actions
 
@@ -1168,6 +1176,14 @@ class CityLearnRobustnessService:
         self._flat_layout_cache = (signature, layout)
         return layout
 
+    @staticmethod
+    def _clip_descriptor_action(descriptor: Mapping[str, Any], value: float) -> float:
+        bounds = descriptor.get("bounds")
+        if bounds is not None:
+            low, high = bounds
+            return float(np.clip(float(value), float(low), float(high)))
+        return float(np.clip(float(value), -1.0, 1.0))
+
     def _action_descriptors(self, actions: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
         descriptors: List[Mapping[str, Any]] = []
 
@@ -1177,6 +1193,12 @@ class CityLearnRobustnessService:
 
             building = self.env.buildings[building_index]
             mutable = action_dict
+            bounds_by_action: Dict[str, Tuple[float, float]] = {}
+            action_space = getattr(building, "action_space", None)
+            active_actions = getattr(building, "active_actions", None) or ()
+            if action_space is not None and hasattr(action_space, "low") and hasattr(action_space, "high"):
+                for name, low, high in zip(active_actions, action_space.low.tolist(), action_space.high.tolist()):
+                    bounds_by_action[str(name)] = (float(low), float(high))
 
             for key, value in list(mutable.items()):
                 if not key.endswith("_action"):
@@ -1200,6 +1222,7 @@ class CityLearnRobustnessService:
                         "raw_id": feature,
                         "global_id": f"{building.name}/{feature}" if target_type == "storage" else building.name,
                         "target_key": f"{target_type}:{target_id}:{feature}",
+                        "bounds": bounds_by_action.get(feature),
                         "get": getter,
                         "set": setter,
                     }
@@ -1223,6 +1246,7 @@ class CityLearnRobustnessService:
                             "raw_id": str(charger_id),
                             "global_id": f"{building.name}/{charger_id}",
                             "target_key": f"charger:{building.name}:{charger_id}:electric_vehicle_storage",
+                            "bounds": bounds_by_action.get(f"electric_vehicle_storage_{charger_id}"),
                             "get": getter,
                             "set": setter,
                         }
@@ -1249,6 +1273,7 @@ class CityLearnRobustnessService:
                             "raw_id": feature,
                             "global_id": building.name,
                             "target_key": f"building:{building.name}:{feature}",
+                            "bounds": bounds_by_action.get(feature),
                             "get": getter,
                             "set": setter,
                         }
@@ -1274,6 +1299,7 @@ class CityLearnRobustnessService:
                             "raw_id": appliance_id,
                             "global_id": f"{building.name}/{appliance_id}",
                             "target_key": f"deferrable_appliance:{building.name}:{appliance_id}:start",
+                            "bounds": bounds_by_action.get(str(action_name)),
                             "get": getter,
                             "set": setter,
                         }
@@ -1403,8 +1429,8 @@ class CityLearnRobustnessService:
     def _feature_matches(event_feature: str, candidate: str) -> bool:
         if event_feature in {"", "*"}:
             return True
-        event_feature = str(event_feature).replace("_action", "")
-        candidate = str(candidate).replace("_action", "")
+        event_feature = str(event_feature).lower().replace("_action", "")
+        candidate = str(candidate).lower().replace("_action", "")
         return event_feature == candidate
 
     def _observation_feature_allowed(self, event: RobustnessEvent, feature: str) -> bool:

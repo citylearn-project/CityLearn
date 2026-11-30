@@ -101,6 +101,7 @@ class RulePolicyBase:
         )
 
         self._obs_index: List[Dict[str, int]] = []
+        self._aliased_obs_names: List[frozenset[str]] = []
         self._action_labels: List[List[str]] = []
         self._action_bounds: List[Dict[str, List[float]]] = []
         self._agent_buildings: Dict[int, str] = {}
@@ -123,6 +124,9 @@ class RulePolicyBase:
     ) -> None:
         self._obs_index = [
             {name: idx for idx, name in enumerate(names)} for names in observation_names
+        ]
+        self._aliased_obs_names = [
+            frozenset(getattr(names, "aliased_features", ())) for names in observation_names
         ]
         self._storage_suffix_cache = {}
         self._deferrable_prefix_cache = {}
@@ -1002,6 +1006,14 @@ class RulePolicyBase:
         candidates.extend(generic_names)
         return candidates
 
+    def _ev_departure_step_offset(self, raw_steps: float) -> float:
+        if raw_steps <= 1.0e-9:
+            return 1.0
+        dataset_info = getattr(self, "_dataset_info", None)
+        if isinstance(dataset_info, dict) and dataset_info.get("ev_departure_zero_based"):
+            return 1.0
+        return 0.0
+
     def _get_ev_departure_hours(
         self,
         obs: np.ndarray,
@@ -1023,7 +1035,7 @@ class RulePolicyBase:
             if steps_name in obs_map:
                 value = self._get_value(obs, obs_map, steps_name, default=float("nan"))
                 if not math.isnan(value) and value >= 0.0:
-                    return value * self.step_hours
+                    return (value + self._ev_departure_step_offset(value)) * self.step_hours
 
         if charger_id:
             value = self._get_ev_value(
@@ -1036,7 +1048,9 @@ class RulePolicyBase:
                 default=float("nan"),
             )
             if not math.isnan(value):
-                return max(value, 0.0) * self.step_hours
+                if value < 0.0:
+                    return 0.0
+                return (value + self._ev_departure_step_offset(value)) * self.step_hours
 
         hour = self._get_value(obs, obs_map, "hour", default=0.0)
         minute = self._get_value(obs, obs_map, "minute", default=0.0)
@@ -1311,10 +1325,70 @@ class RulePolicyBase:
         for building, chargers in charger_info.items():
             charger_info[building] = sorted(chargers, key=lambda info: info.charger_id)
 
+        ev_departure_zero_based = self._detect_zero_based_ev_departure(schema, root_dir)
+
         return {
             "building_order": building_order,
             "community_market": schema.get("community_market") or {},
             "charger_info": charger_info,
             "storage_info": storage_info,
             "electrical_service_info": electrical_service_info,
+            "ev_departure_zero_based": ev_departure_zero_based,
         }
+
+    @staticmethod
+    def _detect_zero_based_ev_departure(
+        schema: Dict[str, Any],
+        root_dir: Optional[Path],
+    ) -> bool:
+        if root_dir is None:
+            return False
+        for building_data in (schema.get("buildings") or {}).values():
+            if not isinstance(building_data, dict):
+                continue
+            for charger_data in (building_data.get("chargers") or {}).values():
+                if not isinstance(charger_data, dict):
+                    continue
+                sim_file = charger_data.get("charger_simulation")
+                if not sim_file:
+                    continue
+                sim_path = Path(sim_file)
+                if not sim_path.is_absolute():
+                    sim_path = root_dir / sim_path
+                if not sim_path.exists():
+                    continue
+                suffix = sim_path.suffix.lower()
+                if suffix == ".csv":
+                    try:
+                        with sim_path.open("r", encoding="utf-8") as handle:
+                            reader = csv.DictReader(handle)
+                            for row in reader:
+                                state_raw = row.get("electric_vehicle_charger_state")
+                                dep_raw = row.get("electric_vehicle_departure_time")
+                                if state_raw is None or dep_raw is None:
+                                    break
+                                try:
+                                    state_val = float(state_raw)
+                                    dep_val = float(dep_raw)
+                                except (TypeError, ValueError):
+                                    continue
+                                if state_val == 1.0 and math.isfinite(dep_val) and 0.0 <= dep_val <= 1.0e-9:
+                                    return True
+                    except (OSError, UnicodeDecodeError):
+                        continue
+                elif suffix == ".parquet":
+                    try:
+                        import pandas as pd
+
+                        frame = pd.read_parquet(
+                            sim_path,
+                            columns=["electric_vehicle_charger_state", "electric_vehicle_departure_time"],
+                        )
+                        states = pd.to_numeric(frame["electric_vehicle_charger_state"], errors="coerce").to_numpy(dtype=float)
+                        deps = pd.to_numeric(frame["electric_vehicle_departure_time"], errors="coerce").to_numpy(dtype=float)
+                        valid = (states == 1.0) & np.isfinite(deps) & (deps >= 0.0)
+                        if bool(np.any(valid) and np.any(deps[valid] <= 1.0e-9)):
+                            return True
+                    except Exception:
+                        continue
+        return False

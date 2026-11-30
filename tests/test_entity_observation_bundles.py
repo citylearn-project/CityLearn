@@ -585,7 +585,7 @@ def test_action_feedback_bundle_distinguishes_requested_limited_and_applied(tmp_
         env.close()
 
 
-@pytest.mark.parametrize('headroom', [10.0, 0.5])
+@pytest.mark.parametrize('headroom', [10.0, 0.5, 0.05])
 def test_near_full_ev_availability_allows_viable_command_only_inside_headroom(tmp_path, headroom):
     schema_path = _minute_schema_with_bundles(tmp_path, action_feedback=True)
     env = CityLearnEnv(str(schema_path), interface='entity', central_agent=True, random_seed=0)
@@ -602,7 +602,9 @@ def test_near_full_ev_availability_allows_viable_command_only_inside_headroom(tm
         row = obs['tables']['charger'][0]
         available_kw = row[names.index('available_charge_power_kw')]
         action = row[names.index('available_charge_action_normalized')]
-        if headroom < charger.min_charging_power:
+        # At SOC=0.999, top-off requires ~0.087 kW AC: non_scalable top-off fits inside 0.5 kW
+        # headroom even below min_charging_power (1.38 kW), while 0.05 kW cannot fit the top-off.
+        if headroom < 0.08:
             assert available_kw == 0.0
             assert action == 0.0
             assert row[names.index('can_charge')] == 0.0

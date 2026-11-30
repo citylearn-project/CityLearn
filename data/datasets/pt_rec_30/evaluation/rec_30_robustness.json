@@ -229,7 +229,7 @@
     "entity_community_operational": true,
     "entity_forecasts_existing": true,
     "entity_forecasts_derived": true,
-    "entity_demand_response": true,
+    "entity_demand_response": false,
     "entity_robustness": false,
     "entity_action_feedback": true,
     "entity_temporal_derived": true
