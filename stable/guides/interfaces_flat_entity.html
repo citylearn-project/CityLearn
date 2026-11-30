@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flat and Entity Interfaces &mdash; CityLearn 3.9.0 documentation</title>
+  <title>Flat and Entity Interfaces &mdash; CityLearn 3.9.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
+      <script src="../_static/documentation_options.js?v=4122dfff"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -153,7 +153,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.0<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -250,6 +250,7 @@ or by name with <code class="docutils literal notranslate"><span class="pre">obs
 <li><p><strong>Known at decision time <code class="docutils literal notranslate"><span class="pre">t</span></code>:</strong> calendar and clock (with holiday <code class="docutils literal notranslate"><span class="pre">day_type</span> <span class="pre">==</span> <span class="pre">8</span></code> mapped to Sunday’s cyclic angle and <code class="docutils literal notranslate"><span class="pre">is_weekend</span> <span class="pre">=</span> <span class="pre">1.0</span></code>, matching <code class="docutils literal notranslate"><span class="pre">flat</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code> cyclic phases without a 1-hour shift), current battery and EV SOC, currently connected EV and declared session request, published electricity prices (<code class="docutils literal notranslate"><span class="pre">electricity_pricing</span></code> and <code class="docutils literal notranslate"><span class="pre">electricity_pricing_predicted_*</span></code>), published weather forecasts (<code class="docutils literal notranslate"><span class="pre">*_predicted_*</span></code>), <code class="docutils literal notranslate"><span class="pre">indoor_dry_bulb_temperature</span></code> and set-points, <code class="docutils literal notranslate"><span class="pre">comfort_band</span></code>, <code class="docutils literal notranslate"><span class="pre">occupant_count</span></code>, active <code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, active demand-response request, active robustness faults (without future <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code>) and announced deferrable cycles (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code>, defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">deferrable_appliance.can_start</span></code>:</strong> checks the scheduling window, active outage and settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> headroom (or declared limits at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>) without reading step <code class="docutils literal notranslate"><span class="pre">t</span></code> load or PV.</p></li>
 <li><p><strong>Native BAU and RBC policies:</strong> <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code> and <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> (as well as the <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> BAU sidecar) operate on the same causal <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> observations.</p></li>
+<li><p><strong>Grid-connected PV export and curtailment:</strong> automatic inverter PV curtailment (<code class="docutils literal notranslate"><span class="pre">pv_curtailment</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>) occurs only during islanded power outages (<code class="docutils literal notranslate"><span class="pre">power_outage</span> <span class="pre">==</span> <span class="pre">1</span></code>), whereas grid-connected PV export above <code class="docutils literal notranslate"><span class="pre">export_kw</span></code> is recorded as an electrical-service export exceedance without automatic inverter curtailment.</p></li>
 </ul>
 </section>
 <section id="entity-mode">
