@@ -21,9 +21,9 @@ if TYPE_CHECKING:
 def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
     t_start = int(max(t_start, 0))
     if t_final is None:
-        t_final = kpi._last_executed_step(building)
+        t_final = kpi._last_executed_step(building) if hasattr(kpi, '_last_executed_step') else int(max(building.time_step, 0))
     else:
-        t_final = int(min(max(t_final, 0), int(max(building.time_step, 0))))
+        t_final = min(int(t_final), int(max(building.time_step, 0)))
     if t_final < t_start:
         capacity = kpi._to_scalar(getattr(getattr(building, 'electrical_storage', None), 'capacity', 0.0), 0.0)
         return {
@@ -36,6 +36,7 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
             '_bess_degraded_capacity_kwh': capacity,
         }
 
+    active_mask = _active_member_mask(kpi, building, t_start, t_final)
     storages = [
         storage for storage in kpi._storages_for_metrics(building)
         if kpi._to_scalar(getattr(storage, 'capacity', 0.0), 0.0) > 0.0
@@ -53,8 +54,17 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
             )
         charge = getattr(storage, 'gross_energy_charge', None)
         discharge = getattr(storage, 'gross_energy_discharge', None)
-        charge_series.append(kpi._slice_window(charge if charge is not None else np.clip(values, 0., None), t_start, t_final))
-        discharge_series.append(kpi._slice_window(discharge if discharge is not None else np.clip(-np.asarray(values), 0., None), t_start, t_final))
+        charge_slice = kpi._slice_window(charge if charge is not None else np.clip(values, 0., None), t_start, t_final)
+        discharge_slice = kpi._slice_window(discharge if discharge is not None else np.clip(-np.asarray(values), 0., None), t_start, t_final)
+        if active_mask is not None:
+            if charge_slice.size > 0:
+                charge_slice = charge_slice[:min(charge_slice.size, active_mask.size)]
+                charge_slice = np.where(active_mask[:charge_slice.size], charge_slice, 0.0)
+            if discharge_slice.size > 0:
+                discharge_slice = discharge_slice[:min(discharge_slice.size, active_mask.size)]
+                discharge_slice = np.where(active_mask[:discharge_slice.size], discharge_slice, 0.0)
+        charge_series.append(charge_slice)
+        discharge_series.append(discharge_slice)
     charge_total = sum(kpi._sum_finite(values) for values in charge_series)
     discharge_total = sum(kpi._sum_finite(values) for values in discharge_series)
     throughput_total = charge_total + discharge_total
@@ -406,6 +416,7 @@ class EquipmentKPIAccumulator:
         self.bess_discharge_total = 0.0
         self.bess_throughput_total = 0.0
         self.bess_capacity_total = 0.0
+        self.bess_health_capacity_total = 0.0
         self.bess_capacity_loss_total = 0.0
 
         self.phase_violation_total = 0.0
@@ -474,7 +485,8 @@ class EquipmentKPIAccumulator:
         self.ev_connected_soc_gain_total += ev_metrics['ev_connected_soc_gain_total_kwh']
         self.ev_energy_accounting_shortfall_total += ev_metrics['ev_energy_accounting_shortfall_kwh']
 
-        bess_metrics = run(progress, 'battery', kpi._compute_bess_metrics, building, t_start=t_start, t_final=t_end)
+        bess_t_final = min(int(t_end), kpi._last_executed_step(building)) if hasattr(kpi, '_last_executed_step') else t_end
+        bess_metrics = run(progress, 'battery', kpi._compute_bess_metrics, building, t_start=t_start, t_final=bess_t_final)
         extended_building_rows.extend([
             kpi._metric('bess_charge_total_kwh', bess_metrics['bess_charge_total_kwh'], building.name, 'building'),
             kpi._metric('bess_discharge_total_kwh', bess_metrics['bess_discharge_total_kwh'], building.name, 'building'),
@@ -486,7 +498,14 @@ class EquipmentKPIAccumulator:
         self.bess_discharge_total += bess_metrics['bess_discharge_total_kwh']
         self.bess_throughput_total += bess_metrics['bess_throughput_total_kwh']
         self.bess_capacity_total += bess_metrics['_bess_capacity_kwh']
-        self.bess_capacity_loss_total += max(bess_metrics['_bess_capacity_kwh'] - bess_metrics['_bess_degraded_capacity_kwh'], 0.0)
+        if (
+            bess_metrics['bess_equivalent_full_cycles'] is not None
+            or bess_metrics['bess_capacity_fade_ratio'] is not None
+        ):
+            self.bess_health_capacity_total += bess_metrics['_bess_capacity_kwh']
+            self.bess_capacity_loss_total += max(
+                bess_metrics['_bess_capacity_kwh'] - bess_metrics['_bess_degraded_capacity_kwh'], 0.0
+            )
 
         pv_metrics = run(progress, 'solar', kpi._compute_pv_metrics, building, t_start=t_start, t_final=t_end)
         extended_building_rows.extend([
@@ -573,8 +592,14 @@ class EquipmentKPIAccumulator:
             kpi._metric('ev_energy_accounting_shortfall_kwh', self.ev_energy_accounting_shortfall_total, 'District', 'district'),
         ])
 
-        district_bess_cycles = None if self.bess_capacity_total <= 0.0 else self.bess_throughput_total / (2.0 * self.bess_capacity_total)
-        district_bess_fade = None if self.bess_capacity_total <= 0.0 else self.bess_capacity_loss_total / self.bess_capacity_total
+        district_bess_cycles = (
+            None if self.bess_health_capacity_total <= 0.0
+            else self.bess_throughput_total / (2.0 * self.bess_health_capacity_total)
+        )
+        district_bess_fade = (
+            None if self.bess_health_capacity_total <= 0.0
+            else self.bess_capacity_loss_total / self.bess_health_capacity_total
+        )
         extended_district_rows.extend([
             kpi._metric('bess_charge_total_kwh', self.bess_charge_total, 'District', 'district'),
             kpi._metric('bess_discharge_total_kwh', self.bess_discharge_total, 'District', 'district'),

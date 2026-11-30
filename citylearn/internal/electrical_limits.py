@@ -21,6 +21,7 @@ class _PowerRequestRequired(TypedDict):
 
 class PowerRequest(_PowerRequestRequired, total=False):
     min_power_kw: float
+    non_scalable: bool
 
 
 @dataclass(frozen=True)
@@ -151,16 +152,25 @@ def _scale_scope(
         return False
 
     relevant = []
+    relevant_non_scalable = []
     if phase_name is None:
         for control_id, control in controls.items():
             component_kw = control['request_total_kw']
             if (component_kw < 0.0 if export else component_kw > 0.0) and scales[control_id] > 0.0:
-                relevant.append((control_id, abs(component_kw)))
+                if control.get('non_scalable', False):
+                    relevant_non_scalable.append((control_id, abs(component_kw)))
+                else:
+                    relevant.append((control_id, abs(component_kw)))
     else:
         for control_id, control in controls.items():
             component_kw = control['request_phase_kw'].get(phase_name, 0.0)
             if (component_kw < 0.0 if export else component_kw > 0.0) and scales[control_id] > 0.0:
-                relevant.append((control_id, abs(component_kw)))
+                if control.get('non_scalable', False):
+                    relevant_non_scalable.append((control_id, abs(component_kw)))
+                else:
+                    relevant.append((control_id, abs(component_kw)))
+    if not relevant:
+        relevant = relevant_non_scalable
     if not relevant:
         return False
 
@@ -262,6 +272,47 @@ def allocate_electrical_service(
     if controls and active_scopes:
         min_powers = None
         shed = None
+        # Pre-shed non-scalable controls that individually exceed a scope's maximum available
+        # headroom so an impossible top-off cannot force greedy shedding of a feasible peer.
+        pre_shed = False
+        for control_id, control in controls.items():
+            if not control.get('non_scalable', False):
+                continue
+            raw_min = control.get('min_power_kw')
+            min_kw = raw_min if type(raw_min) is float else _finite_scalar(raw_min, 0.0)
+            if not isfinite(min_kw) or min_kw <= 0.0:
+                continue
+            for phase_name, limit_val, export in active_scopes:
+                comp_kw = control['request_total_kw'] if phase_name is None else control['request_phase_kw'].get(phase_name, 0.0)
+                if not (comp_kw < 0.0 if export else comp_kw > 0.0):
+                    continue
+                base_val = base_total_kw if phase_name is None else base_phase_kw.get(phase_name, 0.0)
+                if type(base_val) is not float or not isfinite(base_val):
+                    base_val = _finite_scalar(base_val, 0.0)
+                opposing_help_kw = 0.0
+                for other_id, other in controls.items():
+                    if other_id == control_id:
+                        continue
+                    other_kw = other['request_total_kw'] if phase_name is None else other['request_phase_kw'].get(phase_name, 0.0)
+                    if other_kw > 0.0 if export else other_kw < 0.0:
+                        opposing_help_kw += abs(other_kw)
+                available_kw = (limit_val + base_val if export else limit_val - base_val) + opposing_help_kw
+                if abs(comp_kw) > available_kw + 1.0e-9:
+                    if shed is None:
+                        shed = set()
+                    shed.add(control_id)
+                    scales[control_id] = 0.0
+                    pre_shed = True
+                    any_changed = True
+                    break
+        if pre_shed:
+            total_kw, phase_kw = _compute_totals(base_total_kw, base_phase_kw, controls, scales)
+            if type(total_kw) is not float or not isfinite(total_kw):
+                total_kw = _finite_scalar(total_kw, 0.0)
+            for phase, value in phase_kw.items():
+                if type(value) is not float or not isfinite(value):
+                    phase_kw[phase] = _finite_scalar(value, 0.0)
+
         while True:
             pass_changed = False
             for _ in range(8):
@@ -309,7 +360,7 @@ def allocate_electrical_service(
                 if scale <= 0.0 or scale >= 1.0:
                     continue
                 allocated_kw = abs_req * scale
-                if allocated_kw < min_kw:
+                if allocated_kw < min_kw - 1.0e-9:
                     key = (allocated_kw, abs_req, -idx)
                     if victim_key is None or key < victim_key:
                         victim_key = key

@@ -2653,6 +2653,12 @@ class DeferrableAppliance(ElectricDevice):
                 and last_executed >= int(start) + int(cycle['duration_steps']) - 1
             ):
                 state = 'completed'
+            elif (
+                state == 'pending'
+                and last_executed is not None
+                and last_executed >= int(cycle['latest_start_time_step'])
+            ):
+                state = 'missed'
             if state == 'completed':
                 completed += 1
                 served += float(cycle['total_energy_kwh'])
@@ -3116,6 +3122,11 @@ class Escalator(ElectricDevice):
             settled_idx = current - 1
         else:
             settled_idx = None
+        step_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+        if settled_idx is not None and step_hours > 0.0:
+            power_kw = float(self.electricity_consumption_at(settled_idx)) / step_hours
+        else:
+            power_kw = 0.0
         return {
             'passengers_from_trains_15min': max(self._value('passengers_from_trains_15min'), 0.0),
             'background_pedestrians_15min': max(self._value('background_pedestrians_15min'), 0.0),
@@ -3128,7 +3139,7 @@ class Escalator(ElectricDevice):
             'available': float(self._available()),
             'state': float(self.state),
             'requested_state': float(self.requested_state),
-            'power_kw': self._power_for_state(self.state),
+            'power_kw': power_kw,
             'service_required': float(self.service_required[settled_idx]) if settled_idx is not None else 0.0,
             'service_met': float(self.service_met[settled_idx]) if settled_idx is not None else 1.0,
             'unserved_passengers_15min': float(self.unserved_passengers[settled_idx]) if settled_idx is not None else 0.0,

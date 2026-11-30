@@ -147,6 +147,8 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
     tolerances = (service._ev_departure_target_tolerance(), service._ev_departure_service_tolerance(),
                   service._ev_departure_within_tolerance())
     feasibility = (None,) * len(THRESHOLDS)
+    within_lower = None
+    within_upper = None
     audit_replay = None
     if reason is None:
         thresholds = tuple(max(target - tolerance, 0.) for tolerance in tolerances)
@@ -154,13 +156,35 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
             building, charger, sim, ev, states, step,
             audit_arrival_soc=initial, audit_interval_start=start, audit=True,
         )
-        feasibility = service._ev_evaluate_thresholds_from_soc(
+        upper_bound = min(target + tolerances[2], 1.0)
+        # Discharging or standby-only decay never increases SOC above initial, so skip the
+        # minimum-reachable replay whenever arrival SOC already satisfies the upper tolerance bound.
+        if initial <= upper_bound + service.EV_DEPARTURE_EPS:
+            min_soc = initial
+        else:
+            min_soc = service._ev_departure_min_discharge_soc(
+                building, charger, sim, ev, states, step,
+                audit_arrival_soc=initial, audit_interval_start=start, audit=True,
+            )
+        lower_feasibility = service._ev_evaluate_thresholds_from_soc(
             tuple(service._normalize_soc_target(value) for value in thresholds),
             soc,
             audit=True,
         )
+        within_lower = lower_feasibility[2]
+        if within_lower is True:
+            if min_soc is None:
+                within_upper = True
+            elif not np.isfinite(min_soc):
+                within_upper = None
+            else:
+                within_upper = bool(min_soc - service.EV_DEPARTURE_EPS <= upper_bound)
+            within_feasible = within_upper
+        else:
+            within_feasible = within_lower
+        feasibility = (lower_feasibility[0], lower_feasibility[1], within_feasible)
         if not outage:
-            audit_replay = (start, initial, soc)
+            audit_replay = (start, initial, soc, min_soc)
     for label, tolerance, feasible in zip(THRESHOLDS, tolerances, feasibility):
         met = observed and (abs(actual - target) <= tolerance + service.EV_DEPARTURE_EPS
                            if label == 'within_tolerance'
@@ -171,10 +195,15 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
             if feasible is None:
                 unknown = 'invalid_battery_parameters'
             elif not feasible and outage:
-                # Zero outage charging is a conservative sufficient test only:
-                # runtime may use local PV/storage. A failure is not proof that
-                # the target was impossible without a joint supply replay.
-                unknown = 'outage_supply_not_replayed'
+                # Zero outage charging/discharging is a conservative sufficient test only:
+                # runtime may use local PV/storage (or V2B if bidirectional). On a unidirectional
+                # charger, an upper-bound failure cannot be resolved by an outage.
+                if label == 'within_tolerance' and within_lower is True and within_upper is False:
+                    max_dis = service._to_scalar(getattr(charger, 'max_discharging_power', 0.0), 0.0)
+                    if np.isfinite(max_dis) and max_dis > service.EV_DEPARTURE_EPS:
+                        unknown = 'outage_supply_not_replayed'
+                else:
+                    unknown = 'outage_supply_not_replayed'
         status = 'unknown' if unknown else 'feasible' if feasible else 'infeasible'
         counts[f'{label}_{status}_count'] += 1
         if unknown:
