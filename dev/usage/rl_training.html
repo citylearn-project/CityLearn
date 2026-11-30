@@ -248,8 +248,8 @@
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-11-30 07:45:19,707 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-11-30 07:45:20,819 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-11-30 07:56:13,404 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-11-30 07:56:14,615 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -306,7 +306,7 @@ observations: (77,) actions: (7,)
     <span class="s1">'district_cost_total_business_as_usual_eur'</span><span class="p">:</span> <span class="s1">'Cost, BAU (EUR)'</span><span class="p">,</span>
     <span class="s1">'district_energy_grid_total_import_control_kwh'</span><span class="p">:</span> <span class="s1">'Grid import, SAC (kWh)'</span><span class="p">,</span>
     <span class="s1">'district_energy_grid_total_import_business_as_usual_kwh'</span><span class="p">:</span> <span class="s1">'Grid import, BAU (kWh)'</span><span class="p">,</span>
-    <span class="s1">'district_ev_performance_departure_min_acceptable_feasible_ratio'</span><span class="p">:</span> <span class="s1">'EVs leaving with enough charge (ratio)'</span><span class="p">,</span>
+    <span class="s1">'district_ev_departure_audit_min_acceptable_service_feasible_ratio'</span><span class="p">:</span> <span class="s1">'EVs leaving with enough charge (ratio)'</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">scorecard</span> <span class="o">=</span> <span class="n">kpis</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">kpis</span><span class="p">[</span><span class="s1">'level'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'district'</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">kpis</span><span class="p">[</span><span class="s1">'cost_function'</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">selected</span><span class="p">),</span> <span class="p">[</span><span class="s1">'cost_function'</span><span class="p">,</span> <span class="s1">'value'</span><span class="p">]]</span>
 <span class="n">scorecard</span> <span class="o">=</span> <span class="n">scorecard</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">indicator</span><span class="o">=</span><span class="n">scorecard</span><span class="p">[</span><span class="s1">'cost_function'</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">selected</span><span class="p">))</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s1">'indicator'</span><span class="p">)[</span><span class="s1">'value'</span><span class="p">]</span>

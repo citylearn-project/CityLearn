@@ -168,19 +168,29 @@ they change.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.citylearn.html#module-citylearn.citylearn" title="citylearn.citylearn"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.citylearn</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.html#module-citylearn" title="citylearn"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn</span></code></a></p></td>
+<td><p>Top-level exports: <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code>, <code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>,
+<code class="docutils literal notranslate"><span class="pre">compare_exports</span></code>, <code class="docutils literal notranslate"><span class="pre">compare_manifests</span></code> and <code class="docutils literal notranslate"><span class="pre">__version__</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.citylearn.html#module-citylearn.citylearn" title="citylearn.citylearn"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.citylearn</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code>, the environment: <code class="docutils literal notranslate"><span class="pre">reset</span></code>, <code class="docutils literal notranslate"><span class="pre">step</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluate_v2</span></code>,
 <code class="docutils literal notranslate"><span class="pre">scorecard</span></code> and the exports. <code class="docutils literal notranslate"><span class="pre">EvaluationCondition</span></code> selects the series
 <code class="docutils literal notranslate"><span class="pre">evaluate_v2</span></code> reads. <code class="docutils literal notranslate"><span class="pre">set_experiment_identity</span></code> declares the controller
 recorded in the export manifest, which <code class="docutils literal notranslate"><span class="pre">compare_exports</span></code> needs to pair two runs.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.comparison.html#module-citylearn.comparison" title="citylearn.comparison"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.comparison</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">compare_exports</span></code> and <code class="docutils literal notranslate"><span class="pre">compare_manifests</span></code>, to pair two exported KPI
+runs or experiment manifests and check whether their difference can be
+attributed to the controller or to local sharing.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.multi_community.html#module-citylearn.multi_community" title="citylearn.multi_community"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.multi_community</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, several communities run in step, with portfolio KPIs.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.agents.html#module-citylearn.agents" title="citylearn.agents"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents</span></code></a></p></td>
-<td><p>Controllers: <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code> and the reference rule-based policies in
-<a class="reference internal" href="api/citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>, the <code class="docutils literal notranslate"><span class="pre">Agent</span></code> base class for your own
-controller, and the reinforcement-learning agents.</p></td>
+<td><p>Controllers: <code class="docutils literal notranslate"><span class="pre">Agent</span></code>, <code class="docutils literal notranslate"><span class="pre">NoControlAgent</span></code>, <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code> and
+the reference rule-based policies from <a class="reference internal" href="api/citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>,
+the flat-interface rule-based controllers from <a class="reference internal" href="api/citylearn.agents.rbc.html#module-citylearn.agents.rbc" title="citylearn.agents.rbc"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.rbc</span></code></a>,
+and the reinforcement-learning agents in their submodules.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.reward_function.html#module-citylearn.reward_function" title="citylearn.reward_function"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.reward_function</span></code></a></p></td>
 <td><p>Built-in rewards and the <code class="docutils literal notranslate"><span class="pre">RewardFunction</span></code> base class.</p></td>

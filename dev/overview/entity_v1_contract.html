@@ -180,26 +180,29 @@
 <p>At each step, <code class="docutils literal notranslate"><span class="pre">reset()</span></code> and <code class="docutils literal notranslate"><span class="pre">step()</span></code> return:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
     <span class="s2">"tables"</span><span class="p">:</span> <span class="p">{</span>
-        <span class="s2">"district"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>  <span class="c1"># [n_district, n_features]</span>
-        <span class="s2">"building"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>  <span class="c1"># [n_buildings, n_features]</span>
-        <span class="s2">"charger"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>   <span class="c1"># [n_chargers, n_features]</span>
-        <span class="s2">"ev"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>        <span class="c1"># [n_evs, n_features]</span>
-        <span class="s2">"storage"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>   <span class="c1"># [n_storage, n_features]</span>
-        <span class="s2">"pv"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>        <span class="c1"># [n_pv, n_features]</span>
+        <span class="s2">"district"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>              <span class="c1"># [n_district, n_features]</span>
+        <span class="s2">"building"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>              <span class="c1"># [n_buildings, n_features]</span>
+        <span class="s2">"charger"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>               <span class="c1"># [n_chargers, n_features]</span>
+        <span class="s2">"ev"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>                    <span class="c1"># [n_evs, n_features]</span>
+        <span class="s2">"storage"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>               <span class="c1"># [n_storage, n_features]</span>
+        <span class="s2">"pv"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>                    <span class="c1"># [n_pv, n_features]</span>
+        <span class="s2">"deferrable_appliance"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>  <span class="c1"># [n_deferrable_appliances, n_features]</span>
     <span class="p">},</span>
     <span class="s2">"edges"</span><span class="p">:</span> <span class="p">{</span>
-        <span class="s2">"district_to_building"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>      <span class="c1"># [n_buildings, 2]</span>
-        <span class="s2">"building_to_charger"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>       <span class="c1"># [n_chargers, 2]</span>
-        <span class="s2">"building_to_storage"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>       <span class="c1"># [n_storage, 2]</span>
-        <span class="s2">"building_to_pv"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>            <span class="c1"># [n_pv, 2]</span>
-        <span class="s2">"charger_to_ev_connected"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>   <span class="c1"># [n_chargers, 2]</span>
+        <span class="s2">"district_to_building"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>              <span class="c1"># [n_buildings, 2]</span>
+        <span class="s2">"building_to_charger"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>               <span class="c1"># [n_chargers, 2]</span>
+        <span class="s2">"building_to_storage"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>               <span class="c1"># [n_storage, 2]</span>
+        <span class="s2">"building_to_pv"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>                    <span class="c1"># [n_pv, 2]</span>
+        <span class="s2">"building_to_deferrable_appliance"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>  <span class="c1"># [n_deferrable_appliances, 2]</span>
+        <span class="s2">"charger_to_ev_connected"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>           <span class="c1"># [n_chargers, 2]</span>
         <span class="s2">"charger_to_ev_connected_mask"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="s2">"charger_to_ev_incoming"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>    <span class="c1"># [n_chargers, 2]</span>
+        <span class="s2">"charger_to_ev_incoming"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>            <span class="c1"># [n_chargers, 2]</span>
         <span class="s2">"charger_to_ev_incoming_mask"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">},</span>
     <span class="s2">"meta"</span><span class="p">:</span> <span class="p">{</span>
         <span class="s2">"time_step"</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="s2">"endogenous_time_step"</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="s2">"seconds_per_time_step"</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
         <span class="s2">"spec_version"</span><span class="p">:</span> <span class="s2">"entity_v1"</span><span class="p">,</span>
         <span class="s2">"temporal_semantics"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"exogenous"</span><span class="p">:</span> <span class="s2">"t"</span><span class="p">,</span>

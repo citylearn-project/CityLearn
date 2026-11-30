@@ -627,8 +627,8 @@ and prints the path of each file it writes. <code class="docutils literal notran
 write two evaluation files:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&lt;simulation_id&gt;-evaluation_v2.csv</span></code>: the <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> table, with the
-columns <code class="docutils literal notranslate"><span class="pre">cost_function</span></code>, <code class="docutils literal notranslate"><span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">unit</span></code> and <code class="docutils literal notranslate"><span class="pre">description</span></code>,
-one row per KPI and scope. It holds the community market rows when the
+columns <code class="docutils literal notranslate"><span class="pre">cost_function</span></code>, <code class="docutils literal notranslate"><span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">unit</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code>,
+<code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">replacement</span></code>, one row per KPI and scope. It holds the community market rows when the
 scenario has a market, and the <code class="docutils literal notranslate"><span class="pre">*_business_as_usual_*</span></code> rows. This is the table
 that the <a class="reference internal" href="kpis_reference.html"><span class="std std-doc">KPI reference</span></a> and the scorecard describe; read
 it with <code class="docutils literal notranslate"><span class="pre">pandas.read_csv</span></code>.</p></li>
@@ -913,7 +913,7 @@ changes. Without it they have no offset.</p></li>
 <h3>Comparing two exported runs<a class="headerlink" href="#comparing-two-exported-runs" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">export_final_kpis()</span></code> writes <code class="docutils literal notranslate"><span class="pre">exported_kpis.manifest.json</span></code> next to the KPI file. <code class="docutils literal notranslate"><span class="pre">compare_exports(left,</span> <span class="pre">right)</span></code>
 reads two KPI files and their manifests; <code class="docutils literal notranslate"><span class="pre">compare_manifests(left,</span> <span class="pre">right)</span></code> does the same check on manifests already
-loaded as dictionaries. Both are in <code class="docutils literal notranslate"><span class="pre">citylearn.internal.comparison</span></code>. They report whether the difference between the
+loaded as dictionaries. Both are exported from <code class="docutils literal notranslate"><span class="pre">citylearn.comparison</span></code> (and from the top-level <code class="docutils literal notranslate"><span class="pre">citylearn</span></code> package). They report whether the difference between the
 two runs can be read as a controller difference:</p>
 <table class="docutils align-default">
 <thead>
@@ -970,7 +970,7 @@ requires the two identities to be equal.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.comparison</span><span class="w"> </span><span class="kn">import</span> <span class="n">compare_exports</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.comparison</span><span class="w"> </span><span class="kn">import</span> <span class="n">compare_exports</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">battery_action</span><span class="p">):</span>
