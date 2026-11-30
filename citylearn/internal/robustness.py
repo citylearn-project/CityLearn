@@ -77,7 +77,9 @@ class CityLearnRobustnessService:
             "incoming_ev_departure_time_step",
             "incoming_ev_hours_until_departure",
             "incoming_ev_time_until_departure_ratio",
+            "time_since_last_nonzero_action_hours",
         }),
+        "storage": frozenset({"time_since_last_nonzero_action_hours"}),
         "deferrable_appliance": frozenset({
             "hours_until_earliest_start",
             "hours_until_latest_start",
@@ -898,6 +900,7 @@ class CityLearnRobustnessService:
         if not isinstance(observations, list):
             return
 
+        pre_event_originals: Dict[Tuple[int, int], float] = {}
         for event in events:
             for agent_index, agent_observations in enumerate(observations):
                 if agent_index >= len(layout):
@@ -910,6 +913,7 @@ class CityLearnRobustnessService:
                     if not self._observation_event_matches(event, descriptor):
                         continue
                     original = float(agent_observations[feature_index])
+                    pre_original = pre_event_originals.setdefault((agent_index, feature_index), original)
                     updated = self._apply_observation_value(
                         event,
                         original,
@@ -917,6 +921,7 @@ class CityLearnRobustnessService:
                         step,
                         target_type=descriptor["target_type"],
                         feature=descriptor["target_feature"],
+                        pre_original=pre_original,
                     )
                     agent_observations[feature_index] = updated
                     kind = "forecast" if event.module == "forecast" else "observation"
@@ -934,6 +939,7 @@ class CityLearnRobustnessService:
             return
 
         specs = self.env.entity_specs
+        pre_event_originals: Dict[Tuple[str, int, int], float] = {}
         for event in events:
             table_name = event.target_type
             if table_name not in tables or table_name not in specs.get("tables", {}):
@@ -969,6 +975,7 @@ class CityLearnRobustnessService:
                     if event.module in {"observation", "forecast"} and not self._observation_feature_allowed(event, feature):
                         continue
                     original = float(table[row_index, feature_index])
+                    pre_original = pre_event_originals.setdefault((table_name, row_index, feature_index), original)
                     updated = self._apply_observation_value(
                         event,
                         original,
@@ -977,6 +984,7 @@ class CityLearnRobustnessService:
                         stuck_values=stuck_values,
                         target_type=table_name,
                         feature=feature,
+                        pre_original=pre_original,
                     )
                     table[row_index, feature_index] = updated
                     if not record:
@@ -1058,10 +1066,12 @@ class CityLearnRobustnessService:
         *,
         target_type: Optional[str] = None,
         feature: Optional[str] = None,
+        pre_original: Optional[float] = None,
     ) -> float:
         if event.module == "asset":
             return self._event_replacement_value(event)
 
+        baseline_value = original if pre_original is None else pre_original
         if (
             event.module == "observation"
             and event.mode in self._SENTINEL_PRESERVING_MODES
@@ -1069,6 +1079,7 @@ class CityLearnRobustnessService:
             and feature is not None
             and self._is_sentinel_bearing_observation(target_type, feature)
             and abs(float(original) - self.UNAVAILABLE_SENTINEL) <= self._SENTINEL_TOLERANCE
+            and abs(float(baseline_value) - self.UNAVAILABLE_SENTINEL) <= self._SENTINEL_TOLERANCE
         ):
             return float(self.UNAVAILABLE_SENTINEL)
 

@@ -225,6 +225,8 @@ def test_sentinel_bearing_features_cover_charger_deferrable_and_dr_baseline():
         ("charger", "hours_until_departure"),
         ("charger", "time_until_departure_ratio"),
         ("charger", "incoming_ev_estimated_soc_arrival"),
+        ("charger", "time_since_last_nonzero_action_hours"),
+        ("storage", "time_since_last_nonzero_action_hours"),
         ("deferrable_appliance", "hours_until_earliest_start"),
         ("deferrable_appliance", "hours_until_deadline"),
         ("deferrable_appliance", "slack_steps"),
@@ -296,6 +298,35 @@ def test_sentinel_bearing_features_cover_charger_deferrable_and_dr_baseline():
         0,
         target_type="building",
         feature="outdoor_dry_bulb_temperature",
+    ) == pytest.approx(0.0)
+
+    # Chained bias pushing a valid connected EV SOC (pre_original=0.5) to -1.0 must still be clipped to 0.0.
+    ev_clip = RobustnessEvent(
+        event_id="ev_clip_chained",
+        module="observation",
+        target_type="ev",
+        target_id="*",
+        target_feature="soc",
+        start_time_step=0,
+        end_time_step=10,
+        mode="clip",
+        event_domain="VALUE_QUALITY",
+        value=None,
+        std=None,
+        min_value=0.0,
+        max_value=1.0,
+        replacement_value=None,
+        delay_steps=1,
+        order=1,
+    )
+    assert service._apply_observation_value(
+        ev_clip,
+        -1.0,
+        "ev:EV1:soc",
+        0,
+        target_type="ev",
+        feature="soc",
+        pre_original=0.5,
     ) == pytest.approx(0.0)
 
 
