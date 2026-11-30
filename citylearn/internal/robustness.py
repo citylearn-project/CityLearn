@@ -123,6 +123,7 @@ class CityLearnRobustnessService:
         self._flat_layout_cache = None
         self._validated_layout_signature = None
         self._declared_target_validator = None
+        self._observation_contract_cache = None
         self._observed_steps = set()
         self._max_delay_steps = 1
         self._configure()
@@ -190,6 +191,7 @@ class CityLearnRobustnessService:
         self._flat_layout_cache = None
         self._validated_layout_signature = None
         self._declared_target_validator = None
+        self._observation_contract_cache = None
         self._observed_steps = set()
 
     def get_metadata(self) -> Mapping[str, Any]:

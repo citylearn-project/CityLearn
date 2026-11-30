@@ -349,17 +349,18 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
             stacked = np.stack([np.array(phase_history[n][t_start:t_final + 1], dtype='float64') for n in names], axis=1)
             if active_mask is not None and len(stacked) > 0:
                 stacked = stacked[active_mask[:len(stacked)]]
-            for row in stacked:
-                abs_row = np.abs(row)
-                mean_abs = float(abs_row.mean())
-                if mean_abs <= 1e-9:
-                    ratio = 0.0
-                else:
-                    ratio = float((abs_row.max() - abs_row.min()) / mean_abs)
-                imbalance_sum += ratio
-                imbalance_count += 1.0
-
-            if imbalance_count > 0:
+            if len(stacked) > 0:
+                abs_stacked = np.abs(stacked)
+                mean_abs = abs_stacked.mean(axis=1)
+                ratios = np.zeros(len(stacked), dtype='float64')
+                np.divide(
+                    abs_stacked.max(axis=1) - abs_stacked.min(axis=1),
+                    mean_abs,
+                    out=ratios,
+                    where=~(mean_abs <= 1e-9),
+                )
+                imbalance_sum = _sequential_sum(ratios)
+                imbalance_count = float(len(stacked))
                 imbalance_average = imbalance_sum / imbalance_count
 
     return {

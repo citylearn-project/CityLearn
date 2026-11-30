@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from copy import copy
+from citylearn.internal.building_ops import BuildingOpsService
 from citylearn.internal.kpi_population import current_population, population_scope
 from functools import wraps
+import math
 from citylearn.internal.market_history import MarketSettlementHistory
 from citylearn.internal.evaluation_progress import EvaluationProgress, run, span
 from types import SimpleNamespace
@@ -48,6 +50,24 @@ def settled_cost_scope(function):
         finally:
             service._settled_cost_cache = None
     return wrapper
+
+
+def feasibility_base_power_scope(function):
+    """Share per-building base-power estimates across EV feasibility replays of one evaluation call."""
+    @wraps(function)
+    def wrapper(service, *args, **kwargs):
+        if getattr(service, '_feasibility_base_power_cache', None) is not None:
+            return function(service, *args, **kwargs)
+        service._feasibility_base_power_cache = {}
+        try:
+            return function(service, *args, **kwargs)
+        finally:
+            if '_feasibility_base_power_cache' in service.__dict__:
+                del service._feasibility_base_power_cache
+    return wrapper
+
+
+_BASE_OPS_POWER_OUTAGE_AT_STEP = BuildingOpsService._power_outage_at_step
 
 
 class CityLearnKPIService:
@@ -179,7 +199,7 @@ class CityLearnKPIService:
         except (TypeError, ValueError):
             return float(default)
 
-        if not np.isfinite(scalar):
+        if not math.isfinite(scalar):
             return float(default)
 
         return scalar
@@ -452,11 +472,14 @@ class CityLearnKPIService:
 
         if callable(get_efficiency):
             try:
-                return float(np.clip(get_efficiency(np.clip(normalized_power, 0.0, 1.0), True), 0.0, 1.0))
+                clamped = 0.0 if normalized_power < 0.0 else (1.0 if normalized_power > 1.0 else normalized_power)
+                eff = float(get_efficiency(clamped, True))
+                return 0.0 if eff < 0.0 else (1.0 if eff > 1.0 else eff)
             except (TypeError, ValueError):
                 pass
 
-        return float(np.clip(self._to_scalar(getattr(charger, 'efficiency', 1.0), 1.0), 0.0, 1.0))
+        eff = self._to_scalar(getattr(charger, 'efficiency', 1.0), 1.0)
+        return 0.0 if eff < 0.0 else (1.0 if eff > 1.0 else eff)
 
     @staticmethod
     def _normalize_phase_connection_label(value) -> Optional[str]:
@@ -537,9 +560,19 @@ class CityLearnKPIService:
 
         return bool(self._safe_sequence_value(signal, step, 0.0))
 
-    def _estimate_feasibility_base_power_at_step(self, building, step: int) -> Tuple[float, Dict[str, float]]:
+    def _estimate_feasibility_base_power_at_step_readonly(self, building, step: int) -> Tuple[float, Dict[str, float]]:
+        cache = getattr(self, '_feasibility_base_power_cache', None)
+        step_int = int(step)
+        if cache is not None:
+            building_entry = cache.get(id(building))
+            if building_entry is not None and building_entry[0] is building:
+                cached = building_entry[1].get(step_int)
+                if cached is not None:
+                    return cached
+
         ops_service = getattr(building, '_ops_service', None)
         estimate = getattr(ops_service, '_estimate_base_power_at_step', None)
+        result = None
 
         if callable(estimate):
             try:
@@ -549,12 +582,26 @@ class CityLearnKPIService:
                     phase: self._to_scalar(value, 0.0)
                     for phase, value in (phase_kw or {}).items()
                 }
-                return total_kw, phase_kw
+                result = (total_kw, phase_kw)
             except Exception:
-                pass
+                result = None
 
-        phase_kw = {phase: 0.0 for phase in self._electrical_service_phase_names(building)}
-        return 0.0, phase_kw
+        if result is None:
+            phase_kw = {phase: 0.0 for phase in self._electrical_service_phase_names(building)}
+            result = (0.0, phase_kw)
+
+        if cache is not None:
+            building_entry = cache.get(id(building))
+            if building_entry is None or building_entry[0] is not building:
+                building_entry = (building, {})
+                cache[id(building)] = building_entry
+            building_entry[1][step_int] = result
+
+        return result
+
+    def _estimate_feasibility_base_power_at_step(self, building, step: int) -> Tuple[float, Dict[str, float]]:
+        total_kw, phase_kw = self._estimate_feasibility_base_power_at_step_readonly(building, step)
+        return total_kw, dict(phase_kw)
 
     def _ev_apply_charger_charge_deadband(self, charger, power_kw: float) -> float:
         power_kw = max(self._to_scalar(power_kw, 0.0), 0.0)
@@ -670,26 +717,7 @@ class CityLearnKPIService:
             audit_interval_start=audit_interval_start, audit=audit,
         )[0]
 
-    def _ev_departure_thresholds_feasible(
-        self, building, charger, sim, ev, states, departure_index, thresholds,
-        *, audit_arrival_soc=None, audit_interval_start=None, audit=False,
-    ):
-        """Compare thresholds against one isolated maximum-charge replay.
-
-        This batch belongs to one departure/context only. Legacy and audited
-        callers use separate batches, even if their boundaries happen to match.
-        No battery values or replay buffers are retained between batches.
-        """
-        thresholds = tuple(self._normalize_soc_target(value) for value in thresholds)
-        if not thresholds:
-            return ()
-        if not audit and all(value is None or value <= 0.0 for value in thresholds):
-            return (True,) * len(thresholds)
-        soc = self._ev_departure_max_charge_soc(
-            building, charger, sim, ev, states, departure_index,
-            audit_arrival_soc=audit_arrival_soc,
-            audit_interval_start=audit_interval_start, audit=audit,
-        )
+    def _ev_evaluate_thresholds_from_soc(self, thresholds, soc, *, audit: bool = False):
         results = []
         for threshold in thresholds:
             if (not audit and (threshold is None or threshold <= 0.0)) or soc is None:
@@ -699,6 +727,33 @@ class CityLearnKPIService:
             else:
                 results.append(bool(soc + self.EV_DEPARTURE_EPS >= threshold))
         return tuple(results)
+
+    def _ev_departure_thresholds_feasible(
+        self, building, charger, sim, ev, states, departure_index, thresholds,
+        *, audit_arrival_soc=None, audit_interval_start=None, audit=False,
+        precomputed_soc=None, has_precomputed_soc: bool = False,
+    ):
+        """Compare thresholds against one isolated maximum-charge replay.
+
+        This batch belongs to one departure/context only. Legacy and audited
+        callers use separate batches, even if their boundaries happen to match,
+        unless a caller explicitly supplies a verified precomputed replay SOC.
+        No battery values or replay buffers are retained between batches.
+        """
+        thresholds = tuple(self._normalize_soc_target(value) for value in thresholds)
+        if not thresholds:
+            return ()
+        if not audit and all(value is None or value <= 0.0 for value in thresholds):
+            return (True,) * len(thresholds)
+        if has_precomputed_soc:
+            soc = precomputed_soc
+        else:
+            soc = self._ev_departure_max_charge_soc(
+                building, charger, sim, ev, states, departure_index,
+                audit_arrival_soc=audit_arrival_soc,
+                audit_interval_start=audit_interval_start, audit=audit,
+            )
+        return self._ev_evaluate_thresholds_from_soc(thresholds, soc, audit=audit)
 
     def _ev_departure_max_charge_soc(
         self, building, charger, sim, ev, states, departure_index,
@@ -718,9 +773,9 @@ class CityLearnKPIService:
         charger_power_kw = self._to_scalar(getattr(charger, 'max_charging_power', np.nan), np.nan)
 
         if (
-            not np.isfinite(capacity_kwh)
+            not math.isfinite(capacity_kwh)
             or capacity_kwh <= 0.0
-            or not np.isfinite(charger_power_kw)
+            or not math.isfinite(charger_power_kw)
             or charger_power_kw < 0.0
         ):
             return None
@@ -745,7 +800,7 @@ class CityLearnKPIService:
         )
         step_hours = max(seconds_per_time_step / 3600.0, 0.0)
 
-        if not np.isfinite(step_hours) or step_hours <= 0.0:
+        if not math.isfinite(step_hours) or step_hours <= 0.0:
             return None
 
         soc = float(arrival_soc)
@@ -760,19 +815,139 @@ class CityLearnKPIService:
             replay.reset()
             capacities = getattr(battery, 'capacity_before_step', [])
             capacity = self._safe_sequence_value(capacities, interval_start)
-            if capacity is not None and np.isfinite(capacity):
+            if capacity is not None and math.isfinite(float(capacity)):
                 replay._capacity_history = array('d', [float(capacity)])
             replay.force_set_soc(arrival_soc)
 
+        # Hoist per-departure constant electrical-service config when no methods are overridden.
+        cls = type(self)
+        self_dict = getattr(self, '__dict__', None)
+        fast_limit = (
+            cls.__getattribute__ is object.__getattribute__
+            and not hasattr(cls, '__getattr__')
+            and self_dict is not None
+            and cls._ev_constraint_limited_charge_power_kw is _BASE_KPI_EV_CONSTRAINT_LIMITED_CHARGE_POWER_KW
+            and '_ev_constraint_limited_charge_power_kw' not in self_dict
+            and cls._ev_apply_charger_charge_deadband is _BASE_KPI_EV_APPLY_CHARGER_CHARGE_DEADBAND
+            and '_ev_apply_charger_charge_deadband' not in self_dict
+            and cls._ev_power_outage_at_step is _BASE_KPI_EV_POWER_OUTAGE_AT_STEP
+            and '_ev_power_outage_at_step' not in self_dict
+            and cls._estimate_feasibility_base_power_at_step is _BASE_KPI_ESTIMATE_FEASIBILITY_BASE_POWER_AT_STEP
+            and '_estimate_feasibility_base_power_at_step' not in self_dict
+            and cls._split_service_power_by_connection is _BASE_KPI_SPLIT_SERVICE_POWER_BY_CONNECTION
+            and '_split_service_power_by_connection' not in self_dict
+        )
+
+        if fast_limit:
+            eps = self.EV_DEPARTURE_EPS
+            ops = getattr(building, '_ops_service', None)
+            ops_cls = type(ops) if ops is not None else None
+            ops_dict = getattr(ops, '__dict__', None) if ops is not None else None
+            no_outage_possible = (
+                building is None
+                or (
+                    isinstance(ops, BuildingOpsService)
+                    and ops_cls.__getattribute__ is object.__getattribute__
+                    and ops_dict is not None
+                    and ops.building is building
+                    and ops_cls._power_outage_at_step is _BASE_OPS_POWER_OUTAGE_AT_STEP
+                    and '_power_outage_at_step' not in ops_dict
+                    and not getattr(building, 'simulate_power_outage', False)
+                )
+            )
+            requested_kw = max(charger_power_kw, 0.0)
+            constraints_enabled = building is not None and bool(getattr(building, '_charging_constraints_enabled', False))
+            electrical_service_enabled = constraints_enabled and bool(getattr(building, '_electrical_service_enabled', False))
+
+            if electrical_service_enabled and requested_kw > eps:
+                min_power_kw = max(self._to_scalar(getattr(charger, 'min_charging_power', 0.0), 0.0), 0.0)
+                if requested_kw > 0.0:
+                    min_power_kw = min(min_power_kw, requested_kw)
+                total_limits = getattr(building, '_electrical_service_limits', {}).get('total', {}) or {}
+                per_phase_limits = getattr(building, '_electrical_service_limits', {}).get('per_phase', {}) or {}
+                has_grid_avail = getattr(building, '_available_grid_power', None) is not None
+                static_import_limit = self._to_scalar(total_limits.get('import_kw'), np.nan)
+                charger_id = getattr(charger, 'charger_id', None)
+                phase_connection = (getattr(building, '_charger_phase_map', {}) or {}).get(
+                    charger_id,
+                    getattr(charger, 'phase_connection', None),
+                )
+                request_phase_fraction = self._split_service_power_by_connection(building, 1.0, phase_connection)
+                phase_limit_pairs = []
+                for phase_name, fraction in request_phase_fraction.items():
+                    fraction = self._to_scalar(fraction, 0.0)
+                    if fraction <= eps:
+                        continue
+                    phase_limit = self._to_scalar(
+                        (per_phase_limits.get(phase_name, {}) or {}).get('import_kw'),
+                        np.nan,
+                    )
+                    if math.isfinite(phase_limit):
+                        phase_limit_pairs.append((phase_name, fraction, phase_limit))
+                const_power_kw = None
+            elif not constraints_enabled:
+                const_power_kw = self._ev_apply_charger_charge_deadband(charger, requested_kw) if requested_kw > eps else 0.0
+            else:
+                # Constraints enabled without electrical_service: static building/phase charger limits.
+                cap_kw = requested_kw
+                if cap_kw > eps:
+                    building_limit = self._to_scalar(getattr(building, '_building_charger_limit_kw', None), np.nan)
+                    if math.isfinite(building_limit):
+                        cap_kw = min(cap_kw, max(building_limit, 0.0))
+                    charger_id = getattr(charger, 'charger_id', None)
+                    charger_phase = (getattr(building, '_charger_phase_map', {}) or {}).get(charger_id)
+                    for phase in getattr(building, '_phase_limits', []) or []:
+                        chargers = phase.get('chargers', []) or []
+                        if charger_id not in chargers and phase.get('name') != charger_phase:
+                            continue
+                        phase_limit = self._to_scalar(phase.get('limit_kw', phase.get('import_kw')), np.nan)
+                        if math.isfinite(phase_limit):
+                            cap_kw = min(cap_kw, max(phase_limit, 0.0))
+                    const_power_kw = self._ev_apply_charger_charge_deadband(charger, min(requested_kw, cap_kw))
+                else:
+                    const_power_kw = 0.0
+
+        start_step = int(interval_start)
         for offset in range(connected_steps):
-            step = int(interval_start) + offset
+            step = start_step + offset
             # Service limits apply at the AC charger inlet; battery limits apply
             # downstream of charger losses, inside Battery.charge().
-            power_kw = self._ev_constraint_limited_charge_power_kw(
-                building, charger, step, charger_power_kw,
-            )
-            if audit and self._ev_power_outage_at_step(building, step):
-                power_kw = 0.0
+            if fast_limit:
+                if (constraints_enabled or audit) and not no_outage_possible and self._ev_power_outage_at_step(building, step):
+                    power_kw = 0.0
+                elif const_power_kw is not None:
+                    power_kw = const_power_kw
+                else:
+                    base_total_kw, base_phase_kw = self._estimate_feasibility_base_power_at_step_readonly(building, step)
+                    cap_kw = requested_kw
+                    if has_grid_avail:
+                        import_limit = self._to_scalar(
+                            grid_availability.total_limits_at(building, total_limits, step).get('import_kw'), np.nan)
+                    else:
+                        import_limit = static_import_limit
+                    if math.isfinite(import_limit):
+                        avail = import_limit - base_total_kw
+                        if avail < 0.0:
+                            avail = 0.0
+                        if avail < cap_kw:
+                            cap_kw = avail
+                    for phase_name, fraction, phase_limit in phase_limit_pairs:
+                        phase_base_kw = base_phase_kw.get(phase_name, 0.0)
+                        avail = (phase_limit - phase_base_kw) / fraction
+                        if avail < 0.0:
+                            avail = 0.0
+                        if avail < cap_kw:
+                            cap_kw = avail
+                    power_kw = cap_kw if cap_kw < requested_kw else requested_kw
+                    if power_kw <= eps or (min_power_kw > 0.0 and power_kw < min_power_kw):
+                        power_kw = 0.0
+            else:
+                power_kw = self._ev_constraint_limited_charge_power_kw(
+                    building, charger, step, charger_power_kw,
+                )
+                if audit and self._ev_power_outage_at_step(building, step):
+                    power_kw = 0.0
+
             charger_efficiency = self._ev_charger_charge_efficiency(charger, power_kw, charger_power_kw)
             if replay is not None:
                 if offset:
@@ -1138,6 +1313,7 @@ class CityLearnKPIService:
             return min(upper, int(self.env.time_step) - 1)
         return upper
 
+    @feasibility_base_power_scope
     def _compute_ev_metrics(self, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
         upper = self._last_executed_step(building)
         t_start = int(max(t_start, 0))
@@ -1305,7 +1481,7 @@ class CityLearnKPIService:
 
                 ev = self._safe_sequence_value(charger.past_connected_evs, t)
                 target_soc = self._normalize_soc_target(self._safe_sequence_value(required_soc, t))
-                ev_departure_audit.record_departure(
+                audit_replay = ev_departure_audit.record_departure(
                     self, audit_counts, building, charger, sim, ev, states, t, target_soc)
                 if ev is None or getattr(ev, 'battery', None) is None:
                     continue
@@ -1321,7 +1497,7 @@ class CityLearnKPIService:
                 if not np.isfinite(actual_soc):
                     continue
 
-                _, arrival_soc = self._ev_kpi_connection_boundary(charger, sim, ev, states, t)
+                legacy_start, arrival_soc = self._ev_kpi_connection_boundary(charger, sim, ev, states, t)
                 capacity_kwh = self._to_scalar(
                     getattr(ev.battery, 'capacity', np.nan),
                     np.nan,
@@ -1345,10 +1521,18 @@ class CityLearnKPIService:
                 within_tolerance_threshold = max(target_soc - within_tolerance, 0.0)
                 target_threshold = max(target_soc - target_tolerance, 0.0)
                 target_met = deficit <= target_tolerance + eps
+                can_reuse_audit = (
+                    audit_replay is not None
+                    and arrival_soc is not None
+                    and int(audit_replay[0]) == int(legacy_start)
+                    and float(audit_replay[1]) == float(arrival_soc)
+                )
                 target_feasible, min_acceptable_feasible, within_tolerance_feasible = (
                     self._ev_departure_thresholds_feasible(
                         building, charger, sim, ev, states, t,
                         (target_threshold, min_acceptable_threshold, within_tolerance_threshold),
+                        precomputed_soc=audit_replay[2] if can_reuse_audit else None,
+                        has_precomputed_soc=can_reuse_audit,
                     )
                 )
 
@@ -1599,6 +1783,125 @@ class CityLearnKPIService:
             remaining -= granted_total
 
         return allocations
+
+    @staticmethod
+    def _allocate_weighted_share_import_batch(
+        imports: np.ndarray,
+        traded: np.ndarray,
+        weights: np.ndarray,
+    ) -> np.ndarray:
+        """Bit-identical batch form of `_allocate_weighted_share_import` over `(K, C)` traded rows."""
+        row_count, col_count = imports.shape
+        out = np.zeros((row_count, col_count), dtype='float64')
+        if row_count == 0 or col_count == 0:
+            return out
+
+        eps = 1e-9
+        clipped_weights = np.clip(np.asarray(weights, dtype='float64'), 0.0, None)
+
+        # For <= 3 active members, left-to-right column summation is invariant across CPUs and NumPy versions.
+        if col_count <= 3:
+            remaining = np.maximum(traded, 0.0)
+            alive = np.flatnonzero(remaining > eps)
+            while alive.size > 0:
+                needs = imports[alive] - out[alive]
+                act = needs > eps
+                any_act = act.any(axis=1)
+                if not any_act.all():
+                    keep = np.flatnonzero(any_act)
+                    if keep.size == 0:
+                        break
+                    alive = alive[keep]
+                    needs = needs[keep]
+                    act = act[keep]
+
+                rem_a = remaining[alive]
+                sum_w = np.zeros(alive.size, dtype='float64')
+                for j in range(col_count):
+                    sum_w += np.where(act[:, j], clipped_weights[j], 0.0)
+
+                zero_w = sum_w <= eps
+                granted = np.zeros_like(needs)
+                if zero_w.any():
+                    cnt = np.count_nonzero(act[zero_w], axis=1).astype('float64')
+                    granted[zero_w] = np.where(
+                        act[zero_w], np.minimum((rem_a[zero_w] / cnt)[:, None], needs[zero_w]), 0.0
+                    )
+                if not zero_w.all():
+                    nz = ~zero_w
+                    granted[nz] = np.where(
+                        act[nz],
+                        np.minimum(rem_a[nz, None] * (clipped_weights[None, :] / sum_w[nz, None]), needs[nz]),
+                        0.0,
+                    )
+
+                granted_total = np.zeros(alive.size, dtype='float64')
+                for j in range(col_count):
+                    granted_total += granted[:, j]
+
+                prog = ~(granted_total <= eps)
+                if not prog.all():
+                    keep = np.flatnonzero(prog)
+                    if keep.size == 0:
+                        break
+                    alive = alive[keep]
+                    granted = granted[keep]
+                    granted_total = granted_total[keep]
+
+                out[alive] += granted
+                remaining[alive] -= granted_total
+                alive = alive[remaining[alive] > eps]
+            return out
+
+        rem_rows = np.flatnonzero(traded > eps)
+        if rem_rows.size == 0:
+            return out
+
+        # One-pass vectorized exact path when weights are uniformly 1.0 or sum <= eps and no importer caps out.
+        all_one = bool(np.all(clipped_weights == 1.0))
+        all_zero = bool(np.all(np.isfinite(clipped_weights))) and float(clipped_weights.sum()) <= eps
+        if all_one or all_zero:
+            imp_r = imports[rem_rows]
+            tr_r = traded[rem_rows]
+            act_r = imp_r > eps
+            cnt_r = np.count_nonzero(act_r, axis=1)
+            has_act = cnt_r > 0
+            cnt_f = np.where(has_act, cnt_r, 1).astype('float64')
+            share = tr_r * (1.0 / cnt_f) if all_one else (tr_r / cnt_f)
+            min_need = np.where(act_r, imp_r, np.inf).min(axis=1)
+            one_pass = (
+                has_act
+                & (share <= min_need)
+                & (tr_r > eps * 2.0)
+                & (tr_r * (col_count * 1e-14) < eps * 0.5)
+            )
+            if one_pass.any():
+                op_idx = rem_rows[one_pass]
+                out[op_idx] = np.where(act_r[one_pass], share[one_pass, None], 0.0)
+                rem_rows = rem_rows[~one_pass]
+
+        for k in rem_rows.tolist():
+            imp_k = imports[k]
+            rem = float(traded[k])
+            alloc_k = out[k]
+            while rem > eps:
+                needs = imp_k - alloc_k
+                act = needs > eps
+                if not act.any():
+                    break
+                active_weights = clipped_weights[act]
+                sum_weights = float(active_weights.sum())
+                if sum_weights <= eps:
+                    granted = np.minimum(rem / float(np.count_nonzero(act)), needs[act])
+                else:
+                    granted = np.minimum(rem * (active_weights / sum_weights), needs[act])
+                granted_total = float(granted.sum())
+                if granted_total <= eps:
+                    break
+                alloc_k[act] += granted
+                rem -= granted_total
+
+        return out
 
     def _district_netted_emissions(self, condition, *, dynamics_building_cls) -> np.ndarray:
         """Per-step emissions of the district grid import, after local sharing.
@@ -2009,27 +2312,47 @@ class CityLearnKPIService:
         local_export = np.zeros_like(net)
         member_weights = np.array([weight_by_name.get(b.name, 1.0) for b in members], dtype='float64')
         local_enabled = getattr(env, 'community_market_local_enabled', True)
-        columns_by_pattern = {}
 
-        for t in np.flatnonzero(active.any(axis=1)):
-            pattern = active[t].tobytes()
-            columns = columns_by_pattern.get(pattern)
-            if columns is None:
-                columns = columns_by_pattern[pattern] = np.flatnonzero(active[t])
+        if local_enabled:
+            if active.all():
+                groups = [(slice(None), None)]
+            else:
+                diff = np.any(active[1:] != active[:-1], axis=1)
+                starts = np.concatenate(([0], np.flatnonzero(diff) + 1))
+                ends = np.concatenate((starts[1:], [steps]))
+                groups = []
+                for start_row, end_row in zip(starts.tolist(), ends.tolist()):
+                    row_active = active[start_row]
+                    if row_active.any():
+                        cols = None if row_active.all() else np.flatnonzero(row_active)
+                        groups.append((slice(start_row, end_row), cols))
 
-            imports_t = imports[t, columns]
-            exports_t = exports[t, columns]
-            total_import = float(imports_t.sum())
-            total_export = float(exports_t.sum())
-            traded_kwh = min(total_import, total_export) if local_enabled else 0.0
+            for row_slice, columns in groups:
+                imp_g = imports[row_slice] if columns is None else np.take(imports[row_slice], columns, axis=1)
+                exp_g = exports[row_slice] if columns is None else np.take(exports[row_slice], columns, axis=1)
+                total_import = imp_g.sum(axis=1)
+                total_export = exp_g.sum(axis=1)
+                traded = np.minimum(total_import, total_export)
+                traded_idx = np.flatnonzero((total_import > 0.0) & (traded > 0.0))
+                if traded_idx.size == 0:
+                    continue
 
-            if total_import > 0.0 and traded_kwh > 0.0:
-                local_import[t, columns] = self._allocate_weighted_share_import(
-                    imports_t, traded_kwh, member_weights[columns],
+                traded_pos = traded[traded_idx]
+                exp_pos = exp_g[traded_idx]
+                loc_exp = exp_pos * (traded_pos / total_export[traded_idx])[:, None]
+                weights_g = member_weights if columns is None else member_weights[columns]
+                loc_imp = self._allocate_weighted_share_import_batch(
+                    imp_g[traded_idx], traded_pos, weights_g,
                 )
 
-            if total_export > 0.0 and traded_kwh > 0.0:
-                local_export[t, columns] = exports_t * (traded_kwh / total_export)
+                if columns is None:
+                    local_import[row_slice][traded_idx] = loc_imp
+                    local_export[row_slice][traded_idx] = loc_exp
+                else:
+                    row_offset = 0 if row_slice.start is None else row_slice.start
+                    abs_rows = traded_idx + row_offset
+                    local_import[abs_rows[:, None], columns] = loc_imp
+                    local_export[abs_rows[:, None], columns] = loc_exp
 
         from citylearn.community_dataset import settlement_price_arrays
         # max(x, 0.0) as Python evaluates it, signed zeros included.
@@ -2061,6 +2384,7 @@ class CityLearnKPIService:
 
     @population_scope
     @settled_cost_scope
+    @feasibility_base_power_scope
     def evaluate(
         self,
         control_condition=None,
@@ -2815,6 +3139,7 @@ class CityLearnKPIService:
 
     @population_scope
     @settled_cost_scope
+    @feasibility_base_power_scope
     def evaluate_v2(
         self, control_condition=None, baseline_condition=None, comfort_band=None,
         include_business_as_usual=True, *,
@@ -3494,3 +3819,10 @@ class CityLearnKPIService:
         output = run(progress, 'formatting', lambda: output.sort_values(['level', 'name', 'cost_function']).reset_index(drop=True))
         output.attrs[BATTERY_NOMINAL_CAPACITY_ATTR] = capacities
         return attach_kpi_metadata(output)
+
+
+_BASE_KPI_EV_CONSTRAINT_LIMITED_CHARGE_POWER_KW = CityLearnKPIService._ev_constraint_limited_charge_power_kw
+_BASE_KPI_EV_APPLY_CHARGER_CHARGE_DEADBAND = CityLearnKPIService._ev_apply_charger_charge_deadband
+_BASE_KPI_EV_POWER_OUTAGE_AT_STEP = CityLearnKPIService._ev_power_outage_at_step
+_BASE_KPI_ESTIMATE_FEASIBILITY_BASE_POWER_AT_STEP = CityLearnKPIService._estimate_feasibility_base_power_at_step
+_BASE_KPI_SPLIT_SERVICE_POWER_BY_CONNECTION = CityLearnKPIService._split_service_power_by_connection

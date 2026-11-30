@@ -12,6 +12,42 @@ except (ModuleNotFoundError, ImportError):
 
 from citylearn.citylearn import CityLearnEnv
 from citylearn.building import Building
+from citylearn.internal.building_ops import BuildingOpsService
+
+_BASE_BUILDING_OBSERVATIONS = Building.observations
+_BASE_BUILDING_FLAT_OBSERVATION_ORDER = Building.flat_observation_order
+_BASE_BUILDING_OPS_OBSERVATIONS = BuildingOpsService.observations
+
+
+def _raw_observation_names(building) -> List[str]:
+    """Return a building's flat raw observation keys without recomputing values when safe."""
+
+    b_cls = type(building)
+    b_dict = getattr(building, '__dict__', None)
+    if (
+        isinstance(building, Building)
+        and b_cls.__getattribute__ is object.__getattribute__
+        and not hasattr(b_cls, '__getattr__')
+        and b_dict is not None
+        and b_cls.observations is _BASE_BUILDING_OBSERVATIONS
+        and b_cls.flat_observation_order is _BASE_BUILDING_FLAT_OBSERVATION_ORDER
+        and 'observations' not in b_dict
+        and 'flat_observation_order' not in b_dict
+    ):
+        ops = getattr(building, '_ops_service', None)
+        ops_cls = type(ops) if ops is not None else None
+        ops_dict = getattr(ops, '__dict__', None) if ops is not None else None
+        if (
+            ops is not None
+            and ops_cls is BuildingOpsService
+            and ops_cls.__getattribute__ is object.__getattribute__
+            and ops_dict is not None
+            and ops_cls.observations is _BASE_BUILDING_OPS_OBSERVATIONS
+            and 'observations' not in ops_dict
+        ):
+            return list(building.flat_observation_order)
+
+    return list(building.observations(normalize=False, periodic_normalization=False).keys())
 
 
 def _observation_space_key(env: CityLearnEnv, *, include_robustness: bool = True) -> Tuple[Any, ...]:
@@ -315,7 +351,7 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         env = self.env.unwrapped
         buildings = env.buildings
-        raw_names = [list(b.observations(normalize=False, periodic_normalization=False).keys()) for b in buildings]
+        raw_names = [_raw_observation_names(b) for b in buildings]
 
         if env.central_agent:
             values = list(observations[0])
@@ -357,15 +393,16 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         if env.central_agent:
             norm_observations = []
-            shared_observations = []
+            wrapper_shared_observations = set(self.shared_observations)
+            seen_shared_observations = set()
 
             for i, building_values in enumerate(normalized):
                 for k, v in building_values.items():
-                    if i == 0 or k not in self.shared_observations or k not in shared_observations:
+                    if i == 0 or k not in wrapper_shared_observations or k not in seen_shared_observations:
                         norm_observations.append(v)
 
-                    if k in self.shared_observations and k not in shared_observations:
-                        shared_observations.append(k)
+                    if k in wrapper_shared_observations and k not in seen_shared_observations:
+                        seen_shared_observations.add(k)
 
             norm_observations = [norm_observations]
 

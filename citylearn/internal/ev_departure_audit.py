@@ -134,7 +134,7 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
         if not any(candidate is charger for candidate in active(step, building.name).values()):
             # Reinstalled assets have distinct instances with the same schedule.
             # Their inactive scheduled departures are not missing observations.
-            return
+            return None
     counts['departures_count'] += 1
     battery = getattr(ev, 'battery', None)
     actual = service._to_scalar(service._safe_sequence_value(
@@ -147,12 +147,20 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
     tolerances = (service._ev_departure_target_tolerance(), service._ev_departure_service_tolerance(),
                   service._ev_departure_within_tolerance())
     feasibility = (None,) * len(THRESHOLDS)
+    audit_replay = None
     if reason is None:
-        feasibility = service._ev_departure_thresholds_feasible(
+        thresholds = tuple(max(target - tolerance, 0.) for tolerance in tolerances)
+        soc = service._ev_departure_max_charge_soc(
             building, charger, sim, ev, states, step,
-            tuple(max(target - tolerance, 0.) for tolerance in tolerances),
             audit_arrival_soc=initial, audit_interval_start=start, audit=True,
         )
+        feasibility = service._ev_evaluate_thresholds_from_soc(
+            tuple(service._normalize_soc_target(value) for value in thresholds),
+            soc,
+            audit=True,
+        )
+        if not outage:
+            audit_replay = (start, initial, soc)
     for label, tolerance, feasible in zip(THRESHOLDS, tolerances, feasibility):
         met = observed and (abs(actual - target) <= tolerance + service.EV_DEPARTURE_EPS
                            if label == 'within_tolerance'
@@ -174,3 +182,4 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
         elif feasible and observed:
             counts[f'{label}_feasible_service_observed_count'] += 1
             counts[f'{label}_feasible_service_met_count'] += int(met)
+    return audit_replay
