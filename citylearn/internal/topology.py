@@ -240,6 +240,10 @@ class CityLearnTopologyService:
             building.observation_metadata = dict(snapshot.observation_metadata)
             building.action_metadata = dict(snapshot.action_metadata)
 
+        prune = getattr(getattr(self.env, 'reward_function', None), 'prune_dynamic_buildings', None)
+        if callable(prune):
+            prune()
+
     def apply_events_for_time_step(self, time_step: int) -> bool:
         """Apply schema events due at the current episode-local time step.
 

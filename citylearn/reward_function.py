@@ -170,6 +170,7 @@ class MultiBuildingRewardFunction(RewardFunction):
         self.reward_functions = reward_functions
         self._configured_specs: Mapping[str, Tuple[str, Mapping[str, Any]]] = dict(configured_specs or {})
         self._default_spec: Optional[Tuple[str, Mapping[str, Any]]] = default_spec
+        self._dynamic_buildings: set[str] = set()
         super().__init__(env)
 
     @staticmethod
@@ -202,7 +203,15 @@ class MultiBuildingRewardFunction(RewardFunction):
             raise ValueError(f"No reward function for building '{name}'")
 
         self.reward_functions[name] = rf
+        self._dynamic_buildings.add(name)
         return rf
+
+    def prune_dynamic_buildings(self) -> None:
+        """Remove reward functions dynamically added during an earlier episode."""
+
+        for name in self._dynamic_buildings:
+            self.reward_functions.pop(name, None)
+        self._dynamic_buildings.clear()
 
     def _paired_reward_functions(self, count: int) -> List[Tuple[str, RewardFunction]]:
         names = self._building_names()

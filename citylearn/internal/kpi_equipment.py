@@ -19,9 +19,9 @@ if TYPE_CHECKING:
 
 
 def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
-    upper = int(max(building.time_step, 0))
+    upper = kpi._last_executed_step(building)
     t_start = int(max(t_start, 0))
-    t_final = upper if t_final is None else int(min(max(t_final, 0), upper))
+    t_final = upper if t_final is None else int(min(t_final, upper))
     if t_final < t_start:
         capacity = kpi._to_scalar(getattr(getattr(building, 'electrical_storage', None), 'capacity', 0.0), 0.0)
         return {
@@ -119,10 +119,15 @@ def compute_pv_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int
     solar = np.array(kpi._energy_values(building, building.solar_generation)[t_start:t_final + 1], dtype='float64')
     net = np.array(kpi._energy_values(building, building.net_electricity_consumption)[t_start:t_final + 1], dtype='float64')
 
-    curtailment = np.array(
-        kpi._energy_values(building, getattr(building, 'pv_curtailment', np.zeros_like(building.solar_generation)))[t_start:t_final + 1],
-        dtype='float64',
-    )
+    raw_curtailment = getattr(building, 'pv_curtailment', None)
+    if raw_curtailment is None:
+        curtailment = np.zeros_like(solar)
+    else:
+        curtailment = np.array(kpi._energy_values(building, raw_curtailment)[t_start:t_final + 1], dtype='float64')
+        if curtailment.size < solar.size:
+            curtailment = np.pad(curtailment, (0, solar.size - curtailment.size), mode='constant', constant_values=0.0)
+        elif curtailment.size > solar.size:
+            curtailment = curtailment[:solar.size]
     generation = np.where(np.isfinite(solar), np.clip(-solar, 0.0, None), 0.0)
     export = np.where(np.isfinite(net), np.clip(-net, 0.0, None), 0.0)
     curtailment_clean = np.where(np.isfinite(curtailment), curtailment, 0.0)

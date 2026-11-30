@@ -550,6 +550,7 @@ def test_issue_515_add_member_clone_works_with_multi_building_reward_function(tm
         assert isinstance(env.reward_function, MultiBuildingRewardFunction)
         for ep in range(2):
             env.reset(seed=ep)
+            assert "Building_Clone" not in env.reward_function.reward_functions
             while not env.terminated:
                 n_before = len(env.buildings)
                 _, rewards, *_ = env.step(_zero_entity_actions(env))
