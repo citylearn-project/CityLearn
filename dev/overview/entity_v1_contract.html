@@ -196,6 +196,7 @@
         <span class="s2">"building_to_deferrable_appliance"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>  <span class="c1"># [n_deferrable_appliances, 2]</span>
         <span class="s2">"charger_to_ev_connected"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>           <span class="c1"># [n_chargers, 2]</span>
         <span class="s2">"charger_to_ev_connected_mask"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="c1"># Present only when dataset has charger_state == 2 and incoming EV observations are enabled:</span>
         <span class="s2">"charger_to_ev_incoming"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>            <span class="c1"># [n_chargers, 2]</span>
         <span class="s2">"charger_to_ev_incoming_mask"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">},</span>
@@ -212,6 +213,7 @@
             <span class="s2">"endogenous"</span><span class="p">:</span> <span class="s2">"t_minus_1_settled"</span><span class="p">,</span>
         <span class="p">},</span>
         <span class="s2">"topology_version"</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="c1"># Included only when robustness or entity_robustness is enabled (and not hidden_faults):</span>
         <span class="s2">"runtime_status"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"version"</span><span class="p">:</span> <span class="s2">"runtime_status_v1"</span><span class="p">,</span>
             <span class="s2">"emits_health_state"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
