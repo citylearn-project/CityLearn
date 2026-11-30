@@ -1532,6 +1532,11 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_update_phase_encoding_observations</span><span class="p">()</span>
 
+        <span class="n">inactive_obs</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">set</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'inactive_observations'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+            <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_declared_inactive_observations'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+        <span class="p">)</span>
+
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expose_charging_constraints</span><span class="p">:</span>
             <span class="n">observation_keys</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_building_charger_limit_kw</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_available_grid_power'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1548,25 +1553,31 @@
                         <span class="n">observation_keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"charging_phase_</span><span class="si">{</span><span class="n">phase</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">_export_headroom_kw"</span><span class="p">)</span>
 
             <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">observation_keys</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">inactive_obs</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="k">elif</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
 
             <span class="bp">self</span><span class="o">.</span><span class="n">observation_space</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">estimate_observation_space</span><span class="p">(</span><span class="n">include_all</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">normalize</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expose_available_grid_power</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'observation_metadata'</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">grid_availability</span><span class="o">.</span><span class="n">OBSERVATION_NAME</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">grid_availability</span><span class="o">.</span><span class="n">OBSERVATION_NAME</span> <span class="ow">in</span> <span class="n">inactive_obs</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">grid_availability</span><span class="o">.</span><span class="n">OBSERVATION_NAME</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">elif</span> <span class="n">grid_availability</span><span class="o">.</span><span class="n">OBSERVATION_NAME</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">grid_availability</span><span class="o">.</span><span class="n">OBSERVATION_NAME</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
 
         <span class="n">violation_key</span> <span class="o">=</span> <span class="s1">'charging_constraint_violation_kwh'</span>
         <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'observation_metadata'</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">violation_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">violation_key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expose_charging_violation</span>
-            <span class="k">elif</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expose_charging_violation</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">violation_key</span> <span class="ow">in</span> <span class="n">inactive_obs</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expose_charging_violation</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">violation_key</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">elif</span> <span class="n">violation_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">violation_key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expose_charging_violation</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_include_phase_encoding</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_phase_encoding_observations</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
-                <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">inactive_obs</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="k">elif</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_set_default_charging_headroom</span><span class="p">()</span>
@@ -3288,12 +3299,24 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">_series_bound</span><span class="p">(</span><span class="n">x_sin</span><span class="p">,</span> <span class="n">upper</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
                 <span class="p">)</span>
 
+            <span class="k">elif</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span>
+                    <span class="s1">'charging_building_headroom_kw'</span><span class="p">,</span>
+                    <span class="s1">'charging_building_export_headroom_kw'</span><span class="p">,</span>
+                    <span class="n">grid_availability</span><span class="o">.</span><span class="n">OBSERVATION_NAME</span><span class="p">,</span>
+                <span class="p">}</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'charging_phase_'</span><span class="p">)</span> <span class="ow">and</span> <span class="n">key</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'_headroom_kw'</span><span class="p">))</span>
+            <span class="p">):</span>
+                <span class="n">low_limit</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+                <span class="n">high_limit</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">low_val</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_series_bound</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">upper</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
                 <span class="n">high_val</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_series_bound</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">upper</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span>
                     <span class="s1">'non_shiftable_load'</span><span class="p">,</span>
                     <span class="s1">'solar_generation'</span><span class="p">,</span>
+                    <span class="s1">'average_unmet_cooling_setpoint_difference'</span><span class="p">,</span>
                     <span class="s1">'outdoor_dry_bulb_temperature'</span><span class="p">,</span>
                     <span class="s1">'outdoor_relative_humidity'</span><span class="p">,</span>
                     <span class="s1">'diffuse_solar_irradiance'</span><span class="p">,</span>
@@ -3389,9 +3412,9 @@
                         <span class="n">bounds</span> <span class="o">=</span> <span class="p">[</span><span class="n">limit_low</span> <span class="o">+</span> <span class="n">min_total_kw</span><span class="p">,</span> <span class="n">limit</span> <span class="o">+</span> <span class="n">max_total_kw</span><span class="p">]</span>
                     <span class="k">else</span><span class="p">:</span>
                         <span class="n">bounds</span> <span class="o">=</span> <span class="p">[</span><span class="n">limit_low</span> <span class="o">-</span> <span class="n">max_total_kw</span><span class="p">,</span> <span class="n">limit</span> <span class="o">-</span> <span class="n">min_total_kw</span><span class="p">]</span>
-                    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="nb">min</span><span class="p">(</span><span class="n">bounds</span><span class="p">),</span> <span class="nb">max</span><span class="p">(</span><span class="n">bounds</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="nb">min</span><span class="p">(</span><span class="n">bounds</span><span class="p">),</span> <span class="nb">max</span><span class="p">(</span><span class="n">bounds</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
 
-                <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">limit</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">limit</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
 
             <span class="n">available_limits_kw</span> <span class="o">=</span> <span class="n">grid_availability</span><span class="o">.</span><span class="n">simulation_limits_kw</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
@@ -3454,8 +3477,11 @@
 <span class="sd">        -----</span>
 <span class="sd">        Thermal storage actions (`cooling_storage`, `heating_storage`, `dhw_storage`) are expressed as a</span>
 <span class="sd">        fraction of tank thermal capacity per hour. Their upper bound is set from the charging device's</span>
-<span class="sd">        maximum thermal output power over the simulation window divided by tank capacity (capped at `1.0`),</span>
-<span class="sd">        and their lower bound from the peak thermal demand power divided by tank capacity (capped at `1.0`).</span>
+<span class="sd">        maximum thermal output power over the simulation window divided by tank capacity (capped at `1.0`</span>
+<span class="sd">        unless the tank explicitly declares `max_input_power &gt; capacity`, in which case the high-C buffer</span>
+<span class="sd">        tank cap is lifted to `max_charge_power / capacity`), and their lower bound from the peak thermal</span>
+<span class="sd">        demand power divided by tank capacity (capped at `1.0` unless the tank explicitly declares</span>
+<span class="sd">        `max_output_power &gt; capacity`, in which case it is lifted to `max_discharge_power / capacity`).</span>
 <span class="sd">        For dynamic buildings whose HVAC device action controls space demand, the lower bound also allows</span>
 <span class="sd">        discharging up to the device's maximum thermal output.</span>
 <span class="sd">        """</span>
@@ -3548,10 +3574,12 @@
 
                 <span class="n">max_charge_power</span> <span class="o">=</span> <span class="n">device_max_thermal_power</span>
                 <span class="n">raw_max_input</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="s1">'max_input_power'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">has_high_c_charge</span> <span class="o">=</span> <span class="kc">False</span>
                 <span class="k">if</span> <span class="n">raw_max_input</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">max_input</span> <span class="o">=</span> <span class="n">as_float</span><span class="p">(</span><span class="n">raw_max_input</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">max_input</span><span class="p">):</span>
                         <span class="n">max_charge_power</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_charge_power</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_input</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+                        <span class="n">has_high_c_charge</span> <span class="o">=</span> <span class="n">capacity</span> <span class="o">&gt;</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span> <span class="ow">and</span> <span class="n">max_input</span> <span class="o">&gt;</span> <span class="n">capacity</span>
 
                 <span class="n">demand_series</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_simulation</span><span class="o">.</span><span class="fm">__getattr__</span><span class="p">(</span>
                     <span class="n">demand_key</span><span class="p">,</span>
@@ -3570,14 +3598,18 @@
                     <span class="n">max_discharge_power</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_discharge_power</span><span class="p">,</span> <span class="n">device_max_thermal_power</span><span class="p">)</span>
 
                 <span class="n">raw_max_output</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="s1">'max_output_power'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">has_high_c_discharge</span> <span class="o">=</span> <span class="kc">False</span>
                 <span class="k">if</span> <span class="n">raw_max_output</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">max_output</span> <span class="o">=</span> <span class="n">as_float</span><span class="p">(</span><span class="n">raw_max_output</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">max_output</span><span class="p">):</span>
                         <span class="n">max_discharge_power</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_discharge_power</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_output</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+                        <span class="n">has_high_c_discharge</span> <span class="o">=</span> <span class="n">capacity</span> <span class="o">&gt;</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span> <span class="ow">and</span> <span class="n">max_output</span> <span class="o">&gt;</span> <span class="n">capacity</span>
 
                 <span class="n">denom</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">capacity</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
-                <span class="n">charge_limit</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">max_charge_power</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-                <span class="n">discharge_limit</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">max_discharge_power</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+                <span class="n">charge_ratio</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_charge_power</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span>
+                <span class="n">discharge_ratio</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_discharge_power</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span>
+                <span class="n">charge_limit</span> <span class="o">=</span> <span class="n">charge_ratio</span> <span class="k">if</span> <span class="n">has_high_c_charge</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">charge_ratio</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+                <span class="n">discharge_limit</span> <span class="o">=</span> <span class="n">discharge_ratio</span> <span class="k">if</span> <span class="n">has_high_c_discharge</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">discharge_ratio</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
                 <span class="n">low_limit</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="o">-</span><span class="n">discharge_limit</span><span class="p">)</span>
                 <span class="n">high_limit</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">charge_limit</span><span class="p">)</span>
 

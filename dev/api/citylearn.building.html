@@ -643,8 +643,11 @@ current episode time steps for reading observations from data files.</p>
 <p class="rubric">Notes</p>
 <p>Thermal storage actions (<cite>cooling_storage</cite>, <cite>heating_storage</cite>, <cite>dhw_storage</cite>) are expressed as a
 fraction of tank thermal capacity per hour. Their upper bound is set from the charging device’s
-maximum thermal output power over the simulation window divided by tank capacity (capped at <cite>1.0</cite>),
-and their lower bound from the peak thermal demand power divided by tank capacity (capped at <cite>1.0</cite>).
+maximum thermal output power over the simulation window divided by tank capacity (capped at <cite>1.0</cite>
+unless the tank explicitly declares <cite>max_input_power &gt; capacity</cite>, in which case the high-C buffer
+tank cap is lifted to <cite>max_charge_power / capacity</cite>), and their lower bound from the peak thermal
+demand power divided by tank capacity (capped at <cite>1.0</cite> unless the tank explicitly declares
+<cite>max_output_power &gt; capacity</cite>, in which case it is lifted to <cite>max_discharge_power / capacity</cite>).
 For dynamic buildings whose HVAC device action controls space demand, the lower bound also allows
 discharging up to the device’s maximum thermal output.</p>
 </dd></dl>

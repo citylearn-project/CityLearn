@@ -582,7 +582,7 @@ of cycles interrupted.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="citylearn.energy_model.DeferrableAppliance.observations">
-<span class="sig-name descname"><span class="pre">observations</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/citylearn/energy_model.html#DeferrableAppliance.observations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.energy_model.DeferrableAppliance.observations" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">observations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">time_step</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/citylearn/energy_model.html#DeferrableAppliance.observations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.energy_model.DeferrableAppliance.observations" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py property">
@@ -896,7 +896,7 @@ explicit to an agent.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="citylearn.energy_model.Escalator.observations">
-<span class="sig-name descname"><span class="pre">observations</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/citylearn/energy_model.html#Escalator.observations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.energy_model.Escalator.observations" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">observations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">time_step</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/citylearn/energy_model.html#Escalator.observations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.energy_model.Escalator.observations" title="Link to this definition"></a></dt>
 <dd><p>Return current aggregate operating and demand observations.</p>
 </dd></dl>
 
@@ -1407,9 +1407,9 @@ standby losses and exogenous SOC assignments such as vehicle arrivals.</p>
 step duration. The first call in a step can use all of it; a later call in the same step gets only
 what the earlier calls left: a transfer in one direction uses up its share of the step, so charging
 and discharging in the same step share it (<code class="docutils literal notranslate"><span class="pre">|E_in|/max_input_power</span> <span class="pre">+</span> <span class="pre">|E_out|/max_output_power</span> <span class="pre">&lt;=</span> <span class="pre">step</span> <span class="pre">duration</span></code>).</p>
-<p>If charging, soc = min(<cite>soc_init</cite> + energy*`efficiency`, <cite>capacity</cite>), with energy limited by the
+<p>If charging, soc = min(<cite>soc_init</cite> + energy*sqrt(<cite>efficiency</cite>), <cite>capacity</cite>), with energy limited by the
 remaining charge budget.
-If discharging, soc = max(0, <cite>soc_init</cite> + energy/<cite>efficiency</cite>), with energy limited by the
+If discharging, soc = max(0, <cite>soc_init</cite> + energy/sqrt(<cite>efficiency</cite>)), with energy limited by the
 remaining discharge budget.</p>
 </dd></dl>
 
