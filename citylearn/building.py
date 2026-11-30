@@ -1375,6 +1375,11 @@ class Building(Environment):
 
         self._update_phase_encoding_observations()
 
+        inactive_obs = (
+            set(getattr(self, 'inactive_observations', None) or ())
+            | set(getattr(self, '_declared_inactive_observations', None) or ())
+        )
+
         if self._expose_charging_constraints:
             observation_keys = []
             if self._building_charger_limit_kw is not None or getattr(self, '_available_grid_power', None) is not None:
@@ -1391,25 +1396,31 @@ class Building(Environment):
                         observation_keys.append(f"charging_phase_{phase['name']}_export_headroom_kw")
 
             for key in observation_keys:
-                if key not in self.observation_metadata:
+                if key in inactive_obs:
+                    self.observation_metadata[key] = False
+                elif key not in self.observation_metadata:
                     self.observation_metadata[key] = True
 
             self.observation_space = self.estimate_observation_space(include_all=False, normalize=False)
 
         if self._expose_available_grid_power and hasattr(self, 'observation_metadata'):
-            if grid_availability.OBSERVATION_NAME not in self.observation_metadata:
+            if grid_availability.OBSERVATION_NAME in inactive_obs:
+                self.observation_metadata[grid_availability.OBSERVATION_NAME] = False
+            elif grid_availability.OBSERVATION_NAME not in self.observation_metadata:
                 self.observation_metadata[grid_availability.OBSERVATION_NAME] = True
 
         violation_key = 'charging_constraint_violation_kwh'
         if hasattr(self, 'observation_metadata'):
-            if violation_key not in self.observation_metadata:
-                self.observation_metadata[violation_key] = self._expose_charging_violation
-            elif not self._expose_charging_violation:
+            if violation_key in inactive_obs or not self._expose_charging_violation:
                 self.observation_metadata[violation_key] = False
+            elif violation_key not in self.observation_metadata:
+                self.observation_metadata[violation_key] = self._expose_charging_violation
 
         if self._include_phase_encoding:
             for key in self._phase_encoding_observations.keys():
-                if key not in self.observation_metadata:
+                if key in inactive_obs:
+                    self.observation_metadata[key] = False
+                elif key not in self.observation_metadata:
                     self.observation_metadata[key] = True
 
         self._set_default_charging_headroom()
@@ -3057,12 +3068,24 @@ class Building(Environment):
                     self._series_bound(x_sin, upper=True),
                 )
 
+            elif key not in data and (
+                key in {
+                    'charging_building_headroom_kw',
+                    'charging_building_export_headroom_kw',
+                    grid_availability.OBSERVATION_NAME,
+                }
+                or (key.startswith('charging_phase_') and key.endswith('_headroom_kw'))
+            ):
+                low_limit[key] = 0.0
+                high_limit[key] = 0.0
+
             else:
                 low_val = self._series_bound(data[key], upper=False)
                 high_val = self._series_bound(data[key], upper=True)
                 if key in {
                     'non_shiftable_load',
                     'solar_generation',
+                    'average_unmet_cooling_setpoint_difference',
                     'outdoor_dry_bulb_temperature',
                     'outdoor_relative_humidity',
                     'diffuse_solar_irradiance',
@@ -3157,9 +3180,9 @@ class Building(Environment):
                         bounds = [limit_low + min_total_kw, limit + max_total_kw]
                     else:
                         bounds = [limit_low - max_total_kw, limit - min_total_kw]
-                    return np.array([min(bounds), max(bounds)], dtype='float32')
+                    return np.array([min(bounds), max(bounds)], dtype='float64')
 
-                return np.array([0.0, limit], dtype='float32')
+                return np.array([0.0, limit], dtype='float64')
 
             available_limits_kw = grid_availability.simulation_limits_kw(self)
 
@@ -3314,10 +3337,12 @@ class Building(Environment):
 
                 max_charge_power = device_max_thermal_power
                 raw_max_input = getattr(storage, 'max_input_power', None)
+                has_high_c_charge = False
                 if raw_max_input is not None:
                     max_input = as_float(raw_max_input)
                     if np.isfinite(max_input):
                         max_charge_power = min(max_charge_power, max(max_input, 0.0))
+                        has_high_c_charge = capacity > ZERO_DIVISION_PLACEHOLDER and max_input > capacity
 
                 demand_series = self.energy_simulation.__getattr__(
                     demand_key,
@@ -3336,14 +3361,18 @@ class Building(Environment):
                     max_discharge_power = max(max_discharge_power, device_max_thermal_power)
 
                 raw_max_output = getattr(storage, 'max_output_power', None)
+                has_high_c_discharge = False
                 if raw_max_output is not None:
                     max_output = as_float(raw_max_output)
                     if np.isfinite(max_output):
                         max_discharge_power = min(max_discharge_power, max(max_output, 0.0))
+                        has_high_c_discharge = capacity > ZERO_DIVISION_PLACEHOLDER and max_output > capacity
 
                 denom = max(capacity, ZERO_DIVISION_PLACEHOLDER)
-                charge_limit = min(max(max_charge_power, 0.0) / denom, 1.0)
-                discharge_limit = min(max(max_discharge_power, 0.0) / denom, 1.0)
+                charge_ratio = max(max_charge_power, 0.0) / denom
+                discharge_ratio = max(max_discharge_power, 0.0) / denom
+                charge_limit = charge_ratio if has_high_c_charge else min(charge_ratio, 1.0)
+                discharge_limit = discharge_ratio if has_high_c_discharge else min(discharge_ratio, 1.0)
                 low_limit.append(-discharge_limit)
                 high_limit.append(charge_limit)
 

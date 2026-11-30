@@ -658,14 +658,17 @@ class Charger(Environment):
         """
         Return a dictionary representation of the charger and connected EV data.
         """
-        net_consumption = self.electricity_consumption[self.time_step]  # dá sempre 0
+        net_consumption = self.electricity_consumption[self.time_step]
 
         if net_consumption > 0:
             consumption = f"{net_consumption}"
-            production = "-1.00"
-        else:
-            consumption = "-1.00"
+            production = "0.0"
+        elif net_consumption < 0:
+            consumption = "0.0"
             production = f"{abs(net_consumption)}"
+        else:
+            consumption = "0.0"
+            production = "0.0"
 
         charger_data = {
             "Charger Consumption-kWh": consumption,
@@ -746,15 +749,16 @@ class Charger(Environment):
             # Include connected EV data if available
             if self.connected_electric_vehicle:
                 ev = self.connected_electric_vehicle
+                sim = self.charger_simulation if self.charger_simulation is not None else getattr(ev, 'electric_vehicle_simulation', None)
                 time_step_data['connected_ev'] = {
                     'name': ev.name,
                     'soc': ev.battery.soc[t],
                     'capacity': ev.battery.capacity,
-                    'charger_state': ev.electric_vehicle_simulation.electric_vehicle_charger_state[t],
-                    'required_soc_departure': ev.electric_vehicle_simulation.electric_vehicle_required_soc_departure[t],
-                    'estimated_soc_arrival': ev.electric_vehicle_simulation.electric_vehicle_estimated_soc_arrival[t],
-                    'arrival_time': ev.electric_vehicle_simulation.electric_vehicle_estimated_arrival_time[t],
-                    'departure_time': ev.electric_vehicle_simulation.electric_vehicle_departure_time[t]
+                    'charger_state': sim.electric_vehicle_charger_state[t] if sim is not None else None,
+                    'required_soc_departure': sim.electric_vehicle_required_soc_departure[t] if sim is not None else None,
+                    'estimated_soc_arrival': sim.electric_vehicle_estimated_soc_arrival[t] if sim is not None else None,
+                    'arrival_time': sim.electric_vehicle_estimated_arrival_time[t] if sim is not None else None,
+                    'departure_time': sim.electric_vehicle_departure_time[t] if sim is not None else None,
                 }
             
             # Include incoming EV data if available

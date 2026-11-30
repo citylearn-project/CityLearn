@@ -1420,9 +1420,9 @@ class StorageTank(StorageDevice):
         what the earlier calls left: a transfer in one direction uses up its share of the step, so charging
         and discharging in the same step share it (``|E_in|/max_input_power + |E_out|/max_output_power <= step duration``).
 
-        If charging, soc = min(`soc_init` + energy*`efficiency`, `capacity`), with energy limited by the
+        If charging, soc = min(`soc_init` + energy*sqrt(`efficiency`), `capacity`), with energy limited by the
         remaining charge budget.
-        If discharging, soc = max(0, `soc_init` + energy/`efficiency`), with energy limited by the
+        If discharging, soc = max(0, `soc_init` + energy/sqrt(`efficiency`)), with energy limited by the
         remaining discharge budget.
         """
         _require_finite_energy(energy, self)
@@ -1990,7 +1990,7 @@ class Battery(StorageDevice, ElectricDevice):
             else:
                 degrade_rate = 0.0
 
-            for i in range(2):
+            for _ in range(6):
                 efficiency = self._validated_efficiency(self.get_current_efficiency(abs(limited_energy) / step_hours))
                 one_way = efficiency**0.5
                 denom = one_way + degrade_rate
@@ -1998,7 +1998,7 @@ class Battery(StorageDevice, ElectricDevice):
                     denom if denom >= ZERO_DIVISION_PLACEHOLDER or denom != denom else ZERO_DIVISION_PLACEHOLDER
                 )
                 new_limited = min(requested_energy, max_input_energy, capacity_limited_energy)
-                if i == 0 and standard_eff and new_limited == limited_energy:
+                if standard_eff and abs(new_limited - limited_energy) <= 1.0e-9 * max(1.0, abs(new_limited)):
                     limited_energy = new_limited
                     break
                 limited_energy = new_limited
@@ -2024,11 +2024,11 @@ class Battery(StorageDevice, ElectricDevice):
         minimum_energy = soc_limit_wrt_dod * self.capacity
         available_dod_energy = max(energy_init - minimum_energy, 0.0)
 
-        for i in range(2):
+        for _ in range(6):
             efficiency = self._validated_efficiency(self.get_current_efficiency(limited_output / step_hours))
             dod_limited_output = available_dod_energy * efficiency**0.5
             new_limited = min(requested_output, max_output_energy, dod_limited_output)
-            if i == 0 and standard_eff and new_limited == limited_output:
+            if standard_eff and abs(new_limited - limited_output) <= 1.0e-9 * max(1.0, abs(new_limited)):
                 limited_output = new_limited
                 break
             limited_output = new_limited
@@ -2417,7 +2417,7 @@ class DeferrableAppliance(ElectricDevice):
 
         current_global = self._current_global_time_step()
         if not self._can_start_cycle(cycle, current_global):
-            if current_global > int(cycle['latest_start_time_step']):
+            if self._cycle_in_episode_horizon(cycle) and current_global > self._effective_latest_start_time_step(cycle):
                 self._mark_missed(cycle, current_global)
             return
         if not self._cycle_respects_nominal_power(cycle):
@@ -2508,10 +2508,20 @@ class DeferrableAppliance(ElectricDevice):
 
         return interrupted
 
-    def observations(self) -> Mapping[str, float]:
-        self._update_cycle_states()
-        cycle = self._current_or_next_cycle()
-        current_global = self._current_global_time_step()
+    def observations(self, time_step: Optional[int] = None) -> Mapping[str, float]:
+        readonly_override = time_step is not None and int(time_step) != int(self.time_step)
+        if not readonly_override:
+            self._update_cycle_states()
+            obs_local = int(self.time_step)
+            current_global = self._current_global_time_step()
+            cycle = self._current_or_next_cycle()
+            cycle_state = self.__cycle_state.get(cycle['cycle_id'], 'pending') if cycle is not None else None
+            just_missed = self._just_missed_cycle(current_global) is not None if cycle is not None else False
+        else:
+            obs_local = int(time_step)
+            current_global = self._global_time_step_for(obs_local)
+            cycle, cycle_state, just_missed = self._readonly_cycle_view_at(current_global)
+
         step_hours = max(float(self.seconds_per_time_step) / 3600.0, 1.0e-6)
 
         if cycle is None:
@@ -2543,14 +2553,14 @@ class DeferrableAppliance(ElectricDevice):
                 'current_step_power_kw': 0.0,
             }
 
-        cycle_id = cycle['cycle_id']
-        state = self.__cycle_state.get(cycle_id, 'pending')
+        state = cycle_state
         running = state == 'running'
         pending = state == 'pending'
-        just_missed = self._just_missed_cycle(current_global) is not None
         missed = (state == 'missed') or just_missed
-        latest = int(cycle['latest_start_time_step'])
         earliest = int(cycle['earliest_start_time_step'])
+        raw_latest = int(cycle['latest_start_time_step'])
+        effective_latest = self._effective_latest_start_time_step(cycle)
+        latest = effective_latest if effective_latest >= earliest else raw_latest
         deadline = int(cycle['deadline_time_step'])
         if pending:
             slack_steps = max(float(latest - current_global), 0.0)
@@ -2568,8 +2578,16 @@ class DeferrableAppliance(ElectricDevice):
             slack_ratio = -1.0
             urgency_ratio = -1.0
             hours_until_latest = -1.0
-        current_energy = self._current_cycle_energy(cycle)
-        remaining_energy = self._remaining_cycle_energy(cycle)
+        if not readonly_override:
+            current_energy = self._current_cycle_energy(cycle)
+            remaining_energy = self._remaining_cycle_energy(cycle)
+            remaining_duration_steps = self._remaining_cycle_duration_steps(cycle)
+            can_start = self._can_start_cycle(cycle, current_global)
+        else:
+            current_energy = self._current_cycle_energy_at(cycle, state, current_global)
+            remaining_energy = self._remaining_cycle_energy_at(cycle, state, current_global)
+            remaining_duration_steps = self._remaining_cycle_duration_steps_at(cycle, state, current_global)
+            can_start = self._can_start_cycle_at(cycle, state, current_global, obs_local)
         profile = np.array(cycle['load_profile'], dtype='float64')
         duration_steps = max(int(cycle['duration_steps']), 0)
         cycle_duration_hours = max(float(duration_steps) * step_hours, 1.0e-6)
@@ -2582,14 +2600,13 @@ class DeferrableAppliance(ElectricDevice):
             if profile.size > 0 and duration_steps > 1
             else 0.0
         )
-        remaining_duration_steps = self._remaining_cycle_duration_steps(cycle)
         remaining_duration_hours = max(float(remaining_duration_steps) * step_hours, 1.0e-6)
         remaining_average_power = remaining_energy / remaining_duration_hours if remaining_duration_steps > 0 else 0.0
 
         return {
             'pending': 1.0 if pending else 0.0,
             'running': 1.0 if running else 0.0,
-            'can_start': 1.0 if self._can_start_cycle(cycle, current_global) else 0.0,
+            'can_start': 1.0 if can_start else 0.0,
             'deadline_missed': 1.0 if missed else 0.0,
             'earliest_start_time_step': float(earliest),
             'latest_start_time_step': float(latest),
@@ -2656,7 +2673,8 @@ class DeferrableAppliance(ElectricDevice):
             elif (
                 state == 'pending'
                 and last_executed is not None
-                and last_executed >= int(cycle['latest_start_time_step'])
+                and self._cycle_in_episode_horizon(cycle)
+                and last_executed >= self._effective_latest_start_time_step(cycle)
             ):
                 state = 'missed'
             if state == 'completed':
@@ -2686,11 +2704,134 @@ class DeferrableAppliance(ElectricDevice):
             **self.service_summary(),
         }
 
-    def _current_global_time_step(self) -> int:
+    def _global_time_step_for(self, local_time_step: int) -> int:
         episode_start_time_step = getattr(self.episode_tracker, 'episode_start_time_step', 0)
         if not isinstance(episode_start_time_step, (int, float, np.integer, np.floating)):
             episode_start_time_step = 0
-        return int(episode_start_time_step) + int(self.time_step)
+        return int(episode_start_time_step) + int(local_time_step)
+
+    def _current_global_time_step(self) -> int:
+        return self._global_time_step_for(int(self.time_step))
+
+    def _episode_terminal_global_time_step(self) -> Optional[int]:
+        episode_steps = getattr(self.episode_tracker, 'episode_time_steps', 0)
+        if not isinstance(episode_steps, (int, float, np.integer, np.floating)) or int(episode_steps) <= 0:
+            return None
+        return self._global_time_step_for(int(episode_steps) - 1)
+
+    def _effective_latest_start_time_step(self, cycle: Mapping[str, Any]) -> int:
+        latest = int(cycle['latest_start_time_step'])
+        duration = int(cycle['duration_steps'])
+        deadline = int(cycle['deadline_time_step'])
+        valid_last = min(latest, deadline - duration + 1)
+        terminal_step = self._episode_terminal_global_time_step()
+        if terminal_step is not None:
+            valid_last = min(valid_last, terminal_step - duration)
+        return int(valid_last)
+
+    def _cycle_in_episode_horizon(self, cycle: Mapping[str, Any]) -> bool:
+        earliest = int(cycle['earliest_start_time_step'])
+        ledger = getattr(self, '_service_ledger', None)
+        if ledger is not None:
+            activation = int(ledger.activation)
+        else:
+            activation = self._global_time_step_for(0)
+        valid_first = max(earliest, activation)
+        return valid_first <= self._effective_latest_start_time_step(cycle)
+
+    def _can_start_cycle_at(self, cycle: Mapping[str, Any], state: str, global_step: int, local_step: int) -> bool:
+        if state != 'pending':
+            return False
+        if not int(cycle['earliest_start_time_step']) <= global_step <= int(cycle['latest_start_time_step']):
+            return False
+        if global_step + int(cycle['duration_steps']) - 1 > int(cycle['deadline_time_step']):
+            return False
+        if local_step + int(cycle['duration_steps']) >= int(self.episode_tracker.episode_time_steps):
+            return False
+        return True
+
+    def _readonly_cycle_view_at(self, obs_global: int) -> Tuple[Optional[Mapping[str, Any]], Optional[str], bool]:
+        running_cycle = None
+        pending_cycle = None
+        missed_cycle = None
+        missed_obs_steps = getattr(self, '_DeferrableAppliance__cycle_missed_observation_steps', None) or {}
+        for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
+            cid = cycle['cycle_id']
+            raw_state = self.__cycle_state.get(cid, 'pending')
+            just_missed = False
+            if raw_state == 'running':
+                start = self.__cycle_start_time_steps.get(cid)
+                if start is not None and obs_global > int(start) + int(cycle['duration_steps']) - 1:
+                    eff_state = 'completed'
+                else:
+                    eff_state = 'running'
+            elif raw_state == 'pending':
+                if self._cycle_in_episode_horizon(cycle) and obs_global > self._effective_latest_start_time_step(cycle):
+                    eff_state = 'missed'
+                    just_missed = True
+                else:
+                    eff_state = 'pending'
+            elif raw_state == 'missed':
+                eff_state = 'missed'
+                just_missed = missed_obs_steps.get(cid) == obs_global
+            else:
+                eff_state = raw_state
+
+            if eff_state == 'running' and running_cycle is None:
+                running_cycle = cycle
+            elif (
+                eff_state == 'pending'
+                and pending_cycle is None
+                and self._cycle_announced_time_step(cycle) <= obs_global
+            ):
+                pending_cycle = cycle
+            elif just_missed and missed_cycle is None:
+                missed_cycle = cycle
+
+        if running_cycle is not None:
+            return running_cycle, 'running', False
+        if pending_cycle is not None:
+            return pending_cycle, 'pending', False
+        if missed_cycle is not None:
+            return missed_cycle, 'missed', True
+        return None, None, False
+
+    def _current_cycle_energy_at(self, cycle: Mapping[str, Any], state: str, global_step: int) -> float:
+        if state != 'running':
+            return 0.0
+        start = self.__cycle_start_time_steps.get(cycle['cycle_id'])
+        if start is None:
+            return 0.0
+        offset = global_step - int(start)
+        profile = cycle['load_profile']
+        if 0 <= offset < len(profile):
+            return float(profile[offset])
+        return 0.0
+
+    def _remaining_cycle_energy_at(self, cycle: Mapping[str, Any], state: str, global_step: int) -> float:
+        profile = cycle['load_profile']
+        if state == 'pending':
+            return float(cycle['total_energy_kwh'])
+        if state == 'running':
+            start = self.__cycle_start_time_steps.get(cycle['cycle_id'])
+            if start is None:
+                return 0.0
+            offset = max(global_step - int(start), 0)
+            if offset < len(profile):
+                return float(np.sum(profile[offset:]))
+        return 0.0
+
+    def _remaining_cycle_duration_steps_at(self, cycle: Mapping[str, Any], state: str, global_step: int) -> int:
+        profile = cycle['load_profile']
+        if state == 'pending':
+            return int(cycle['duration_steps'])
+        if state == 'running':
+            start = self.__cycle_start_time_steps.get(cycle['cycle_id'])
+            if start is None:
+                return 0
+            offset = max(global_step - int(start), 0)
+            return max(len(profile) - int(offset), 0)
+        return 0
 
     def _cycle_peak_power_kw(self, cycle: Mapping[str, Any]) -> float:
         profile = np.array(cycle.get('load_profile', []), dtype='float64')
@@ -2830,13 +2971,21 @@ class DeferrableAppliance(ElectricDevice):
             # Only requests whose boundary was crossed can change in this call.
             while True:
                 cycle = index.first('pending')
-                if cycle is None or current_global <= int(cycle['latest_start_time_step']):
+                if cycle is None:
+                    break
+                if not self._cycle_in_episode_horizon(cycle):
+                    break
+                if current_global <= self._effective_latest_start_time_step(cycle):
                     break
                 self._mark_missed(cycle, current_global)
         else:
             # Preserve permissive direct-constructor calendars outside the normal parser.
+            terminal_step = self._episode_terminal_global_time_step()
             for cycle in index.schedule:
-                if current_global > int(cycle['latest_start_time_step']):
+                latest = int(cycle['latest_start_time_step'])
+                duration = int(cycle['duration_steps'])
+                horizon_latest = latest if terminal_step is None else min(latest, terminal_step - duration)
+                if current_global > horizon_latest and int(cycle['earliest_start_time_step']) <= horizon_latest:
                     self._mark_missed(cycle, current_global)
 
     def _mark_missed(self, cycle: Mapping[str, Any], current_global: int):
@@ -2975,18 +3124,19 @@ class Escalator(ElectricDevice):
         self.state_changes = np.zeros(steps, dtype=bool)
         self.action_applied = np.zeros(steps, dtype=bool)
 
-    def _value(self, name: str, default: float = 0.0) -> float:
+    def _value(self, name: str, default: float = 0.0, time_step: Optional[int] = None) -> float:
         values = getattr(self.escalator_simulation, name, None)
-        if values is None or self.time_step >= len(values):
+        idx = int(self.time_step) if time_step is None else int(time_step)
+        if values is None or idx < 0 or idx >= len(values):
             return float(default)
         try:
-            value = float(values[self.time_step])
+            value = float(values[idx])
         except (TypeError, ValueError, IndexError):
             return float(default)
         return value if np.isfinite(value) else float(default)
 
-    def _available(self) -> bool:
-        return self._value('available', 1.0) >= 0.5
+    def _available(self, time_step: Optional[int] = None) -> bool:
+        return self._value('available', 1.0, time_step=time_step) >= 0.5
 
     @classmethod
     def action_to_state(cls, action_value: float) -> int:
@@ -3109,12 +3259,13 @@ class Escalator(ElectricDevice):
         self.service_met[self.time_step] = met
         self.unserved_passengers[self.time_step] = 0.0 if met else passengers
 
-    def observations(self) -> Mapping[str, float]:
+    def observations(self, time_step: Optional[int] = None) -> Mapping[str, float]:
         """Return current aggregate operating and demand observations."""
 
-        passengers = max(self._value('passengers_expected_15min'), 0.0)
-        arriving = max(self._value('arriving_trains'), 0.0)
-        departing = max(self._value('departing_trains'), 0.0)
+        obs_t = int(self.time_step) if time_step is None else int(time_step)
+        passengers = max(self._value('passengers_expected_15min', time_step=obs_t), 0.0)
+        arriving = max(self._value('arriving_trains', time_step=obs_t), 0.0)
+        departing = max(self._value('departing_trains', time_step=obs_t), 0.0)
         current = min(int(self.time_step), len(self.state_history) - 1)
         if self.action_applied[current]:
             settled_idx = current
@@ -3128,15 +3279,15 @@ class Escalator(ElectricDevice):
         else:
             power_kw = 0.0
         return {
-            'passengers_from_trains_15min': max(self._value('passengers_from_trains_15min'), 0.0),
-            'background_pedestrians_15min': max(self._value('background_pedestrians_15min'), 0.0),
+            'passengers_from_trains_15min': max(self._value('passengers_from_trains_15min', time_step=obs_t), 0.0),
+            'background_pedestrians_15min': max(self._value('background_pedestrians_15min', time_step=obs_t), 0.0),
             'passengers_expected_15min': passengers,
-            'people_detected': float(self._value('people_detected') >= 0.5),
+            'people_detected': float(self._value('people_detected', time_step=obs_t) >= 0.5),
             # Existing source files carry both arrival and departure flags for a
             # passing train.  Avoid double counting in the control signal.
             'passing_trains': max(arriving, departing),
-            'minutes_to_next_train': max(self._value('minutes_to_next_train'), 0.0),
-            'available': float(self._available()),
+            'minutes_to_next_train': max(self._value('minutes_to_next_train', time_step=obs_t), 0.0),
+            'available': float(self._available(time_step=obs_t)),
             'state': float(self.state),
             'requested_state': float(self.requested_state),
             'power_kw': power_kw,

@@ -275,7 +275,7 @@ class CityLearnProvenanceService:
         pool, pool_direct, sold_total = {}, 0.0, 0.0
         for name, bus in buses.items():
             local_in, local_out = sharing[name]
-            grid_in = max(bus['net'], 0.0)-local_in
+            grid_in = max(max(bus['net'], 0.0)-local_in, 0.0)
             b = bus['building']
             ci = float(b.carbon_intensity.carbon_intensity[t])
             grid_key = ('grid' if np.isfinite(ci) else 'grid_unknown_carbon', name)
@@ -308,7 +308,7 @@ class CityLearnProvenanceService:
                 local_in/sold_total if sold_total > EPS else 0.0)
             add(self.internal_transfers[(name, 'local_export')], bus['mix'], local_out)
             self.direct_load[name] += bus['direct']*bus['load']
-            _add_scaled(self.sinks[(name, 'grid_export')], bus['mix'], max(-bus['net'], 0.0)-local_out)
+            _add_scaled(self.sinks[(name, 'grid_export')], bus['mix'], max(max(-bus['net'], 0.0)-local_out, 0.0))
         for stock, known, coefficient, losses, loss_coefficient, external_sinks in pending_stocks:
             mix = buses[stock.owner]['mix']
             stock.bag = add(known, mix, coefficient)

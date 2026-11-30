@@ -69,19 +69,34 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
     discharge_total = sum(kpi._sum_finite(values) for values in discharge_series)
     throughput_total = charge_total + discharge_total
 
-    capacity = sum(
-        kpi._to_scalar(getattr(storage, 'capacity', 0.0), 0.0)
-        for storage in storages
-    )
-    degraded_capacity = sum(
-        kpi._to_scalar(
-            getattr(storage, 'degraded_capacity', getattr(storage, 'capacity', 0.0)),
-            kpi._to_scalar(getattr(storage, 'capacity', 0.0), 0.0),
+    capacity = 0.0
+    capacity_loss_total = 0.0
+    for storage in storages:
+        cap = kpi._to_scalar(getattr(storage, 'capacity', 0.0), 0.0)
+        capacity += cap
+        deg_final = kpi._to_scalar(getattr(storage, 'degraded_capacity', cap), cap)
+        raw_hist = getattr(storage, '_capacity_history', None)
+        ep_start_cap = (
+            float(raw_hist[0])
+            if raw_hist is not None and len(raw_hist) > 0 and np.isfinite(float(raw_hist[0]))
+            else cap
         )
-        for storage in storages
-    )
+        before = getattr(storage, 'capacity_before_step', None)
+        if before is not None and len(before) > 0:
+            if t_start == 0:
+                cap_start = ep_start_cap
+            else:
+                raw_start = kpi._safe_sequence_value(before, t_start)
+                cap_start = float(raw_start) if (raw_start is not None and np.isfinite(float(raw_start))) else ep_start_cap
+            raw_end = kpi._safe_sequence_value(before, t_final + 1)
+            cap_end = float(raw_end) if (raw_end is not None and np.isfinite(float(raw_end))) else deg_final
+            capacity_loss_total += max(cap_start - cap_end, 0.0)
+        else:
+            capacity_loss_total += max(ep_start_cap - deg_final, 0.0)
+
+    degraded_capacity = max(capacity - capacity_loss_total, 0.0)
     equivalent_cycles = None if capacity <= 0.0 else throughput_total / (2.0 * capacity)
-    fade_ratio = None if capacity <= 0.0 else (capacity - degraded_capacity) / capacity
+    fade_ratio = None if capacity <= 0.0 else capacity_loss_total / capacity
 
     if fade_ratio is not None:
         fade_ratio = float(np.clip(fade_ratio, 0.0, 1.0))

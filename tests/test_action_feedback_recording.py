@@ -130,26 +130,36 @@ def _ref_deferrable_block_reasons(self, appliance, action: float) -> List[str]:
     if self._power_outage_at_step(current_step):
         return ['outage']
     if getattr(self.building, '_electrical_service_enabled', False):
-        return ['building_headroom', 'phase_headroom']
+        episode_steps = int(getattr(self.building.episode_tracker, 'episode_time_steps', 0) or 0)
+        if current_step + int(profile.size) >= episode_steps:
+            return ['deferrable_window']
+        return self._deferrable_electrical_service_block_reasons(profile, current_step)
     return ['deferrable_window']
 
 
 def _ref_record_charger_action_feedback(self, charger, requested_action: float, limited_action: float):
     requested_action = clip_scalar(self._safe_scalar(requested_action, 0.0), -1.0, 1.0)
     limited_action = clip_scalar(self._safe_scalar(limited_action, 0.0), -1.0, 1.0)
-    requested_power = self._charger_requested_power_kw(charger, requested_action)
+    effective_requested_power = self._charger_requested_power_kw(charger, requested_action)
     limited_power = self._charger_requested_power_kw(charger, limited_action)
+    deadband_blocked = abs(requested_action) > 1.0e-9 and abs(effective_requested_power) <= 1.0e-9
+    requested_power = (
+        self._charger_raw_requested_power_kw(charger, requested_action)
+        if deadband_blocked
+        else effective_requested_power
+    )
+    recorded_limited_action = 0.0 if (abs(limited_action) > 1.0e-9 and abs(limited_power) <= 1.0e-9) else limited_action
     _ref_set_feedback_value(self, charger, 'action_feedback_requested_action_normalized', requested_action)
-    _ref_set_feedback_value(self, charger, 'action_feedback_limited_action_normalized', limited_action)
+    _ref_set_feedback_value(self, charger, 'action_feedback_limited_action_normalized', recorded_limited_action)
     _ref_set_feedback_value(self, charger, 'action_feedback_requested_power_kw', requested_power)
     _ref_set_feedback_value(self, charger, 'action_feedback_limited_power_kw', limited_power)
     _ref_clear_feedback_reasons(self, charger)
-    if abs(requested_action) > 1.0e-9 and abs(requested_power) <= 1.0e-9:
+    if deadband_blocked:
         _ref_set_feedback_reason(self, charger, 'power_limit')
-    if abs(requested_power) > 1.0e-9 and charger.connected_electric_vehicle is None:
+    if abs(effective_requested_power) > 1.0e-9 and charger.connected_electric_vehicle is None:
         _ref_set_feedback_reason(self, charger, 'availability')
     phase_connection = getattr(self.building, '_charger_phase_map', {}).get(charger.charger_id)
-    for reason in _ref_constraint_clip_reasons(self, requested_power, limited_power, phase_connection):
+    for reason in _ref_constraint_clip_reasons(self, effective_requested_power, limited_power, phase_connection):
         _ref_set_feedback_reason(self, charger, reason)
 
 
@@ -159,10 +169,40 @@ def _ref_record_charger_post_apply_feedback(self, charger):
     applied_energy = self._safe_index(charger.electricity_consumption, t, 0.0)
     applied_power = self._control_step_energy_to_power_kw(applied_energy)
     if abs(limited_power) > 1.0e-6 and abs(applied_power - limited_power) > 1.0e-6:
-        if charger.connected_electric_vehicle is None:
+        ev = charger.connected_electric_vehicle
+        if ev is None:
             _ref_set_feedback_reason(self, charger, 'availability')
         else:
-            _ref_set_feedback_reason(self, charger, 'soc_limit')
+            ev_battery = getattr(ev, 'battery', None)
+            power_limited = False
+            if ev_battery is not None:
+                energy_before = (
+                    getattr(ev_battery, '_step_transfer_start_energy', None)
+                    if getattr(ev_battery, '_balance_time_step', None) == t
+                    else None
+                )
+                dc_energy = self._electric_device_consumption_at(ev_battery, t)
+                dc_power_kw = abs(self._control_step_energy_to_power_kw(dc_energy))
+                limit_fn = (
+                    getattr(ev_battery, 'get_max_input_power', None)
+                    if limited_power > 0.0
+                    else getattr(ev_battery, 'get_max_output_power', None)
+                )
+                if callable(limit_fn):
+                    try:
+                        dc_max_kw = self._safe_scalar(
+                            limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
+                            np.nan,
+                        )
+                    except TypeError:
+                        dc_max_kw = self._safe_scalar(limit_fn(), np.nan)
+                    if (
+                        np.isfinite(dc_max_kw)
+                        and dc_max_kw > 1.0e-9
+                        and dc_power_kw >= dc_max_kw - 1.0e-3 * max(1.0, dc_max_kw)
+                    ):
+                        power_limited = True
+            _ref_set_feedback_reason(self, charger, 'power_limit' if power_limited else 'soc_limit')
 
 
 def _ref_record_storage_action_feedback(self, requested_action: float, limited_action: float):
@@ -190,10 +230,41 @@ def _ref_record_storage_post_apply_feedback(self):
     applied_energy = self._safe_index(building.electrical_storage.electricity_consumption, t, 0.0)
     applied_power = self._control_step_energy_to_power_kw(applied_energy)
     if abs(limited_power) > 1.0e-6 and abs(applied_power - limited_power) > 1.0e-6:
-        if building.power_outage and limited_power < 0.0:
-            _ref_set_feedback_reason(self, building, 'outage', prefix=prefix)
-        else:
-            _ref_set_feedback_reason(self, building, 'soc_limit', prefix=prefix)
+        if building.power_outage:
+            if limited_power < 0.0:
+                _ref_set_feedback_reason(self, building, 'outage', prefix=prefix)
+                return
+            downward_flex = self._safe_scalar(getattr(building, 'downward_electrical_flexibility', np.inf), np.inf)
+            if downward_flex <= 1.0e-6:
+                _ref_set_feedback_reason(self, building, 'outage', prefix=prefix)
+                return
+        storage = building.electrical_storage
+        energy_before = (
+            getattr(storage, '_step_transfer_start_energy', None)
+            if getattr(storage, '_balance_time_step', None) == t
+            else None
+        )
+        power_limited = False
+        limit_fn = (
+            getattr(storage, 'get_max_input_power', None)
+            if limited_power > 0.0
+            else getattr(storage, 'get_max_output_power', None)
+        )
+        if callable(limit_fn):
+            try:
+                max_power_kw = self._safe_scalar(
+                    limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
+                    np.nan,
+                )
+            except TypeError:
+                max_power_kw = self._safe_scalar(limit_fn(), np.nan)
+            if (
+                np.isfinite(max_power_kw)
+                and abs(limited_power) > max_power_kw + 1.0e-6
+                and abs(applied_power) >= max_power_kw - 1.0e-4 * max(1.0, max_power_kw)
+            ):
+                power_limited = True
+        _ref_set_feedback_reason(self, building, 'power_limit' if power_limited else 'soc_limit', prefix=prefix)
 
 
 def _ref_record_deferrable_action_feedback(self, appliance, requested_action: float, limited_action: float):

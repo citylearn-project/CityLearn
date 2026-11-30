@@ -1,3 +1,4 @@
+from array import array
 from collections import defaultdict
 from copy import deepcopy
 from enum import Enum
@@ -599,6 +600,10 @@ class CityLearnEnv(Environment, Env):
             self.schema['evaluation_window'] = deepcopy(self._evaluation_window_effective)
         self._all_buildings = list(buildings)
         self._all_electric_vehicles = list(electric_vehicles)
+        self._apply_declared_inactive_observations(inactive_observations)
+        self._ev_departure_zero_based = self._detect_ev_departure_zero_based(self._all_buildings)
+        for building in self._all_buildings:
+            building._ev_departure_zero_based = self._ev_departure_zero_based
         if self.topology_mode == 'dynamic':
             self._topology_service.initialize(self._all_buildings, self._all_electric_vehicles)
             self.buildings = list(self._all_buildings)
@@ -2390,6 +2395,59 @@ class CityLearnEnv(Environment, Env):
 
         return self.observations, self.get_info()
 
+    def _apply_declared_inactive_observations(self, inactive_observations):
+        """Ensure declared inactive observations also disable constraint-derived flat observations."""
+
+        buildings_schema = self.schema.get('buildings', {}) if isinstance(self.schema, Mapping) else {}
+        per_building_override = (
+            isinstance(inactive_observations, list)
+            and len(inactive_observations) > 0
+            and isinstance(inactive_observations[0], list)
+        )
+        for idx, building in enumerate(self._all_buildings):
+            if inactive_observations is not None:
+                b_inactive = inactive_observations[idx] if per_building_override else inactive_observations
+            else:
+                b_schema = buildings_schema.get(building.name, {}) if isinstance(buildings_schema, Mapping) else {}
+                b_inactive = b_schema.get('inactive_observations') if isinstance(b_schema, Mapping) else None
+            inactive_set = set(b_inactive or ())
+            building._declared_inactive_observations = inactive_set
+            if not inactive_set:
+                continue
+            changed = False
+            for key in inactive_set:
+                if key in building.observation_metadata and building.observation_metadata[key]:
+                    building.observation_metadata[key] = False
+                    changed = True
+            if changed:
+                building.observation_space = building.estimate_observation_space(include_all=False, normalize=False)
+
+    @staticmethod
+    def _detect_ev_departure_zero_based(buildings) -> bool:
+        """Detect env-level 0-based EV departure countdown convention across all chargers."""
+
+        for building in buildings or ():
+            for charger in getattr(building, 'electric_vehicle_chargers', None) or ():
+                sim = getattr(charger, 'charger_simulation', None)
+                if sim is None:
+                    continue
+                states = getattr(sim, '_electric_vehicle_charger_state', None)
+                departures = getattr(sim, '_electric_vehicle_departure_time', None)
+                if states is None or departures is None:
+                    states = getattr(sim, 'electric_vehicle_charger_state', ())
+                    departures = getattr(sim, 'electric_vehicle_departure_time', ())
+                states_arr = np.asarray(states, dtype=float)
+                dep_arr = np.asarray(departures, dtype=float)
+                n = min(states_arr.size, dep_arr.size)
+                if n <= 0:
+                    continue
+                states_arr = states_arr[:n]
+                dep_arr = dep_arr[:n]
+                valid = (states_arr == 1.0) & np.isfinite(dep_arr) & (dep_arr >= 0.0)
+                if bool(np.any(valid) and np.any(dep_arr[valid] <= 1.0e-9)):
+                    return True
+        return False
+
     def _ev_soc_carryover_end_state(self) -> Union[Mapping[str, Any], None]:
         """The window and the EV SOC at the last row of the current episode, if it ran to that row."""
 
@@ -2400,12 +2458,18 @@ class CityLearnEnv(Environment, Env):
 
         # Devices stop at the last control step: its SOC is the one reached at the episode's last row.
         soc = {}
+        degraded_capacity = {}
+        last_step = {}
         for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or []):
             index = int(ev.battery.time_step)
             if index < len(ev.battery.soc) and np.isfinite(ev.battery.soc[index]):
                 soc[ev.name] = float(ev.battery.soc[index])
+                last_step[ev.name] = int(start) + index
+            deg = getattr(ev.battery, 'degraded_capacity', None)
+            if deg is not None and np.isfinite(float(deg)):
+                degraded_capacity[ev.name] = float(deg)
 
-        return dict(start=int(start), end=int(end), soc=soc)
+        return dict(start=int(start), end=int(end), soc=soc, degraded_capacity=degraded_capacity, last_step=last_step)
 
     def _ev_soc_carryover_applies(self) -> bool:
         """Whether the split mode can carry EV SOC: sequential and explicit-list splits, not random or rolling ones."""
@@ -2487,10 +2551,13 @@ class CityLearnEnv(Environment, Env):
                         if kpi._ev_session_connected_before_window(sim):
                             continuing.append(str(sim.electric_vehicle_id[0]))
             carried_soc = {}
+            carried_degraded_capacity = {}
             if carried:
                 raw_soc = previous_episode_end['soc']
-                # The previous episode stopped before `ev.next_time_step()` on its terminal transition,
-                # so apply the one boundary standby-loss step consistently across shared and disjoint splits (#511).
+                raw_last = previous_episode_end.get('last_step') or {}
+                default_last = int(previous_episode_end['end']) - 1
+                # Apply the exact number of standby-loss steps between the last executed control step
+                # and the next episode start (1 step for shared splits, 2 steps for disjoint splits).
                 ev_by_name = {
                     ev.name: ev
                     for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or [])
@@ -2498,11 +2565,18 @@ class CityLearnEnv(Environment, Env):
                 for ev_name, soc_val in raw_soc.items():
                     ev = ev_by_name.get(ev_name)
                     loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
-                    carried_soc[ev_name] = float(min(max(float(soc_val) * (1.0 - loss), 0.0), 1.0))
+                    ev_last = int(raw_last.get(ev_name, default_last))
+                    gap_steps = max(start - ev_last, 1)
+                    carried_soc[ev_name] = float(min(max(float(soc_val) * ((1.0 - loss) ** gap_steps), 0.0), 1.0))
+                carried_degraded_capacity = {
+                    ev_name: float(deg_val)
+                    for ev_name, deg_val in (previous_episode_end.get('degraded_capacity') or {}).items()
+                }
             next_start = self._ev_soc_carryover_next_start()
             context = dict(
                 carried_in=bool(carried),
                 soc=carried_soc,
+                degraded_capacity=carried_degraded_capacity,
                 continuing=sorted(continuing),
                 # A session still connected on the next episode's first row is scored there, with the
                 # carried SOC, so the last step only counts those that leave before that row.
@@ -2512,7 +2586,15 @@ class CityLearnEnv(Environment, Env):
             )
 
         self._ev_soc_carryover_context = context
+        carried_deg = context.get('degraded_capacity') or {}
         for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or []):
+            if ev.name in carried_deg and hasattr(ev.battery, '_capacity_history'):
+                deg_val = float(carried_deg[ev.name])
+                if np.isfinite(deg_val) and deg_val >= 0.0:
+                    ev.battery._capacity_history = array('d', [min(deg_val, float(ev.battery.capacity))])
+                    cbs = getattr(ev.battery, 'capacity_before_step', None)
+                    if cbs is not None and len(cbs) > 0:
+                        cbs[0] = float(ev.battery.degraded_capacity)
             if ev.name in context['soc']:
                 ev.battery.force_set_soc(context['soc'][ev.name])
 

@@ -131,7 +131,7 @@ class ServiceLedger:
                 if cid in self.finished or interrupted:
                     complete = (not interrupted) and abs(requested - served) <= 1.0e-6 * max(1.0, requested)
                     state, reason = ('completed', 'profile_delivered') if complete else ('missed', 'profile_energy_shortfall')
-                elif start is None and self.last_step >= latest:
+                elif start is None and self.last_step >= valid_last:
                     state, reason = 'missed', 'start_window_elapsed'
                 elif self.exit_step is not None:
                     state, reason = 'cancelled', self.exit_reason

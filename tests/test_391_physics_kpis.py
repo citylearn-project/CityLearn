@@ -220,6 +220,7 @@ def test_ev_within_tolerance_over_target_outage_distinguishes_unidirectional_vs_
         steps=2,
     )
     bld_bi.power_outage_signal = [1, 1, 0]
+    bld_bi.outage_vehicle_to_building = True
     audit_bi = svc_bi._compute_ev_metrics(bld_bi)['_departure_audit']
     assert audit_bi['within_tolerance_infeasible_count'] == 0
     assert audit_bi['within_tolerance_unknown_outage_supply_not_replayed_count'] == 1
@@ -730,6 +731,7 @@ def test_deferrable_appliances_dict_can_start_matches_causal_gating(tmp_path):
     schema['actions']['deferrable_appliance'] = {'active': True}
     schema['observations']['deferrable_appliance_can_start'] = {'active': True, 'shared_in_central_agent': False}
     schema['buildings']['Building_1']['power_outage'] = {'simulate_power_outage': True}
+    schema['buildings']['Building_1']['electrical_storage']['attributes']['initial_soc'] = 0.0
     schema['buildings']['Building_1']['deferrable_appliances'] = {
         'washer_1': {
             'type': 'citylearn.energy_model.DeferrableAppliance',
@@ -917,6 +919,7 @@ def test_ev_soc_carryover_disjoint_boundary_applies_standby_loss(tmp_path):
 
         env.reset(seed=0)
         ep2_start_soc = float(env.electric_vehicles[0].battery.soc[0])
-        assert ep2_start_soc == pytest.approx(ep1_last_soc * (1.0 - step_loss), abs=1e-6)
+        # Disjoint split skips boundary row 3 between ep1 last control step (2) and ep2 start (4): 2 standby steps.
+        assert ep2_start_soc == pytest.approx(ep1_last_soc * ((1.0 - step_loss) ** 2), abs=1e-6)
     finally:
         env.close()
