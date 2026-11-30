@@ -3,6 +3,13 @@
 Alterações, compatibilidade, validação e medições da versão atual do CityLearn.
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## Por publicar
+
+### Alterações
+
+- **Exportações públicas da API.** Adicionado o módulo público `citylearn.comparison` que exporta `compare_exports` e `compare_manifests`, expostos `CityLearnEnv`, `compare_exports` e `compare_manifests` junto com `MultiCommunityEnv` e `__version__` no pacote de topo `citylearn` através de `__getattr__` preguiçoso, e expostas em `citylearn.agents` as classes base de agentes e os controladores de referência baseados em regras. Atualizados os guias da API Python e de execução de simulações para usarem estes caminhos públicos em vez de `citylearn.internal.comparison` ([#518](https://github.com/citylearn-project/CityLearn/issues/518)).
+- **Alinhamento da documentação e exemplos.** Atualizados `README.md`, `examples/first_simulation.py`, `examples/first_simulation.out`, `examples/rl_training.ipynb` e os guias de scorecard em inglês e português para usarem os KPIs canónicos `ev_departure_audit_min_acceptable_service_feasible_ratio` e `deferrable_appliance_audit_resolved_completion_ratio` em vez dos nomes legados; completado o contrato `entity_v1` (`deferrable_appliance`, `building_to_deferrable_appliance`, `seconds_per_time_step`) e os nove bundles de observação entity; acrescentadas as colunas `status` e `replacement` do `evaluate_v2()` aos guias de início rápido e de execução de simulações; e esclarecida nos guias REC de Portugal a diferença entre `dataset_contract_version` (`portugal-native-2023-2024-v3.3`) e a edição `v3.4` do dataset ([#519](https://github.com/citylearn-project/CityLearn/issues/519)).
+
 ## v3.8.4 - 2026-11-30
 
 ### Novidades
