@@ -2719,12 +2719,12 @@ class DeferrableAppliance(ElectricDevice):
         index = self._get_cycle_index()
         current_global = self._current_global_time_step()
         for state in ('running', 'pending', 'missed'):
-            cycle = index.first(state)
-            if cycle is None:
-                continue
-            if state == 'pending' and current_global < self._cycle_announced_time_step(cycle):
-                continue
-            return cycle
+            if state == 'pending':
+                cycle = index.first_announced_pending(current_global, self._cycle_announced_time_step)
+            else:
+                cycle = index.first(state)
+            if cycle is not None:
+                return cycle
         return None
 
     def _can_start_cycle(self, cycle: Mapping[str, Any], current_global: int) -> bool:

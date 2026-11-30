@@ -18,10 +18,14 @@ class ScanAppliance(DeferrableAppliance):
 
     def _current_or_next_cycle(self):
         states = self.cycle_state
+        current = self._current_global_time_step()
         for state in ('running', 'pending', 'missed'):
             for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
-                if states.get(cycle['cycle_id']) == state:
-                    return cycle
+                if states.get(cycle['cycle_id']) != state:
+                    continue
+                if state == 'pending' and current < self._cycle_announced_time_step(cycle):
+                    continue
+                return cycle
         return None
 
     def _update_cycle_states(self):
@@ -211,3 +215,43 @@ def test_snapshot_without_a_cycle_index_rebuilds_it_lazily():
     assert restored.observations() == appliance.observations()
     restored.next_time_step(); appliance.next_time_step()
     same(restored, appliance)
+
+
+def test_nonmonotonic_announced_time_step_matches_scan_parity():
+    """Later cycle announced earlier than an earlier cycle stays visible and matches full-scan parity."""
+    profile = np.array([0.001, 0.002], dtype='float32')
+    cycles = [
+        dict(cycle_id='c0', announced_time_step=10, earliest_start_time_step=10,
+             latest_start_time_step=12, deadline_time_step=13,
+             duration_steps=2, total_energy_kwh=float(profile.sum()),
+             load_profile=profile.copy(), priority=.5, must_run=True),
+        dict(cycle_id='c1', announced_time_step=3, earliest_start_time_step=20,
+             latest_start_time_step=22, deadline_time_step=23,
+             duration_steps=2, total_energy_kwh=float(profile.sum()),
+             load_profile=profile.copy(), priority=.8, must_run=True),
+    ]
+    tracker_a = EpisodeTracker(0, 30)
+    tracker_a.next_episode(31, rolling_episode_split=False, random_episode_split=False, random_seed=0)
+    tracker_b = EpisodeTracker(0, 30)
+    tracker_b.next_episode(31, rolling_episode_split=False, random_episode_split=False, random_seed=0)
+    a = DeferrableAppliance(
+        deferrable_appliance_simulation=DeferrableApplianceSimulation(cycle_profiles={}, flexibility_schedule=copy.deepcopy(cycles)),
+        name='washer', episode_tracker=tracker_a, seconds_per_time_step=900, nominal_power=5., random_seed=0,
+    )
+    b = ScanAppliance(
+        deferrable_appliance_simulation=DeferrableApplianceSimulation(cycle_profiles={}, flexibility_schedule=copy.deepcopy(cycles)),
+        name='washer', episode_tracker=tracker_b, seconds_per_time_step=900, nominal_power=5., random_seed=0,
+    )
+    a.reset(); b.reset()
+    for step in range(26):
+        same(a, b)
+        if step < 3:
+            assert a.observations()['pending'] == 0.0
+        elif step < 10:
+            # c1 is announced at step 3 while c0 is not announced until step 10.
+            assert a.observations()['pending'] == 1.0
+            assert a.observations()['earliest_start_time_step'] == 20.0
+        elif step <= 12:
+            # Once c0 is announced at step 10, schedule-order pending cycle c0 takes precedence.
+            assert a.observations()['earliest_start_time_step'] == 10.0
+        a.next_time_step(); b.next_time_step()
