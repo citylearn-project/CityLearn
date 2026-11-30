@@ -41,21 +41,21 @@ def _zero_actions(env):
 
 
 def _rollout(start, end):
-    """Dates, day_type and is_weekend of the first building at every step of a pt_rec_4 window."""
+    """Dates, day_type and district is_weekend at every step of a pt_rec_4 window."""
 
     env = CityLearnEnv(
         str(DATASETS / 'pt_rec_4' / 'schema.json'), simulation_start_time_step=start, simulation_end_time_step=end,
         random_seed=0, export_kpis_on_episode_end=False,
     )
     try:
-        features = env.entity_specs['tables']['building']['features']
+        features = env.entity_specs['tables']['district']['features']
         column = features.index('is_weekend')
         observations, _ = env.reset(seed=0)
-        is_weekend = [observations['tables']['building'][0, column]]
+        is_weekend = [observations['tables']['district'][0, column]]
         actions = _zero_actions(env)
         while not env.terminated:
             observations, *_ = env.step(actions)
-            is_weekend.append(observations['tables']['building'][0, column])
+            is_weekend.append(observations['tables']['district'][0, column])
         day_type = np.asarray(env.buildings[0].energy_simulation.day_type)
     finally:
         env.close()
@@ -88,7 +88,7 @@ def test_first_two_weeks_of_2023_follow_the_weekday_and_is_weekend_only_on_satur
     assert np.array_equal(is_weekend, (local.dayofweek >= 5).astype(float))
 
 
-def test_a_tuesday_holiday_is_day_type_8_and_not_a_weekend_day():
+def test_a_tuesday_holiday_is_day_type_8_and_sets_is_weekend():
     start = _row('2023-04-24 00:00')
     local, day_type, is_weekend = _rollout(start, start + 7 * 96 - 1)
     dates = np.asarray(local.strftime('%Y-%m-%d'))
@@ -97,7 +97,7 @@ def test_a_tuesday_holiday_is_day_type_8_and_not_a_weekend_day():
     assert holiday.sum() == 96
     assert (day_type[holiday] == 8).all()
     assert np.array_equal(day_type[~holiday], (local.dayofweek + 1)[~holiday])
-    assert np.array_equal(is_weekend, (local.dayofweek >= 5).astype(float))
+    assert np.array_equal(is_weekend, ((local.dayofweek >= 5) | holiday).astype(float))
 
 
 def test_annual_rec_generator_writes_the_citylearn_day_type():

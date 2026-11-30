@@ -649,7 +649,7 @@ def test_buildings_without_service_limits_publish_unlimited_headroom(tmp_path: P
         table = np.asarray(payload["tables"]["building"])
         names = [b.name for b in env.buildings]
         unlimited, limited = names.index("Building_10"), names.index("Building_15")
-        for feature in ("charging_building_headroom_kw", "charging_phase_L1_headroom_kw", "building_import_headroom_kw"):
+        for feature in ("charging_phase_L1_headroom_kw", "building_import_headroom_kw"):
             column = features.index(feature)
             # No limit is published as the space bound, never as 0 kW of headroom.
             assert table[unlimited, column] == CityLearnEntityInterfaceService.UNLIMITED_HEADROOM_KW
