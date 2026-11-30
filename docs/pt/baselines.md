@@ -57,18 +57,21 @@ Com eventos de observação de [robustez](robustness_reference.md), uma referên
 executada como controlador lê as observações corrompidas em ambas as interfaces e
 toma as mesmas ações. Na interface flat, o ambiente corrompe apenas os vetores
 flat, pelo que `predict(observations)` aplica os eventos do passo às observações
-de entidades que a referência lê, como faz a interface de entidades.
-`predict([])`, que a referência BAU nativa de `evaluate_v2()` usa, lê-as sem
-corrupção.
+de entidades que a referência lê, como faz a interface de entidades. A
+referência BAU nativa de `evaluate_v2()` recebe a mesma vista de observações com
+robustez quando a robustez está ativa, coincidindo com uma execução externa de
+`BusinessAsUsualAgent(env)` no mesmo cenário sob falhas de observação, previsão,
+ação e ativos.
 
-Quando uma referência constrói ela própria estas observações de entidades (na
-interface flat, ou com `predict([])`), o `BusinessAsUsualAgent` deixa de fora os
-grupos que o seu motor de regras não lê: as previsões derivadas, as
-características temporais, as capacidades flexíveis dos edifícios e da
-comunidade e o feedback das ações dos carregadores e dos aparelhos flexíveis.
-As suas colunas ficam a zero, os nomes das observações e todos os
-outros valores não mudam, e as suas ações também não. Com eventos de robustez
-aplicados a elas, constrói-as por completo.
+Quando a robustez está desativada e uma referência constrói ela própria estas
+observações de entidades (na interface flat, ou na referência BAU nativa através
+de `predict([])`), o `BusinessAsUsualAgent` deixa de fora os grupos que o seu
+motor de regras não lê: as previsões derivadas, as características temporais, as
+capacidades flexíveis dos edifícios e da comunidade e o feedback das ações dos
+carregadores e dos aparelhos flexíveis. As suas colunas ficam a zero, os nomes
+das observações e todos os outros valores não mudam, e as suas ações também não.
+Com a robustez ativa, constrói as observações por completo para que os eventos
+de observação e previsão sejam aplicados como na interface de entidades.
 
 ### AVAC e a versão da baseline
 

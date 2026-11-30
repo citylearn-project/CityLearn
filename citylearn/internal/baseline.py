@@ -153,7 +153,7 @@ class CityLearnBusinessAsUsualBaselineService:
         # Start from the same carried EV SOC and count departures as the evaluated episode does.
         baseline_env._ev_soc_carryover_inherited = deepcopy(getattr(env, '_ev_soc_carryover_context', None))
         agent = BusinessAsUsualAgent(baseline_env, ev_charge_target=ev_charge_target, hvac=hvac)
-        baseline_env.reset()
+        observations, _ = baseline_env.reset()
         from citylearn import __version__
         from citylearn.internal.comparison import (
             configuration_differences, equipment, equipment_differences, inventory, reference_configuration,
@@ -225,6 +225,7 @@ class CityLearnBusinessAsUsualBaselineService:
             resolved_parameters=identity['parameters'],
         )
 
+        robust = bool(getattr(getattr(baseline_env, '_robustness_service', None), 'enabled', False))
         progress = self._progress
         context = nullcontext() if progress is None else progress.span(
             'business_as_usual_sidecar', ev_charge_target=ev_charge_target, sidecar_purpose='ev_charging' if lean else 'reference')
@@ -233,8 +234,10 @@ class CityLearnBusinessAsUsualBaselineService:
             # About twenty reports per run, at fixed time steps, so a long run shows that it advances.
             report_every = max(1, (target_time_step - start + 19)//20)
             while int(baseline_env.time_step) < target_time_step and not (baseline_env.terminated or baseline_env.truncated):
-                actions = agent.predict([], deterministic=True)
+                actions = agent.predict(observations if robust else [], deterministic=True)
                 baseline_env._runtime_service.step_without_feedback(actions)
+                if robust:
+                    observations = baseline_env.observations
                 time_step = int(baseline_env.time_step)
                 if progress is not None and ((time_step - start) % report_every == 0 or time_step >= target_time_step):
                     progress.emit('business_as_usual_sidecar', 'running', time_step=time_step,
@@ -398,7 +401,10 @@ class CityLearnBusinessAsUsualBaselineService:
 
         initial = {key.split('/', 1)[0] for key in (getattr(env, '_comparison_initial_equipment', None) or {})
                    if '/charger ' in key}
-        members = [b.name for b in buildings if b.electric_vehicle_chargers or b.name in initial]
+        members = [
+            b.name for b in buildings
+            if b.electric_vehicle_chargers or getattr(b, '_had_electric_vehicle_chargers', False) or b.name in initial
+        ]
         # Every EV that the loaded data connects or announces at these chargers, over the whole loaded window.
         visiting = set()
 

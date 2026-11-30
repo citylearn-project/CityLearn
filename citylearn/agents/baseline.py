@@ -176,16 +176,14 @@ class _RuleBaselineAgent(Agent):
         if isinstance(observations, Mapping) and 'tables' in observations:
             return observations
         env = self.env.unwrapped
-        corrupt = observations is not None and len(observations) > 0
-        # The groups the engine reads none of are left out of the payload the agent builds itself. With robustness
-        # events applied below, the payload is built in full, as the env builds it.
-        robust = corrupt and bool(getattr(getattr(env, '_robustness_service', None), 'enabled', False))
+        # None is used only by _attach(None) during initialization to discover the layout.
+        # Under robustness, predict() applies the environment's observation view (both for flat
+        # observations and for predict([])), keeping all BAU and rule baselines aligned with an
+        # external rollout; when robustness is disabled, unread groups stay skipped (#498).
+        robust = observations is not None and bool(getattr(getattr(env, '_robustness_service', None), 'enabled', False))
         skip = () if robust else self._unread_observation_groups(env)
         payload = env._entity_service.observation_payload(skip=skip)
-        if corrupt:
-            # Flat interface: the env corrupts only the flat vectors, so apply
-            # this step's robustness observation events as the entity interface
-            # does. predict([]), used by the native BAU reference, stays uncorrupted.
+        if robust:
             payload = env._robustness_service.entity_observation_view(payload)
         return payload
 
@@ -296,9 +294,26 @@ class _RuleBaselineAgent(Agent):
         heating, cooling = fraction(True), fraction(False)
         return heating if heating >= cooling else -cooling
 
+    @classmethod
+    def _env_has_hvac_actions_for(cls, env: Any) -> bool:
+        env = getattr(env, 'unwrapped', env)
+        topology = getattr(env, '_topology_service', None)
+        pool = getattr(topology, 'member_pool', None) or {}
+        seen = set()
+        for building in (
+            *(getattr(env, 'buildings', None) or ()),
+            *(getattr(env, '_all_buildings', None) or ()),
+            *pool.values(),
+        ):
+            if building is None or id(building) in seen:
+                continue
+            seen.add(id(building))
+            if any(name in cls._HVAC_ACTIONS for name in (getattr(building, 'active_actions', None) or ())):
+                return True
+        return False
+
     def _env_has_hvac_actions(self) -> bool:
-        return any(name in self._HVAC_ACTIONS for building in self.env.unwrapped.buildings
-                   for name in building.active_actions)
+        return self._env_has_hvac_actions_for(self.env)
 
     def _identity_hvac(self) -> Optional[str]:
         """HVAC value recorded in :meth:`comparison_identity`, or None to leave it out."""
@@ -418,10 +433,7 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
         HVAC action both run the same, and ``'off'`` keeps the BAU definition and identity of earlier releases.
         """
 
-        env = getattr(env, 'unwrapped', env)
-        has_hvac = any(name in cls._HVAC_ACTIONS for building in (getattr(env, 'buildings', None) or [])
-                       for name in getattr(building, 'active_actions', []))
-        return 'dataset_demand' if has_hvac else 'off'
+        return 'dataset_demand' if cls._env_has_hvac_actions_for(env) else 'off'
 
 
 class _RuleBasedPolicy(_RuleBaselineAgent):

@@ -1132,10 +1132,16 @@ class CityLearnKPIService:
         # Disjoint splits advance by `length` rows, so the next one starts at `end + 1`.
         return 2.0 if end + int(length) <= simulation_end else 1.0
 
-    def _compute_ev_metrics(self, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
+    def _last_executed_step(self, building) -> int:
         upper = int(max(building.time_step, 0))
+        if hasattr(self.env, 'time_step'):
+            return min(upper, int(self.env.time_step) - 1)
+        return upper
+
+    def _compute_ev_metrics(self, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
+        upper = self._last_executed_step(building)
         t_start = int(max(t_start, 0))
-        t_final = upper if t_final is None else int(min(max(t_final, 0), upper))
+        t_final = upper if t_final is None else min(int(t_final), upper)
         within_tolerance = self._ev_departure_within_tolerance()
         service_tolerance = self._ev_departure_service_tolerance()
         audit_counts = ev_departure_audit.empty_counts()
@@ -3217,20 +3223,16 @@ class CityLearnKPIService:
                 for key in robustness_metrics:
                     put('building', building_name, f'building_{key}', totals.get(key))
 
-        # Export ratio_to_baseline is derived from totals with safe division.
+        # Export ratio_to_baseline is derived from the already-recorded masked totals with safe division.
         for building in kpi_buildings:
-            control_cond, baseline_cond = self._default_building_conditions(
-                building,
-                control_condition,
-                baseline_condition,
-                evaluation_condition_cls=evaluation_condition_cls,
-                dynamics_building_cls=dynamics_building_cls,
-            )
-            t_start, t_end = building_windows.get(building.name, (0, -1))
-            net_c = self._slice_window(getattr(building, f'net_electricity_consumption{control_cond.value}'), t_start, t_end)
-            net_b = self._slice_window(getattr(building, f'net_electricity_consumption{baseline_cond.value}'), t_start, t_end)
-            export_c = self._sum_finite(np.clip(-net_c, 0.0, None))
-            export_b = self._sum_finite(np.clip(-net_b, 0.0, None))
+            export_c = records.get(
+                ('building', building.name, v2('building', 'energy_grid', 'total', 'export', 'control', 'kwh')),
+                {},
+            ).get('value')
+            export_b = records.get(
+                ('building', building.name, v2('building', 'energy_grid', 'total', 'export', 'baseline', 'kwh')),
+                {},
+            ).get('value')
             put(
                 'building',
                 building.name,
@@ -3238,18 +3240,14 @@ class CityLearnKPIService:
                 self._safe_div(export_c, export_b),
             )
 
-        env_control_condition = (
-            evaluation_condition_cls.WITH_STORAGE_AND_PARTIAL_LOAD_AND_PV
-            if control_condition is None else control_condition
-        )
-        env_baseline_condition = (
-            evaluation_condition_cls.WITHOUT_STORAGE_AND_PARTIAL_LOAD_BUT_WITH_PV
-            if baseline_condition is None else baseline_condition
-        )
-        env_net_c = self._series_array(env, 'net_electricity_consumption', env_control_condition.value)
-        env_net_b = self._series_array(env, 'net_electricity_consumption', env_baseline_condition.value)
-        env_export_c = self._sum_finite(np.clip(-env_net_c, 0.0, None))
-        env_export_b = self._sum_finite(np.clip(-env_net_b, 0.0, None))
+        env_export_c = records.get(
+            ('district', 'District', v2('district', 'energy_grid', 'total', 'export', 'control', 'kwh')),
+            {},
+        ).get('value')
+        env_export_b = records.get(
+            ('district', 'District', v2('district', 'energy_grid', 'total', 'export', 'baseline', 'kwh')),
+            {},
+        ).get('value')
         put(
             'district',
             'District',

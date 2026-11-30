@@ -1,3 +1,4 @@
+from copy import deepcopy
 import importlib
 from typing import Any, Iterable, List, Mapping, Optional, Set, Tuple, Union
 import numpy as np
@@ -157,10 +158,51 @@ class MultiBuildingRewardFunction(RewardFunction):
         Reward function of each building, keyed by building name.
     """
 
-    def __init__(self, env, reward_functions: dict[str, RewardFunction]):
+    def __init__(
+        self,
+        env,
+        reward_functions: dict[str, RewardFunction],
+        *,
+        configured_specs: Optional[Mapping[str, Tuple[str, Mapping[str, Any]]]] = None,
+        default_spec: Optional[Tuple[str, Mapping[str, Any]]] = None,
+    ):
         self.env = env
         self.reward_functions = reward_functions
+        self._configured_specs: Mapping[str, Tuple[str, Mapping[str, Any]]] = dict(configured_specs or {})
+        self._default_spec: Optional[Tuple[str, Mapping[str, Any]]] = default_spec
         super().__init__(env)
+
+    @staticmethod
+    def _instantiate_spec(spec: Tuple[str, Mapping[str, Any]]) -> RewardFunction:
+        r_type, r_attr = spec
+        module_name = '.'.join(r_type.split('.')[:-1])
+        class_name = r_type.split('.')[-1]
+        module = importlib.import_module(module_name)
+        constructor = getattr(module, class_name)
+        return constructor(None, **dict(r_attr or {}))
+
+    def ensure_building(self, name: str, source_name: Optional[str] = None) -> RewardFunction:
+        """Ensure ``name`` has a reward function, instantiating or cloning on dynamic member addition."""
+
+        existing = self.reward_functions.get(name)
+        if existing is not None:
+            return existing
+
+        if name in self._configured_specs:
+            rf = self._instantiate_spec(self._configured_specs[name])
+        elif source_name is not None and source_name in self.reward_functions:
+            rf = deepcopy(self.reward_functions[source_name])
+            rf.reset()
+        elif self._default_spec is not None:
+            rf = self._instantiate_spec(self._default_spec)
+        elif self.reward_functions:
+            rf = deepcopy(next(iter(self.reward_functions.values())))
+            rf.reset()
+        else:
+            raise ValueError(f"No reward function for building '{name}'")
+
+        self.reward_functions[name] = rf
+        return rf
 
     def _paired_reward_functions(self, count: int) -> List[Tuple[str, RewardFunction]]:
         names = self._building_names()

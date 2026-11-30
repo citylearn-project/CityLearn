@@ -2599,20 +2599,27 @@ class DeferrableAppliance(ElectricDevice):
                     physical_energy_kwh=self._service_ledger.physical_energy)
 
     def service_summary(self) -> Mapping[str, float]:
-        self._finalize_running_cycles_at_current_step()
         completed = 0
         missed = 0
         served = 0.0
         unserved = 0.0
         delays = []
+        last_executed = self._service_ledger.last_step
 
         for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
             cycle_id = cycle['cycle_id']
             state = self.__cycle_state.get(cycle_id)
+            start = self.__cycle_start_time_steps.get(cycle_id)
+            if (
+                state == 'running'
+                and last_executed is not None
+                and start is not None
+                and last_executed >= int(start) + int(cycle['duration_steps']) - 1
+            ):
+                state = 'completed'
             if state == 'completed':
                 completed += 1
                 served += float(cycle['total_energy_kwh'])
-                start = self.__cycle_start_time_steps.get(cycle_id)
                 if start is not None:
                     delays.append(max(int(start) - int(cycle['earliest_start_time_step']), 0))
             elif state == 'missed':
@@ -2742,17 +2749,6 @@ class DeferrableAppliance(ElectricDevice):
         if self.__cycle_state.get(cycle_id) == 'pending':
             self._set_cycle_state(cycle_id, 'missed')
             self.__cycle_missed_time_steps[cycle_id] = int(current_global)
-
-    def _finalize_running_cycles_at_current_step(self):
-        """Close cycles whose last energy step has already been reached."""
-
-        current_global = self._current_global_time_step()
-        for cycle in self._get_cycle_index().running():
-            cycle_id = cycle['cycle_id']
-            start = self.__cycle_start_time_steps.get(cycle_id)
-            if start is not None and current_global >= int(start) + int(cycle['duration_steps']) - 1:
-                self._set_cycle_state(cycle_id, 'completed')
-                self.__cycle_completion_time_steps[cycle_id] = int(start) + int(cycle['duration_steps']) - 1
 
     def _current_cycle_energy(self, cycle: Mapping[str, Any]) -> float:
         cycle_id = cycle['cycle_id']

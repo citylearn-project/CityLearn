@@ -397,21 +397,28 @@ def test_flat_baseline_robustness_view_leaves_the_env_and_its_random_streams_unc
     assert with_view["ev_drift"] == replay["ev_drift"]
 
 
-def test_native_bau_reference_input_stays_uncorrupted_under_flat_robustness(tmp_path):
-    actions = []
-    for enabled in (True, False):
+def test_predict_empty_applies_robustness_observation_view_under_flat_robustness(tmp_path):
+    schema_robust = _robust_minute_schema(tmp_path, True)
+    schema_clean = _robust_minute_schema(tmp_path, False)
+    trajectories = []
+    for schema, pass_obs in ((schema_robust, False), (schema_robust, True), (schema_clean, False)):
         env = CityLearnEnv(
-            _robust_minute_schema(tmp_path, enabled), central_agent=False, episode_time_steps=8, random_seed=0,
+            schema, central_agent=False, episode_time_steps=8, random_seed=0,
             interface="flat",
         )
         try:
-            env.reset(seed=0)
+            obs, _ = env.reset(seed=0)
             agent = BusinessAsUsualAgent(env)
-            env.step(agent.predict([]))
-            actions.append(agent.predict([]))
+            actions = []
+            while not env.terminated:
+                action = agent.predict(obs if pass_obs else [])
+                actions.append(action)
+                obs, *_ = env.step(action)
+            trajectories.append(np.asarray(actions, dtype="float64"))
         finally:
             env.close()
-    np.testing.assert_array_equal(np.asarray(actions[0]), np.asarray(actions[1]))
+    np.testing.assert_array_equal(trajectories[0], trajectories[1])
+    assert not np.array_equal(trajectories[0], trajectories[2])
 
 
 def test_baseline_comparison_identity_records_definition_and_parameters():

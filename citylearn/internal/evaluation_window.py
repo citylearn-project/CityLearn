@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import numpy as np
 
+from citylearn.internal.kpi_population import current_population
 from citylearn.internal.units import seconds_to_hours
 from citylearn.utilities import parse_bool
 
@@ -368,6 +369,20 @@ def compute_evaluation_window_control_records(
             continue
 
         b_weights = step_overlap_weights(env, parsed, executed_steps, reference_building=building)[start:end + 1]
+        active_mask = None
+        if getattr(env, 'topology_mode', 'static') == 'dynamic':
+            population = current_population(kpi)
+            if population is not None:
+                active_mask = np.asarray(population.mask(b_name, executed_steps, energy=True)[start:end + 1], dtype=bool)
+            else:
+                topology = getattr(env, '_topology_service', None)
+                if topology is not None and hasattr(topology, 'active_member_ids_at'):
+                    active_mask = np.array(
+                        [b_name in topology.active_member_ids_at(t) for t in range(start, end + 1)],
+                        dtype=bool,
+                    )
+            if active_mask is not None:
+                b_weights = np.where(active_mask, b_weights, 0.0)
         active_len = end - start + 1
         charger_net = np.zeros(active_len, dtype='float64')
         for charger in kpi._chargers_for_metrics(building):
@@ -376,6 +391,8 @@ def compute_evaluation_window_control_records(
             if c_slice.size > 0:
                 valid = np.where(np.isfinite(c_slice), c_slice, 0.0)
                 charger_net[:valid.size] += valid
+        if active_mask is not None:
+            charger_net = np.where(active_mask, charger_net, 0.0)
 
         district_charger_net_kwh[start:end + 1] += charger_net
 
