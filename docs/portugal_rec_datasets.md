@@ -13,8 +13,12 @@ and reproducible inputs.
 
 The datasets are edition v3.4 of *Synthetic electricity demand and flexibility
 datasets for Portuguese energy communities* (Fonseca et al.), distributed with
-CityLearn from 3.5.0. Their time series are Parquet files, so install CityLearn
-with the `parquet` extra, `pip install "citylearn[parquet]"`, which adds pyarrow.
+CityLearn from 3.5.0. The `dataset_contract_version` field in each scenario
+schema remains `"portugal-native-2023-2024-v3.3"` because it identifies the
+schema and data contract, which did not change between dataset editions v3.3
+and v3.4 or with the Lisbon-weekday `day_type` update shipped in CityLearn
+3.8.1. Their time series are Parquet files, so install CityLearn with the
+`parquet` extra, `pip install "citylearn[parquet]"`, which adds pyarrow.
 
 Portuguese version: [pt/portugal_rec_datasets.md](pt/portugal_rec_datasets.md).
 

@@ -19,7 +19,7 @@ kpis = env.evaluate_v2()
 selected = [
     "district_cost_total_control_eur",
     "district_energy_grid_total_import_control_kwh",
-    "district_ev_performance_departure_min_acceptable_feasible_ratio",
+    "district_ev_departure_audit_min_acceptable_service_feasible_ratio",
     "district_electrical_service_phase_violations_energy_total_kwh",
 ]
 print(kpis.loc[

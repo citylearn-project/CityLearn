@@ -227,8 +227,8 @@ and prints the path of each file it writes. `evaluate` and `train --evaluate`
 write two evaluation files:
 
 - `<simulation_id>-evaluation_v2.csv`: the `evaluate_v2()` table, with the
-  columns `cost_function`, `value`, `name`, `level`, `unit` and `description`,
-  one row per KPI and scope. It holds the community market rows when the
+  columns `cost_function`, `value`, `name`, `level`, `unit`, `description`,
+  `status` and `replacement`, one row per KPI and scope. It holds the community market rows when the
   scenario has a market, and the `*_business_as_usual_*` rows. This is the table
   that the [KPI reference](kpis_reference.md) and the scorecard describe; read
   it with `pandas.read_csv`.
@@ -394,7 +394,7 @@ To read the local time of day, keep the first 19 characters, which are the same 
 
 `export_final_kpis()` writes `exported_kpis.manifest.json` next to the KPI file. `compare_exports(left, right)`
 reads two KPI files and their manifests; `compare_manifests(left, right)` does the same check on manifests already
-loaded as dictionaries. Both are in `citylearn.internal.comparison`. They report whether the difference between the
+loaded as dictionaries. Both are exported from `citylearn.comparison` (and from the top-level `citylearn` package). They report whether the difference between the
 two runs can be read as a controller difference:
 
 | `status` | Meaning |
@@ -430,7 +430,7 @@ This example runs one simple controller with two parameter values, exports both 
 from pathlib import Path
 
 from citylearn.citylearn import CityLearnEnv
-from citylearn.internal.comparison import compare_exports
+from citylearn.comparison import compare_exports
 
 
 def run(name, battery_action):

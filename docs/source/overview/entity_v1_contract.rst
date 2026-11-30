@@ -16,26 +16,29 @@ At each step, ``reset()`` and ``step()`` return:
 
    {
        "tables": {
-           "district": np.ndarray,  # [n_district, n_features]
-           "building": np.ndarray,  # [n_buildings, n_features]
-           "charger": np.ndarray,   # [n_chargers, n_features]
-           "ev": np.ndarray,        # [n_evs, n_features]
-           "storage": np.ndarray,   # [n_storage, n_features]
-           "pv": np.ndarray,        # [n_pv, n_features]
+           "district": np.ndarray,              # [n_district, n_features]
+           "building": np.ndarray,              # [n_buildings, n_features]
+           "charger": np.ndarray,               # [n_chargers, n_features]
+           "ev": np.ndarray,                    # [n_evs, n_features]
+           "storage": np.ndarray,               # [n_storage, n_features]
+           "pv": np.ndarray,                    # [n_pv, n_features]
+           "deferrable_appliance": np.ndarray,  # [n_deferrable_appliances, n_features]
        },
        "edges": {
-           "district_to_building": np.ndarray,      # [n_buildings, 2]
-           "building_to_charger": np.ndarray,       # [n_chargers, 2]
-           "building_to_storage": np.ndarray,       # [n_storage, 2]
-           "building_to_pv": np.ndarray,            # [n_pv, 2]
-           "charger_to_ev_connected": np.ndarray,   # [n_chargers, 2]
+           "district_to_building": np.ndarray,              # [n_buildings, 2]
+           "building_to_charger": np.ndarray,               # [n_chargers, 2]
+           "building_to_storage": np.ndarray,               # [n_storage, 2]
+           "building_to_pv": np.ndarray,                    # [n_pv, 2]
+           "building_to_deferrable_appliance": np.ndarray,  # [n_deferrable_appliances, 2]
+           "charger_to_ev_connected": np.ndarray,           # [n_chargers, 2]
            "charger_to_ev_connected_mask": np.ndarray,
-           "charger_to_ev_incoming": np.ndarray,    # [n_chargers, 2]
+           "charger_to_ev_incoming": np.ndarray,            # [n_chargers, 2]
            "charger_to_ev_incoming_mask": np.ndarray,
        },
        "meta": {
            "time_step": int,
            "endogenous_time_step": int,
+           "seconds_per_time_step": float,
            "spec_version": "entity_v1",
            "temporal_semantics": {
                "exogenous": "t",

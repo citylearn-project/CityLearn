@@ -103,7 +103,7 @@ complement the default selection:
 | Indicator | KPI name or calculation |
 |---|---|
 | Emissions | `district_emissions_total_control_kgco2` |
-| Flexible-load service | `district_deferrable_appliance_service_service_level_ratio` |
+| Flexible-load service | `district_deferrable_appliance_audit_resolved_completion_ratio` |
 | Import after local sharing | `district_energy_grid_community_market_grid_import_after_local_total_kwh` |
 | Export after local sharing | `district_energy_grid_community_market_grid_export_after_local_total_kwh` |
 | Settlement savings | `district_cost_community_market_savings_total_eur` |

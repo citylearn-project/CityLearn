@@ -107,7 +107,7 @@ do settlement. Complementam a seleção predefinida:
 | Indicador | Nome do KPI ou cálculo |
 |---|---|
 | Emissões | `district_emissions_total_control_kgco2` |
-| Serviço das cargas flexíveis | `district_deferrable_appliance_service_service_level_ratio` |
+| Serviço das cargas flexíveis | `district_deferrable_appliance_audit_resolved_completion_ratio` |
 | Importação depois da partilha local | `district_energy_grid_community_market_grid_import_after_local_total_kwh` |
 | Exportação depois da partilha local | `district_energy_grid_community_market_grid_export_after_local_total_kwh` |
 | Poupança do settlement | `district_cost_community_market_savings_total_eur` |
