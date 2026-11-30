@@ -6,6 +6,12 @@ from typing import Any, Optional
 import numpy as np
 
 
+_NP_FLOATING = np.floating
+_NP_NDARRAY = np.ndarray
+_NP_FLOAT32 = np.float32
+_NP_FLOAT64 = np.float64
+
+
 def as_float(value: Any) -> Any:
     """Return a Python float for a NumPy floating scalar or 0-d array; anything else unchanged.
 
@@ -14,7 +20,14 @@ def as_float(value: Any) -> Any:
     so results do not depend on the installed NumPy version.
     """
 
-    if isinstance(value, np.floating) or (isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind == 'f'):
+    value_type = type(value)
+    if value_type is float or value_type is int:
+        return value
+    if value_type is _NP_FLOAT32 or value_type is _NP_FLOAT64:
+        return float(value)
+    if isinstance(value, _NP_FLOATING) or (
+        isinstance(value, _NP_NDARRAY) and value.ndim == 0 and value.dtype.kind == 'f'
+    ):
         return float(value)
 
     return value

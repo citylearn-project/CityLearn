@@ -1,4 +1,6 @@
+from functools import lru_cache
 import logging
+import math
 import warnings
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple, Union
 from gymnasium import spaces
@@ -20,8 +22,6 @@ from citylearn.internal.building_ops import BuildingOpsService
 from citylearn.internal.service_energy import SERVICE_ENERGY_COMPONENTS
 from citylearn.internal.units import (
     energy_kwh_to_power_kw,
-    normalized_capacity_action_to_energy_kwh,
-    normalized_power_action_to_energy_kwh,
     power_kw_to_energy_kwh,
     to_dataset_resolution_energy,
 )
@@ -37,6 +37,18 @@ from citylearn import random_streams
 from citylearn.utilities import parse_bool
 
 LOGGER = logging.getLogger(__name__)
+_NP_FLOAT32 = np.float32
+_NP_FLOAT64 = np.float64
+_NUMERIC_KINDS = frozenset(('f', 'i', 'u'))
+
+
+@lru_cache(maxsize=256)
+def _is_standard_building_cls(cls: type) -> bool:
+    return (
+        issubclass(cls, Building)
+        and cls.__getattribute__ is object.__getattribute__
+        and not hasattr(cls, '__getattr__')
+    )
 
 
 def __getattr__(name: str):
@@ -841,6 +853,25 @@ class Building(Environment):
         """Energy supplied by `storage` (its discharge) over `time_steps`, in [kWh]."""
 
         return storage.energy_balance[time_steps].clip(max=0) * -1
+
+    @staticmethod
+    def _energy_from_storage_at(storage: StorageDevice, time_step: int) -> float:
+        """Single-step equivalent of ``_energy_from_storage(storage, slice(time_step, time_step + 1))[0]``."""
+
+        eb = storage.energy_balance
+        if (
+            type(eb) is np.ndarray
+            and eb.ndim == 1
+            and eb.dtype.kind in _NUMERIC_KINDS
+            and type(time_step) is int
+            and 0 <= time_step < len(eb)
+        ):
+            val = float(eb[time_step])
+            if val < 0.0:
+                return -val
+            return -0.0 if val == val else val
+
+        return float(Building._energy_from_storage(storage, slice(time_step, time_step + 1))[0])
 
     @property
     def indoor_dry_bulb_temperature(self) -> np.ndarray:
@@ -1846,39 +1877,65 @@ class Building(Environment):
         `downward_electrical_flexibility` is control-step energy in [kWh]; device limits take power.
         """
 
-        return energy_kwh_to_power_kw(self.downward_electrical_flexibility, self.seconds_per_time_step)
+        flex = self.downward_electrical_flexibility
+        seconds = self.seconds_per_time_step
+        if flex == math.inf and math.isfinite(seconds):
+            return math.inf
+        return energy_kwh_to_power_kw(flex, seconds)
 
     def _device_power_to_dataset_energy(self, power_kw: float) -> float:
         """Convert a device power limit in [kW] to energy per dataset step in [kWh], the unit of the demand series."""
 
-        return to_dataset_resolution_energy(power_kw_to_energy_kwh(power_kw, self.seconds_per_time_step), self.time_step_ratio)
+        seconds = float(self.seconds_per_time_step)
+        hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
+        energy = (power_kw if type(power_kw) is float else float(power_kw)) * hours
+        ratio = self.time_step_ratio
+        if ratio is None or ratio == 1.0 or ratio == 0:
+            return energy
+        return energy / float(ratio)
 
     def update_energy_from_cooling_device(self):
         r"""Update cooling device electricity consumption and energy tranfer for current time step's cooling demand."""
 
-        demand = float(self.cooling_demand[self.time_step])
-        temperature = self.weather.outdoor_dry_bulb_temperature[self.time_step]
+        t = self.time_step
+        cls = type(self)
+        b_dict = self.__dict__ if cls is Building else getattr(self, '__dict__', None)
+        std_cls = b_dict is not None and _is_standard_building_cls(cls)
+        if (
+            std_cls
+            and type(t) is int
+            and t >= 0
+            and cls.cooling_demand is _BASE_COOLING_DEMAND
+            and cls.energy_simulation is _BASE_ENERGY_SIMULATION
+            and 'cooling_demand' not in b_dict
+            and 'energy_simulation' not in b_dict
+        ):
+            demand = float(self.energy_simulation.cooling_demand[t])
+        else:
+            demand = float(self.cooling_demand[t])
+        temperature = self.weather.outdoor_dry_bulb_temperature[t]
+        storage = self.cooling_storage
         # Storage balances are control-step kWh; demand and device output are dataset-resolution kWh.
-        storage_output = to_dataset_resolution_energy(
-            self._energy_from_storage(self.cooling_storage, slice(self.time_step, self.time_step + 1))[0], self.time_step_ratio
+        if std_cls and cls._energy_from_storage is _BASE_ENERGY_FROM_STORAGE and '_energy_from_storage' not in b_dict:
+            storage_discharge = self._energy_from_storage_at(storage, t)
+        else:
+            storage_discharge = float(self._energy_from_storage(storage, slice(t, t + 1))[0])
+        ratio = self.time_step_ratio
+        storage_output = (
+            storage_discharge if ratio is None or ratio == 1.0 or ratio == 0 else storage_discharge / float(ratio)
         )
+        device = self.cooling_device
         max_electric_power = self._max_outage_electric_power_kw()
         max_device_output = self._device_power_to_dataset_energy(
-            self.cooling_device.get_max_output_power(temperature, heating=False, max_electric_power=max_electric_power)
+            device.get_max_output_power(temperature, heating=False, max_electric_power=max_electric_power)
         )
-        self.___demand_limit_check('cooling', demand - storage_output, max_device_output)
-        device_output = min(demand - storage_output, max_device_output)
-        self.__energy_from_cooling_device[self.time_step] = device_output
-        electricity_consumption = self.cooling_device.get_input_power(device_output, temperature, heating=False)
-        # LOGGER.debug(
-        #     'timestep:', self.time_step, 'bldg:', self.name, 'demand:', demand, 'temperature:', temperature, 
-        #     'storage_capacity:', self.cooling_storage.capacity, 'prev_soc:', self.cooling_storage.soc[self.time_step - 1], 
-        #     'curr_soc:', self.cooling_storage.soc[self.time_step], 'storage_output:', storage_output, 
-        #     'max_electric_power:', max_electric_power, 'max_device_output:', max_device_output, 'device_output:', 
-        #     device_output, 'consumption:', electricity_consumption
-        # )
+        remaining_demand = demand - storage_output
+        self.___demand_limit_check('cooling', remaining_demand, max_device_output)
+        device_output = min(remaining_demand, max_device_output)
+        self.__energy_from_cooling_device[t] = device_output
+        electricity_consumption = device.get_input_power(device_output, temperature, heating=False)
         self.___electricity_consumption_polarity_check('cooling', device_output, electricity_consumption)
-        self.cooling_device.update_electricity_consumption(max(0.0, electricity_consumption))
+        device.update_electricity_consumption(max(0.0, electricity_consumption))
 
     def update_cooling_storage(self, action: float):
         r"""Charge/discharge `cooling_storage` for current time step.
@@ -1889,34 +1946,50 @@ class Building(Environment):
             Fraction of `cooling_storage` `capacity` to charge/discharge by.
         """
 
-        energy = normalized_capacity_action_to_energy_kwh(
-            action,
-            self.cooling_storage.capacity,
-            seconds_per_time_step=self.seconds_per_time_step,
-            scale_with_time=True,
-        )
-        temperature = self.weather.outdoor_dry_bulb_temperature[self.time_step]
+        t = self.time_step
+        storage = self.cooling_storage
+        device = self.cooling_device
+        seconds = float(self.seconds_per_time_step)
+        step_hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
+        energy = (float(action) * float(storage.capacity)) * step_hours
+        temperature = self.weather.outdoor_dry_bulb_temperature[t]
 
         if energy > 0.0:
             # `energy` is control-step kWh; the device limit is power in kW.
             max_electric_power = self._max_outage_electric_power_kw()
-            max_output = power_kw_to_energy_kwh(
-                self.cooling_device.get_max_output_power(temperature, heating=False, max_electric_power=max_electric_power),
-                self.seconds_per_time_step,
-            )
+            max_output = float(
+                device.get_max_output_power(temperature, heating=False, max_electric_power=max_electric_power)
+            ) * step_hours
             energy = min(max_output, energy)
 
         else:
             # `energy` is control-step kWh; the demand series is dataset-resolution kWh.
-            demand = self._dataset_energy_to_control_step(self.cooling_demand[self.time_step])
+            cls = type(self)
+            b_dict = self.__dict__ if cls is Building else getattr(self, '__dict__', None)
+            if (
+                b_dict is not None
+                and type(t) is int
+                and t >= 0
+                and _is_standard_building_cls(cls)
+                and cls.cooling_demand is _BASE_COOLING_DEMAND
+                and cls.energy_simulation is _BASE_ENERGY_SIMULATION
+                and 'cooling_demand' not in b_dict
+                and 'energy_simulation' not in b_dict
+            ):
+                raw_demand = self.energy_simulation.cooling_demand[t]
+            else:
+                raw_demand = self.cooling_demand[t]
+            demand = self._dataset_energy_to_control_step(raw_demand)
             energy = max(-demand, energy)
 
-        self.cooling_storage.charge(self._convert_energy_for_storage(self.cooling_storage, energy))
-        charged_energy = max(self.cooling_storage.energy_balance[self.time_step], 0.0)
-        electricity_consumption = self.cooling_device.get_input_power(charged_energy, temperature, heating=False)
+        storage.charge(self._convert_energy_for_storage(storage, energy))
+        charged_energy = max(storage.energy_balance[t], 0.0)
+        electricity_consumption = device.get_input_power(charged_energy, temperature, heating=False)
         # `charged_energy` is control-step kWh; `update_electricity_consumption` stores dataset-resolution kWh.
-        self.cooling_device.update_electricity_consumption(
-            to_dataset_resolution_energy(electricity_consumption, self.cooling_device.time_step_ratio)
+        device_ratio = device.time_step_ratio
+        ec_f = electricity_consumption if type(electricity_consumption) is float else float(electricity_consumption)
+        device.update_electricity_consumption(
+            ec_f if device_ratio is None or device_ratio == 1.0 or device_ratio == 0 else ec_f / float(device_ratio)
         )
 
     def update_heating_demand(self, action: float):
@@ -1927,24 +2000,50 @@ class Building(Environment):
     def update_energy_from_heating_device(self):
         r"""Update heating device electricity consumption and energy tranfer for current time step's heating demand."""
 
-        demand = float(self.heating_demand[self.time_step])
-        temperature = self.weather.outdoor_dry_bulb_temperature[self.time_step]
+        t = self.time_step
+        cls = type(self)
+        b_dict = self.__dict__ if cls is Building else getattr(self, '__dict__', None)
+        std_cls = b_dict is not None and _is_standard_building_cls(cls)
+        if (
+            std_cls
+            and type(t) is int
+            and t >= 0
+            and cls.heating_demand is _BASE_HEATING_DEMAND
+            and cls.energy_simulation is _BASE_ENERGY_SIMULATION
+            and 'heating_demand' not in b_dict
+            and 'energy_simulation' not in b_dict
+        ):
+            demand = float(self.energy_simulation.heating_demand[t])
+        else:
+            demand = float(self.heating_demand[t])
+        temperature = self.weather.outdoor_dry_bulb_temperature[t]
+        storage = self.heating_storage
         # Storage balances are control-step kWh; demand and device output are dataset-resolution kWh.
-        storage_output = to_dataset_resolution_energy(
-            self._energy_from_storage(self.heating_storage, slice(self.time_step, self.time_step + 1))[0], self.time_step_ratio
+        if std_cls and cls._energy_from_storage is _BASE_ENERGY_FROM_STORAGE and '_energy_from_storage' not in b_dict:
+            storage_discharge = self._energy_from_storage_at(storage, t)
+        else:
+            storage_discharge = float(self._energy_from_storage(storage, slice(t, t + 1))[0])
+        ratio = self.time_step_ratio
+        storage_output = (
+            storage_discharge if ratio is None or ratio == 1.0 or ratio == 0 else storage_discharge / float(ratio)
         )
+        device = self.heating_device
+        is_hp = isinstance(device, HeatPump)
         max_electric_power = self._max_outage_electric_power_kw()
         max_device_output = self._device_power_to_dataset_energy(
-            self.heating_device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
-            if isinstance(self.heating_device, HeatPump) else self.heating_device.get_max_output_power(max_electric_power=max_electric_power)
+            device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
+            if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
         )
-        self.___demand_limit_check('heating', demand - storage_output, max_device_output)
-        device_output = min(demand - storage_output, max_device_output)
-        self.__energy_from_heating_device[self.time_step] = device_output
-        electricity_consumption = self.heating_device.get_input_power(device_output, temperature, heating=True) \
-            if isinstance(self.heating_device, HeatPump) else self.heating_device.get_input_power(device_output)
+        remaining_demand = demand - storage_output
+        self.___demand_limit_check('heating', remaining_demand, max_device_output)
+        device_output = min(remaining_demand, max_device_output)
+        self.__energy_from_heating_device[t] = device_output
+        electricity_consumption = (
+            device.get_input_power(device_output, temperature, heating=True)
+            if is_hp else device.get_input_power(device_output)
+        )
         self.___electricity_consumption_polarity_check('heating', device_output, electricity_consumption)
-        self.heating_device.update_electricity_consumption(max(0.0, electricity_consumption))
+        device.update_electricity_consumption(max(0.0, electricity_consumption))
 
     def update_heating_storage(self, action: float):
         r"""Charge/discharge `heating_storage` for current time step.
@@ -1955,58 +2054,103 @@ class Building(Environment):
             Fraction of `heating_storage` `capacity` to charge/discharge by.
         """
 
-        energy = normalized_capacity_action_to_energy_kwh(
-            action,
-            self.heating_storage.capacity,
-            seconds_per_time_step=self.seconds_per_time_step,
-            scale_with_time=True,
-        )
-        temperature = self.weather.outdoor_dry_bulb_temperature[self.time_step]
+        t = self.time_step
+        storage = self.heating_storage
+        device = self.heating_device
+        is_hp = isinstance(device, HeatPump)
+        seconds = float(self.seconds_per_time_step)
+        step_hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
+        energy = (float(action) * float(storage.capacity)) * step_hours
+        temperature = self.weather.outdoor_dry_bulb_temperature[t]
 
         if energy > 0.0:
             # `energy` is control-step kWh; the device limit is power in kW.
             max_electric_power = self._max_outage_electric_power_kw()
-            max_output = power_kw_to_energy_kwh(
-                self.heating_device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
-                if isinstance(self.heating_device, HeatPump) else self.heating_device.get_max_output_power(max_electric_power=max_electric_power),
-                self.seconds_per_time_step,
-            )
+            max_output = float(
+                device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
+                if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
+            ) * step_hours
             energy = min(max_output, energy)
 
         else:
             # `energy` is control-step kWh; the demand series is dataset-resolution kWh.
-            demand = self._dataset_energy_to_control_step(self.heating_demand[self.time_step])
+            cls = type(self)
+            b_dict = self.__dict__ if cls is Building else getattr(self, '__dict__', None)
+            if (
+                b_dict is not None
+                and type(t) is int
+                and t >= 0
+                and _is_standard_building_cls(cls)
+                and cls.heating_demand is _BASE_HEATING_DEMAND
+                and cls.energy_simulation is _BASE_ENERGY_SIMULATION
+                and 'heating_demand' not in b_dict
+                and 'energy_simulation' not in b_dict
+            ):
+                raw_demand = self.energy_simulation.heating_demand[t]
+            else:
+                raw_demand = self.heating_demand[t]
+            demand = self._dataset_energy_to_control_step(raw_demand)
             energy = max(-demand, energy)
 
-        self.heating_storage.charge(self._convert_energy_for_storage(self.heating_storage, energy))
-        charged_energy = max(self.heating_storage.energy_balance[self.time_step], 0.0)
-        electricity_consumption = self.heating_device.get_input_power(charged_energy, temperature, heating=True) \
-            if isinstance(self.heating_device, HeatPump) else self.heating_device.get_input_power(charged_energy)
-        self.heating_device.update_electricity_consumption(
-            to_dataset_resolution_energy(electricity_consumption, self.heating_device.time_step_ratio)
+        storage.charge(self._convert_energy_for_storage(storage, energy))
+        charged_energy = max(storage.energy_balance[t], 0.0)
+        electricity_consumption = (
+            device.get_input_power(charged_energy, temperature, heating=True)
+            if is_hp else device.get_input_power(charged_energy)
+        )
+        device_ratio = device.time_step_ratio
+        ec_f = electricity_consumption if type(electricity_consumption) is float else float(electricity_consumption)
+        device.update_electricity_consumption(
+            ec_f if device_ratio is None or device_ratio == 1.0 or device_ratio == 0 else ec_f / float(device_ratio)
         )
 
     def update_energy_from_dhw_device(self):
         r"""Update dhw device electricity consumption and energy tranfer for current time step's dhw demand."""
 
-        demand = float(self.dhw_demand[self.time_step])
-        temperature = self.weather.outdoor_dry_bulb_temperature[self.time_step]
+        t = self.time_step
+        cls = type(self)
+        b_dict = self.__dict__ if cls is Building else getattr(self, '__dict__', None)
+        std_cls = b_dict is not None and _is_standard_building_cls(cls)
+        if (
+            std_cls
+            and type(t) is int
+            and t >= 0
+            and cls.dhw_demand is _BASE_DHW_DEMAND
+            and cls.energy_simulation is _BASE_ENERGY_SIMULATION
+            and 'dhw_demand' not in b_dict
+            and 'energy_simulation' not in b_dict
+        ):
+            demand = float(self.energy_simulation.dhw_demand[t])
+        else:
+            demand = float(self.dhw_demand[t])
+        temperature = self.weather.outdoor_dry_bulb_temperature[t]
+        storage = self.dhw_storage
         # Storage balances are control-step kWh; demand and device output are dataset-resolution kWh.
-        storage_output = to_dataset_resolution_energy(
-            self._energy_from_storage(self.dhw_storage, slice(self.time_step, self.time_step + 1))[0], self.time_step_ratio
+        if std_cls and cls._energy_from_storage is _BASE_ENERGY_FROM_STORAGE and '_energy_from_storage' not in b_dict:
+            storage_discharge = self._energy_from_storage_at(storage, t)
+        else:
+            storage_discharge = float(self._energy_from_storage(storage, slice(t, t + 1))[0])
+        ratio = self.time_step_ratio
+        storage_output = (
+            storage_discharge if ratio is None or ratio == 1.0 or ratio == 0 else storage_discharge / float(ratio)
         )
+        device = self.dhw_device
+        is_hp = isinstance(device, HeatPump)
         max_electric_power = self._max_outage_electric_power_kw()
         max_device_output = self._device_power_to_dataset_energy(
-            self.dhw_device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
-            if isinstance(self.dhw_device, HeatPump) else self.dhw_device.get_max_output_power(max_electric_power=max_electric_power)
+            device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
+            if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
         )
-        self.___demand_limit_check('dhw', demand - storage_output, max_device_output)
-        device_output = min(demand - storage_output, max_device_output)
-        self.__energy_from_dhw_device[self.time_step] = device_output
-        electricity_consumption = self.dhw_device.get_input_power(device_output, temperature, heating=True) \
-            if isinstance(self.dhw_device, HeatPump) else self.dhw_device.get_input_power(device_output)
+        remaining_demand = demand - storage_output
+        self.___demand_limit_check('dhw', remaining_demand, max_device_output)
+        device_output = min(remaining_demand, max_device_output)
+        self.__energy_from_dhw_device[t] = device_output
+        electricity_consumption = (
+            device.get_input_power(device_output, temperature, heating=True)
+            if is_hp else device.get_input_power(device_output)
+        )
         self.___electricity_consumption_polarity_check('dhw', device_output, electricity_consumption)
-        self.dhw_device.update_electricity_consumption(max(0.0, electricity_consumption))
+        device.update_electricity_consumption(max(0.0, electricity_consumption))
 
     def update_dhw_storage(self, action: float):
         r"""Charge/discharge `dhw_storage` for current time step.
@@ -2017,46 +2161,84 @@ class Building(Environment):
             Fraction of `dhw_storage` `capacity` to charge/discharge by.
         """
 
-        energy = normalized_capacity_action_to_energy_kwh(
-            action,
-            self.dhw_storage.capacity,
-            seconds_per_time_step=self.seconds_per_time_step,
-            scale_with_time=True,
-        )
-        temperature = self.weather.outdoor_dry_bulb_temperature[self.time_step]
+        t = self.time_step
+        storage = self.dhw_storage
+        device = self.dhw_device
+        is_hp = isinstance(device, HeatPump)
+        seconds = float(self.seconds_per_time_step)
+        step_hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
+        energy = (float(action) * float(storage.capacity)) * step_hours
+        temperature = self.weather.outdoor_dry_bulb_temperature[t]
 
         if energy > 0.0:
             # `energy` is control-step kWh; the device limit is power in kW.
             max_electric_power = self._max_outage_electric_power_kw()
-            max_output = power_kw_to_energy_kwh(
-                self.dhw_device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
-                if isinstance(self.dhw_device, HeatPump) else self.dhw_device.get_max_output_power(max_electric_power=max_electric_power),
-                self.seconds_per_time_step,
-            )
+            max_output = float(
+                device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
+                if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
+            ) * step_hours
             energy = min(max_output, energy)
 
         else:
             # `energy` is control-step kWh; the demand series is dataset-resolution kWh.
-            demand = self._dataset_energy_to_control_step(self.dhw_demand[self.time_step])
+            cls = type(self)
+            b_dict = self.__dict__ if cls is Building else getattr(self, '__dict__', None)
+            if (
+                b_dict is not None
+                and type(t) is int
+                and t >= 0
+                and _is_standard_building_cls(cls)
+                and cls.dhw_demand is _BASE_DHW_DEMAND
+                and cls.energy_simulation is _BASE_ENERGY_SIMULATION
+                and 'dhw_demand' not in b_dict
+                and 'energy_simulation' not in b_dict
+            ):
+                raw_demand = self.energy_simulation.dhw_demand[t]
+            else:
+                raw_demand = self.dhw_demand[t]
+            demand = self._dataset_energy_to_control_step(raw_demand)
             energy = max(-demand, energy)
 
-        self.dhw_storage.charge(self._convert_energy_for_storage(self.dhw_storage, energy))
-        charged_energy = max(self.dhw_storage.energy_balance[self.time_step], 0.0)
-        electricity_consumption = self.dhw_device.get_input_power(charged_energy, temperature, heating=True) \
-            if isinstance(self.dhw_device, HeatPump) else self.dhw_device.get_input_power(charged_energy)
-        self.dhw_device.update_electricity_consumption(
-            to_dataset_resolution_energy(electricity_consumption, self.dhw_device.time_step_ratio)
+        storage.charge(self._convert_energy_for_storage(storage, energy))
+        charged_energy = max(storage.energy_balance[t], 0.0)
+        electricity_consumption = (
+            device.get_input_power(charged_energy, temperature, heating=True)
+            if is_hp else device.get_input_power(charged_energy)
+        )
+        device_ratio = device.time_step_ratio
+        ec_f = electricity_consumption if type(electricity_consumption) is float else float(electricity_consumption)
+        device.update_electricity_consumption(
+            ec_f if device_ratio is None or device_ratio == 1.0 or device_ratio == 0 else ec_f / float(device_ratio)
         )
 
     def update_non_shiftable_load(self):
         r"""Update non shiftable loads electricity consumption for current time step non shiftable load."""
 
+        t = self.time_step
+        cls = type(self)
+        b_dict = self.__dict__ if cls is Building else getattr(self, '__dict__', None)
+        if (
+            b_dict is not None
+            and type(t) is int
+            and t >= 0
+            and _is_standard_building_cls(cls)
+            and cls.non_shiftable_load is _BASE_NON_SHIFTABLE_LOAD
+            and cls.energy_simulation is _BASE_ENERGY_SIMULATION
+            and 'non_shiftable_load' not in b_dict
+            and 'energy_simulation' not in b_dict
+        ):
+            load = self.energy_simulation.non_shiftable_load[t]
+        else:
+            load = self.non_shiftable_load[t]
         # The load series is dataset-resolution kWh; the islanded supply is control-step kWh.
-        demand = min(
-            self.non_shiftable_load[self.time_step],
-            to_dataset_resolution_energy(self.downward_electrical_flexibility, self.time_step_ratio),
-        )
-        self.__energy_to_non_shiftable_load[self.time_step] = demand
+        flex = self.downward_electrical_flexibility
+        ratio = self.time_step_ratio
+        if flex == math.inf and (ratio is None or ratio == 0 or float(ratio) > 0.0):
+            flex_ds = math.inf
+        else:
+            flex_ds = to_dataset_resolution_energy(flex, ratio)
+        demand = min(load, flex_ds)
+        self.__energy_to_non_shiftable_load[t] = demand
         self.non_shiftable_load_device.update_electricity_consumption(demand)
 
     def update_electrical_storage(self, action: float):
@@ -2070,31 +2252,36 @@ class Building(Environment):
         """
 
         action = clip_scalar(action, -1.0, 1.0)
-        energy = normalized_power_action_to_energy_kwh(
-            action,
-            self.electrical_storage.nominal_power,
-            self.seconds_per_time_step,
-        )
+        storage = self.electrical_storage
+        seconds = float(self.seconds_per_time_step)
+        step_hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
+        energy = (action * float(storage.nominal_power)) * step_hours
 
         # Optionally clamp to flexibility range if needed
         energy = min(energy, self.downward_electrical_flexibility)
-        if self.power_outage and energy < 0.0:
+        if energy < 0.0 and self.power_outage:
             # The battery discharges after this step's demand and thermal storage discharges, so the
             # islanded load left for the devices is known; PV covers it first (#229).
             base_total_kw = self._ops_service._outage_unserved_load_kw()
 
-            local_load_kwh = power_kw_to_energy_kwh(max(float(base_total_kw), 0.0), self.seconds_per_time_step)
+            local_load_kwh = max(float(base_total_kw), 0.0) * step_hours
             energy = max(energy, -local_load_kwh)
 
-
-        self.electrical_storage.charge(self._convert_energy_for_storage(self.electrical_storage, energy))
+        storage.charge(self._convert_energy_for_storage(storage, energy))
 
     @staticmethod
     def _convert_energy_for_storage(storage: StorageDevice, energy: float) -> float:
         """Convert energy for storage models that expect dataset-resolution values."""
 
-        ratio = getattr(storage, 'time_step_ratio', None)
-        return to_dataset_resolution_energy(energy, ratio)
+        st = type(storage)
+        if st is StorageTank or st is Battery or st is StorageDevice:
+            ratio = storage.time_step_ratio
+        else:
+            ratio = getattr(storage, 'time_step_ratio', None)
+        energy_f = energy if type(energy) is float else float(energy)
+        if ratio is None or ratio == 1.0 or ratio == 0:
+            return energy_f
+        return energy_f / float(ratio)
 
     def _hvac_cap_step_hours(self) -> Mapping[str, float]:
         """Keyword argument that makes an HVAC device compare an energy cap with its power over the dataset step.
@@ -2119,10 +2306,12 @@ class Building(Environment):
     def _dataset_energy_to_control_step(self, energy: Union[float, Iterable[float]]) -> Union[float, np.ndarray]:
         """Convert dataset-resolution kWh (a value or a time series) to the active control-step kWh."""
 
-        ratio = 1.0 if self.time_step_ratio in (None, 0) else float(self.time_step_ratio)
+        ratio = self.time_step_ratio
+        ratio = 1.0 if ratio is None or ratio == 0 else (ratio if type(ratio) is float else float(ratio))
 
-        if np.ndim(energy) == 0:
-            return float(energy) * ratio
+        et = type(energy)
+        if et is float or et is _NP_FLOAT32 or et is _NP_FLOAT64 or et is int or np.ndim(energy) == 0:
+            return (energy if et is float else float(energy)) * ratio
 
         return np.asarray(energy) * ratio
 
@@ -2206,7 +2395,7 @@ class Building(Environment):
         is expected, so it is not reported here.
         """
 
-        if self.power_outage or demand <= max_device_output or abs(demand - max_device_output) < TOLERANCE:
+        if demand <= max_device_output or abs(demand - max_device_output) < TOLERANCE or self.power_outage:
             return
 
         warned = self.__demand_limit_warnings
@@ -2224,9 +2413,11 @@ class Building(Environment):
         )
 
     def ___electricity_consumption_polarity_check(self, end_use: str, device_output: float, electricity_consumption: float):
-        message = f'timestep: {self.time_step}, building: {self.name}, device_output: {device_output}, electricity_consumption: {electricity_consumption}'
-        assert electricity_consumption >= 0.0 or abs(electricity_consumption) < TOLERANCE, \
-            f'negative electricity consumption for {end_use} demand | {message}'
+        assert electricity_consumption >= 0.0 or abs(electricity_consumption) < TOLERANCE, (
+            f'negative electricity consumption for {end_use} demand | '
+            f'timestep: {self.time_step}, building: {self.name}, '
+            f'device_output: {device_output}, electricity_consumption: {electricity_consumption}'
+        )
 
     def estimate_observation_space(self, include_all: bool = None, normalize: bool = None) -> spaces.Box:
         r"""Get estimate of observation spaces.
@@ -3681,6 +3872,16 @@ class Building(Environment):
             }
 
             result['simulation_data'].append(time_step_data)
+
+_BASE_COOLING_DEMAND = Building.cooling_demand
+_BASE_HEATING_DEMAND = Building.heating_demand
+_BASE_DHW_DEMAND = Building.dhw_demand
+_BASE_NON_SHIFTABLE_LOAD = Building.non_shiftable_load
+_BASE_ENERGY_SIMULATION = Building.energy_simulation
+_BASE_ENERGY_FROM_STORAGE = Building._energy_from_storage
+_BASE_UPDATE_COOLING_DEMAND = Building.update_cooling_demand
+_BASE_UPDATE_HEATING_DEMAND = Building.update_heating_demand
+
 
 class DynamicsBuilding(Building):
     r"""Base class for temperature dynamic building.
