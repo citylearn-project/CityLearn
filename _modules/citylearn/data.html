@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.data &mdash; CityLearn 3.8.5 documentation</title>
+  <title>citylearn.data &mdash; CityLearn 3.9.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=cc868f01"></script>
+      <script src="../../_static/documentation_options.js?v=e55a5be6"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.0<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -1613,14 +1613,14 @@
 <span class="sd">    electric_vehicle_required_soc_departure : np.array</span>
 <span class="sd">        Target SOC percentage required for the EV at departure time (only for state 1),</span>
 <span class="sd">        normalized to the [0, 1] range and with added Gaussian noise if provided.</span>
-<span class="sd">        Defaults to -0.1 when not present.</span>
+<span class="sd">        Defaults to -1.0 when not present.</span>
 <span class="sd">    electric_vehicle_estimated_arrival_time : np.array</span>
 <span class="sd">        Number of time steps expected until the EV arrives at the charger (only for state 2).</span>
 <span class="sd">        Defaults to -1 when not present.</span>
 <span class="sd">    electric_vehicle_estimated_soc_arrival : np.array</span>
 <span class="sd">        Estimated SOC percentage at the time of arrival to the charger (only for state 2),</span>
 <span class="sd">        normalized to the [0, 1] range and with optional Gaussian noise.</span>
-<span class="sd">        Defaults to -0.1 when not present.</span>
+<span class="sd">        Defaults to -1.0 when not present.</span>
 <span class="sd">    soc_unit : str or Mapping[str, str]</span>
 <span class="sd">        Unit of the SOC columns, ``'percent'`` or ``'fraction'``, for both columns or per column</span>
 <span class="sd">        name. ``None`` (default) infers it once per column: percent if any valid value is above 1.</span>
@@ -1651,7 +1651,7 @@
         <span class="n">noise_random_state</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">noise_seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">IndexedNoise</span><span class="p">(</span><span class="n">noise_seed</span><span class="p">,</span> <span class="n">noise_start_index</span><span class="p">)</span>
 
         <span class="n">default_time_value</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
-        <span class="n">default_soc_value</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.1</span>
+        <span class="n">default_soc_value</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
 
         <span class="c1"># One unit per SOC column (#368), not per value.</span>
         <span class="n">soc_columns</span> <span class="o">=</span> <span class="p">{</span>
@@ -1805,7 +1805,7 @@
     <span class="n">_SOC_FRACTION_TOLERANCE</span> <span class="o">=</span> <span class="mf">1.0e-6</span>
 
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_soc_series_unit</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="n">series</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_soc_series_unit</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="n">series</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Unit of SOC values: ``'percent'`` if any valid value is above 1, else ``'fraction'``.</span>
 
 <span class="sd">        Missing values (NaN, `default_soc_value` and negative sentinels) are ignored. The unit is</span>
@@ -1826,7 +1826,7 @@
         <span class="k">return</span> <span class="s1">'fraction'</span>
 
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_soc_fraction_values_in_percent</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_soc_fraction_values_in_percent</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Valid values strictly between 0 and 1 of a series read as percent.</span>
 
 <span class="sd">        A percent column normally has none: 1 (1 %) is its smallest non-zero value. Values such as 0.3</span>
@@ -1874,7 +1874,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">normalize_soc_series</span><span class="p">(</span>
         <span class="bp">cls</span><span class="p">,</span>
         <span class="n">values</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
-        <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span>
         <span class="n">noise_std</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
         <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -1894,7 +1894,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_normalize_soc_series</span><span class="p">(</span>
         <span class="bp">cls</span><span class="p">,</span>
         <span class="n">values</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
-        <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">default_soc_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span>
         <span class="n">noise_std</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
         <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2043,6 +2043,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">source_label</span> <span class="o">=</span> <span class="n">source_label</span> <span class="ow">or</span> <span class="s1">'deferrable_appliance'</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">cycle_profiles</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cycle_profiles</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">flexibility_schedule</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">flexibility_schedule</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_announced_time_steps</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_non_overlapping_schedule</span><span class="p">()</span>
 
 <div class="viewcode-block" id="DeferrableApplianceSimulation.from_dataframes">
@@ -2150,6 +2151,26 @@
                     <span class="sa">f</span><span class="s2">"started at latest_start_time_step."</span>
                 <span class="p">)</span>
 
+            <span class="n">raw_announced</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s1">'announced_time_step'</span><span class="p">]</span> <span class="k">if</span> <span class="s1">'announced_time_step'</span> <span class="ow">in</span> <span class="n">flexibility_schedule</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">raw_announced</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">pd</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s1">''</span><span class="p">:</span>
+                <span class="n">announced</span> <span class="o">=</span> <span class="n">earliest</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">announced</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be an integer."</span>
+                    <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+                <span class="k">if</span> <span class="n">announced</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be &gt;= 0."</span>
+                    <span class="p">)</span>
+                <span class="k">if</span> <span class="n">announced</span> <span class="o">&gt;</span> <span class="n">earliest</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step "</span>
+                        <span class="sa">f</span><span class="s2">"cannot be greater than earliest_start_time_step."</span>
+                    <span class="p">)</span>
+
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">priority</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'priority'</span><span class="p">])</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -2160,6 +2181,7 @@
             <span class="n">schedule</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
                 <span class="s1">'cycle_id'</span><span class="p">:</span> <span class="n">cycle_id</span><span class="p">,</span>
                 <span class="s1">'profile_id'</span><span class="p">:</span> <span class="n">profile_id</span><span class="p">,</span>
+                <span class="s1">'announced_time_step'</span><span class="p">:</span> <span class="n">announced</span><span class="p">,</span>
                 <span class="s1">'earliest_start_time_step'</span><span class="p">:</span> <span class="n">earliest</span><span class="p">,</span>
                 <span class="s1">'latest_start_time_step'</span><span class="p">:</span> <span class="n">latest</span><span class="p">,</span>
                 <span class="s1">'deadline_time_step'</span><span class="p">:</span> <span class="n">deadline</span><span class="p">,</span>
@@ -2210,6 +2232,29 @@
 
         <span class="k">return</span> <span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_announced_time_steps</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">cycle</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">flexibility_schedule</span><span class="p">:</span>
+            <span class="n">raw_announced</span> <span class="o">=</span> <span class="n">cycle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'announced_time_step'</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">raw_announced</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'cycle_id'</span><span class="p">,</span> <span class="s1">'?'</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">announced</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">raw_announced</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be an integer."</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="n">earliest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">announced</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step must be &gt;= 0."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">announced</span> <span class="o">&gt;</span> <span class="n">earliest</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">source_label</span><span class="si">}</span><span class="s2">.flexibility_schedule cycle '</span><span class="si">{</span><span class="n">cycle_id</span><span class="si">}</span><span class="s2">' announced_time_step "</span>
+                    <span class="sa">f</span><span class="s2">"cannot be greater than earliest_start_time_step."</span>
+                <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_non_overlapping_schedule</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="n">previous</span> <span class="o">=</span> <span class="kc">None</span>

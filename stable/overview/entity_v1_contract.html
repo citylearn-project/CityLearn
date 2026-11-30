@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Entity v1 Contract &mdash; CityLearn 3.8.5 documentation</title>
+  <title>Entity v1 Contract &mdash; CityLearn 3.9.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=cc868f01"></script>
+      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -159,7 +159,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.0<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -194,6 +194,7 @@
         <span class="s2">"building_to_deferrable_appliance"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>  <span class="c1"># [n_deferrable_appliances, 2]</span>
         <span class="s2">"charger_to_ev_connected"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>           <span class="c1"># [n_chargers, 2]</span>
         <span class="s2">"charger_to_ev_connected_mask"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="c1"># Present only when dataset has charger_state == 2 and incoming EV observations are enabled:</span>
         <span class="s2">"charger_to_ev_incoming"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>            <span class="c1"># [n_chargers, 2]</span>
         <span class="s2">"charger_to_ev_incoming_mask"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">},</span>
@@ -203,10 +204,14 @@
         <span class="s2">"seconds_per_time_step"</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
         <span class="s2">"spec_version"</span><span class="p">:</span> <span class="s2">"entity_v1"</span><span class="p">,</span>
         <span class="s2">"temporal_semantics"</span><span class="p">:</span> <span class="p">{</span>
-            <span class="s2">"exogenous"</span><span class="p">:</span> <span class="s2">"t"</span><span class="p">,</span>
+            <span class="s2">"decision_time_inputs"</span><span class="p">:</span> <span class="s2">"t"</span><span class="p">,</span>
+            <span class="s2">"realized_measurements"</span><span class="p">:</span> <span class="s2">"t_minus_1_settled"</span><span class="p">,</span>
+            <span class="s2">"initial_realized_value"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="s2">"exogenous"</span><span class="p">:</span> <span class="s2">"t_decision_inputs_and_t_minus_1_realized"</span><span class="p">,</span>
             <span class="s2">"endogenous"</span><span class="p">:</span> <span class="s2">"t_minus_1_settled"</span><span class="p">,</span>
         <span class="p">},</span>
         <span class="s2">"topology_version"</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="c1"># Included only when robustness or entity_robustness is enabled (and not hidden_faults):</span>
         <span class="s2">"runtime_status"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"version"</span><span class="p">:</span> <span class="s2">"runtime_status_v1"</span><span class="p">,</span>
             <span class="s2">"emits_health_state"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
@@ -225,19 +230,22 @@
 <p><code class="docutils literal notranslate"><span class="pre">entity_specs</span></code> provides stable metadata for tooling/model builders:</p>
 <ul class="simple">
 <li><p>table IDs and feature names,</p></li>
-<li><p>per-feature unit/bundle/legacy tags,</p></li>
+<li><p>explicit per-feature unit/bundle/legacy tags (zero <code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code> units across bundled schemas),</p></li>
+<li><p>sentinel summary (<code class="docutils literal notranslate"><span class="pre">unavailable:</span> <span class="pre">-1.0</span></code>, <code class="docutils literal notranslate"><span class="pre">unlimited_headroom_kw:</span> <span class="pre">1e6</span></code>, <code class="docutils literal notranslate"><span class="pre">masked_contract_value:</span> <span class="pre">-9999.0</span></code>, <code class="docutils literal notranslate"><span class="pre">zero_physical:</span> <span class="pre">0.0</span></code>),</p></li>
 <li><p>action schemas,</p></li>
 <li><p>edge schemas,</p></li>
 <li><p>topology metadata,</p></li>
-<li><p>normalization/encoding policy.</p></li>
+<li><p>normalization/encoding policy,</p></li>
 <li><p>the optional runtime-status and action-execution subcontracts.</p></li>
 </ul>
 </section>
 <section id="runtime-status-and-fault-evidence">
 <h2>Runtime status and fault evidence<a class="headerlink" href="#runtime-status-and-fault-evidence" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">runtime_status_v1</span></code> is an additive facts-only extension. It reports current
-entity connections, availability, channel quality, event duration, freshness
-and the original <code class="docutils literal notranslate"><span class="pre">fault_mode</span></code>. It does not emit policy health states such as
+entity connections, availability, channel quality, event start step and active
+duration, freshness and the original <code class="docutils literal notranslate"><span class="pre">fault_mode</span></code>. Active event records do
+not expose future recovery steps (<code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> is withheld from
+agent-facing observations). It does not emit policy health states such as
 <code class="docutils literal notranslate"><span class="pre">HEALTHY</span></code>, <code class="docutils literal notranslate"><span class="pre">STALE</span></code> or <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>.</p>
 <p>Fault cause and health classification are intentionally separate. For
 example, <code class="docutils literal notranslate"><span class="pre">fault_mode=&quot;stuck&quot;</span></code> says that a value is frozen; the consumer must
@@ -269,8 +277,8 @@ current action and returned observation.</p>
 <h2>Temporal semantics<a class="headerlink" href="#temporal-semantics" title="Link to this heading"></a></h2>
 <p>In <code class="docutils literal notranslate"><span class="pre">entity_v1</span></code>:</p>
 <ul class="simple">
-<li><p>Exogenous observations are read at current control index <code class="docutils literal notranslate"><span class="pre">t</span></code>.</p></li>
-<li><p>Endogenous observations are read from settled transition <code class="docutils literal notranslate"><span class="pre">t-1</span></code> (clamped at 0 on reset).</p></li>
+<li><p>Decision-time inputs (calendar, current SOC, connected EV request, published prices and weather forecasts, active outages, DR and announced deferrable cycles) are read at current control index <code class="docutils literal notranslate"><span class="pre">t</span></code>.</p></li>
+<li><p>Realized measurements and endogenous observations are read from settled transition <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> (emitting <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> before any interval executes, with <code class="docutils literal notranslate"><span class="pre">meta[&quot;endogenous_time_step&quot;]</span> <span class="pre">==</span> <span class="pre">-1</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> for <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>).</p></li>
 <li><p>In dynamic topology mode, events at <code class="docutils literal notranslate"><span class="pre">time_step=k</span></code> apply after transition <code class="docutils literal notranslate"><span class="pre">k-1</span> <span class="pre">-&gt;</span> <span class="pre">k</span></code> and before observation <code class="docutils literal notranslate"><span class="pre">k</span></code>.</p></li>
 </ul>
 </section>

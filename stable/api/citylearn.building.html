@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.building module &mdash; CityLearn 3.8.5 documentation</title>
+  <title>citylearn.building module &mdash; CityLearn 3.9.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=cc868f01"></script>
+      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -153,7 +153,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.0<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -933,6 +933,14 @@ and self generation time series, in [kWh].</p>
 <p>One-based cycles (hour 1-24, month 1-12) wrap their last value onto zero, so the cycle is the maximum.
 Zero-based cycles (minutes/seconds 0-59) need one more step, otherwise the last value would encode
 identically to the first.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="citylearn.building.Building.periodic_observation_value">
+<em class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">periodic_observation_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference internal" href="../_modules/citylearn/building.html#Building.periodic_observation_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.building.Building.periodic_observation_value" title="Link to this definition"></a></dt>
+<dd><p>Normalize raw periodic observation value before cyclic encoding.</p>
+<p>Holiday <code class="docutils literal notranslate"><span class="pre">day_type</span> <span class="pre">==</span> <span class="pre">8</span></code> maps to Sunday (<code class="docutils literal notranslate"><span class="pre">7.0</span></code>) so it is encoded as a non-working day
+rather than wrapping modulo 7 onto Monday (<code class="docutils literal notranslate"><span class="pre">1</span></code>).</p>
 </dd></dl>
 
 <dl class="py attribute">

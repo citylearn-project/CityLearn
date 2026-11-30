@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Robustness Reference &mdash; CityLearn 3.8.5 documentation</title>
+  <title>Robustness Reference &mdash; CityLearn 3.9.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=cc868f01"></script>
+      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -148,7 +148,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.0<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -239,6 +239,8 @@
 </tbody>
 </table>
 <p>Observation and forecast corruption is agent-facing only. Rewards, physical KPIs and demand-response settlement still use the real simulator state. Action and asset-control events change the action effectively applied, so they can change physics and normal KPIs.</p>
+<p>For <code class="docutils literal notranslate"><span class="pre">observation</span></code> events in <code class="docutils literal notranslate"><span class="pre">noise</span></code>, <code class="docutils literal notranslate"><span class="pre">bias</span></code> and <code class="docutils literal notranslate"><span class="pre">clip</span></code> modes, sentinel-bearing channels currently reporting <code class="docutils literal notranslate"><span class="pre">UNAVAILABLE_SENTINEL</span></code> (<code class="docutils literal notranslate"><span class="pre">-1.0</span></code>) keep <code class="docutils literal notranslate"><span class="pre">-1.0</span></code> untouched so unavailable telemetry such as disconnected EV states, idle deferrable countdowns or invalid demand-response baselines is never perturbed or clipped into valid physical readings. Explicit <code class="docutils literal notranslate"><span class="pre">missing</span></code> observation events and <code class="docutils literal notranslate"><span class="pre">asset</span></code> <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> events still overwrite those channels with <code class="docutils literal notranslate"><span class="pre">replacement_value</span></code>, while <code class="docutils literal notranslate"><span class="pre">stuck</span></code> mode latches the active value cleanly.</p>
+<p>For <code class="docutils literal notranslate"><span class="pre">action</span></code> events, <code class="docutils literal notranslate"><span class="pre">dropout</span></code> and <code class="docutils literal notranslate"><span class="pre">stuck</span></code> hold the last applied setpoint received before the fault started (defaulting to <code class="docutils literal notranslate"><span class="pre">0.0</span></code> only when no prior command was applied in the episode), so an affected charger or storage asset keeps operating at its pre-fault setpoint and continues to occupy the site’s shared electrical limits until communication recovers or local protection intervenes. In contrast, <code class="docutils literal notranslate"><span class="pre">asset</span></code> events in <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> mode take the physical asset offline and force its applied control action to <code class="docutils literal notranslate"><span class="pre">0.0</span></code>, taking precedence over any concurrent action-channel event.</p>
 <p>The baselines in <code class="docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code> read entity observations under both interfaces. Under the flat interface, <code class="docutils literal notranslate"><span class="pre">predict(observations)</span></code> applies the step’s observation events to those entity observations as the entity interface does, so a baseline run as a controller takes the same actions under both interfaces. This draws from no random stream (noise is a function of <code class="docutils literal notranslate"><span class="pre">random_seed</span></code>, the event, the step and the target), records nothing in the robustness history or KPIs and leaves the flat observations unchanged. When robustness is enabled, the native business-as-usual sidecar of <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> also receives the environment’s robustness observation view at every step (as well as its action and asset faults), matching an external <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent(env)</span></code> rollout on the same scenario.</p>
 <p>An escalator action (flat interface only) is a <code class="docutils literal notranslate"><span class="pre">building</span></code> target whose <code class="docutils literal notranslate"><span class="pre">target_feature</span></code> is the action name, <code class="docutils literal notranslate"><span class="pre">escalator_&lt;id&gt;</span></code>; an <code class="docutils literal notranslate"><span class="pre">action</span></code> event on it changes the state requested from that escalator.</p>
 <p>A PV array has no action. An <code class="docutils literal notranslate"><span class="pre">asset</span></code> event on a <code class="docutils literal notranslate"><span class="pre">pv</span></code> target with <code class="docutils literal notranslate"><span class="pre">target_feature</span></code> <code class="docutils literal notranslate"><span class="pre">control</span></code> or <code class="docutils literal notranslate"><span class="pre">both</span></code> takes the array out of service: it generates nothing during the event, so net consumption, cost, emissions, energy provenance and PV KPIs all use zero generation for those steps. The business-as-usual reference sees the same outage. With <code class="docutils literal notranslate"><span class="pre">telemetry</span></code> only the PV keeps generating and only its observations are hidden.</p>
@@ -251,7 +253,7 @@
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>This adds district features for active state, previous-step corruption counts and active asset outages. Lightweight metadata is also exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code>.</p>
+<p>This adds district features for active state, previous-step corruption counts and active asset outages. Lightweight metadata is also exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code>. Under <code class="docutils literal notranslate"><span class="pre">known_faults</span></code>, agent-facing <code class="docutils literal notranslate"><span class="pre">runtime_status[&quot;active_events&quot;]</span></code> records expose <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> and <code class="docutils literal notranslate"><span class="pre">active_duration_steps</span></code> but withhold <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> so future fault recovery times are never leaked to controllers; internal event tracking retains <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> for execution, history and audits.</p>
 </section>
 <section id="kpis">
 <h2>KPIs<a class="headerlink" href="#kpis" title="Link to this heading"></a></h2>

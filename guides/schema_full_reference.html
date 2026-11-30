@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Full Reference Schema &mdash; CityLearn 3.8.5 documentation</title>
+  <title>Full Reference Schema &mdash; CityLearn 3.9.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=cc868f01"></script>
+      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -166,7 +166,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.0<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -609,9 +609,9 @@ observations are not listed here: <code class="docutils literal notranslate"><sp
 <span class="w">    </span><span class="nt">"entity_robustness"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"derived_forecasts"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nt">"load_pv_method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"actual_future"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"load_pv_method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"daily_persistence"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"persistence_period_seconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">86400</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"cold_start"</span><span class="p">:</span><span class="w"> </span><span class="s2">"current_step"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"cold_start"</span><span class="p">:</span><span class="w"> </span><span class="s2">"previous_step"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"price_source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"known_future_market_input"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"price_horizon_steps"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">]</span>
 <span class="w">  </span><span class="p">}</span>
@@ -633,9 +633,9 @@ observations are not listed here: <code class="docutils literal notranslate"><sp
 <td><p>Turn on the feature groups you need; <code class="docutils literal notranslate"><span class="pre">entity_base</span></code> is always on.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.load_pv_method</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;actual_future&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;actual_future&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;daily_persistence&quot;</span></code> gives causal load and PV forecasts.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;daily_persistence&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;daily_persistence&quot;</span></code></p></td>
+<td><p>Causal daily persistence (<code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code>); set <code class="docutils literal notranslate"><span class="pre">&quot;actual_future&quot;</span></code> explicitly for oracle load/PV forecasts.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.persistence_period_seconds</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">86400</span></code></p></td>
@@ -643,9 +643,9 @@ observations are not listed here: <code class="docutils literal notranslate"><sp
 <td><p>Persistence period.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.cold_start</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;current_step&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;current_step&quot;</span></code></p></td>
-<td><p>The only value.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;previous_step&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;previous_step&quot;</span></code></p></td>
+<td><p>Causal Day 0 fallback (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> for <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>); legacy <code class="docutils literal notranslate"><span class="pre">&quot;current_step&quot;</span></code> is accepted as an alias.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">derived_forecasts.price_source</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;known_future_market_input&quot;</span></code></p></td>

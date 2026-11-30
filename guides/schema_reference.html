@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Schema Reference &mdash; CityLearn 3.8.5 documentation</title>
+  <title>Schema Reference &mdash; CityLearn 3.9.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=cc868f01"></script>
+      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -233,7 +233,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.8.5<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.0<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -2674,7 +2674,7 @@ connection row sets the arriving EV’s SOC. See <a class="reference internal" h
 </tr>
 </tbody>
 </table>
-<p>A cycle starts on current-step information only, and an outage suspends a running cycle.</p>
+<p>A cycle becomes visible in observations only once <code class="docutils literal notranslate"><span class="pre">current_global</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code> (defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code>), <code class="docutils literal notranslate"><span class="pre">can_start</span></code> checks only the window, active outage and settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> headroom (or declared limits at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>), and an outage suspends a running cycle.</p>
 </section>
 <section id="escalators">
 <h2>Escalators<a class="headerlink" href="#escalators" title="Link to this heading"></a></h2>
@@ -3238,7 +3238,7 @@ ignored, so check <code class="docutils literal notranslate"><span class="pre">e
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"derived_forecasts"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"load_pv_method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"daily_persistence"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"persistence_period_seconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">86400</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"cold_start"</span><span class="p">:</span><span class="w"> </span><span class="s2">"current_step"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"cold_start"</span><span class="p">:</span><span class="w"> </span><span class="s2">"previous_step"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"price_source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"publication_aware_day_ahead_market_input"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"price_horizon_steps"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">24</span><span class="p">,</span><span class="w"> </span><span class="mi">96</span><span class="p">]</span>
 <span class="p">}}</span>
@@ -3254,9 +3254,9 @@ ignored, so check <code class="docutils literal notranslate"><span class="pre">e
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">actual_future</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">actual_future</span></code>, <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">actual_future</span></code> gives the agent the real future load and PV. <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code> uses the value one period earlier (the current value when that is not available yet). Use it for causal benchmarks. <code class="docutils literal notranslate"><span class="pre">method</span></code> is an older name.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>, <code class="docutils literal notranslate"><span class="pre">actual_future</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code> steps back by whole persistence periods until the source index is strictly in the past (<code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code>, so <code class="docutils literal notranslate"><span class="pre">24h</span></code> reads <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">steps_per_day</span></code>), falling back to <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> on Day 0 and <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>. <code class="docutils literal notranslate"><span class="pre">actual_future</span></code> gives the agent the real future load and PV (oracle mode). <code class="docutils literal notranslate"><span class="pre">method</span></code> is an older name.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">persistence_period_seconds</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">86400</span></code></p></td>
@@ -3264,9 +3264,9 @@ ignored, so check <code class="docutils literal notranslate"><span class="pre">e
 <td><p>Persistence period, rounded to whole steps.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cold_start</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">current_step</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">current_step</span></code></p></td>
-<td><p>Fallback when the history is too short.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">previous_step</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">previous_step</span></code>, <code class="docutils literal notranslate"><span class="pre">current_step</span></code></p></td>
+<td><p>Causal fallback when history is too short (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> for <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>; legacy <code class="docutils literal notranslate"><span class="pre">&quot;current_step&quot;</span></code> maps to the same causal fallback).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">price_source</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">known_future_market_input</span></code></p></td>
@@ -3280,7 +3280,7 @@ ignored, so check <code class="docutils literal notranslate"><span class="pre">e
 </tr>
 </tbody>
 </table>
-<p>Unknown keys are ignored: a misspelt <code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code> falls back to <code class="docutils literal notranslate"><span class="pre">actual_future</span></code>. The keys
+<p>Unknown keys are ignored: a misspelt <code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code> falls back to <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>. The keys
 <code class="docutils literal notranslate"><span class="pre">price_publication_time_local</span></code> and <code class="docutils literal notranslate"><span class="pre">price_unpublished_fallback</span></code>, written by some dataset generators, are not read.</p>
 </section>
 </section>
