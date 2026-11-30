@@ -38,16 +38,6 @@ class ScanAppliance(DeferrableAppliance):
             elif states.get(key) == 'pending' and current > int(cycle['latest_start_time_step']):
                 self._mark_missed(cycle, current)
 
-    def _finalize_running_cycles_at_current_step(self):
-        current = self._current_global_time_step()
-        states = self._DeferrableAppliance__cycle_state
-        for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
-            key = cycle['cycle_id']
-            start = self._DeferrableAppliance__cycle_start_time_steps.get(key)
-            if states.get(key) == 'running' and start is not None and current >= start + int(cycle['duration_steps']) - 1:
-                states[key] = 'completed'
-                self._DeferrableAppliance__cycle_completion_time_steps[key] = start + int(cycle['duration_steps']) - 1
-
 
 def make(cls=DeferrableAppliance, *, count=8, seconds=900, offset=0):
     profile = np.array([0.001, 0.002], dtype='float32')
@@ -116,10 +106,20 @@ def test_time_jump_keeps_missed_timestamp_and_completion_rules():
 def test_terminal_finalize_is_distinct_from_next_step_completion():
     a, b = make(), make(ScanAppliance)
     a.start_cycle(1.); b.start_cycle(1.)
+    a.record_service_interval(); b.record_service_interval()
     a.next_time_step(); b.next_time_step()
     assert a.cycle_state['c0'] == 'running'
+    # Before step 1 is executed, service_summary() is read-only and does not mark c0 completed.
     assert a.service_summary() == b.service_summary()
-    assert a.cycle_state['c0'] == 'completed'
+    assert a.service_summary()['completed_cycles'] == 0.0
+    assert a.cycle_state['c0'] == 'running'
+    same(a, b)
+    # After step 1 executes (e.g. terminal transition without next_time_step), service_summary()
+    # reports completion via the service ledger while still keeping cycle_state read-only.
+    a.record_service_interval(); b.record_service_interval()
+    assert a.service_summary() == b.service_summary()
+    assert a.service_summary()['completed_cycles'] == 1.0
+    assert a.cycle_state['c0'] == 'running'
     same(a, b)
 
 

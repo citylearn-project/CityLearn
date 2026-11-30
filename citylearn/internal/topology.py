@@ -240,6 +240,10 @@ class CityLearnTopologyService:
             building.observation_metadata = dict(snapshot.observation_metadata)
             building.action_metadata = dict(snapshot.action_metadata)
 
+        prune = getattr(getattr(self.env, 'reward_function', None), 'prune_dynamic_buildings', None)
+        if callable(prune):
+            prune()
+
     def apply_events_for_time_step(self, time_step: int) -> bool:
         """Apply schema events due at the current episode-local time step.
 
@@ -831,6 +835,7 @@ class CityLearnTopologyService:
 
         building = self._member_pool[target_member_id]
         rejoining = self._member_lifecycle.get(target_member_id, {}).get('born_at') is not None
+        had_chargers = bool(getattr(building, '_had_electric_vehicle_chargers', False)) if rejoining else False
         prefix, storage_prefix, phase_prefix = (
             self._capture_member_energy_prefix(building, time_step) if rejoining else ([], None, {})
         )
@@ -842,6 +847,11 @@ class CityLearnTopologyService:
             building.electric_vehicle_chargers = [deepcopy(c) for c in building.electric_vehicle_chargers or []]
         self._bind_building_runtime_context(building)
         building.reset()
+        if had_chargers:
+            building._had_electric_vehicle_chargers = True
+        reward_function = getattr(self.env, 'reward_function', None)
+        if hasattr(reward_function, 'ensure_building'):
+            reward_function.ensure_building(target_member_id, source_name=event.source_member_id)
         for obj, key, values in prefix:
             current = getattr(obj, key)
             current[:len(values)] = values

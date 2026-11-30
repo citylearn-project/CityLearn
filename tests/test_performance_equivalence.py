@@ -49,7 +49,7 @@ def _reference_district_pv_metrics(kpi, buildings, building_windows, *, final_t)
 
             solar_value = kpi._to_scalar(solar[t] if t < len(solar) else np.nan, 0.0)
             net_value = kpi._to_scalar(net[t] if t < len(net) else np.nan, 0.0)
-            curtailment_t += float(curtailed[t]) if t < len(curtailed) else 0.0
+            curtailment_t += kpi._to_scalar(curtailed[t] if t < len(curtailed) else np.nan, 0.0)
             generation_t += max(-solar_value, 0.0)
             district_net_t += net_value
 

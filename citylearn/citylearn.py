@@ -1769,8 +1769,30 @@ class CityLearnEnv(Environment, Env):
     def random_seed(self, seed: int):
         Environment.random_seed.fset(self, seed)
 
-        for b in self.buildings:
-            b.random_seed = self.random_seed
+        topology = getattr(self, '_topology_service', None)
+        member_pool = getattr(topology, 'member_pool', None) or {}
+        initial_member_pool = getattr(topology, '_initial_member_pool', None) or {}
+        seen_buildings = set()
+        for b in (
+            *(getattr(self, 'buildings', None) or ()),
+            *(getattr(self, '_all_buildings', None) or ()),
+            *member_pool.values(),
+            *initial_member_pool.values(),
+        ):
+            if b is not None and id(b) not in seen_buildings:
+                seen_buildings.add(id(b))
+                b.random_seed = self.random_seed
+
+        ev_pool = getattr(topology, 'ev_pool', None) or {}
+        seen_evs = set()
+        for ev in (
+            *(getattr(self, 'electric_vehicles', None) or ()),
+            *(getattr(self, '_all_electric_vehicles', None) or ()),
+            *ev_pool.values(),
+        ):
+            if ev is not None and id(ev) not in seen_evs:
+                seen_evs.add(id(ev))
+                ev.random_seed = self.random_seed
 
     @Environment.time_step_ratio.setter
     def time_step_ratio(self, time_step_ratio: int):
@@ -2293,6 +2315,8 @@ class CityLearnEnv(Environment, Env):
 
         if self.topology_mode == 'dynamic':
             self._topology_service.reset()
+            if seed is not None:
+                self.random_seed = seed
         else:
             for building in self.buildings:
                 building.reset()

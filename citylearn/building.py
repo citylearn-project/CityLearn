@@ -557,7 +557,7 @@ class Building(Environment):
             self.chargers_electricity_consumption,
         ], axis=0)
 
-        if self.electric_vehicle_chargers:
+        if self.electric_vehicle_chargers or getattr(self, '_had_electric_vehicle_chargers', False):
             values = values + self._baseline_ev_charging(len(values))
 
         return self._without_grid_during_outage(values)
@@ -1077,6 +1077,8 @@ class Building(Environment):
     @electric_vehicle_chargers.setter
     def electric_vehicle_chargers(self, electric_vehicle_chargers: List[Charger]):
         self.__electric_vehicle_chargers = electric_vehicle_chargers if electric_vehicle_chargers is not None else []
+        if self.__electric_vehicle_chargers:
+            self._had_electric_vehicle_chargers = True
         self._update_charger_lookup()
 
     @deferrable_appliances.setter
@@ -1629,8 +1631,16 @@ class Building(Environment):
         self.dhw_device.random_seed = self.random_seed
         self.cooling_storage.random_seed = self.random_seed
         self.heating_storage.random_seed = self.random_seed
+        self.dhw_storage.random_seed = self.random_seed
         self.electrical_storage.random_seed = self.random_seed
+        self.non_shiftable_load_device.random_seed = self.random_seed
         self.pv.random_seed = self.random_seed
+        for charger in getattr(self, '_Building__electric_vehicle_chargers', None) or ():
+            charger.random_seed = self.random_seed
+        for appliance in getattr(self, '_Building__deferrable_appliances', None) or ():
+            appliance.random_seed = self.random_seed
+        for escalator in getattr(self, '_Building__escalators', None) or ():
+            escalator.random_seed = self.random_seed
 
     @Environment.episode_tracker.setter
     def episode_tracker(self, episode_tracker: EpisodeTracker):
@@ -3547,6 +3557,7 @@ class Building(Environment):
         self.non_shiftable_load_device.reset()
         self.pv.reset()
 
+        self._had_electric_vehicle_chargers = bool(self.electric_vehicle_chargers)
         if self.electric_vehicle_chargers is not None:
             for c in self.electric_vehicle_chargers:
                 c.reset()

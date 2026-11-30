@@ -12,15 +12,18 @@ import numpy as np
 
 from citylearn.internal.evaluation_progress import run
 from citylearn.internal import ev_departure_audit, grid_availability
+from citylearn.internal.kpi_population import current_population
 
 if TYPE_CHECKING:
     from citylearn.internal.kpi import CityLearnKPIService
 
 
 def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
-    upper = int(max(building.time_step, 0))
     t_start = int(max(t_start, 0))
-    t_final = upper if t_final is None else int(min(max(t_final, 0), upper))
+    if t_final is None:
+        t_final = kpi._last_executed_step(building)
+    else:
+        t_final = int(min(max(t_final, 0), int(max(building.time_step, 0))))
     if t_final < t_start:
         capacity = kpi._to_scalar(getattr(getattr(building, 'electrical_storage', None), 'capacity', 0.0), 0.0)
         return {
@@ -84,10 +87,29 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
     }
 
 
+def _active_member_mask(kpi, building, t_start: int, t_final: int) -> Optional[np.ndarray]:
+    env = getattr(kpi, 'env', None)
+    if getattr(env, 'topology_mode', 'static') != 'dynamic':
+        return None
+    step_len = int(t_final) + 1
+    if step_len <= int(t_start):
+        return np.zeros(0, dtype=bool)
+    population = current_population(kpi)
+    if population is not None:
+        return np.asarray(population.mask(building.name, step_len, energy=True)[int(t_start):step_len], dtype=bool)
+    topology = getattr(env, '_topology_service', None)
+    if topology is not None and hasattr(topology, 'active_member_ids_at'):
+        return np.array(
+            [building.name in topology.active_member_ids_at(t) for t in range(int(t_start), step_len)],
+            dtype=bool,
+        )
+    return None
+
+
 def compute_pv_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int] = None) -> Dict[str, float]:
-    upper = int(max(building.time_step, 0))
+    upper = kpi._last_executed_step(building) if hasattr(kpi, '_last_executed_step') else int(max(building.time_step, 0))
     t_start = int(max(t_start, 0))
-    t_final = upper if t_final is None else int(min(max(t_final, 0), upper))
+    t_final = upper if t_final is None else min(int(t_final), upper)
     if t_final < t_start:
         return {
             'pv_curtailment_total_kwh': 0.0,
@@ -99,15 +121,28 @@ def compute_pv_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[int
     solar = np.array(kpi._energy_values(building, building.solar_generation)[t_start:t_final + 1], dtype='float64')
     net = np.array(kpi._energy_values(building, building.net_electricity_consumption)[t_start:t_final + 1], dtype='float64')
 
-    curtailment = kpi._energy_values(building, getattr(building, 'pv_curtailment', np.zeros_like(building.solar_generation)))[t_start:t_final + 1]
-    generation = np.clip(-solar, 0.0, None)
-    export = np.clip(-net, 0.0, None)
+    raw_curtailment = getattr(building, 'pv_curtailment', None)
+    if raw_curtailment is None:
+        curtailment = np.zeros_like(solar)
+    else:
+        curtailment = np.array(kpi._energy_values(building, raw_curtailment)[t_start:t_final + 1], dtype='float64')
+        if curtailment.size < solar.size:
+            curtailment = np.pad(curtailment, (0, solar.size - curtailment.size), mode='constant', constant_values=0.0)
+        elif curtailment.size > solar.size:
+            curtailment = curtailment[:solar.size]
+    generation = np.where(np.isfinite(solar), np.clip(-solar, 0.0, None), 0.0)
+    export = np.where(np.isfinite(net), np.clip(-net, 0.0, None), 0.0)
+    curtailment_clean = np.where(np.isfinite(curtailment), curtailment, 0.0)
     pv_generation_total = kpi._sum_finite(generation)
-    pv_export_total = kpi._sum_finite(np.minimum(generation, export))
-    self_consumption_ratio = None if pv_generation_total <= 0.0 else (pv_generation_total - pv_export_total - kpi._sum_finite(curtailment)) / pv_generation_total
+    pv_curtailment_total = kpi._sum_finite(curtailment_clean)
+    pv_export_total = kpi._sum_finite(np.minimum(np.maximum(generation - curtailment_clean, 0.0), export))
+    self_consumption_ratio = (
+        None if pv_generation_total <= 0.0
+        else (pv_generation_total - pv_export_total - pv_curtailment_total) / pv_generation_total
+    )
 
     return {
-        'pv_curtailment_total_kwh': kpi._sum_finite(curtailment),
+        'pv_curtailment_total_kwh': pv_curtailment_total,
         'pv_generation_total_kwh': pv_generation_total,
         'pv_export_total_kwh': pv_export_total,
         'pv_self_consumption_ratio': self_consumption_ratio,
@@ -171,7 +206,7 @@ def compute_district_pv_metrics(
 
         generation[start:end + 1] += np.maximum(-_window_values(solar, start, end, finite=True), 0.0)
         district_net[start:end + 1] += _window_values(net, start, end, finite=True)
-        curtailment[start:end + 1] += _window_values(curtailed, start, end, finite=False)
+        curtailment[start:end + 1] += _window_values(curtailed, start, end, finite=True)
 
     export = np.minimum(np.maximum(generation - curtailment, 0.0), np.maximum(-district_net, 0.0))
     pv_generation_total = _sequential_sum(generation)
@@ -202,9 +237,9 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
             '_imbalance_count': 0.0,
         }
 
-    upper = int(max(building.time_step, 0))
+    upper = kpi._last_executed_step(building) if hasattr(kpi, '_last_executed_step') else int(max(building.time_step, 0))
     t_start = int(max(t_start, 0))
-    t_final = upper if t_final is None else int(min(max(t_final, 0), upper))
+    t_final = upper if t_final is None else min(int(t_final), upper)
     if t_final < t_start:
         return {
             'electrical_service_violation_total_kwh': 0.0,
@@ -218,6 +253,8 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
             '_imbalance_count': 0.0,
         }
 
+    active_mask = _active_member_mask(kpi, building, t_start, t_final)
+
     # The constraint penalty records requested-action pressure before
     # projection. It is useful controller feedback, but it is not evidence
     # that post-projection power still violates the declared service limits.
@@ -225,6 +262,8 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
         getattr(building, '_charging_constraint_violation_history', [0.0]),
         dtype='float64',
     )[t_start:t_final + 1]
+    if active_mask is not None and len(pressure_history) > 0:
+        pressure_history = np.where(active_mask[:len(pressure_history)], pressure_history, 0.0)
     requested_pressure_total = float(np.clip(pressure_history, 0.0, None).sum())
     requested_pressure_count = float(np.count_nonzero(pressure_history > 1e-9))
 
@@ -233,6 +272,8 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
         dtype='float64',
     )
     total_history = all_total_history[t_start:t_final + 1]
+    if active_mask is not None and len(total_history) > 0:
+        total_history = np.where(active_mask[:len(total_history)], total_history, 0.0)
     phase_history = getattr(building, '_charging_phase_power_history_kw', {}) or {}
     total_limits = getattr(building, '_electrical_service_limits', {}).get('total', {}) or {}
     per_phase_limits = getattr(building, '_electrical_service_limits', {}).get('per_phase', {}) or {}
@@ -276,9 +317,13 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
             count = min(len(values), len(aligned))
             aligned[:count] = values[:count]
             values = aligned
+        if active_mask is not None and len(values) > 0:
+            values = np.where(active_mask[:len(values)], values, 0.0)
         accumulate_limit(phase_violation_kw, values, per_phase_limits.get(phase_name, {}) or {})
 
     residual_violation_kw = np.maximum(total_violation_kw, phase_violation_kw)
+    if active_mask is not None and len(residual_violation_kw) > 0:
+        residual_violation_kw = np.where(active_mask[:len(residual_violation_kw)], residual_violation_kw, 0.0)
     violation_history = residual_violation_kw * step_hours
     violation_total = float(np.clip(violation_history, 0.0, None).sum())
     violation_count = float(np.count_nonzero(violation_history > 1e-9))
@@ -289,6 +334,8 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
 
     for phase_name, values in phase_history.items():
         series = np.array(values[t_start:t_final + 1], dtype='float64')
+        if active_mask is not None and len(series) > 0:
+            series = np.where(active_mask[:len(series)], series, 0.0)
         phase_import_peak[phase_name] = float(np.clip(series, 0.0, None).max(initial=0.0))
         phase_export_peak[phase_name] = float(np.clip(-series, 0.0, None).max(initial=0.0))
 
@@ -300,6 +347,8 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
         names = [n for n in ['L1', 'L2', 'L3'] if n in phase_history]
         if len(names) == 3:
             stacked = np.stack([np.array(phase_history[n][t_start:t_final + 1], dtype='float64') for n in names], axis=1)
+            if active_mask is not None and len(stacked) > 0:
+                stacked = stacked[active_mask[:len(stacked)]]
             for row in stacked:
                 abs_row = np.abs(row)
                 mean_abs = float(abs_row.mean())
@@ -556,9 +605,10 @@ class EquipmentKPIAccumulator:
             kpi._metric('phase_imbalance_ratio_average', district_phase_imbalance, 'District', 'district'),
         ])
 
+        executed_final_t = int(getattr(env, 'time_step', 0)) - 1 if hasattr(env, 'time_step') else final_t
         phase_union = ['L1', 'L2', 'L3']
         for phase_name in phase_union:
-            phase_series = np.zeros(final_t + 1, dtype='float64')
+            phase_series = np.zeros(max(executed_final_t + 1, 0), dtype='float64')
             has_phase_data = False
             for building in kpi_buildings:
                 history_map = getattr(building, '_charging_phase_power_history_kw', {}) or {}
@@ -569,10 +619,14 @@ class EquipmentKPIAccumulator:
                     continue
                 values = np.array(history_map[phase_name], dtype='float64')
                 start = max(int(t_start), 0)
-                end = min(int(t_end), final_t, len(values) - 1)
+                end = min(int(t_end), executed_final_t, len(values) - 1)
                 if end < start:
                     continue
-                phase_series[start:end + 1] += values[start:end + 1]
+                segment = values[start:end + 1]
+                active_mask = _active_member_mask(kpi, building, start, end)
+                if active_mask is not None and len(segment) > 0:
+                    segment = np.where(active_mask[:len(segment)], segment, 0.0)
+                phase_series[start:end + 1] += segment
                 has_phase_data = True
 
             if not has_phase_data:

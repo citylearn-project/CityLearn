@@ -401,7 +401,18 @@ class CityLearnLoadingService:
                 constructor = getattr(module, class_name)
                 reward_functions[name] = constructor(None, **r_attr)
 
-            reward_function = MultiBuildingRewardFunction(None, reward_functions)
+            configured_specs = {
+                key: (r_type, dict(reward_attrs.get(key, default_attrs) or {}))
+                for key, r_type in reward_type.items()
+                if key != 'default' and r_type is not None
+            }
+            default_spec = (default_type, dict(default_attrs or {})) if default_type is not None else None
+            reward_function = MultiBuildingRewardFunction(
+                None,
+                reward_functions,
+                configured_specs=configured_specs,
+                default_spec=default_spec,
+            )
 
         else:
             reward_function_attributes = reward_attrs if reward_override_kwargs is None else reward_override_kwargs

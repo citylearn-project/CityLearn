@@ -71,6 +71,12 @@ class ElectricVehicle(Environment):
         else:
             self.__battery = battery
 
+    @Environment.random_seed.setter
+    def random_seed(self, seed: int):
+        Environment.random_seed.fset(self, seed)
+        if hasattr(self, '_ElectricVehicle__battery') and self.__battery is not None:
+            self.__battery.random_seed = self.random_seed
+
     def next_time_step(self) -> Mapping[int, str]:
         self.battery.next_time_step()
         super().next_time_step()

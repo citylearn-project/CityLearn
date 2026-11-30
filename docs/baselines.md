@@ -55,16 +55,20 @@ With [robustness](robustness_reference.md) observation events, a baseline run as
 a controller reads the corrupted observations under both interfaces and takes the
 same actions. Under the flat interface the env corrupts only the flat vectors, so
 `predict(observations)` applies the step's events to the entity observations the
-baseline reads, as the entity interface does. `predict([])`, which the native BAU
-reference of `evaluate_v2()` uses, reads them uncorrupted.
+baseline reads, as the entity interface does. The native BAU sidecar of
+`evaluate_v2()` receives the same robustness observation view when robustness is
+enabled, so it matches an external `BusinessAsUsualAgent(env)` rollout on the
+same scenario under observation, forecast, action and asset faults.
 
-When a baseline builds these entity observations itself (under the flat
-interface, or with `predict([])`), `BusinessAsUsualAgent` leaves out the groups
-its rule engine does not read: the derived forecasts, the temporal features, the
-building and community flexible capacities and the action feedback of the
-chargers and deferrable appliances. Their columns stay zero, the observation
-names and every other value are unchanged, and so are its actions. With
-robustness events applied to them, it builds them in full.
+When robustness is disabled and a baseline builds these entity observations
+itself (under the flat interface, or in the native BAU sidecar via
+`predict([])`), `BusinessAsUsualAgent` leaves out the groups its rule engine
+does not read: the derived forecasts, the temporal features, the building and
+community flexible capacities and the action feedback of the chargers and
+deferrable appliances. Their columns stay zero, the observation names and every
+other value are unchanged, and so are its actions. With robustness enabled, it
+builds the observation payload in full so observation and forecast events apply
+as on the entity interface.
 
 ### HVAC and the baseline version
 
