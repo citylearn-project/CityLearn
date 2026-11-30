@@ -584,13 +584,15 @@ P_t = potência aplicada na grandeza verificada (total, ou uma fase), em kW
 excesso de importação_t = max(P_t − limite_importação, 0)
 excesso de exportação_t = max(−P_t − limite_exportação, 0)
 excesso ≤ 1e-5 kW é posto a 0
-v_t = soma dos excessos sobre todos os limites declarados (importação total, exportação total, importação e exportação de cada fase)
+v_total,t = excesso de importação total_t + excesso de exportação total_t
+v_fases,t = Σ_f (excesso de importação_f,t + excesso de exportação_f,t)
+v_t = max(v_total,t, v_fases,t)
 
 energia de violação  = Σ_t Δh · v_t
 contagem de violação = número de passos com Δh · v_t > 1e-9 kWh
 ```
 
-O limite de importação total segue a série de disponibilidade da rede quando esta está configurada; um passo sem valor não tem limite de importação. A pressão pedida `r_t` é a energia em que o pedido do controlador, antes de ser projetado nos limites, os teria excedido:
+O uso de `max(v_total,t, v_fases,t)` evita que uma única sobrecarga física que ultrapasse simultaneamente um limite por fase e o limite total do edifício seja contada duas vezes. O limite de importação total segue a série de disponibilidade da rede quando esta está configurada; um passo sem valor não tem limite de importação. Durante uma falha de energia (`power_outage`), os limites da ligação à rede não se aplicam e tanto a potência de rede como a violação de rede são registadas como 0. A pressão pedida `r_t` aplica a mesma regra `max(total, soma das fases)` ao pedido do controlador antes da projeção nos limites:
 
 ```text
 energia de pressão pedida  = Σ_t max(r_t, 0)

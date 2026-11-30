@@ -105,18 +105,26 @@ def _ref_electrical_service_violation_kw(
     per_phase_limits: Mapping[str, Mapping[str, Optional[float]]],
     phase_names: Sequence[str],
 ) -> float:
-    violation_kw = 0.0
-    for phase_name in (None, *phase_names):
-        value = total_kw if phase_name is None else phase_kw.get(phase_name, 0.0)
-        value = _ref_finite_scalar(value, 0.0)
-        limits = total_limits if phase_name is None else per_phase_limits.get(phase_name, {})
+    total_violation_kw = 0.0
+    value = _ref_finite_scalar(total_kw, 0.0)
+    import_limit = _ref_finite_scalar((total_limits or {}).get('import_kw'), float('nan'))
+    export_limit = _ref_finite_scalar((total_limits or {}).get('export_kw'), float('nan'))
+    if math.isfinite(import_limit):
+        total_violation_kw += max(value - import_limit, 0.0)
+    if math.isfinite(export_limit):
+        total_violation_kw += max(-value - export_limit, 0.0)
+
+    phase_violation_kw = 0.0
+    for phase_name in phase_names:
+        value = _ref_finite_scalar(phase_kw.get(phase_name, 0.0), 0.0)
+        limits = (per_phase_limits or {}).get(phase_name, {}) or {}
         import_limit = _ref_finite_scalar(limits.get('import_kw'), float('nan'))
         export_limit = _ref_finite_scalar(limits.get('export_kw'), float('nan'))
         if math.isfinite(import_limit):
-            violation_kw += max(value - import_limit, 0.0)
+            phase_violation_kw += max(value - import_limit, 0.0)
         if math.isfinite(export_limit):
-            violation_kw += max(-value - export_limit, 0.0)
-    return float(violation_kw)
+            phase_violation_kw += max(-value - export_limit, 0.0)
+    return float(max(total_violation_kw, phase_violation_kw))
 
 
 def _ref_scale_scope(
@@ -179,22 +187,47 @@ def _ref_allocate_electrical_service(
         requested_total_kw, requested_phase_kw, total_limits, per_phase_limits, phase_names
     )
 
-    for _ in range(8):
-        changed = False
-        for phase_name in (None, *phase_names):
-            limits = total_limits if phase_name is None else per_phase_limits.get(phase_name, {})
-            for export in (False, True):
-                total_kw, phase_kw = _ref_compute_totals(base_total_kw, base_phase_kw, controls, scales)
-                changed |= _ref_scale_scope(
-                    total_kw if phase_name is None else phase_kw.get(phase_name, 0.0),
-                    limits.get('export_kw' if export else 'import_kw'),
-                    controls,
-                    scales,
-                    phase_name,
-                    export=export,
-                )
-        if not changed:
+    shed = set()
+    while True:
+        pass_changed = False
+        for _ in range(8):
+            changed = False
+            for phase_name in (None, *phase_names):
+                limits = total_limits if phase_name is None else per_phase_limits.get(phase_name, {})
+                for export in (False, True):
+                    total_kw, phase_kw = _ref_compute_totals(base_total_kw, base_phase_kw, controls, scales)
+                    step_changed = _ref_scale_scope(
+                        total_kw if phase_name is None else phase_kw.get(phase_name, 0.0),
+                        limits.get('export_kw' if export else 'import_kw'),
+                        controls,
+                        scales,
+                        phase_name,
+                        export=export,
+                    )
+                    changed |= step_changed
+                    pass_changed |= step_changed
+            if not changed:
+                break
+
+        if not pass_changed:
             break
+
+        candidates = []
+        for idx, (control_id, control) in enumerate(controls.items()):
+            min_kw = _ref_finite_scalar(control.get('min_power_kw'), 0.0)
+            scale = scales[control_id]
+            if min_kw <= 0.0 or scale <= 0.0 or scale >= 1.0:
+                continue
+            abs_req = abs(_ref_finite_scalar(control['request_total_kw'], 0.0))
+            allocated_kw = abs_req * scale
+            if allocated_kw < min_kw:
+                candidates.append(((allocated_kw, abs_req, -idx), control_id))
+        if not candidates:
+            break
+
+        candidates.sort(key=lambda item: item[0])
+        shed.add(candidates[0][1])
+        scales = {control_id: (0.0 if control_id in shed else 1.0) for control_id in controls}
 
     total_kw, phase_kw = _ref_compute_totals(base_total_kw, base_phase_kw, controls, scales)
     total_kw = _ref_finite_scalar(total_kw, 0.0)
@@ -466,6 +499,16 @@ def _ref_apply_electrical_service_constraints(
 ):
     building = self.building
     phase_names = self._current_phase_names()
+    if getattr(building, 'power_outage', False):
+        zero_phase_kw = {phase: 0.0 for phase in phase_names}
+        total_limits = grid_availability.total_limits_at(
+            building, building._electrical_service_limits.get('total', {}), getattr(building, 'time_step', None)
+        )
+        per_phase_limits = building._electrical_service_limits.get('per_phase', {})
+        building._electrical_service_allocation = (int(getattr(building, 'time_step', 0)), 0.0)
+        _ref_set_electrical_service_state(self, 0.0, zero_phase_kw, total_limits, per_phase_limits, 0.0)
+        return (None if actions is None else dict(actions)), electrical_storage_action
+
     base_total_kw, base_phase_kw = _ref_estimate_non_controllable_base_power(
         self, deferrable_appliance_actions, escalator_actions
     )
@@ -484,7 +527,16 @@ def _ref_apply_electrical_service_constraints(
             continue
         phase_connection = building._charger_phase_map.get(charger_id)
         request_phase_kw = _ref_split_power_by_connection(self, request_total_kw, phase_connection)
-        controls[charger_id] = {'request_total_kw': request_total_kw, 'request_phase_kw': request_phase_kw}
+        min_power_kw = self._safe_scalar(
+            getattr(charger, 'min_charging_power', 0.0)
+            if request_total_kw > 0.0
+            else getattr(charger, 'min_discharging_power', 0.0),
+            0.0,
+        )
+        control = {'request_total_kw': request_total_kw, 'request_phase_kw': request_phase_kw}
+        if min_power_kw > 0.0:
+            control['min_power_kw'] = min_power_kw
+        controls[charger_id] = control
 
     storage_control_id = '__electrical_storage__'
     request_storage_kw = _ref_storage_requested_power_kw(self, electrical_storage_action)
@@ -539,7 +591,6 @@ def _ref_record_settled_electrical_service_state(self):
     if (
         not getattr(building, '_charging_constraints_enabled', False)
         or not getattr(building, '_electrical_service_enabled', False)
-        or building.power_outage
     ):
         return
     t = int(building.time_step)
@@ -547,6 +598,14 @@ def _ref_record_settled_electrical_service_state(self):
     if allocation is None or allocation[0] != t:
         return
     phase_names = self._current_phase_names()
+    if building.power_outage:
+        zero_phase_kw = {phase: 0.0 for phase in phase_names}
+        total_limits = grid_availability.total_limits_at(
+            building, building._electrical_service_limits.get('total', {}), t
+        )
+        per_phase_limits = building._electrical_service_limits.get('per_phase', {})
+        _ref_set_electrical_service_state(self, 0.0, zero_phase_kw, total_limits, per_phase_limits, 0.0)
+        return
     total_kw = _ref_control_step_energy_to_power_kw(
         self, self._safe_index(building.net_electricity_consumption, t, 0.0)
     )
@@ -686,7 +745,10 @@ def test_allocate_electrical_service_bit_exact_across_edge_cases():
                     p_map = {p: (pw if p == phases[choice] else 0.0) for p in phases}
             else:
                 p_map = {'L1': pw}
-            controls[f'c{j}'] = {'request_total_kw': pw, 'request_phase_kw': p_map}
+            ctrl = {'request_total_kw': pw, 'request_phase_kw': p_map}
+            if rng.random() < 0.45:
+                ctrl['min_power_kw'] = float(rng.uniform(0.0, min(abs(pw), 5.0)))
+            controls[f'c{j}'] = ctrl
 
         def maybe_limit():
             r = rng.random()

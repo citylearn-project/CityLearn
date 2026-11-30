@@ -240,26 +240,28 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
         kpi._to_scalar(getattr(building, 'seconds_per_time_step', 3600.0), 3600.0) / 3600.0,
         0.0,
     )
-    residual_violation_kw = np.zeros(len(total_history), dtype='float64')
+    total_violation_kw = np.zeros(len(total_history), dtype='float64')
+    phase_violation_kw = np.zeros(len(total_history), dtype='float64')
 
-    def accumulate_limit(values: np.ndarray, limits: Mapping[str, float], import_limits=None) -> None:
+    def accumulate_limit(target: np.ndarray, values: np.ndarray, limits: Mapping[str, float], import_limits=None) -> None:
         import_limit = kpi._to_scalar(limits.get('import_kw'), np.nan)
         export_limit = kpi._to_scalar(limits.get('export_kw'), np.nan)
         if import_limits is not None:
             # Per-step limits from an available grid power series; NaN steps have no import limit.
             excess = np.clip(values - np.where(np.isnan(import_limits), np.inf, import_limits), 0.0, None)
             excess[excess <= kpi.ELECTRICAL_RESIDUAL_EPS_KW] = 0.0
-            residual_violation_kw[:] += excess
+            target[:] += excess
         elif np.isfinite(import_limit):
             excess = np.clip(values - import_limit, 0.0, None)
             excess[excess <= kpi.ELECTRICAL_RESIDUAL_EPS_KW] = 0.0
-            residual_violation_kw[:] += excess
+            target[:] += excess
         if np.isfinite(export_limit):
             excess = np.clip(-values - export_limit, 0.0, None)
             excess[excess <= kpi.ELECTRICAL_RESIDUAL_EPS_KW] = 0.0
-            residual_violation_kw[:] += excess
+            target[:] += excess
 
     accumulate_limit(
+        total_violation_kw,
         total_history, total_limits,
         grid_availability.import_limit_series_kw(building, t_start, t_start + len(total_history) - 1),
     )
@@ -269,13 +271,14 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
             dtype='float64',
         )
         values = full_values[t_start:t_final + 1]
-        if len(values) != len(residual_violation_kw):
-            aligned = np.zeros(len(residual_violation_kw), dtype='float64')
+        if len(values) != len(phase_violation_kw):
+            aligned = np.zeros(len(phase_violation_kw), dtype='float64')
             count = min(len(values), len(aligned))
             aligned[:count] = values[:count]
             values = aligned
-        accumulate_limit(values, per_phase_limits.get(phase_name, {}) or {})
+        accumulate_limit(phase_violation_kw, values, per_phase_limits.get(phase_name, {}) or {})
 
+    residual_violation_kw = np.maximum(total_violation_kw, phase_violation_kw)
     violation_history = residual_violation_kw * step_hours
     violation_total = float(np.clip(violation_history, 0.0, None).sum())
     violation_count = float(np.count_nonzero(violation_history > 1e-9))

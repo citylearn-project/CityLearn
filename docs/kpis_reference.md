@@ -577,13 +577,15 @@ P_t = applied power on the checked quantity (total, or one phase), in kW
 import excess_t = max(P_t − limit_import, 0)
 export excess_t = max(−P_t − limit_export, 0)
 excess ≤ 1e-5 kW is set to 0
-v_t = sum of the excesses over all declared limits (total import, total export, each phase's import and export)
+v_total,t = total import excess_t + total export excess_t
+v_phases,t = Σ_ph (phase import excess_ph,t + phase export excess_ph,t)
+v_t = max(v_total,t, v_phases,t)
 
 violation energy = Σ_t Δh · v_t
 violation count  = number of steps with Δh · v_t > 1e-9 kWh
 ```
 
-The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. Requested pressure `r_t` is the energy by which the controller's request, before it is projected onto the limits, would have exceeded them:
+Taking `max(v_total,t, v_phases,t)` ensures that a single physical overload crossing both a phase limit and the site total limit is not counted twice. The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. During a `power_outage`, grid connection limits do not apply and both grid power and grid exceedance are recorded as 0. Requested pressure `r_t` uses the same `max(total, sum of phases)` rule on the controller's request before projection onto the limits:
 
 ```text
 requested pressure energy = Σ_t max(r_t, 0)

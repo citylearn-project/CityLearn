@@ -14,9 +14,13 @@ from math import isfinite
 from typing import Dict, Mapping, Optional, Sequence, Tuple, TypedDict
 
 
-class PowerRequest(TypedDict):
+class _PowerRequestRequired(TypedDict):
     request_total_kw: float
     request_phase_kw: Mapping[str, float]
+
+
+class PowerRequest(_PowerRequestRequired, total=False):
+    min_power_kw: float
 
 
 @dataclass(frozen=True)
@@ -68,12 +72,13 @@ def electrical_service_violation_kw(
     per_phase_limits: Mapping[str, Mapping[str, Optional[float]]],
     phase_names: Sequence[str],
 ) -> float:
-    """Sum requested/residual excess over total and phase limits, in kW.
+    """Return requested/residual excess over total and phase limits, in kW.
 
-    This pressure metric counts each scope separately; it is not unmet energy.
+    Uses ``max(total_excess_kw, sum(phase_excess_kw))`` so a physical excess
+    crossing both a phase limit and the site total limit is not double-counted.
     Missing/non-finite limits are unbounded, as in the service configuration.
     """
-    violation_kw = 0.0
+    total_violation_kw = 0.0
     if total_limits:
         raw_import = total_limits.get('import_kw')
         raw_export = total_limits.get('export_kw')
@@ -87,14 +92,15 @@ def electrical_service_violation_kw(
                 if isfinite(import_limit):
                     excess = value - import_limit
                     if excess > 0.0:
-                        violation_kw += excess
+                        total_violation_kw += excess
             if raw_export is not None:
                 export_limit = raw_export if type(raw_export) is float else _finite_scalar(raw_export, _NAN)
                 if isfinite(export_limit):
                     excess = -value - export_limit
                     if excess > 0.0:
-                        violation_kw += excess
+                        total_violation_kw += excess
 
+    phase_violation_kw = 0.0
     if per_phase_limits:
         for phase_name in phase_names:
             limits = per_phase_limits.get(phase_name)
@@ -114,15 +120,15 @@ def electrical_service_violation_kw(
                 if isfinite(import_limit):
                     excess = value - import_limit
                     if excess > 0.0:
-                        violation_kw += excess
+                        phase_violation_kw += excess
             if raw_export is not None:
                 export_limit = raw_export if type(raw_export) is float else _finite_scalar(raw_export, _NAN)
                 if isfinite(export_limit):
                     excess = -value - export_limit
                     if excess > 0.0:
-                        violation_kw += excess
+                        phase_violation_kw += excess
 
-    return violation_kw
+    return total_violation_kw if total_violation_kw >= phase_violation_kw else phase_violation_kw
 
 
 def _scale_scope(
@@ -188,8 +194,12 @@ def allocate_electrical_service(
     Preserve the established eight-pass maximum, scope order (total, then the
     supplied phases) and import-before-export order. Every scope reads totals
     after earlier reductions; opposite-sign controls can couple scopes, requiring
-    a later pass. Scales only decrease, preserving proportional sharing within
-    each constrained group. There is no redistribution or service prioritisation.
+    a later pass. When proportional scaling pushes one or more controls with a
+    positive ``min_power_kw`` into their deadband, the lowest-allocated deadband
+    control (breaking ties by lowest requested power, then latest control order)
+    is shed to ``0.0`` and the freed headroom is re-allocated among the remaining
+    active controls until every active control stays at or above its minimum power
+    or no feasible allocation remains.
     """
     scales = {control_id: 1.0 for control_id in controls}
     total_kw, phase_kw = _compute_totals(base_total_kw, base_phase_kw, controls, scales)
@@ -230,41 +240,114 @@ def allocate_electrical_service(
                 if isfinite(limit_val):
                     active_scopes.append((phase_name, limit_val, True))
 
-    requested_violation_kw = 0.0
+    requested_total_violation_kw = 0.0
+    requested_phase_violation_kw = 0.0
     for phase_name, limit_val, export in active_scopes:
-        value = total_kw if phase_name is None else phase_kw.get(phase_name, 0.0)
-        excess = (-value - limit_val) if export else (value - limit_val)
-        if excess > 0.0:
-            requested_violation_kw += excess
+        if phase_name is None:
+            excess = (-total_kw - limit_val) if export else (total_kw - limit_val)
+            if excess > 0.0:
+                requested_total_violation_kw += excess
+        else:
+            value = phase_kw.get(phase_name, 0.0)
+            excess = (-value - limit_val) if export else (value - limit_val)
+            if excess > 0.0:
+                requested_phase_violation_kw += excess
+    requested_violation_kw = (
+        requested_total_violation_kw
+        if requested_total_violation_kw >= requested_phase_violation_kw
+        else requested_phase_violation_kw
+    )
 
     any_changed = False
     if controls and active_scopes:
-        for _ in range(8):
-            changed = False
-            for phase_name, limit_val, export in active_scopes:
-                current_value_kw = total_kw if phase_name is None else phase_kw.get(phase_name, 0.0)
-                magnitude_kw = (-current_value_kw if current_value_kw < 0.0 else 0.0) if export else current_value_kw
-                if magnitude_kw <= limit_val + 1.0e-9:
-                    continue
-                if _scale_scope(current_value_kw, limit_val, controls, scales, phase_name, export=export):
-                    changed = True
-                    any_changed = True
-                    total_kw, phase_kw = _compute_totals(base_total_kw, base_phase_kw, controls, scales)
-                    if type(total_kw) is not float or not isfinite(total_kw):
-                        total_kw = _finite_scalar(total_kw, 0.0)
-                    for phase, value in phase_kw.items():
-                        if type(value) is not float or not isfinite(value):
-                            phase_kw[phase] = _finite_scalar(value, 0.0)
-            if not changed:
+        min_powers = None
+        shed = None
+        while True:
+            pass_changed = False
+            for _ in range(8):
+                changed = False
+                for phase_name, limit_val, export in active_scopes:
+                    current_value_kw = total_kw if phase_name is None else phase_kw.get(phase_name, 0.0)
+                    magnitude_kw = (-current_value_kw if current_value_kw < 0.0 else 0.0) if export else current_value_kw
+                    if magnitude_kw <= limit_val + 1.0e-9:
+                        continue
+                    if _scale_scope(current_value_kw, limit_val, controls, scales, phase_name, export=export):
+                        changed = True
+                        pass_changed = True
+                        any_changed = True
+                        total_kw, phase_kw = _compute_totals(base_total_kw, base_phase_kw, controls, scales)
+                        if type(total_kw) is not float or not isfinite(total_kw):
+                            total_kw = _finite_scalar(total_kw, 0.0)
+                        for phase, value in phase_kw.items():
+                            if type(value) is not float or not isfinite(value):
+                                phase_kw[phase] = _finite_scalar(value, 0.0)
+                if not changed:
+                    break
+
+            if not pass_changed:
                 break
 
+            if min_powers is None:
+                # Lazily collect positive minimum operating powers only when scaling occurred.
+                min_powers = []
+                for idx, (control_id, control) in enumerate(controls.items()):
+                    raw_min = control.get('min_power_kw')
+                    if raw_min is None:
+                        continue
+                    min_kw = raw_min if type(raw_min) is float else _finite_scalar(raw_min, 0.0)
+                    if isfinite(min_kw) and min_kw > 0.0:
+                        req_val = control['request_total_kw']
+                        abs_req = abs(req_val if (type(req_val) is float and isfinite(req_val)) else _finite_scalar(req_val, 0.0))
+                        min_powers.append((idx, control_id, abs_req, min_kw))
+            if not min_powers:
+                break
+
+            victim_id = None
+            victim_key = None
+            for idx, control_id, abs_req, min_kw in min_powers:
+                scale = scales[control_id]
+                if scale <= 0.0 or scale >= 1.0:
+                    continue
+                allocated_kw = abs_req * scale
+                if allocated_kw < min_kw:
+                    key = (allocated_kw, abs_req, -idx)
+                    if victim_key is None or key < victim_key:
+                        victim_key = key
+                        victim_id = control_id
+
+            if victim_id is None:
+                break
+
+            if shed is None:
+                shed = set()
+            shed.add(victim_id)
+            for control_id in scales:
+                scales[control_id] = 0.0 if control_id in shed else 1.0
+            total_kw, phase_kw = _compute_totals(base_total_kw, base_phase_kw, controls, scales)
+            if type(total_kw) is not float or not isfinite(total_kw):
+                total_kw = _finite_scalar(total_kw, 0.0)
+            for phase, value in phase_kw.items():
+                if type(value) is not float or not isfinite(value):
+                    phase_kw[phase] = _finite_scalar(value, 0.0)
+
     if any_changed:
-        residual_violation_kw = 0.0
+        residual_total_violation_kw = 0.0
+        residual_phase_violation_kw = 0.0
         for phase_name, limit_val, export in active_scopes:
-            value = total_kw if phase_name is None else phase_kw.get(phase_name, 0.0)
-            excess = (-value - limit_val) if export else (value - limit_val)
-            if excess > 0.0:
-                residual_violation_kw += excess
+            if phase_name is None:
+                excess = (-total_kw - limit_val) if export else (total_kw - limit_val)
+                if excess > 0.0:
+                    residual_total_violation_kw += excess
+            else:
+                value = phase_kw.get(phase_name, 0.0)
+                excess = (-value - limit_val) if export else (value - limit_val)
+                if excess > 0.0:
+                    residual_phase_violation_kw += excess
+        residual_violation_kw = (
+            residual_total_violation_kw
+            if residual_total_violation_kw >= residual_phase_violation_kw
+            else residual_phase_violation_kw
+        )
     else:
         residual_violation_kw = requested_violation_kw
 

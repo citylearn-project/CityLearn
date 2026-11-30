@@ -479,9 +479,11 @@
     - district
     unit: kWh
     en: Energy of the applied power above the declared total and per-phase import and export limits, after constraint
-      handling; excesses up to 1e-5 kW are ignored.
+      handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to
+      1e-5 kW are ignored and outage steps record 0.
     pt: Energia da potência aplicada acima dos limites declarados de importação e exportação, totais e por fase,
-      depois do tratamento das restrições; excessos até 1e-5 kW são ignorados.
+      depois do tratamento das restrições, calculada por passo como máx(excesso total, soma dos excessos por fase) sem
+      dupla contagem; excessos até 1e-5 kW são ignorados e passos de falha de energia registam 0.
   - names: electrical_service_phase_violations_event_count
     levels:
     - building
@@ -494,10 +496,10 @@
     - building
     - district
     unit: kWh
-    en: Energy by which the controller's request, before projection onto the limits, would have exceeded them; it
-      is not an applied violation.
-    pt: Energia em que o pedido do controlador, antes da projeção nos limites, os teria excedido; não é uma violação
-      aplicada.
+    en: Energy by which the controller's request, before projection onto the limits, would have exceeded them,
+      computed per step as max(total excess, sum of phase excesses); it is not an applied violation.
+    pt: Energia em que o pedido do controlador, antes da projeção nos limites, os teria excedido, calculada por passo
+      como máx(excesso total, soma dos excessos por fase); não é uma violação aplicada.
   - names: electrical_service_phase_requested_pressure_event_count
     levels:
     - building

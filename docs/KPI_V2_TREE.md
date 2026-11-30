@@ -501,9 +501,9 @@ Equations and rules: [Electrical service and phases](kpis_reference.md#electrica
 
 | Names | Levels | Unit | Meaning |
 |---|---|---|---|
-| `electrical_service_phase_violations_energy_total_kwh` | building, district | kWh | Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling; excesses up to 1e-5 kW are ignored. |
+| `electrical_service_phase_violations_energy_total_kwh` | building, district | kWh | Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW are ignored and outage steps record 0. |
 | `electrical_service_phase_violations_event_count` | building, district | count | Number of time steps with a violation above 1e-9 kWh, summed over buildings at district level. |
-| `electrical_service_phase_requested_pressure_energy_total_kwh` | building, district | kWh | Energy by which the controller's request, before projection onto the limits, would have exceeded them; it is not an applied violation. |
+| `electrical_service_phase_requested_pressure_energy_total_kwh` | building, district | kWh | Energy by which the controller's request, before projection onto the limits, would have exceeded them, computed per step as max(total excess, sum of phase excesses); it is not an applied violation. |
 | `electrical_service_phase_requested_pressure_event_count` | building, district | count | Number of time steps with requested pressure above 1e-9 kWh, summed over buildings at district level. |
 | `electrical_service_phase_imbalance_phase_average_ratio` | building, district | ratio | Mean over time steps of (max \|P\| − min \|P\|) / mean \|P\| over the three phases, 0 when mean \|P\| ≤ 1e-9 kW; three-phase buildings only, and the district value is the mean over all building-steps. |
 | `electrical_service_phase_phase_peaks_{import,export}_peak_{l1,l2,l3}_kw` | building, district | kW | Highest import or export power on each phase; the district value is the peak of the summed phase power of its members. |

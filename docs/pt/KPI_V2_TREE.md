@@ -501,9 +501,9 @@ Equações e regras: [Serviço elétrico e fases](kpis_reference.md#serviço-el�
 
 | Nomes | Níveis | Unidade | Significado |
 |---|---|---|---|
-| `electrical_service_phase_violations_energy_total_kwh` | building, district | kWh | Energia da potência aplicada acima dos limites declarados de importação e exportação, totais e por fase, depois do tratamento das restrições; excessos até 1e-5 kW são ignorados. |
+| `electrical_service_phase_violations_energy_total_kwh` | building, district | kWh | Energia da potência aplicada acima dos limites declarados de importação e exportação, totais e por fase, depois do tratamento das restrições, calculada por passo como máx(excesso total, soma dos excessos por fase) sem dupla contagem; excessos até 1e-5 kW são ignorados e passos de falha de energia registam 0. |
 | `electrical_service_phase_violations_event_count` | building, district | count | Número de passos com violação acima de 1e-9 kWh, somado sobre os edifícios ao nível do distrito. |
-| `electrical_service_phase_requested_pressure_energy_total_kwh` | building, district | kWh | Energia em que o pedido do controlador, antes da projeção nos limites, os teria excedido; não é uma violação aplicada. |
+| `electrical_service_phase_requested_pressure_energy_total_kwh` | building, district | kWh | Energia em que o pedido do controlador, antes da projeção nos limites, os teria excedido, calculada por passo como máx(excesso total, soma dos excessos por fase); não é uma violação aplicada. |
 | `electrical_service_phase_requested_pressure_event_count` | building, district | count | Número de passos com pressão pedida acima de 1e-9 kWh, somado sobre os edifícios ao nível do distrito. |
 | `electrical_service_phase_imbalance_phase_average_ratio` | building, district | ratio | Média sobre os passos de (máx \|P\| − mín \|P\|) / média \|P\| nas três fases, 0 quando média \|P\| ≤ 1e-9 kW; só edifícios trifásicos, e o valor do distrito é a média sobre todos os passos de todos os edifícios. |
 | `electrical_service_phase_phase_peaks_{import,export}_peak_{l1,l2,l3}_kw` | building, district | kW | Maior potência de importação ou de exportação em cada fase; o valor do distrito é o pico da soma da potência dessa fase dos membros. |
