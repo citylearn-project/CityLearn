@@ -74,6 +74,7 @@ Both `flat` and `entity` enforce the same strict `t - 1` causality boundary at e
 - **Known at decision time `t`:** calendar and clock (with holiday `day_type == 8` mapped to Sunday's cyclic angle and `is_weekend = 1.0`, matching `flat` and `entity` cyclic phases without a 1-hour shift), current battery and EV SOC, currently connected EV and declared session request, published electricity prices (`electricity_pricing` and `electricity_pricing_predicted_*`), published weather forecasts (`*_predicted_*`), `indoor_dry_bulb_temperature` and set-points, `comfort_band`, `occupant_count`, active `power_outage`, active demand-response request, active robustness faults (without future `end_time_step`) and announced deferrable cycles (`t >= announced_time_step`, defaulting to `earliest_start_time_step`).
 - **`deferrable_appliance.can_start`:** checks the scheduling window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`) without reading step `t` load or PV.
 - **Native BAU and RBC policies:** `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` (as well as the `evaluate_v2()` BAU sidecar) operate on the same causal `t - 1` observations.
+- **Grid-connected PV export and curtailment:** automatic inverter PV curtailment (`pv_curtailment > 0`) occurs only during islanded power outages (`power_outage == 1`), whereas grid-connected PV export above `export_kw` is recorded as an electrical-service export exceedance without automatic inverter curtailment.
 
 ## Entity Mode
 
