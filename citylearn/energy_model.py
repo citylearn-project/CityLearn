@@ -2271,6 +2271,7 @@ class DeferrableAppliance(ElectricDevice):
 
     SENTINEL_TIME_STEP = -1.0
     _cycle_index = None  # Older serialized appliances rebuild this lazily.
+    _horizon_deadline_cache = None
 
     def __init__(
         self,
@@ -2310,6 +2311,7 @@ class DeferrableAppliance(ElectricDevice):
     def deferrable_appliance_simulation(self, value: DeferrableApplianceSimulation):
         self.__deferrable_appliance_simulation = value
         self._cycle_index = None
+        self._horizon_deadline_cache = None
 
     @property
     def name(self) -> str:
@@ -2330,6 +2332,7 @@ class DeferrableAppliance(ElectricDevice):
     def reset(self):
         super().reset()
         self._cycle_index = None
+        self._horizon_deadline_cache = None
         self._validate_cycle_profiles_against_nominal_power()
         self.__past_action_values = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.__cycle_state = {}
@@ -2870,6 +2873,8 @@ class DeferrableAppliance(ElectricDevice):
 
     def _set_cycle_state(self, cycle_id, state):
         self.__cycle_state[cycle_id] = state
+        if state == 'pending':
+            self._horizon_deadline_cache = None
         if self._cycle_index is not None:
             self._cycle_index.changed(cycle_id, state)
 
@@ -2959,6 +2964,58 @@ class DeferrableAppliance(ElectricDevice):
             return False
         return action_scalar > self.trigger_threshold
 
+    def _is_standard_horizon_bounds(self) -> bool:
+        return (
+            type(self) is DeferrableAppliance
+            and '_effective_latest_start_time_step' not in self.__dict__
+            and '_cycle_in_episode_horizon' not in self.__dict__
+            and '_episode_terminal_global_time_step' not in self.__dict__
+        )
+
+    def _horizon_deadline_queue_state(self, index):
+        schedule = index.schedule
+        tracker = self.episode_tracker
+        ep_start = getattr(tracker, 'episode_start_time_step', 0)
+        ep_start = int(ep_start) if isinstance(ep_start, (int, float, np.integer, np.floating)) else 0
+        ep_steps = getattr(tracker, 'episode_time_steps', 0)
+        ep_steps = (
+            int(ep_steps)
+            if isinstance(ep_steps, (int, float, np.integer, np.floating)) and int(ep_steps) > 0
+            else None
+        )
+        ledger = getattr(self, '_service_ledger', None)
+        activation = int(ledger.activation) if ledger is not None else ep_start
+        standard = self._is_standard_horizon_bounds()
+        meta_key = (len(schedule), ep_start, ep_steps, activation, standard)
+        cache = self._horizon_deadline_cache
+        if cache is not None and cache[0] is schedule and cache[1] == meta_key:
+            return cache
+
+        # Build a single-pass queue of in-horizon pending cycles ordered by effective latest start.
+        # Amortizes _update_cycle_states() to O(1) across short, mid, tail, and full-year slices
+        # while preserving exact variable-duration and straddling-horizon semantics.
+        queue = []
+        states = self.__cycle_state
+        terminal_step = None if ep_steps is None else (ep_start + ep_steps - 1)
+        for pos, cycle in enumerate(schedule):
+            cycle_id = cycle['cycle_id']
+            if states.get(cycle_id) != 'pending':
+                continue
+            if standard:
+                duration = int(cycle['duration_steps'])
+                eff_latest = min(int(cycle['latest_start_time_step']), int(cycle['deadline_time_step']) - duration + 1)
+                if terminal_step is not None:
+                    eff_latest = min(eff_latest, terminal_step - duration)
+                if max(int(cycle['earliest_start_time_step']), activation) <= eff_latest:
+                    queue.append((eff_latest, pos, cycle_id))
+            else:
+                if self._cycle_in_episode_horizon(cycle):
+                    queue.append((self._effective_latest_start_time_step(cycle), pos, cycle_id))
+        queue.sort()
+        cache = [schedule, meta_key, queue, 0, None]
+        self._horizon_deadline_cache = cache
+        return cache
+
     def _update_cycle_states(self):
         current_global = self._current_global_time_step()
         index = self._get_cycle_index()
@@ -2968,31 +3025,48 @@ class DeferrableAppliance(ElectricDevice):
             if start is not None and current_global > start + int(cycle['duration_steps']) - 1:
                 self._set_cycle_state(cycle_id, 'completed')
                 self.__cycle_completion_time_steps[cycle_id] = current_global - 1
-        needs_scan = not index.ordered_latest
-        if index.ordered_latest:
-            # Validated non-overlapping calendars have increasing latest-start bounds.
-            # Keep the O(1) prefix pop while the head pending cycle is in-horizon and unclamped;
-            # fall back to scanning remaining pending cycles if an out-of-horizon or horizon-clamped
-            # cycle sits at the head so variable-duration or straddling schedules cannot skip later cycles.
-            while True:
-                cycle = index.first('pending')
-                if cycle is None:
-                    break
-                eff_latest = self._effective_latest_start_time_step(cycle)
-                if not self._cycle_in_episode_horizon(cycle) or eff_latest != int(cycle['latest_start_time_step']):
-                    needs_scan = True
-                    break
-                if current_global <= eff_latest:
-                    break
-                self._mark_missed(cycle, current_global)
-        if needs_scan:
-            for cycle in index.schedule:
-                if (
-                    self.__cycle_state.get(cycle['cycle_id']) == 'pending'
-                    and self._cycle_in_episode_horizon(cycle)
-                    and current_global > self._effective_latest_start_time_step(cycle)
-                ):
-                    self._mark_missed(cycle, current_global)
+        cache = self._horizon_deadline_queue_state(index)
+        _, (_, ep_start, ep_steps, activation, standard), queue, cursor, last_global = cache
+        if last_global is not None and current_global < last_global:
+            cursor = 0
+        schedule = index.schedule
+        states = self.__cycle_state
+        terminal_step = None if ep_steps is None else (ep_start + ep_steps - 1)
+        n_queue = len(queue)
+        rebuilt = False
+        while cursor < n_queue:
+            cached_eff, pos, cycle_id = queue[cursor]
+            if states.get(cycle_id) != 'pending':
+                cursor += 1
+                continue
+            cycle = schedule[pos]
+            if standard:
+                duration = int(cycle['duration_steps'])
+                live_eff = min(int(cycle['latest_start_time_step']), int(cycle['deadline_time_step']) - duration + 1)
+                if terminal_step is not None:
+                    live_eff = min(live_eff, terminal_step - duration)
+                in_horizon = max(int(cycle['earliest_start_time_step']), activation) <= live_eff
+            else:
+                live_eff = self._effective_latest_start_time_step(cycle)
+                in_horizon = self._cycle_in_episode_horizon(cycle)
+            if live_eff > cached_eff and not rebuilt:
+                # In-place mutation pushed this cycle later; rebuild order once so earlier cycles are not skipped.
+                self._horizon_deadline_cache = None
+                cache = self._horizon_deadline_queue_state(index)
+                queue = cache[2]
+                cursor = 0
+                n_queue = len(queue)
+                rebuilt = True
+                continue
+            if not in_horizon:
+                cursor += 1
+                continue
+            if current_global <= live_eff:
+                break
+            self._mark_missed(cycle, current_global)
+            cursor += 1
+        cache[3] = cursor
+        cache[4] = current_global
 
     def _mark_missed(self, cycle: Mapping[str, Any], current_global: int):
         cycle_id = cycle['cycle_id']

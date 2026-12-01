@@ -307,6 +307,13 @@ class CityLearnRuntimeService:
                 )
                 for b in env.buildings
             ]
+        if reward_observation_names is None or 'charging_constraint_violation_kwh' in reward_observation_names:
+            for b, obs in zip(env.buildings, reward_observations):
+                if (
+                    getattr(b, '_charging_constraints_enabled', False)
+                    and 'charging_constraint_violation_kwh' not in obs
+                ):
+                    obs['charging_constraint_violation_kwh'] = b._charging_constraint_last_penalty_kwh
         if debug_timing:
             reward_observations_time = time.perf_counter() - timer_start
             timings['reward_observations_time'] = reward_observations_time
@@ -547,9 +554,12 @@ class CityLearnRuntimeService:
             deferrable_actions = action_dict.get('deferrable_appliance_actions', {})
             if isinstance(deferrable_actions, Mapping):
                 for action_name, value in deferrable_actions.items():
-                    appliance_id = str(action_name).replace(
-                        'deferrable_appliance_',
-                        '',
+                    feature = str(action_name)
+                    prefix = 'deferrable_appliance_'
+                    appliance_id = (
+                        feature[len(prefix):]
+                        if feature.startswith(prefix)
+                        else feature
                     )
                     target_key = (
                         f'deferrable_appliance:{building_id}:{appliance_id}:start'

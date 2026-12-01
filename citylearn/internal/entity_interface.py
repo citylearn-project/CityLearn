@@ -1619,7 +1619,7 @@ class CityLearnEntityInterfaceService:
                     limits.append(finite_phase_values[connection])
             else:
                 split_mode = str(getattr(building, "_electrical_service_default_split", "balanced")).upper()
-                if split_mode in all_phase_names and connection not in {"all_phases", "unassigned"}:
+                if split_mode in all_phase_names and connection != "all_phases":
                     if split_mode in finite_phase_values:
                         limits.append(finite_phase_values[split_mode])
                 elif len(finite_phase_values) > 0:
@@ -3488,7 +3488,10 @@ class CityLearnEntityInterfaceService:
                 table_disabled["building"].update(building_flex_features)
                 table_disabled["district"].update(district_flex_features)
         if "electrical_storage_electricity_consumption" in disabled:
-            table_disabled["storage"].add("electricity_consumption_kwh")
+            table_disabled["storage"].update({
+                "electricity_consumption_kwh",
+                "last_projection_error_kw",
+            })
             table_disabled["building"].update({
                 "electrical_storage_electricity_consumption", "bess_power_kw",
             })
@@ -3537,12 +3540,76 @@ class CityLearnEntityInterfaceService:
                 "community_net_power_kw", "community_import_power_kw",
                 "community_export_power_kw", "community_net_prev_3_mean_kwh_step",
             })
+        charge_avail_features = {
+            "can_charge",
+            "available_charge_power_kw",
+            "available_charge_action_normalized",
+        }
+        discharge_avail_features = {
+            "can_discharge",
+            "available_discharge_power_kw",
+            "available_discharge_action_normalized",
+        }
+        charger_deliverability_features = {
+            "max_deliverable_energy_until_departure_kwh",
+            "departure_energy_margin_kwh",
+            "departure_feasibility_ratio",
+        }
         if "charging_building_headroom_kw" in disabled:
-            table_disabled["building"].add("building_import_headroom_kw")
-            table_disabled["district"].add("community_building_headroom_kw")
+            table_disabled["building"].update({
+                "building_import_headroom_kw",
+                "flexible_charge_power_capacity_kw",
+            })
+            table_disabled["district"].update({
+                "community_building_headroom_kw",
+                "community_flexible_charge_power_capacity_kw",
+            })
+            table_disabled["storage"].update(charge_avail_features)
+            table_disabled["charger"].update(charge_avail_features | charger_deliverability_features)
         if "charging_building_export_headroom_kw" in disabled:
-            table_disabled["building"].add("building_export_headroom_kw")
-            table_disabled["district"].add("community_building_export_headroom_kw")
+            table_disabled["building"].update({
+                "building_export_headroom_kw",
+                "flexible_discharge_power_capacity_kw",
+            })
+            table_disabled["district"].update({
+                "community_building_export_headroom_kw",
+                "community_flexible_discharge_power_capacity_kw",
+            })
+            table_disabled["storage"].update(discharge_avail_features)
+            table_disabled["charger"].update(discharge_avail_features)
+        has_simulated_outage = any(
+            bool(getattr(b, "simulate_power_outage", False))
+            for b in (getattr(self.env, "_all_buildings", None) or self.env.buildings or ())
+        )
+        if "power_outage" in disabled and has_simulated_outage:
+            phase_headroom_cols = {
+                f"charging_phase_{phase}_headroom_kw" for phase in self._phase_names
+            } | {
+                f"charging_phase_{phase}_export_headroom_kw" for phase in self._phase_names
+            }
+            table_disabled["building"].update({
+                "charging_building_headroom_kw",
+                "charging_building_export_headroom_kw",
+                "building_import_headroom_kw",
+                "building_export_headroom_kw",
+                "import_phase_headroom_kw",
+                "export_phase_headroom_kw",
+                "flexible_charge_power_capacity_kw",
+                "flexible_discharge_power_capacity_kw",
+            } | phase_headroom_cols)
+            table_disabled["district"].update({
+                "community_building_headroom_kw",
+                "community_building_export_headroom_kw",
+                "community_phase_headroom_kw",
+                "community_phase_export_headroom_kw",
+                "community_flexible_charge_power_capacity_kw",
+                "community_flexible_discharge_power_capacity_kw",
+            })
+            table_disabled["storage"].update(charge_avail_features | discharge_avail_features)
+            table_disabled["charger"].update(
+                charge_avail_features | discharge_avail_features | charger_deliverability_features
+            )
+            table_disabled["deferrable_appliance"].add("can_start")
         if "hour" in disabled:
             table_disabled["district"].update({"hour_sin", "hour_cos"})
         if "day_type" in disabled:

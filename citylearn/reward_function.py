@@ -678,9 +678,23 @@ class Electric_Vehicles_Reward_Function(MARL):
         penalty_values = []
         reward_list = []
 
-        for o, base_reward in zip(observations, base_rewards):
+        env_buildings = getattr(getattr(self, 'env', None), 'buildings', None)
+        for idx, (o, base_reward) in enumerate(zip(observations, base_rewards)):
             ev_term = self.calculate_ev_penalty(o, base_reward) if o.get("electric_vehicles_chargers_dict", {}) else 0.0
-            penalty = self._charging_constraint_penalty(o)
+            penalty_obs = o
+            if (
+                "charging_constraint_violation_kwh" not in o
+                and env_buildings is not None
+                and idx < len(env_buildings)
+                and getattr(env_buildings[idx], "_charging_constraints_enabled", False)
+            ):
+                penalty_obs = {
+                    **o,
+                    "charging_constraint_violation_kwh": getattr(
+                        env_buildings[idx], "_charging_constraint_last_penalty_kwh", 0.0
+                    ),
+                }
+            penalty = self._charging_constraint_penalty(penalty_obs)
             ev_terms.append(ev_term)
             penalty_values.append(penalty)
             reward_list.append(base_reward + ev_term - penalty)
