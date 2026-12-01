@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Actions Reference &mdash; CityLearn 3.9.1 documentation</title>
+  <title>Actions Reference &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../_static/documentation_options.js?v=76da5595"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -151,7 +151,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -312,9 +312,12 @@ discharge_energy_kwh_step = negative_action * max_discharging_power_kw * seconds
 <tr class="row-even"><td><p>Episode window</p></td>
 <td><p>The full cycle fits inside the current episode.</p></td>
 </tr>
+<tr class="row-odd"><td><p>Headroom and outage</p></td>
+<td><p>No active power outage blocks the start (or local islanded supply covers it) and the building’s electrical-service headroom admits the cycle’s starting step power (checked causally for <code class="docutils literal notranslate"><span class="pre">can_start</span></code>).</p></td>
+</tr>
 </tbody>
 </table>
-<p>If the agent tries too late, the start is rejected. If <code class="docutils literal notranslate"><span class="pre">latest_start_time_step</span></code> passes with no valid start, the cycle is marked as missed.</p>
+<p>If the agent tries too late, the start is rejected. If <code class="docutils literal notranslate"><span class="pre">latest_start_time_step</span></code> passes with no valid start, the cycle is marked as missed. The <code class="docutils literal notranslate"><span class="pre">must_run</span></code> and <code class="docutils literal notranslate"><span class="pre">priority</span></code> schedule attributes are observational-only: the simulator never auto-starts a <code class="docutils literal notranslate"><span class="pre">must_run</span></code> cycle or enforces priority ordering.</p>
 <p>Controller recommendation: use <code class="docutils literal notranslate"><span class="pre">deferrable_appliance_can_start</span></code> as the readiness signal and emit <code class="docutils literal notranslate"><span class="pre">1.0</span></code> only when a start is intended.</p>
 </section>
 <section id="escalator-control">
@@ -373,26 +376,20 @@ charger and deferrable appliance ids are <code class="docutils literal notransla
 </section>
 <section id="step-ordering">
 <h2>Step Ordering<a class="headerlink" href="#step-ordering" title="Link to this heading"></a></h2>
-<p>The simplified building action order is:</p>
+<p>The simplified building action order (CityLearn 3.9.x) is:</p>
 <ol class="arabic simple">
-<li><p>Resolve active/inactive actions.</p></li>
-<li><p>Apply charging/electrical constraints to EVs and BESS.</p></li>
-<li><p>Update dynamic demands when applicable.</p></li>
-<li><p>Update HVAC devices and thermal storage.</p></li>
+<li><p>Resolve active/inactive actions and apply any robustness action/asset channel faults.</p></li>
+<li><p>Update dynamic demands (when applicable), HVAC devices and thermal storage.</p></li>
 <li><p>Update non-shiftable load.</p></li>
-<li><p>Update BESS.</p></li>
+<li><p>Allocate electrical-service headroom across the feasible powers of controllable electrical assets (BESS, EV chargers, deferrable appliances and escalators).</p></li>
+<li><p>Update BESS (when <code class="docutils literal notranslate"><span class="pre">electrical_storage_action</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>, BESS discharge is prioritized before other controllable electrical consumption).</p></li>
 <li><p>Update EV chargers.</p></li>
 <li><p>Update deferrable appliances.</p></li>
 <li><p>Update escalators.</p></li>
 <li><p>Update net balance, rewards, KPIs and observations.</p></li>
 </ol>
-<p>When <code class="docutils literal notranslate"><span class="pre">electrical_storage_action</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>, BESS discharge is prioritized before other electrical consumption.</p>
-<p>This is the order of CityLearn 3.6.0. Now the electrical-service allocation shares the
-headroom after the thermal and non-shiftable updates, among the powers the assets can actually take, and during an
-outage the battery and the EVs discharge after the thermal demand and the thermal storage discharges, up to the load
-that PV leaves.</p>
-<p>During a power outage, EV charger actions are limited to local supply, and a negative (discharge) action is set to zero unless the building’s <code class="docutils literal notranslate"><span class="pre">power_outage.vehicle_to_building</span></code> is <code class="docutils literal notranslate"><span class="pre">true</span></code>. With that option, a connected EV may discharge to the building. The discharge is limited to the non-shiftable load plus the electricity the cooling, heating and DHW devices need for the demand left after storage discharge, less the PV and battery output already available, so nothing is exported to the failed grid. It is applied after the thermal and battery discharges and before those loads; deferrable appliances still start only on supply that the loads leave.</p>
-<p>During a power outage a charging thermal storage (a positive <code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">heating_storage</span></code> or <code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code> action) is applied after the non-shiftable load, so, like the charging battery, it takes only the supply that the cooling, heating and DHW devices and the non-shiftable load leave. Until CityLearn 3.8.0 it ran right after its own device, before the other devices and the non-shiftable load.</p>
+<p>(In CityLearn 3.6.0, electrical constraints were applied before thermal and non-shiftable updates.)</p>
+<p>During a power outage, grid connection limits do not apply and islanded local supply governs dispatch: thermal storage discharges run first, followed by BESS discharge and (when <code class="docutils literal notranslate"><span class="pre">power_outage.vehicle_to_building</span></code> is <code class="docutils literal notranslate"><span class="pre">true</span></code>) EV V2B discharge capped at the building load left after PV and battery output (so nothing is exported to the failed grid). Next, HVAC loads and non-shiftable load are served, followed by <code class="docutils literal notranslate"><span class="pre">deferrable</span></code> appliances and <code class="docutils literal notranslate"><span class="pre">escalator</span></code> loads ahead of charging storage: charging thermal storage (a positive <code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">heating_storage</span></code> or <code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code> action), BESS charging and EV charging run last, taking only the local solar surplus remaining after those loads. (Until CityLearn 3.8.0, charging thermal storage ran right after its own device, before other devices and non-shiftable load.)</p>
 </section>
 </section>
 
@@ -408,7 +405,7 @@ that PV leaves.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

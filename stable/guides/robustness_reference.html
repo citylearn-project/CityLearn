@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Robustness Reference &mdash; CityLearn 3.9.1 documentation</title>
+  <title>Robustness Reference &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../_static/documentation_options.js?v=76da5595"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -148,7 +148,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -170,11 +170,15 @@
 <span class="w">    </span><span class="nt">"forecasts"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"actions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"assets"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"agent_observation_contract"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"known_faults"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"features"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">events_file</span></code> may be CSV or Parquet and is resolved relative to the dataset root.</p>
+<p><code class="docutils literal notranslate"><span class="pre">events_file</span></code> may be CSV or Parquet and is resolved relative to the dataset root. <code class="docutils literal notranslate"><span class="pre">agent_observation_contract.mode</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">&quot;known_faults&quot;</span></code> (the agent receives <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> when enabled). Under <code class="docutils literal notranslate"><span class="pre">&quot;hidden_faults&quot;</span></code> (entity interface only), <code class="docutils literal notranslate"><span class="pre">robustness</span></code> and <code class="docutils literal notranslate"><span class="pre">runtime_status</span></code> metadata are withheld and every entity feature not listed in <code class="docutils literal notranslate"><span class="pre">agent_observation_contract.features</span></code> is masked to <code class="docutils literal notranslate"><span class="pre">-9999.0</span></code> (see <a class="reference internal" href="schema_reference.html#robustness"><span class="std std-ref">Schema Reference: Robustness</span></a>).</p>
 </section>
 <section id="events-file">
 <h2>Events File<a class="headerlink" href="#events-file" title="Link to this heading"></a></h2>
@@ -274,7 +278,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

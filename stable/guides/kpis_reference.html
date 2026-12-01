@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KPIs Reference &mdash; CityLearn 3.9.1 documentation</title>
+  <title>KPIs Reference &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../_static/documentation_options.js?v=76da5595"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -184,7 +184,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -246,7 +246,7 @@ is not a zero measurement; keep it missing when exporting or comparing.</p>
 <td><p>Energy accumulated over the evaluated steps.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">kgco2</span></code></p></td>
-<td><p>Emissions accumulated over the evaluated steps.</p></td>
+<td><p>Carbon emissions in <code class="docutils literal notranslate"><span class="pre">kgCO2</span></code> (kilograms of CO2) accumulated over the evaluated steps (reported as <code class="docutils literal notranslate"><span class="pre">unit=&quot;kgCO2&quot;</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">kw</span></code></p></td>
 <td><p>Power.</p></td>
@@ -434,6 +434,7 @@ a step. With dynamic topology a member counts only while it is active.</p>
 ratio_to_business_as_usual_x = control_x / business_as_usual_x
 </pre></div>
 </div>
+<p><strong>Sign convention:</strong> all <code class="docutils literal notranslate"><span class="pre">*_delta*</span></code> rows compute <code class="docutils literal notranslate"><span class="pre">control</span> <span class="pre">-</span> <span class="pre">reference</span></code>, so for lower-is-better quantities (cost, emissions, grid import, violations, wear) a negative delta is an improvement. Two savings metrics use the opposite sign (<code class="docutils literal notranslate"><span class="pre">reference</span> <span class="pre">-</span> <span class="pre">control</span></code>), where positive is better: <code class="docutils literal notranslate"><span class="pre">cost_community_market_savings_*_eur</span></code> (<code class="docutils literal notranslate"><span class="pre">counterfactual</span> <span class="pre">-</span> <span class="pre">settled</span></code>) and <code class="docutils literal notranslate"><span class="pre">equity_benefit_relative_percent</span></code> (<code class="docutils literal notranslate"><span class="pre">100</span> <span class="pre">*</span> <span class="pre">(B</span> <span class="pre">-</span> <span class="pre">C)</span> <span class="pre">/</span> <span class="pre">B</span></code>).</p>
 <p>District ratios divide district totals; a mean of building ratios is not a
 district ratio. Where a 3.6.0 value was a mean of building ratios, it is kept as
 the <code class="docutils literal notranslate"><span class="pre">building_mean</span></code> variant (see
@@ -458,9 +459,9 @@ dataset with zero carbon intensity, so there is nothing to compare. The
 <li><p><strong>negligible reference:</strong> a total ratio (<code class="docutils literal notranslate"><span class="pre">*_ratio_to_baseline_*_total_ratio</span></code>,
 <code class="docutils literal notranslate"><span class="pre">*_ratio_to_business_as_usual_*_ratio</span></code> of an additive total: cost, emissions,
 grid import, export and net exchange, solar generation and export, EV charge
-and V2G export, battery charge, discharge and throughput, deferrable-appliance
-cycles and energy) is undefined when its reference total is negligible but not
-both totals are zero:</p>
+and V2G export, battery charge, discharge, throughput, equivalent full cycles
+and capacity fade, deferrable-appliance cycles and energy) is undefined when
+its reference total is negligible but not both totals are zero:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>|reference_x| &lt;= 0.01 * scale_x
 scale_x = mean of |reference_x| over the building rows of the env
 </pre></div>
@@ -504,7 +505,8 @@ example an EV success rate without departures) are undefined, not 0 or 1.</p>
 <p>At building level, <code class="docutils literal notranslate"><span class="pre">days</span></code> is the length of the member’s active window in days:
 the whole episode for a static community, the time the member was present with
 dynamic topology. At district level it is the length of the evaluated episode,
-<code class="docutils literal notranslate"><span class="pre">steps</span> <span class="pre">*</span> <span class="pre">seconds_per_time_step</span> <span class="pre">/</span> <span class="pre">86400</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">steps</span> <span class="pre">*</span> <span class="pre">seconds_per_time_step</span> <span class="pre">/</span> <span class="pre">86400</span></code>. When no step has executed (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>,
+<code class="docutils literal notranslate"><span class="pre">days</span> <span class="pre">=</span> <span class="pre">0</span></code>), every daily average is undefined (<code class="docutils literal notranslate"><span class="pre">NaN</span></code>).</p>
 </section>
 </section>
 <section id="cost">
@@ -558,7 +560,7 @@ penalty   L = mean over windows w of (1 − mean_{t∈w} x_t / max_{t∈w} x_t)
 <ul class="simple">
 <li><p>Non-finite steps are left out of each window. A peak window with no finite value is skipped.</p></li>
 <li><p>A load-factor window whose maximum is ≤ 1e-6 has no penalty and is skipped. <code class="docutils literal notranslate"><span class="pre">L</span></code> is undefined when no window is defined. With <code class="docutils literal notranslate"><span class="pre">_signed_net</span></code>, a negative window mean gives a penalty above 1.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">R_avg</span></code> is undefined when there is no finite transition.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">R_avg</span></code> is undefined when there is no finite transition (including <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>, before any step executes). At <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">ramping_average_to_baseline_ratio</span></code> is also undefined (<code class="docutils literal notranslate"><span class="pre">NaN</span></code>).</p></li>
 <li><p>A net exporter can have a negative peak. The <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> peak ratios to the baseline and to the BAU therefore use the signed ratio of the <a class="reference internal" href="#cost"><span class="std std-ref">cost section</span></a>, <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">(control</span> <span class="pre">−</span> <span class="pre">reference)</span> <span class="pre">/</span> <span class="pre">|reference|</span></code> when the reference peak is negative, so a higher control peak never reads as below 1; the legacy <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> rows keep the plain ratio.</p></li>
 </ul>
 <p>Two sets of rows use different series:</p>
@@ -783,22 +785,24 @@ local_share_of_export = sum le / (sum le + sum ge)        undefined if the denom
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>charge     = Σ_t charge_t        energy entering the battery terminals, in kWh
 discharge  = Σ_t discharge_t     energy leaving the battery terminals, in kWh
 T          = charge + discharge  (throughput)
-EFC        = T / (2 · capacity)              undefined when capacity ≤ 0
-fade       = clip((capacity − capacity_deg) / capacity, 0, 1)    undefined when capacity ≤ 0
-capacity      = nominal capacity, summed over the member's batteries with capacity &gt; 0
-capacity_deg  = degraded capacity at the time of evaluation
+EFC        = T / (2 · capacity)              undefined when capacity ≤ 0 or t = 0
+fade       = clip((capacity_start − capacity_end) / capacity, 0, 1)    undefined when capacity ≤ 0 or t = 0
+capacity        = nominal capacity, summed over the member's batteries with capacity &gt; 0
+capacity_start  = capacity before the first step of the evaluated window (`capacity_before_step`, equal to nominal `capacity` at step 0)
+capacity_end    = degraded capacity at the end of the evaluated window
 </pre></div>
 </div>
 <p><strong>District.</strong> The energies are sums over members. Cycles and fade are pooled over capacity:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>EFC_district  = Σ_b T_b / (2 · Σ_b capacity_b)
-fade_district = Σ_b max(capacity_b − capacity_deg_b, 0) / Σ_b capacity_b
+fade_district = Σ_b max(capacity_start,b − capacity_end,b, 0) / Σ_b capacity_b
 </pre></div>
 </div>
 <p><strong>Portfolio.</strong> Charge, discharge and throughput are summed, and their ratios to the BAU are ratios of the summed totals. Equivalent full cycles are total throughput divided by twice the total nominal battery capacity, independently for the control and BAU runs. The result is undefined when the total nominal capacity is zero. The BAU delta and ratio compare these two portfolio values. Capacity fade, control and BAU, is pooled the same way: the mean of the community values weighted by their nominal capacity, which is the capacity lost over the total nominal capacity; its BAU delta and ratio compare the two pooled values.</p>
+<p><strong>Shared rules.</strong> The BAU ratios for charge, discharge, throughput, equivalent full cycles and capacity fade follow the <code class="docutils literal notranslate"><span class="pre">#403</span></code> negligible-reference rule in <a class="reference internal" href="#safe-division-and-undefined-values"><span class="std std-ref">Safe division and undefined values</span></a>. Before any step executes (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>), <code class="docutils literal notranslate"><span class="pre">EFC</span></code> and <code class="docutils literal notranslate"><span class="pre">fade</span></code> are undefined (<code class="docutils literal notranslate"><span class="pre">NaN</span></code>), while <code class="docutils literal notranslate"><span class="pre">charge</span></code>, <code class="docutils literal notranslate"><span class="pre">discharge</span></code> and <code class="docutils literal notranslate"><span class="pre">throughput</span></code> are <code class="docutils literal notranslate"><span class="pre">0.0</span></code>.</p>
 <p><strong>Which KPI.</strong> Use throughput for energy moved and equivalent full cycles for battery activity relative to nominal capacity. Report battery activity alongside cost and service.</p>
 <p><strong>Known limits.</strong></p>
 <ul class="simple">
-<li><p>The degraded capacity is read at evaluation time, not at the end of a member’s active window.</p></li>
+<li><p>Window-sliced evaluations compute <code class="docutils literal notranslate"><span class="pre">fade</span></code> from <code class="docutils literal notranslate"><span class="pre">capacity_before_step</span></code> across the evaluated window <code class="docutils literal notranslate"><span class="pre">[t_start,</span> <span class="pre">t_final]</span></code>; for full-episode evaluations starting at step <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">capacity_start</span></code> equals nominal <code class="docutils literal notranslate"><span class="pre">capacity</span></code>.</p></li>
 </ul>
 </section>
 <section id="electrical-service-and-phases">
@@ -852,7 +856,7 @@ imbalance_district = Σ_b Σ_t u_b,t / Σ_b n_b       n_b = steps counted for bu
 <li><p><code class="docutils literal notranslate"><span class="pre">t</span></code> is the last step of the member’s window (the last control step of the episode, or the step before the member leaves) and the countdown is in [0, 1], or in [0, 2] when another <code class="docutils literal notranslate"><span class="pre">episode_split_boundary='disjoint'</span></code> split of the simulation follows the episode. These are the sessions that leave before the next control step, which comes one row after the last step, or two rows after it before a following <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> split, whose row in between is never controlled. The last window of a simulation, a single episode, rolling and explicit-list splits, and a window that ends before its episode does all use [0, 1], so a run that is not split does not depend on the boundary. The last step scores them with the SOC the controller reached. With <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> in the middle of an episode, the window ends at the current step.</p></li>
 </ul>
 <p>Each session is counted once over consecutive episodes. A departure at step 0 of an episode is not counted when the same session was already connected on the row before step 0: the same session or EV id there, and, without ids, no countdown reset from [0, 1]. Between consecutive episodes that row is the last control step of the episode before under <code class="docutils literal notranslate"><span class="pre">'shared'</span></code>, and the row between the two episodes under <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code>, so the episode before has already counted the session at its last step, and step 0 would only score the SOC set at reset. The rule looks only at that row, so it also applies with <code class="docutils literal notranslate"><span class="pre">rolling_episode_split</span></code> or an explicit list of <code class="docutils literal notranslate"><span class="pre">episode_time_steps</span></code>, where the row before step 0 may belong to no simulated episode and the session is then not counted. The first episode of a simulation has no row before step 0.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">ev_soc_carryover=True</span></code>, an episode that continues the previous one in time starts each EV from the SOC it reached at the end of that episode, so a session connected across the boundary keeps its charge and is scored where it really leaves. Which splits carry depends on the split mode. Sequential splits carry. Random and rolling splits never carry, even when a random pick happens to follow the previous episode, and the env warns once that the setting has no effect there. An explicit list of <code class="docutils literal notranslate"><span class="pre">episode_time_steps</span></code> carries only when a window starts exactly on the previous window’s last row under <code class="docutils literal notranslate"><span class="pre">'shared'</span></code>, or on the row after it under <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code>. So under the default <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> a list without a gap, such as <code class="docutils literal notranslate"><span class="pre">[(1900,</span> <span class="pre">1949),</span> <span class="pre">(1950,</span> <span class="pre">1999)]</span></code>, does not carry, while <code class="docutils literal notranslate"><span class="pre">[(1900,</span> <span class="pre">1949),</span> <span class="pre">(1949,</span> <span class="pre">1999)]</span></code> does; under <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> the list without a gap carries. Only the session connected across the boundary takes the carried SOC in place of the schedule’s, at the new episode’s first step. Every later arrival in the episode, the same EV arriving again included, takes the arrival SOC of the file. An arrival with no arrival SOC in the file keeps the EV’s simulated SOC, as in one run, and at step 0 of a carried episode that is the carried SOC. Only the EV SOC is carried: batteries, thermal storage and indoor temperatures still start every episode from their initial state. The setting is a trade-off. Off, every episode is independent of the ones before it, but a session that crosses a boundary loses the charge it received. On, that charge is kept, but an episode that continues the previous one depends on what the previous controller did, so its KPIs are no longer those of an independent episode. The two rules above change accordingly. When the next episode starts on this episode’s last row (consecutive <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> splits), the last step only counts a countdown of 0, and a session still connected on that row is counted by the next episode. When it starts on the row after (consecutive <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> splits), the last step counts a countdown in [0, 1]. Step 0 of an episode that started from carried SOC does not skip a session connected on the row before it. The carried SOC, or the simulated SOC of a step-0 arrival without a file SOC, is the session’s start SOC in the new episode for every EV KPI: met departures, feasibility and the connected SOC gain of the energy accounting all start from it, so the charge of the previous episode is not counted again. Summed over the episodes, the departures, the met departures and the feasibility classes then match one run, except for a session whose arrival SOC one run cannot resolve and reports as unknown, which the split resolves from the carried SOC. The connected SOC gain is each episode’s own gain: a session that charges before the boundary and leaves after it has that charge in neither episode, so the sum over the episodes is lower than in one run (2,412 against 6,120 kWh for 30 × 24 <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> splits on the dataset below) and is not comparable with it. Under <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> a session reaches the boundary row with the same SOC as in one run; the controller can still act differently at step 0 than one run does at that row, so energy totals can differ slightly. Under <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> the row between two episodes is never controlled, so a session connected across it reaches step 0 up to one charging step behind one run (between 0 and 0.086 SOC on this dataset). On <code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2022_phase_all_plus_evs</span></code> with the BAU from step 1900, the met departures of 2 × 100 and 30 × 24 <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> splits are 70 and 224, the same as one run, while without carry-over they are 70 and 168.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">ev_soc_carryover=True</span></code>, an episode that continues the previous one in time starts each EV from the SOC it reached at the end of that episode, so a session connected across the boundary keeps its charge and is scored where it really leaves. Which splits carry depends on the split mode. Sequential splits carry. Random and rolling splits never carry, even when a random pick happens to follow the previous episode, and the env warns once that the setting has no effect there. An explicit list of <code class="docutils literal notranslate"><span class="pre">episode_time_steps</span></code> carries only when a window starts exactly on the previous window’s last row under <code class="docutils literal notranslate"><span class="pre">'shared'</span></code>, or on the row after it under <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code>. So under the default <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> a list without a gap, such as <code class="docutils literal notranslate"><span class="pre">[(1900,</span> <span class="pre">1949),</span> <span class="pre">(1950,</span> <span class="pre">1999)]</span></code>, does not carry, while <code class="docutils literal notranslate"><span class="pre">[(1900,</span> <span class="pre">1949),</span> <span class="pre">(1949,</span> <span class="pre">1999)]</span></code> does; under <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> the list without a gap carries. Only the session connected across the boundary takes the carried SOC in place of the schedule’s, at the new episode’s first step. Every later arrival in the episode, the same EV arriving again included, takes the arrival SOC of the file. An arrival with no arrival SOC in the file keeps the EV’s simulated SOC, as in one run, and at step 0 of a carried episode that is the carried SOC. Only the EV battery state (connected SOC with exact gap standby decay across <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> boundaries, plus degraded capacity / SOH) is carried: stationary batteries, thermal storage, indoor temperatures and deferrable appliances still start every episode from their initial state. The setting is a trade-off. Off, every episode is independent of the ones before it, but a session that crosses a boundary loses the charge it received. On, that charge is kept, but an episode that continues the previous one depends on what the previous controller did, so its KPIs are no longer those of an independent episode. The two rules above change accordingly. When the next episode starts on this episode’s last row (consecutive <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> splits), the last step only counts a countdown of 0, and a session still connected on that row is counted by the next episode. When it starts on the row after (consecutive <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> splits), the last step counts a countdown in [0, 1]. Step 0 of an episode that started from carried SOC does not skip a session connected on the row before it. The carried SOC, or the simulated SOC of a step-0 arrival without a file SOC, is the session’s start SOC in the new episode for every EV KPI: met departures, feasibility and the connected SOC gain of the energy accounting all start from it, so the charge of the previous episode is not counted again. Summed over the episodes, the departures, the met departures and the feasibility classes then match one run, except for a session whose arrival SOC one run cannot resolve and reports as unknown, which the split resolves from the carried SOC. The connected SOC gain is each episode’s own gain: a session that charges before the boundary and leaves after it has that charge in neither episode, so the sum over the episodes is lower than in one run (2,412 against 6,120 kWh for 30 × 24 <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> splits on the dataset below) and is not comparable with it. Under <code class="docutils literal notranslate"><span class="pre">'shared'</span></code> a session reaches the boundary row with the same SOC as in one run; the controller can still act differently at step 0 than one run does at that row, so energy totals can differ slightly. Under <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> the row between two episodes is never controlled, so a session connected across it reaches step 0 up to one charging step behind one run (between 0 and 0.086 SOC on this dataset). On <code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2022_phase_all_plus_evs</span></code> with the BAU from step 1900, the met departures of 2 × 100 and 30 × 24 <code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> splits are 70 and 224, the same as one run, while without carry-over they are 70 and 168.</p>
 <p>The target SOC is read at <code class="docutils literal notranslate"><span class="pre">t</span></code>. A target in (1, 100] is taken as a percentage and divided by 100. A target outside [0, 1] after that, or a missing one, is invalid.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">ev_events</span></code> and <code class="docutils literal notranslate"><span class="pre">ev_performance</span></code> rows count a departure only when all of these hold:</p>
 <ul class="simple">
@@ -891,19 +895,23 @@ min_acceptable. The deficit, surplus, absolute-error and shortfall means stay ex
 </section>
 <section id="legacy-feasibility">
 <h3>Legacy feasibility<a class="headerlink" href="#legacy-feasibility" title="Link to this heading"></a></h3>
-<p>The <code class="docutils literal notranslate"><span class="pre">ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count</span></code> rows say whether each threshold could be reached. A threshold is feasible when an isolated replay reaches it. The thresholds are:</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count</span></code> rows say whether each threshold could be reached. A threshold is feasible when an isolated single-charger replay reaches it (not a joint multi-EV feasibility check). <code class="docutils literal notranslate"><span class="pre">target</span></code> and <code class="docutils literal notranslate"><span class="pre">min_acceptable</span></code> are lower-bound tests, while <code class="docutils literal notranslate"><span class="pre">within_tolerance</span></code> is two-sided:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>threshold_target         = max(s* - tol_t, 0)
 threshold_min_acceptable = max(s* - tol_s, 0)
-threshold_within         = max(s* - tol_w, 0)
-feasible                 : s_replay + eps &gt;= threshold
+within_lower             = max(s* - tol_w, 0)
+within_upper             = min(s* + tol_w, 1)
+
+feasible (target, min_acceptable) : s_max_replay + eps &gt;= threshold
+feasible (within_tolerance)       : (s_max_replay + eps &gt;= within_lower) and (s_min_replay - eps &lt;= within_upper)
 </pre></div>
 </div>
 <p>The replay works as follows:</p>
 <ul class="simple">
 <li><p><strong>Start.</strong> It starts from the EV’s arrival SOC at the beginning of the connected session. That SOC is the dataset value, or else the simulated SOC at the session start.</p></li>
-<li><p><strong>Charging.</strong> It charges at the charger’s maximum power at every connected step, through the charger efficiency and a copy of the battery model.</p></li>
-<li><p><strong>Power limits.</strong> When the building enforces charging constraints, the power is capped by the import headroom of the building and of the charger’s phase, and it is zero at power-outage steps. The charger’s minimum-power deadband always applies.</p></li>
-<li><p><strong>Permissive cases.</strong> A threshold of 0 counts as feasible. So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.</p></li>
+<li><p><strong>Maximum charge (<code class="docutils literal notranslate"><span class="pre">s_max_replay</span></code>).</strong> It charges at the charger’s maximum power at every connected step, through the charger efficiency and a copy of the battery model.</p></li>
+<li><p><strong>Minimum reachable SOC (<code class="docutils literal notranslate"><span class="pre">s_min_replay</span></code>).</strong> Used for the <code class="docutils literal notranslate"><span class="pre">within_tolerance</span></code> upper bound <code class="docutils literal notranslate"><span class="pre">within_upper</span></code>. When <code class="docutils literal notranslate"><span class="pre">s_arrival</span> <span class="pre">&lt;=</span> <span class="pre">within_upper</span> <span class="pre">+</span> <span class="pre">eps</span></code>, no discharging is needed and <code class="docutils literal notranslate"><span class="pre">s_min_replay</span> <span class="pre">=</span> <span class="pre">s_arrival</span></code>; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and limits.</p></li>
+<li><p><strong>Power limits (single-charger).</strong> Each charger session is replayed independently against the building and phase headroom (non-joint across multiple EVs). When the building enforces charging constraints, the power is capped by the import/export headroom of the building and of the charger’s phase. Power is set to zero at power-outage steps unconditionally (even when charging constraints are disabled), and the charger’s minimum-power deadband always applies.</p></li>
+<li><p><strong>Permissive cases.</strong> A lower-bound threshold of 0 counts as feasible (and <code class="docutils literal notranslate"><span class="pre">within_tolerance</span></code> also checks the upper bound when <code class="docutils literal notranslate"><span class="pre">s_arrival</span> <span class="pre">&gt;</span> <span class="pre">within_upper</span> <span class="pre">+</span> <span class="pre">eps</span></code>). So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.</p></li>
 <li><p><strong>Identity.</strong> As a result, feasible + infeasible = <code class="docutils literal notranslate"><span class="pre">ev_events_departure_count</span></code> for every threshold.</p></li>
 </ul>
 <p>The <code class="docutils literal notranslate"><span class="pre">ev_performance_*_feasible_ratio</span></code> rows divide the departures that met the threshold among the feasible ones by the feasible count. They are undefined when the feasible count is 0.</p>
@@ -1042,19 +1050,26 @@ service_coverage_ratio = service_observed_count / departures_count
 <li><p>unsupported_battery_model (not the native battery model);</p></li>
 <li><p>invalid_battery_parameters (nominal power &lt; 0, or efficiency, loss coefficient or maximum SOC outside [0, 1]).</p></li>
 </ol>
-<p><strong>Replay.</strong> When every prerequisite holds, one replay judges all three thresholds:</p>
+<p><strong>Replay.</strong> When every prerequisite holds, isolated single-charger replays (evaluated per charger session independently, not jointly across multiple EVs) judge all three thresholds:</p>
 <ul class="simple">
 <li><p><strong>Start.</strong> The connected interval starts at the session start and moves forward past any step at which this EV was not actually connected. The arrival SOC is the topology connection SOC, else the dataset current SOC at the start, else the dataset estimated arrival SOC, else the initial SOC at step 0. It never uses the simulated SOC history.</p></li>
-<li><p><strong>Charging.</strong> The replay charges a copy of the battery at the charger’s maximum power, with the same headroom limits and deadband as the legacy rule.</p></li>
+<li><p><strong>Maximum charge (<code class="docutils literal notranslate"><span class="pre">s_max_replay</span></code>).</strong> Charges a copy of the battery at the charger’s maximum charging power, with the same headroom limits and deadband as the legacy rule.</p></li>
+<li><p><strong>Minimum reachable SOC (<code class="docutils literal notranslate"><span class="pre">s_min_replay</span></code>).</strong> Evaluates the <code class="docutils literal notranslate"><span class="pre">within_tolerance</span></code> upper bound <code class="docutils literal notranslate"><span class="pre">within_upper</span> <span class="pre">=</span> <span class="pre">min(s*</span> <span class="pre">+</span> <span class="pre">tol_w,</span> <span class="pre">1)</span></code>. When <code class="docutils literal notranslate"><span class="pre">s_arrival</span> <span class="pre">&lt;=</span> <span class="pre">within_upper</span> <span class="pre">+</span> <span class="pre">eps</span></code>, <code class="docutils literal notranslate"><span class="pre">s_min_replay</span> <span class="pre">=</span> <span class="pre">s_arrival</span></code>; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and headroom limits.</p></li>
 <li><p><strong>Outages.</strong> Power is zero at every power-outage step.</p></li>
 </ul>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>feasible : s_replay + eps &gt;= max(s* - tolerance, 0)
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>feasible (target, min_acceptable) : s_max_replay + eps &gt;= max(s* - tolerance, 0)
+feasible (within_tolerance)       : (s_max_replay + eps &gt;= max(s* - tol_w, 0)) and (s_min_replay - eps &lt;= min(s* + tol_w, 1))
 </pre></div>
 </div>
 <p><strong>Unknown after the replay.</strong> Two further cases make a threshold unknown:</p>
 <ul class="simple">
-<li><p>invalid_battery_parameters, when the replay SOC is not finite;</p></li>
-<li><p>outage_supply_not_replayed, when the threshold is not reached and any step of the interval had an outage. Zero outage charging is only a sufficient test: local PV or storage might have supplied the EV.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">invalid_battery_parameters</span></code>, when the replay SOC is not finite;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">outage_supply_not_replayed</span></code>, when a threshold is not reached and any step of the interval had an outage:</p>
+<ul>
+<li><p>for a lower-bound failure (<code class="docutils literal notranslate"><span class="pre">target</span></code>, <code class="docutils literal notranslate"><span class="pre">min_acceptable</span></code>, or <code class="docutils literal notranslate"><span class="pre">within_tolerance</span></code> lower bound), zero outage charging is only a sufficient test because local PV or stationary storage might have supplied the EV, so the status becomes <code class="docutils literal notranslate"><span class="pre">unknown</span> <span class="pre">(outage_supply_not_replayed)</span></code>;</p></li>
+<li><p>for a <code class="docutils literal notranslate"><span class="pre">within_tolerance</span></code> upper-bound failure (when the lower bound passes), <strong>both</strong> unidirectional chargers (<code class="docutils literal notranslate"><span class="pre">max_discharging_power</span> <span class="pre">&lt;=</span> <span class="pre">eps</span></code>) <strong>and</strong> bidirectional chargers with <code class="docutils literal notranslate"><span class="pre">outage_vehicle_to_building=False</span></code> remain <code class="docutils literal notranslate"><span class="pre">infeasible</span></code> even during an outage (an outage cannot add discharge capability or allow V2B discharge); only bidirectional chargers with <code class="docutils literal notranslate"><span class="pre">outage_vehicle_to_building=True</span></code> become <code class="docutils literal notranslate"><span class="pre">unknown</span> <span class="pre">(outage_supply_not_replayed)</span></code> because V2B discharge might have lowered SOC during the outage.</p></li>
+</ul>
+</li>
 </ul>
 <p>The reason counts of a threshold sum to its unknown count.</p>
 </section>
@@ -1090,8 +1105,8 @@ service_feasible_ratio  = feasible_service_met / feasible_service_observed
 <td><p>Unknown, with a reason</p></td>
 </tr>
 <tr class="row-even"><td><p>Outage steps</p></td>
-<td><p>Zero power only under charging constraints</p></td>
-<td><p>Zero power always; infeasible with an outage becomes unknown</p></td>
+<td><p>Zero power always; stays infeasible</p></td>
+<td><p>Zero power always; infeasible with an outage becomes unknown (except unidirectional or non-V2B upper-bound failures)</p></td>
 </tr>
 <tr class="row-odd"><td><p>Feasible-rate denominator</p></td>
 <td><p>All feasible counted departures</p></td>
@@ -2164,7 +2179,7 @@ opt-in EV battery-health rows. The KPI file continues to contain one numeric col
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

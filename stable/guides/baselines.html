@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Baselines &mdash; CityLearn 3.9.1 documentation</title>
+  <title>Baselines &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../_static/documentation_options.js?v=76da5595"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -158,7 +158,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -374,18 +374,7 @@ KPIs.</p>
 </section>
 <section id="known-limits">
 <h3>Known limits<a class="headerlink" href="#known-limits" title="Link to this heading"></a></h3>
-<p>The BAU estimates the battery’s starting dispatch budget using the observed
-non-shiftable demand, PV and already-running appliance load for the step being
-planned. If a required input is unavailable, it uses the existing estimate
-based on settled observations. Thermal device electricity is determined as the
-step is applied. Using the previous thermal load as current demand would
-introduce another time lag. Actual PV surplus can therefore be smaller than
-the estimate on a step with thermal demand, and a charge request can increase
-grid import. The simulator still enforces the configured electrical limits.
-The rule-based baselines plan their battery, EV and appliance budget with the
-same current-step estimate (since <code class="docutils literal notranslate"><span class="pre">basic-v4</span></code>, <code class="docutils literal notranslate"><span class="pre">smart-local-v4</span></code> and
-<code class="docutils literal notranslate"><span class="pre">community-v4</span></code>); before, they used the settled load, PV, battery and EV power of
-the previous step (<a class="reference external" href="https://github.com/citylearn-project/CityLearn/issues/400">#400</a>).</p>
+<p>Since CityLearn 3.9.0 (<a class="reference external" href="https://github.com/citylearn-project/CityLearn/issues/523">#523</a>), <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code> and <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> (as well as the <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> BAU sidecar) all operate strictly on the same causal <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> settled observations as learned controllers (<code class="docutils literal notranslate"><span class="pre">_use_current_step_load</span> <span class="pre">=</span> <span class="pre">False</span></code>). At <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>, settled load and PV observations are <code class="docutils literal notranslate"><span class="pre">0.0</span></code>, so dispatch relies on decision-time inputs (SOC, prices, forecasts, connected EV requests and announced deferrables) until the first interval settles. Because settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> load and PV can differ from step <code class="docutils literal notranslate"><span class="pre">t</span></code> realizations (especially on hourly datasets or steps with sudden thermal/PV ramps), actual PV surplus can be smaller than the causal estimate and a charge request can increase grid import; the simulator still enforces all configured electrical limits. (Between CityLearn 3.7.0 and 3.8.5, <a class="reference external" href="https://github.com/citylearn-project/CityLearn/issues/400">#400</a> temporarily used step <code class="docutils literal notranslate"><span class="pre">t</span></code> non-shiftable load and PV before <a class="reference external" href="https://github.com/citylearn-project/CityLearn/issues/523">#523</a> enforced strict <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> causality.)</p>
 <p>The BAU battery serves only the EV power the
 EV can still accept: the <code class="docutils literal notranslate"><span class="pre">available_charge_power_kw</span></code> observation of the
 <code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code> bundle, or, without that bundle, an estimate from the
@@ -727,7 +716,7 @@ rerun both the controller and its reference.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

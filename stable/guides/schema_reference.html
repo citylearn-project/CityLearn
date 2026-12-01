@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Schema Reference &mdash; CityLearn 3.9.1 documentation</title>
+  <title>Schema Reference &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../_static/documentation_options.js?v=76da5595"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -233,7 +233,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -753,7 +753,7 @@ dataset, set <code class="docutils literal notranslate"><span class="pre">&quot;
 <td><p>bool</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
 <td><p></p></td>
-<td><p>Start each EV of an episode that continues the previous one in time (on its last row with <code class="docutils literal notranslate"><span class="pre">shared</span></code>, on the row after it with <code class="docutils literal notranslate"><span class="pre">disjoint</span></code>) from its SOC at the end of that episode, instead of the schedule SOC. Sequential splits and explicit lists carry; random and rolling splits never do. Only the EV SOC is carried. See the <a class="reference internal" href="migration.html#ev-soc-carried-across-episode-splits"><span class="std std-ref">migration guide</span></a>.</p></td>
+<td><p>Start each EV of an episode that continues the previous one in time (on its last row with <code class="docutils literal notranslate"><span class="pre">shared</span></code>, on the row after it with <code class="docutils literal notranslate"><span class="pre">disjoint</span></code>) from its SOC and battery SOH (<code class="docutils literal notranslate"><span class="pre">degraded_capacity</span></code>) at the end of that episode, applying exact gap standby decay across <code class="docutils literal notranslate"><span class="pre">disjoint</span></code> boundaries, instead of the schedule SOC. Sequential splits and explicit lists carry; random and rolling splits never do. Only EV battery state (SOC and SOH) is carried. See the <a class="reference internal" href="migration.html#ev-soc-carried-across-episode-splits"><span class="std std-ref">migration guide</span></a>.</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ev_soc_carryover</span></code></p></td>
 <td><p>after 3.6.0</p></td>
 </tr>
@@ -1460,7 +1460,7 @@ entity-interface only; see <a class="reference internal" href="#entity-interface
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">heating_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code></p></td>
 <td><p>same</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">[-discharge_limit,</span> <span class="pre">charge_limit]</span></code>, where <code class="docutils literal notranslate"><span class="pre">charge_limit</span> <span class="pre">=</span> <span class="pre">min(max</span> <span class="pre">thermal</span> <span class="pre">output</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code> and <code class="docutils literal notranslate"><span class="pre">discharge_limit</span> <span class="pre">=</span> <span class="pre">min(peak</span> <span class="pre">thermal</span> <span class="pre">demand</span> <span class="pre">power</span> <span class="pre">/</span> <span class="pre">storage</span> <span class="pre">capacity,</span> <span class="pre">1)</span></code> (using thermal output too for dynamic HVAC control)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[-discharge_limit,</span> <span class="pre">charge_limit]</span></code>, scaled from thermal output / peak thermal demand relative to <code class="docutils literal notranslate"><span class="pre">capacity</span></code> (capped at 1 for standard tanks, and expanded for high-C thermal <code class="docutils literal notranslate"><span class="pre">StorageTank</span></code> units where <code class="docutils literal notranslate"><span class="pre">max_input_power</span></code> or <code class="docutils literal notranslate"><span class="pre">max_output_power</span></code> exceeds <code class="docutils literal notranslate"><span class="pre">capacity</span></code>)</p></td>
 <td><p>charge one full capacity per hour</p></td>
 <td><p>the storage and its device</p></td>
 </tr>
@@ -1940,7 +1940,7 @@ the step energy of the cooling and heating demand with kW, a one-hour cap).</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_input_power</span></code>, <code class="docutils literal notranslate"><span class="pre">max_output_power</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">null</span></code> (unlimited)</p></td>
 <td><p>kW</p></td>
-<td><p>Charging and discharging power limits.</p></td>
+<td><p>Charging and discharging power limits. High-C thermal <code class="docutils literal notranslate"><span class="pre">StorageTank</span></code> configurations with <code class="docutils literal notranslate"><span class="pre">max_input_power</span> <span class="pre">&gt;</span> <span class="pre">capacity</span></code> or <code class="docutils literal notranslate"><span class="pre">max_output_power</span> <span class="pre">&gt;</span> <span class="pre">capacity</span></code> are supported by the thermal storage action space.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2253,7 +2253,10 @@ active power in kW; a missing key means no limit (<code class="docutils literal 
 last executed interval. The headroom is shared proportionally among the powers the devices can actually draw, after thermal
 and non-shiftable loads. When proportional scaling pushes a charger below <code class="docutils literal notranslate"><span class="pre">min_charging_power</span></code> (or <code class="docutils literal notranslate"><span class="pre">min_discharging_power</span></code>
 for V2G discharge), the lowest-allocated deadband charger is shed to 0 kW deterministically and the freed headroom is
-re-allocated among the remaining active chargers and battery. During a <code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, grid connection limits are bypassed
+re-allocated among the remaining active chargers and battery. When an EV charger’s feasible step-average power is already
+below <code class="docutils literal notranslate"><span class="pre">min_charging_power</span></code> (or <code class="docutils literal notranslate"><span class="pre">min_discharging_power</span></code>) due to end-of-charge top-off (or near-DoD bottom-off), it is
+marked <code class="docutils literal notranslate"><span class="pre">non_scalable</span></code>: scalable controls absorb the electrical limit first while the top-off runs uncurtailed at its
+feasible power, and the top-off is shed to <code class="docutils literal notranslate"><span class="pre">0.0</span> <span class="pre">kW</span></code> only if no scalable headroom remains. During a <code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, grid connection limits are bypassed
 with 0 kW grid power and 0 kWh violation so islanded supply limits govern backup discharge and local solar charging.</p>
 <section id="available-grid-power">
 <h3>Available grid power<a class="headerlink" href="#available-grid-power" title="Link to this heading"></a></h3>
@@ -2271,8 +2274,9 @@ capacity, such as a distribution system operator dimming controllable devices (G
 first, and load that cannot be curtailed is still served and counted as an electrical-service
 violation. A limit of 0 kW does not island the building; use <a class="reference internal" href="#power-outages"><span class="std std-ref">power_outage</span></a>
 for a blackout. Per-phase limits stay static. The <code class="docutils literal notranslate"><span class="pre">available_grid_power</span></code> observation reports
-the limit for the coming interval; the headroom observations describe the last executed
-interval, so they reflect the limit that was in force then.</p>
+the limit for the coming interval; both flat <code class="docutils literal notranslate"><span class="pre">charging_building_headroom_kw</span></code> and entity
+<code class="docutils literal notranslate"><span class="pre">building_import_headroom_kw</span></code> compute headroom from live step <code class="docutils literal notranslate"><span class="pre">t</span></code> <code class="docutils literal notranslate"><span class="pre">available_grid_power</span></code> minus
+settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> building power (or the live step <code class="docutils literal notranslate"><span class="pre">t</span></code> limit alone at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>).</p>
 </section>
 <section id="legacy-charging-constraints">
 <h3>Legacy charging constraints<a class="headerlink" href="#legacy-charging-constraints" title="Link to this heading"></a></h3>
@@ -2674,7 +2678,7 @@ connection row sets the arriving EV’s SOC. See <a class="reference internal" h
 </tr>
 </tbody>
 </table>
-<p>A cycle becomes visible in observations only once <code class="docutils literal notranslate"><span class="pre">current_global</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code> (defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code>), <code class="docutils literal notranslate"><span class="pre">can_start</span></code> checks only the window, active outage and settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> headroom (or declared limits at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>), and an outage suspends a running cycle.</p>
+<p>A cycle becomes visible in observations only once <code class="docutils literal notranslate"><span class="pre">current_global</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code> (defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code>), <code class="docutils literal notranslate"><span class="pre">can_start</span></code> checks only the window, active outage (checking causal local PV plus prospective BESS/V2B backup supply during an outage) and settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> headroom (or declared limits at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>), and an outage suspends a running cycle when islanded supply cannot cover it. The <code class="docutils literal notranslate"><span class="pre">priority</span></code> and <code class="docutils literal notranslate"><span class="pre">must_run</span></code> fields in <code class="docutils literal notranslate"><span class="pre">flexibility_schedule_file</span></code> are observational-only: the simulator never auto-starts a <code class="docutils literal notranslate"><span class="pre">must_run</span></code> cycle or enforces priority ordering.</p>
 </section>
 <section id="escalators">
 <h2>Escalators<a class="headerlink" href="#escalators" title="Link to this heading"></a></h2>
@@ -2794,8 +2798,8 @@ battery and EVs discharge after the thermal storage and before the loads are ser
 <p>Charging takes only the supply that the loads leave. The cooling, heating and DHW devices serve
 their demand and the non-shiftable load is served first; then running deferrable cycles and
 feasible new deferrable starts are served from the remaining islanded supply (including battery
-and <code class="docutils literal notranslate"><span class="pre">vehicle_to_building</span></code> backup discharge); then the thermal storages, the battery and the EVs
-charge, followed by escalators, each from what is left. During an outage an escalator bypasses
+and <code class="docutils literal notranslate"><span class="pre">vehicle_to_building</span></code> backup discharge), followed right away by escalators; finally, the
+thermal storages, the battery and the EVs charge, each from what is left. During an outage an escalator bypasses
 <code class="docutils literal notranslate"><span class="pre">minimum_state_steps</span></code> whenever the remaining islanded supply cannot sustain its held state, clips
 its consumption to the available islanded supply and records passengers as unserved when
 unpowered. Until CityLearn 3.8.0 a charging thermal storage ran before the heating and DHW devices
@@ -3049,7 +3053,8 @@ shortfall = <code class="docutils literal notranslate"><span class="pre">max(tar
 energy × activation price; the penalty is shortfall energy × penalty price. A request whose baseline window starts
 before the episode, or during which members join or leave, is settled with zeros.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code> bundle adds the request to the <code class="docutils literal notranslate"><span class="pre">district</span></code> entity table (<code class="docutils literal notranslate"><span class="pre">dr_active</span></code>, <code class="docutils literal notranslate"><span class="pre">dr_direction</span></code>,
-<code class="docutils literal notranslate"><span class="pre">dr_target_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">dr_baseline_power_kw</span></code>, …). The bundle only adds observations: settlement runs without it. The
+<code class="docutils literal notranslate"><span class="pre">dr_target_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">dr_baseline_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code>, …; when inactive or invalid, <code class="docutils literal notranslate"><span class="pre">dr_baseline_power_kw</span></code>
+emits <code class="docutils literal notranslate"><span class="pre">0.0</span></code> paired with <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span> <span class="pre">=</span> <span class="pre">0.0</span></code>). The bundle only adds observations: settlement runs without it. The
 active <code class="docutils literal notranslate"><span class="pre">request_id</span></code> is in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code>.</p>
 </section>
 <section id="robustness">
@@ -3223,7 +3228,7 @@ ignored, so check <code class="docutils literal notranslate"><span class="pre">e
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_temporal_derived</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
-<td><p>Short lags, rolling means and calendar sin/cos features.</p></td>
+<td><p>3-step rolling net-energy means (<code class="docutils literal notranslate"><span class="pre">district</span></code> and <code class="docutils literal notranslate"><span class="pre">building</span></code>) and cyclical calendar sin/cos features (<code class="docutils literal notranslate"><span class="pre">district</span></code> only).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
@@ -3280,8 +3285,9 @@ ignored, so check <code class="docutils literal notranslate"><span class="pre">e
 </tr>
 </tbody>
 </table>
-<p>Unknown keys are ignored: a misspelt <code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code> falls back to <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>. The keys
-<code class="docutils literal notranslate"><span class="pre">price_publication_time_local</span></code> and <code class="docutils literal notranslate"><span class="pre">price_unpublished_fallback</span></code>, written by some dataset generators, are not read.</p>
+<p>Unknown key names are ignored (for example, a misspelt key such as <code class="docutils literal notranslate"><span class="pre">load_pv_methd</span></code> leaves <code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code> at its default
+<code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>), whereas an invalid value for <code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code>, <code class="docutils literal notranslate"><span class="pre">cold_start</span></code> or <code class="docutils literal notranslate"><span class="pre">price_source</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
+The keys <code class="docutils literal notranslate"><span class="pre">price_publication_time_local</span></code> and <code class="docutils literal notranslate"><span class="pre">price_unpublished_fallback</span></code>, written by some dataset generators, are not read.</p>
 </section>
 </section>
 <section id="dynamic-topology">
@@ -3561,9 +3567,9 @@ same.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> raises.</p></td>
 <td><p>Edit <code class="docutils literal notranslate"><span class="pre">schema[&quot;community_market&quot;]</span></code> and build a new env.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">price_source</span></code> or <code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code> left at the default for a benchmark</p></td>
-<td><p>The agent reads future prices or loads.</p></td>
-<td><p>Use <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code> or <code class="docutils literal notranslate"><span class="pre">publication_aware_day_ahead_market_input</span></code>.</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">price_source</span></code> left at the default (<code class="docutils literal notranslate"><span class="pre">known_future_market_input</span></code>) for a causal day-ahead benchmark</p></td>
+<td><p>The agent reads future prices past the day-ahead publication boundary (<code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code> already defaults to causal <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>).</p></td>
+<td><p>Set <code class="docutils literal notranslate"><span class="pre">price_source</span></code> to <code class="docutils literal notranslate"><span class="pre">publication_aware_day_ahead_market_input</span></code> or <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Non-zero <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> for a building without <code class="docutils literal notranslate"><span class="pre">pricing</span></code> or <code class="docutils literal notranslate"><span class="pre">carbon_intensity</span></code></p></td>
 <td><p>Random prices or emissions appear.</p></td>
@@ -3613,7 +3619,7 @@ sets every option of this page on a two-building community of the
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

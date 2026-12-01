@@ -26,10 +26,10 @@ Common sentinels (also surfaced in `entity_specs["sentinels"]`):
 
 | Value | Meaning |
 |---:|---|
-| `-1.0` | Unavailable/disconnected quantity (`UNAVAILABLE_SENTINEL`): disconnected EV SOC, missing charger EV fields, unavailable deadlines/countdowns, invalid active DR baseline, or absent edge indices (`-1`). |
+| `-1.0` | Unavailable/disconnected quantity (`UNAVAILABLE_SENTINEL`): disconnected EV SOC, missing charger EV fields, unavailable deadlines/countdowns, or absent edge indices (`-1`). |
 | `1e6` | Unlimited electrical headroom (`UNLIMITED_HEADROOM_KW`). |
-| `-9999.0` | Masked feature under `observation_contract` `hidden_faults` allowlist (`MASKED_CONTRACT_VALUE`). |
-| `0.0` | Physically zero quantity or false binary flag. |
+| `-9999.0` | Masked feature under `robustness.agent_observation_contract` `hidden_faults` allowlist (`MASKED_CONTRACT_VALUE`). |
+| `0.0` | Physically zero quantity, false binary flag, or inactive/invalid `dr_baseline_power_kw` (paired with `dr_baseline_valid = 0.0`). |
 
 ## Flat Observations
 
@@ -134,8 +134,8 @@ Schema helper keys are expanded per charger.
 | `cycle_energy_kwh` | kWh | Total cycle energy. |
 | `remaining_energy_kwh` | kWh | Energy still to serve. |
 | `current_step_energy_kwh` | kWh/step | Cycle energy at current step. |
-| `priority` | ratio | External priority. |
-| `must_run` | binary | Mandatory service request. |
+| `priority` | ratio | External priority (observational-only; not enforced by the simulator). |
+| `must_run` | binary | Mandatory service request (observational-only; not enforced by the simulator). |
 | `cycle_average_power_kw`, `cycle_peak_power_kw` | kW | Average and peak cycle power. |
 | `cycle_load_factor_ratio`, `cycle_peak_step_offset_ratio` | ratio | Cycle profile descriptors. |
 | `remaining_duration_steps` | steps | Remaining cycle duration. |
@@ -190,17 +190,17 @@ Entity mode returns `tables`, `edges` and `meta`. Feature availability depends o
 | `hour_sin/cos`, `day_type_sin/cos`, `month_sin/cos`, `is_weekend` | `entity_temporal_derived` | unitless/flag | Cyclical calendar features (emitted on `district` only; `hour_sin/cos` use fractional time of day including minutes and seconds; `day_type == 8` maps to Sunday with `is_weekend = 1.0`). Raw `time_step` remains only in payload `meta`. |
 | `forecast_price_next_*`, `forecast_community_{load,pv,net}_next_*` | `entity_forecasts_derived` | mixed | Point forecasts at horizons `>= seconds_per_time_step` (e.g. 15m/1h/3h/6h/24h on 15-minute data, 1h/3h/6h/24h on hourly data); their source is declared in `meta.forecast_config`. |
 
-Demand-response `request_id` and structured request metadata are exposed in `observations["meta"]["demand_response"]` only when demand response or `entity_demand_response` is enabled, while numeric baseline validity is emitted directly as `dr_baseline_valid` on `district`. Similarly, `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` are included only when robustness or `entity_robustness` is enabled (and withheld under `hidden_faults`). Explicit `active: false` toggles in `schema["observations"]` are respected across all flat, legacy, base, deferrable and bundle tables.
+Demand-response `request_id` and structured request metadata are exposed in `observations["meta"]["demand_response"]` only when `demand_response` is enabled, while numeric baseline validity is emitted directly as `dr_baseline_valid` on `district`. Similarly, `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` are included only when robustness or `entity_robustness` is enabled (and withheld under `hidden_faults`). Explicit `active: false` toggles in `schema["observations"]` are respected across all flat, legacy, base, deferrable and bundle tables.
 
 ### `building`
 
 | Feature group | Bundle | Unit | Meaning |
 |---|---|---:|---|
 | Active building flat observations | legacy | varies | Non-shared, non-asset-specific flat features (when `entity_core_electrical` is enabled, legacy `charging_building_headroom_kw` and `charging_building_export_headroom_kw` are omitted in favour of canonical `building_import_headroom_kw` and `building_export_headroom_kw`). |
-| `net/import/export/load/pv/bess/ev_charging_power_kw` | `entity_core_electrical` | kW | Canonical settled `t - 1` electrical power by component. |
+| `net/import/export/load/pv/bess/ev_charging_power_kw` | `entity_core_electrical` | kW | Canonical settled `t - 1` electrical power by component (`load_power_kw` is total settled building electrical load: `cooling + heating + dhw + non_shiftable + deferrable + escalators + positive per-charger EV charging`, excluding BESS and V2G discharge). |
 | `charging_total_service_power_kw` | `entity_core_electrical` | kW | Total charging service power. |
 | `charging_phase_{L}_power_kw` | `entity_core_electrical` | kW | Current charging power by phase. |
-| `pv_surplus_power_kw` | `entity_core_electrical` | kW | Local PV surplus power after non-flex load. |
+| `pv_surplus_power_kw` | `entity_core_electrical` | kW | Local PV surplus power after total building load: `max(pv_power_kw - load_power_kw, 0)`. |
 | `building_import/export_headroom_kw`, `import/export_phase_headroom_kw` | `entity_core_electrical` | kW | Current local electrical headroom (`1e6` when unlimited or when any active phase is unlimited; reflects live step `t` `available_grid_power` when configured). |
 | `flexible_*_power_capacity_kw`, `flexible_energy_*_kwh` | `entity_core_electrical` | mixed | Aggregate BESS and connected-EV charge/discharge power capability and stored energy slack. |
 | `net_energy_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Building 3-step rolling mean net energy. |
@@ -232,7 +232,7 @@ Demand-response `request_id` and structured request metadata are exposed in `obs
 | `incoming_ev_required_soc_departure`, `incoming_ev_departure_time_step` | `entity_core_electrical` | ratio/steps | Incoming EV departure requirement and relative countdown steps when known (`-1.0` when absent). |
 | `incoming_ev_hours_until_departure`, `incoming_ev_time_until_departure_ratio` | `entity_core_electrical` | hours/ratio | Incoming EV time pressure (`-1.0` when absent). |
 | `last_requested_*`, `last_limited_*`, `last_projection_error_kw` | `entity_action_feedback` | mixed | Previous raw policy request, post-constraint command and projection error (`applied_power_kw` in `entity_core_electrical` is canonical for applied charger power). |
-| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | mixed | Short action/application history. |
+| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | mixed | Short action/application history (`applied_energy_prev_15m_kwh` and `applied_power_mean_prev_15m_kw` are emitted only when `seconds_per_time_step <= 900`, and are omitted on hourly schemas). |
 | `clip_reason_*` | `entity_action_feedback` | flag | One-hot clipping causes applicable to chargers: availability, power/deadband, SOC, building/phase/export headroom or outage. |
 
 ### `ev`
@@ -260,10 +260,15 @@ Dynamic EV telemetry (`soc`, `energy_available_kwh`, `energy_to_full_kwh`) is ma
 | `charge_headroom_ratio`, `discharge_available_ratio`, `usable_soc_ratio` | `entity_core_electrical` | ratio | Normalized BESS charge room, discharge energy and SOC within usable range. |
 | `soc_min_ratio` | `entity_core_electrical` | ratio | Minimum allowed SOC from static depth of discharge. |
 | `last_requested_*`, `last_limited_*`, `last_applied_power_kw`, `last_projection_error_kw`, `clip_reason_*` | `entity_action_feedback` | mixed | Previous BESS action request, limited command, applied power and applicable clipping causes (power limit, SOC limit, building/phase/export headroom or outage). |
+| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | mixed | Short BESS action/application history (`applied_energy_prev_15m_kwh` and `applied_power_mean_prev_15m_kw` are emitted only when `seconds_per_time_step <= 900`, and are omitted on hourly schemas). |
 
 ### Energy to full
 
 SOC is relative to the nominal capacity (`capacity_kwh`, `battery_capacity_kwh`).
+Storage and connected-EV SOC observations (`electrical_storage_soc`,
+`cooling/heating/dhw_storage_soc`, `storage.soc`, `ev.soc` and
+`charger.connected_ev_soc`) consistently report post-standby SOC
+(`energy_init / capacity`, after standby loss from the preceding transition).
 Capacity fade lowers a battery's internal degraded capacity where `Battery.charge`
 stops, so a faded battery is full below an SOC of 1. Under physics version 2,
 the default, `storage.energy_to_full_kwh`, `ev.energy_to_full_kwh` and
@@ -289,7 +294,7 @@ Populated by default in `entity_base` whenever a building has a PV asset (even w
 
 ### `deferrable_appliance`
 
-Base deferrable features are in `entity_base` and expose the 21 non-redundant scheduling, energy and power columns: `pending`, `running`, `can_start`, `deadline_missed`, `hours_until_earliest_start`, `hours_until_latest_start`, `hours_until_deadline`, `start_window_width_hours`, `slack_steps`, `urgency_ratio`, `cycle_duration_steps`, `remaining_duration_steps`, `cycle_energy_kwh`, `remaining_energy_kwh`, `current_step_power_kw`, `start_power_kw`, `cycle_average_power_kw`, `cycle_peak_power_kw`, `priority`, `must_run` and `must_start_now`. Pending cycles remain hidden until `current_global >= announced_time_step` (defaulting to `earliest_start_time_step` when `announced_time_step` is omitted), and `can_start` uses only the scheduling window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`). With `entity_action_feedback`, deferrables also expose `last_start_requested`, `last_start_applied`, `start_blocked` and `clip_reason_*`.
+Base deferrable features are in `entity_base` and expose the 21 non-redundant scheduling, energy and power columns: `pending`, `running`, `can_start`, `deadline_missed`, `hours_until_earliest_start`, `hours_until_latest_start`, `hours_until_deadline`, `start_window_width_hours`, `slack_steps`, `urgency_ratio`, `cycle_duration_steps`, `remaining_duration_steps`, `cycle_energy_kwh`, `remaining_energy_kwh`, `current_step_power_kw`, `start_power_kw`, `cycle_average_power_kw`, `cycle_peak_power_kw`, `priority` (observational-only; not enforced by the simulator), `must_run` (observational-only; not enforced by the simulator) and `must_start_now`. Pending cycles remain hidden until `current_global >= announced_time_step` (defaulting to `earliest_start_time_step` when `announced_time_step` is omitted), and `can_start` uses only the scheduling window, active outage (checking causal local PV plus prospective BESS/V2B backup supply during an outage) and settled `t - 1` headroom (or declared limits at `t = 0`). With `entity_action_feedback`, deferrables also expose `last_start_requested`, `last_start_applied`, `start_blocked` and `clip_reason_*`.
 
 Derived load and PV forecasts default to causal daily persistence
 (`load_pv_method = "daily_persistence"`), stepping back by whole persistence
@@ -297,8 +302,10 @@ periods until the source index is strictly in the past (`<= t - 1`, so a `24h`
 horizon reads `t - steps_per_day`), with a causal Day 0 cold start (`t - 1` for
 `t > 0` and `0.0` at `t = 0`). A schema can explicitly set
 `derived_forecasts.load_pv_method = "actual_future"` for oracle benchmarks.
-Price respects the declared day-ahead publication boundary when configured with
-`publication_aware_day_ahead_market_input`: realised OMIE values are exposed
+`derived_forecasts.price_source` defaults to `"known_future_market_input"`
+(future dataset prices) unless configured otherwise; when configured with
+`publication_aware_day_ahead_market_input`, price respects the declared
+day-ahead publication boundary: realised OMIE values are exposed
 only after publication and otherwise use the schema's causal fallback (daily
 persistence in the annual REC suite). The exact sources are exposed in
 `meta.forecast_config`; real-world adapters should populate equivalent fields

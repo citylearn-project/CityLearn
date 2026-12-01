@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Installation &mdash; CityLearn 3.9.1 documentation</title>
+  <title>Installation &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=4122dfff"></script>
+      <script src="_static/documentation_options.js?v=76da5595"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -150,7 +150,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -234,8 +234,8 @@ that names the command to install it. Stable Baselines3 and RLlib are not
 extras: install Stable Baselines3 2.4 or newer to use
 <code class="docutils literal notranslate"><span class="pre">StableBaselines3Wrapper</span></code> (see <a class="reference internal" href="usage/rl_training.html"><span class="doc">Train and evaluate a reinforcement learning controller</span></a>), and <code class="docutils literal notranslate"><span class="pre">ray[rllib]</span></code> to
 use the RLlib wrappers (see <a class="reference internal" href="usage/rllib_training.html"><span class="doc">Train a controller with RLlib</span></a>). The RLlib wrappers are
-tested with Ray 2.60.0 (requiring a checkout of <code class="docutils literal notranslate"><span class="pre">master</span></code> or a release newer than
-3.6.0), which supports Python 3.10 to 3.14 and pins gymnasium
+tested with Ray 2.60.0 (requiring CityLearn 3.7.0 or newer), which supports
+Python 3.10 to 3.14 and pins gymnasium
 1.2.2; other Ray releases pin other gymnasium versions.</p>
 </section>
 <section id="datasets-cache-and-offline-use">
@@ -248,7 +248,7 @@ names in Python, or with <code class="docutils literal notranslate"><span class=
 </pre></div>
 </div>
 <p>The cache is a <code class="docutils literal notranslate"><span class="pre">citylearn</span></code> folder in the user cache directory, with one
-subfolder per dataset release, for example <code class="docutils literal notranslate"><span class="pre">~/.cache/citylearn/v3.6.0</span></code> on
+subfolder per dataset release, for example <code class="docutils literal notranslate"><span class="pre">~/.cache/citylearn/v&lt;version&gt;</span></code> on
 Linux; <code class="docutils literal notranslate"><span class="pre">DataSet().cache_directory</span></code> returns it and <code class="docutils literal notranslate"><span class="pre">DataSet().clear_cache()</span></code>
 empties it. Downloads go to its <code class="docutils literal notranslate"><span class="pre">datasets</span></code> folder. A complete local copy of a
 dataset, such as <code class="docutils literal notranslate"><span class="pre">data/datasets</span></code> in a repository checkout, is copied to
@@ -328,8 +328,8 @@ the pin that sets the limit. CityLearn 2.4.0 to 2.4.2 were withdrawn from PyPI.<
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>3.8.0 - 3.9.1</p></td>
-<td><p>2026-11-27 - 2026-11-30</p></td>
+<tr class="row-even"><td><p>3.8.0 - 3.9.2</p></td>
+<td><p>2026-11-27 - 2026-12-01</p></td>
 <td><p>&gt;=3.10</p></td>
 <td><p>&lt;3.0.0</p></td>
 <td><p>gymnasium&gt;=0.28.1,&lt;2.0.0</p></td>
@@ -452,7 +452,7 @@ CityLearn 3.3.0 or newer, or use Python 3.11 or older for those releases.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">TypeError:</span> <span class="pre">'staticmethod'</span> <span class="pre">object</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">callable</span></code> when importing CityLearn</dt><dd><p>Reported for CityLearn 2.3.0 on Python 3.9. Install a current release.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">ImportError</span></code> naming <code class="docutils literal notranslate"><span class="pre">citylearn[dynamics]</span></code> or <code class="docutils literal notranslate"><span class="pre">citylearn[rl]</span></code></dt><dd><p>Since the release after 3.6.0, PyTorch and scikit-learn are optional. Install
+<dt><code class="docutils literal notranslate"><span class="pre">ImportError</span></code> naming <code class="docutils literal notranslate"><span class="pre">citylearn[dynamics]</span></code> or <code class="docutils literal notranslate"><span class="pre">citylearn[rl]</span></code></dt><dd><p>Since CityLearn 3.7.0, PyTorch and scikit-learn are optional. Install
 the extra that the message names; see <a class="reference internal" href="#optional-dependencies">Optional dependencies</a>.</p>
 </dd>
 <dt>An old release is required to reproduce earlier results</dt><dd><p>Install it without dependencies and then the dependencies that the table
@@ -478,7 +478,7 @@ above lists for it, with versions available for your Python:</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

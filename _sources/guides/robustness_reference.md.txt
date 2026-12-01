@@ -15,11 +15,15 @@ Robustness is optional and dataset-driven. If `schema["robustness"]["enabled"]` 
     "forecasts": {"enabled": true},
     "actions": {"enabled": true},
     "assets": {"enabled": true}
+  },
+  "agent_observation_contract": {
+    "mode": "known_faults",
+    "features": {}
   }
 }
 ```
 
-`events_file` may be CSV or Parquet and is resolved relative to the dataset root.
+`events_file` may be CSV or Parquet and is resolved relative to the dataset root. `agent_observation_contract.mode` defaults to `"known_faults"` (the agent receives `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` when enabled). Under `"hidden_faults"` (entity interface only), `robustness` and `runtime_status` metadata are withheld and every entity feature not listed in `agent_observation_contract.features` is masked to `-9999.0` (see [Schema Reference: Robustness](schema_reference.md#robustness)).
 
 ## Events File
 

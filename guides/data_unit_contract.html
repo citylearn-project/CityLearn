@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Data Unit Contract &mdash; CityLearn 3.9.1 documentation</title>
+  <title>Data Unit Contract &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../_static/documentation_options.js?v=76da5595"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -154,7 +154,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -342,13 +342,13 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">electric_vehicle_departure_time</span></code> and <code class="docutils literal notranslate"><span class="pre">electric_vehicle_estimated_arrival_time</span></code> are step counts, not clock hours.</p></td>
 </tr>
 <tr class="row-even"><td><p>Entity derived forecasts</p></td>
-<td><p>Computed from future dataset values in simulator time, with horizons converted from seconds using <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code>.</p></td>
+<td><p>Load and PV forecasts default to causal daily persistence (<code class="docutils literal notranslate"><span class="pre">load_pv_method=&quot;daily_persistence&quot;</span></code>, with opt-in <code class="docutils literal notranslate"><span class="pre">actual_future</span></code> oracle mode); price forecasts follow <code class="docutils literal notranslate"><span class="pre">price_source</span></code> (<code class="docutils literal notranslate"><span class="pre">known_future_market_input</span></code> default, <code class="docutils literal notranslate"><span class="pre">publication_aware_day_ahead_market_input</span></code>, or <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>), with horizons <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">seconds_per_time_step</span></code> converted from seconds using <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Entity action feedback</p></td>
 <td><p>Requested/limited actions are normalized commands; requested/limited/applied power fields are <code class="docutils literal notranslate"><span class="pre">kW</span></code>; short-window energy fields are <code class="docutils literal notranslate"><span class="pre">kWh</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p>Entity BESS energy capacity</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">max_*_energy_kwh_step</span></code> is nominal power converted by step duration; <code class="docutils literal notranslate"><span class="pre">available_*_energy_kwh_step</span></code> is the constrained SOC/headroom/outage capacity for the same step.</p></td>
+<tr class="row-even"><td><p>Entity BESS power and energy capacity</p></td>
+<td><p>Canonical power features <code class="docutils literal notranslate"><span class="pre">max_{charge,discharge}_power_kw</span></code> and <code class="docutils literal notranslate"><span class="pre">available_{charge,discharge}_power_kw</span></code> are in <code class="docutils literal notranslate"><span class="pre">kW</span></code> (incorporating SOC/headroom/outage limits), alongside stored energy headroom <code class="docutils literal notranslate"><span class="pre">energy_to_full_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">energy_available_kwh</span></code> in <code class="docutils literal notranslate"><span class="pre">kWh</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Sub-minute datasets</p></td>
 <td><p>Include optional <code class="docutils literal notranslate"><span class="pre">seconds</span></code> in <code class="docutils literal notranslate"><span class="pre">energy_simulation</span></code> whenever possible.</p></td>
@@ -459,25 +459,29 @@ load_kwh_step = 55.0 * 15 / 3600 = 0.2291667
 <td><p>identifier</p></td>
 <td><p>Reference to the catalog.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">announced_time_step</span></code></p></td>
+<td><p>global timestep (optional)</p></td>
+<td><p>First timestep at which the pending cycle becomes visible to the agent (defaults to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code> when omitted).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code></p></td>
 <td><p>global timestep</p></td>
 <td><p>First timestep where the cycle may start.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">latest_start_time_step</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">latest_start_time_step</span></code></p></td>
 <td><p>global timestep</p></td>
 <td><p>Last timestep where the agent may start.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_time_step</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_time_step</span></code></p></td>
 <td><p>global timestep</p></td>
 <td><p>Last timestep by which the cycle must be complete.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">priority</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">priority</span></code></p></td>
 <td><p>ratio <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code></p></td>
-<td><p>External request priority/urgency.</p></td>
+<td><p>External request priority/urgency (observational-only; not enforced by the simulator).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">must_run</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">must_run</span></code></p></td>
 <td><p>bool</p></td>
-<td><p>Service contract flag.</p></td>
+<td><p>Service contract flag (observational-only; not enforced by the simulator).</p></td>
 </tr>
 </tbody>
 </table>
@@ -579,7 +583,7 @@ small.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

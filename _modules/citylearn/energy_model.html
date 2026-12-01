@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.energy_model &mdash; CityLearn 3.9.1 documentation</title>
+  <title>citylearn.energy_model &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../../_static/documentation_options.js?v=76da5595"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -863,12 +863,12 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">get_max_output_power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">step_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Return maximum output power.</span>
 
-<span class="sd">        Calculate maximum output power from heat pump given `max_electric_power` limitations.</span>
+<span class="sd">        Calculate maximum output power from electric heater given `max_electric_power` limitations.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        max_electric_power : Union[float, Iterable[float]], optional</span>
-<span class="sd">            Maximum amount of electric power that the heat pump can consume from the power grid.</span>
+<span class="sd">            Maximum amount of electric power that the electric heater can consume from the power grid.</span>
 <span class="sd">        step_hours : float, optional</span>
 <span class="sd">            Duration in [h] over which `max_electric_power` is an energy in [kWh]. When given, the</span>
 <span class="sd">            available power is converted to energy over the same duration before the comparison,</span>
@@ -909,7 +909,7 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        output_power : Union[float, Iterable[float]] </span>
-<span class="sd">            Output power from heat pump</span>
+<span class="sd">            Output power from electric heater.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1423,8 +1423,9 @@
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        If charging, soc = min(`soc_init` + energy*`one_way_efficiency`, `capacity`)</span>
-<span class="sd">        If discharging, soc = max(0, `soc_init` + energy/`one_way_efficiency`)</span>
+<span class="sd">        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``.</span>
+<span class="sd">        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``.</span>
+<span class="sd">        The resulting state of charge is ``soc = energy_final / capacity``.</span>
 <span class="sd">        """</span>
         <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
         <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">energy</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
@@ -1670,10 +1671,11 @@
 <span class="sd">        what the earlier calls left: a transfer in one direction uses up its share of the step, so charging</span>
 <span class="sd">        and discharging in the same step share it (``|E_in|/max_input_power + |E_out|/max_output_power &lt;= step duration``).</span>
 
-<span class="sd">        If charging, soc = min(`soc_init` + energy*`efficiency`, `capacity`), with energy limited by the</span>
-<span class="sd">        remaining charge budget.</span>
-<span class="sd">        If discharging, soc = max(0, `soc_init` + energy/`efficiency`), with energy limited by the</span>
-<span class="sd">        remaining discharge budget.</span>
+<span class="sd">        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``, with</span>
+<span class="sd">        ``one_way_efficiency = sqrt(efficiency)`` and energy limited by the remaining charge budget.</span>
+<span class="sd">        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``,</span>
+<span class="sd">        with energy limited by the remaining discharge budget.</span>
+<span class="sd">        The resulting state of charge is ``soc = energy_final / capacity``.</span>
 <span class="sd">        """</span>
         <span class="n">_require_finite_energy</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
         <span class="c1"># The power limits give one control step of transfer time: a later transfer in the same step gets</span>
@@ -2568,6 +2570,7 @@
 
     <span class="n">SENTINEL_TIME_STEP</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
     <span class="n">_cycle_index</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># Older serialized appliances rebuild this lazily.</span>
+    <span class="n">_horizon_deadline_cache</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -2607,6 +2610,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">deferrable_appliance_simulation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">DeferrableApplianceSimulation</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__deferrable_appliance_simulation</span> <span class="o">=</span> <span class="n">value</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_index</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_cache</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -2629,6 +2633,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_index</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_cache</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_cycle_profiles_against_nominal_power</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__past_action_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span> <span class="o">=</span> <span class="p">{}</span>
@@ -2727,7 +2732,7 @@
 
         <span class="n">current_global</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_global_time_step</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_can_start_cycle</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">current_global</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">]):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_in_episode_horizon</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span> <span class="ow">and</span> <span class="n">current_global</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_latest_start_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_mark_missed</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
             <span class="k">return</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_respects_nominal_power</span><span class="p">(</span><span class="n">cycle</span><span class="p">):</span>
@@ -2833,10 +2838,20 @@
 
 <div class="viewcode-block" id="DeferrableAppliance.observations">
 <a class="viewcode-back" href="../../api/citylearn.energy_model.html#citylearn.energy_model.DeferrableAppliance.observations">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">observations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_update_cycle_states</span><span class="p">()</span>
-        <span class="n">cycle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_or_next_cycle</span><span class="p">()</span>
-        <span class="n">current_global</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_global_time_step</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">observations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">time_step</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+        <span class="n">readonly_override</span> <span class="o">=</span> <span class="n">time_step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">readonly_override</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_update_cycle_states</span><span class="p">()</span>
+            <span class="n">obs_local</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span>
+            <span class="n">current_global</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_global_time_step</span><span class="p">()</span>
+            <span class="n">cycle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_or_next_cycle</span><span class="p">()</span>
+            <span class="n">cycle_state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">],</span> <span class="s1">'pending'</span><span class="p">)</span> <span class="k">if</span> <span class="n">cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="n">just_missed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_just_missed_cycle</span><span class="p">(</span><span class="n">current_global</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">False</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">obs_local</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span>
+            <span class="n">current_global</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_global_time_step_for</span><span class="p">(</span><span class="n">obs_local</span><span class="p">)</span>
+            <span class="n">cycle</span><span class="p">,</span> <span class="n">cycle_state</span><span class="p">,</span> <span class="n">just_missed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_readonly_cycle_view_at</span><span class="p">(</span><span class="n">current_global</span><span class="p">)</span>
+
         <span class="n">step_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span><span class="p">,</span> <span class="mf">1.0e-6</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">cycle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2868,14 +2883,14 @@
                 <span class="s1">'current_step_power_kw'</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
             <span class="p">}</span>
 
-        <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
-        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">,</span> <span class="s1">'pending'</span><span class="p">)</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">cycle_state</span>
         <span class="n">running</span> <span class="o">=</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'running'</span>
         <span class="n">pending</span> <span class="o">=</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'pending'</span>
-        <span class="n">just_missed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_just_missed_cycle</span><span class="p">(</span><span class="n">current_global</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">missed</span> <span class="o">=</span> <span class="p">(</span><span class="n">state</span> <span class="o">==</span> <span class="s1">'missed'</span><span class="p">)</span> <span class="ow">or</span> <span class="n">just_missed</span>
-        <span class="n">latest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">])</span>
         <span class="n">earliest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">])</span>
+        <span class="n">raw_latest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">])</span>
+        <span class="n">effective_latest</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_latest_start_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+        <span class="n">latest</span> <span class="o">=</span> <span class="n">effective_latest</span> <span class="k">if</span> <span class="n">effective_latest</span> <span class="o">&gt;=</span> <span class="n">earliest</span> <span class="k">else</span> <span class="n">raw_latest</span>
         <span class="n">deadline</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'deadline_time_step'</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">pending</span><span class="p">:</span>
             <span class="n">slack_steps</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">latest</span> <span class="o">-</span> <span class="n">current_global</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
@@ -2893,8 +2908,16 @@
             <span class="n">slack_ratio</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
             <span class="n">urgency_ratio</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
             <span class="n">hours_until_latest</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
-        <span class="n">current_energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_cycle_energy</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
-        <span class="n">remaining_energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remaining_cycle_energy</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">readonly_override</span><span class="p">:</span>
+            <span class="n">current_energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_cycle_energy</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+            <span class="n">remaining_energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remaining_cycle_energy</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+            <span class="n">remaining_duration_steps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remaining_cycle_duration_steps</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+            <span class="n">can_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_can_start_cycle</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">current_energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_cycle_energy_at</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
+            <span class="n">remaining_energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remaining_cycle_energy_at</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
+            <span class="n">remaining_duration_steps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remaining_cycle_duration_steps_at</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
+            <span class="n">can_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_can_start_cycle_at</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">current_global</span><span class="p">,</span> <span class="n">obs_local</span><span class="p">)</span>
         <span class="n">profile</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'load_profile'</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
         <span class="n">duration_steps</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">]),</span> <span class="mi">0</span><span class="p">)</span>
         <span class="n">cycle_duration_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">duration_steps</span><span class="p">)</span> <span class="o">*</span> <span class="n">step_hours</span><span class="p">,</span> <span class="mf">1.0e-6</span><span class="p">)</span>
@@ -2907,14 +2930,13 @@
             <span class="k">if</span> <span class="n">profile</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">duration_steps</span> <span class="o">&gt;</span> <span class="mi">1</span>
             <span class="k">else</span> <span class="mf">0.0</span>
         <span class="p">)</span>
-        <span class="n">remaining_duration_steps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remaining_cycle_duration_steps</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
         <span class="n">remaining_duration_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">remaining_duration_steps</span><span class="p">)</span> <span class="o">*</span> <span class="n">step_hours</span><span class="p">,</span> <span class="mf">1.0e-6</span><span class="p">)</span>
         <span class="n">remaining_average_power</span> <span class="o">=</span> <span class="n">remaining_energy</span> <span class="o">/</span> <span class="n">remaining_duration_hours</span> <span class="k">if</span> <span class="n">remaining_duration_steps</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span>
 
         <span class="k">return</span> <span class="p">{</span>
             <span class="s1">'pending'</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">pending</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
             <span class="s1">'running'</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">running</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
-            <span class="s1">'can_start'</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_can_start_cycle</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="s1">'can_start'</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">can_start</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
             <span class="s1">'deadline_missed'</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">missed</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
             <span class="s1">'earliest_start_time_step'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">earliest</span><span class="p">),</span>
             <span class="s1">'latest_start_time_step'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">latest</span><span class="p">),</span>
@@ -2993,7 +3015,8 @@
             <span class="k">elif</span> <span class="p">(</span>
                 <span class="n">state</span> <span class="o">==</span> <span class="s1">'pending'</span>
                 <span class="ow">and</span> <span class="n">last_executed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="ow">and</span> <span class="n">last_executed</span> <span class="o">&gt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">])</span>
+                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_in_episode_horizon</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">last_executed</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_latest_start_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
             <span class="p">):</span>
                 <span class="n">state</span> <span class="o">=</span> <span class="s1">'missed'</span>
             <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'completed'</span><span class="p">:</span>
@@ -3027,11 +3050,134 @@
         <span class="p">}</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_current_global_time_step</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_global_time_step_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">local_time_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
         <span class="n">episode_start_time_step</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="p">,</span> <span class="s1">'episode_start_time_step'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">episode_start_time_step</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">)):</span>
             <span class="n">episode_start_time_step</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">episode_start_time_step</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">episode_start_time_step</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">local_time_step</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_current_global_time_step</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_global_time_step_for</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_episode_terminal_global_time_step</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+        <span class="n">episode_steps</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="p">,</span> <span class="s1">'episode_time_steps'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">episode_steps</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">episode_steps</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_global_time_step_for</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">episode_steps</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_effective_latest_start_time_step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="n">latest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">])</span>
+        <span class="n">duration</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span>
+        <span class="n">deadline</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'deadline_time_step'</span><span class="p">])</span>
+        <span class="n">valid_last</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">latest</span><span class="p">,</span> <span class="n">deadline</span> <span class="o">-</span> <span class="n">duration</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">terminal_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_episode_terminal_global_time_step</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">terminal_step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">valid_last</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">valid_last</span><span class="p">,</span> <span class="n">terminal_step</span> <span class="o">-</span> <span class="n">duration</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">valid_last</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_cycle_in_episode_horizon</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">earliest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">])</span>
+        <span class="n">ledger</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_service_ledger'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ledger</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">activation</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">activation</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">activation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_global_time_step_for</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">valid_first</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">earliest</span><span class="p">,</span> <span class="n">activation</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">valid_first</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_latest_start_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_can_start_cycle_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">global_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">local_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">!=</span> <span class="s1">'pending'</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">global_step</span> <span class="o">&lt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">]):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">global_step</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'deadline_time_step'</span><span class="p">]):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">local_step</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span> <span class="o">&gt;=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_readonly_cycle_view_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obs_global</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]:</span>
+        <span class="n">running_cycle</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">pending_cycle</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">missed_cycle</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">missed_obs_steps</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_DeferrableAppliance__cycle_missed_observation_steps'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">cycle</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">deferrable_appliance_simulation</span><span class="o">.</span><span class="n">flexibility_schedule</span><span class="p">:</span>
+            <span class="n">cid</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
+            <span class="n">raw_state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cid</span><span class="p">,</span> <span class="s1">'pending'</span><span class="p">)</span>
+            <span class="n">just_missed</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">if</span> <span class="n">raw_state</span> <span class="o">==</span> <span class="s1">'running'</span><span class="p">:</span>
+                <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">start</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">obs_global</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="n">eff_state</span> <span class="o">=</span> <span class="s1">'completed'</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">eff_state</span> <span class="o">=</span> <span class="s1">'running'</span>
+            <span class="k">elif</span> <span class="n">raw_state</span> <span class="o">==</span> <span class="s1">'pending'</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_in_episode_horizon</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span> <span class="ow">and</span> <span class="n">obs_global</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_latest_start_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">):</span>
+                    <span class="n">eff_state</span> <span class="o">=</span> <span class="s1">'missed'</span>
+                    <span class="n">just_missed</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">eff_state</span> <span class="o">=</span> <span class="s1">'pending'</span>
+            <span class="k">elif</span> <span class="n">raw_state</span> <span class="o">==</span> <span class="s1">'missed'</span><span class="p">:</span>
+                <span class="n">eff_state</span> <span class="o">=</span> <span class="s1">'missed'</span>
+                <span class="n">just_missed</span> <span class="o">=</span> <span class="n">missed_obs_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span> <span class="o">==</span> <span class="n">obs_global</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">eff_state</span> <span class="o">=</span> <span class="n">raw_state</span>
+
+            <span class="k">if</span> <span class="n">eff_state</span> <span class="o">==</span> <span class="s1">'running'</span> <span class="ow">and</span> <span class="n">running_cycle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">running_cycle</span> <span class="o">=</span> <span class="n">cycle</span>
+            <span class="k">elif</span> <span class="p">(</span>
+                <span class="n">eff_state</span> <span class="o">==</span> <span class="s1">'pending'</span>
+                <span class="ow">and</span> <span class="n">pending_cycle</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_announced_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">obs_global</span>
+            <span class="p">):</span>
+                <span class="n">pending_cycle</span> <span class="o">=</span> <span class="n">cycle</span>
+            <span class="k">elif</span> <span class="n">just_missed</span> <span class="ow">and</span> <span class="n">missed_cycle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">missed_cycle</span> <span class="o">=</span> <span class="n">cycle</span>
+
+        <span class="k">if</span> <span class="n">running_cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">running_cycle</span><span class="p">,</span> <span class="s1">'running'</span><span class="p">,</span> <span class="n">missed_cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">pending_cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">pending_cycle</span><span class="p">,</span> <span class="s1">'pending'</span><span class="p">,</span> <span class="n">missed_cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">missed_cycle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">missed_cycle</span><span class="p">,</span> <span class="s1">'missed'</span><span class="p">,</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_current_cycle_energy_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">global_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">!=</span> <span class="s1">'running'</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">0.0</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">start</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">0.0</span>
+        <span class="n">offset</span> <span class="o">=</span> <span class="n">global_step</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span>
+        <span class="n">profile</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'load_profile'</span><span class="p">]</span>
+        <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">offset</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">profile</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">profile</span><span class="p">[</span><span class="n">offset</span><span class="p">])</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_remaining_cycle_energy_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">global_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">profile</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'load_profile'</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'pending'</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'total_energy_kwh'</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'running'</span><span class="p">:</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">start</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="mf">0.0</span>
+            <span class="n">offset</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">global_step</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">offset</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">profile</span><span class="p">):</span>
+                <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">profile</span><span class="p">[</span><span class="n">offset</span><span class="p">:]))</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_remaining_cycle_duration_steps_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">global_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="n">profile</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'load_profile'</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'pending'</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'running'</span><span class="p">:</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">start</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="mi">0</span>
+            <span class="n">offset</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">global_step</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">profile</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">offset</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">0</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_cycle_peak_power_kw</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="n">profile</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">cycle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'load_profile'</span><span class="p">,</span> <span class="p">[]),</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
@@ -3068,6 +3214,8 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_set_cycle_state</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle_id</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span><span class="p">[</span><span class="n">cycle_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'pending'</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_cache</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_index</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_index</span><span class="o">.</span><span class="n">changed</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
 
@@ -3157,6 +3305,58 @@
             <span class="k">return</span> <span class="kc">False</span>
         <span class="k">return</span> <span class="n">action_scalar</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">trigger_threshold</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_is_standard_horizon_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="n">DeferrableAppliance</span>
+            <span class="ow">and</span> <span class="s1">'_effective_latest_start_time_step'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span>
+            <span class="ow">and</span> <span class="s1">'_cycle_in_episode_horizon'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span>
+            <span class="ow">and</span> <span class="s1">'_episode_terminal_global_time_step'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_horizon_deadline_queue_state</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
+        <span class="n">schedule</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">schedule</span>
+        <span class="n">tracker</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span>
+        <span class="n">ep_start</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">tracker</span><span class="p">,</span> <span class="s1">'episode_start_time_step'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">ep_start</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ep_start</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ep_start</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">))</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">ep_steps</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">tracker</span><span class="p">,</span> <span class="s1">'episode_time_steps'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">ep_steps</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">int</span><span class="p">(</span><span class="n">ep_steps</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ep_steps</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">ep_steps</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="n">ledger</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_service_ledger'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">activation</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">activation</span><span class="p">)</span> <span class="k">if</span> <span class="n">ledger</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ep_start</span>
+        <span class="n">standard</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_standard_horizon_bounds</span><span class="p">()</span>
+        <span class="n">meta_key</span> <span class="o">=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">schedule</span><span class="p">),</span> <span class="n">ep_start</span><span class="p">,</span> <span class="n">ep_steps</span><span class="p">,</span> <span class="n">activation</span><span class="p">,</span> <span class="n">standard</span><span class="p">)</span>
+        <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_cache</span>
+        <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cache</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">is</span> <span class="n">schedule</span> <span class="ow">and</span> <span class="n">cache</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">meta_key</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">cache</span>
+
+        <span class="c1"># Build a single-pass queue of in-horizon pending cycles ordered by effective latest start.</span>
+        <span class="c1"># Amortizes _update_cycle_states() to O(1) across short, mid, tail, and full-year slices</span>
+        <span class="c1"># while preserving exact variable-duration and straddling-horizon semantics.</span>
+        <span class="n">queue</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">states</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span>
+        <span class="n">terminal_step</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">ep_steps</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">ep_start</span> <span class="o">+</span> <span class="n">ep_steps</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">pos</span><span class="p">,</span> <span class="n">cycle</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">schedule</span><span class="p">):</span>
+            <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">states</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">)</span> <span class="o">!=</span> <span class="s1">'pending'</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">standard</span><span class="p">:</span>
+                <span class="n">duration</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span>
+                <span class="n">eff_latest</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'deadline_time_step'</span><span class="p">])</span> <span class="o">-</span> <span class="n">duration</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">terminal_step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">eff_latest</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">eff_latest</span><span class="p">,</span> <span class="n">terminal_step</span> <span class="o">-</span> <span class="n">duration</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">]),</span> <span class="n">activation</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">eff_latest</span><span class="p">:</span>
+                    <span class="n">queue</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">eff_latest</span><span class="p">,</span> <span class="n">pos</span><span class="p">,</span> <span class="n">cycle_id</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_in_episode_horizon</span><span class="p">(</span><span class="n">cycle</span><span class="p">):</span>
+                    <span class="n">queue</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_effective_latest_start_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">),</span> <span class="n">pos</span><span class="p">,</span> <span class="n">cycle_id</span><span class="p">))</span>
+        <span class="n">queue</span><span class="o">.</span><span class="n">sort</span><span class="p">()</span>
+        <span class="n">cache</span> <span class="o">=</span> <span class="p">[</span><span class="n">schedule</span><span class="p">,</span> <span class="n">meta_key</span><span class="p">,</span> <span class="n">queue</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_cache</span> <span class="o">=</span> <span class="n">cache</span>
+        <span class="k">return</span> <span class="n">cache</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_update_cycle_states</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="n">current_global</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current_global_time_step</span><span class="p">()</span>
         <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cycle_index</span><span class="p">()</span>
@@ -3166,19 +3366,48 @@
             <span class="k">if</span> <span class="n">start</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">current_global</span> <span class="o">&gt;</span> <span class="n">start</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_set_cycle_state</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">,</span> <span class="s1">'completed'</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_completion_time_steps</span><span class="p">[</span><span class="n">cycle_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">current_global</span> <span class="o">-</span> <span class="mi">1</span>
-        <span class="k">if</span> <span class="n">index</span><span class="o">.</span><span class="n">ordered_latest</span><span class="p">:</span>
-            <span class="c1"># Validated non-overlapping calendars have increasing latest-start bounds.</span>
-            <span class="c1"># Only requests whose boundary was crossed can change in this call.</span>
-            <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-                <span class="n">cycle</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="s1">'pending'</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">cycle</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">current_global</span> <span class="o">&lt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">]):</span>
-                    <span class="k">break</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_mark_missed</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Preserve permissive direct-constructor calendars outside the normal parser.</span>
-            <span class="k">for</span> <span class="n">cycle</span> <span class="ow">in</span> <span class="n">index</span><span class="o">.</span><span class="n">schedule</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">current_global</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">]):</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_mark_missed</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
+        <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_queue_state</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">ep_start</span><span class="p">,</span> <span class="n">ep_steps</span><span class="p">,</span> <span class="n">activation</span><span class="p">,</span> <span class="n">standard</span><span class="p">),</span> <span class="n">queue</span><span class="p">,</span> <span class="n">cursor</span><span class="p">,</span> <span class="n">last_global</span> <span class="o">=</span> <span class="n">cache</span>
+        <span class="k">if</span> <span class="n">last_global</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">current_global</span> <span class="o">&lt;</span> <span class="n">last_global</span><span class="p">:</span>
+            <span class="n">cursor</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">schedule</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">schedule</span>
+        <span class="n">states</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span>
+        <span class="n">terminal_step</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">ep_steps</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">ep_start</span> <span class="o">+</span> <span class="n">ep_steps</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">n_queue</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">queue</span><span class="p">)</span>
+        <span class="n">rebuilt</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">while</span> <span class="n">cursor</span> <span class="o">&lt;</span> <span class="n">n_queue</span><span class="p">:</span>
+            <span class="n">cached_eff</span><span class="p">,</span> <span class="n">pos</span><span class="p">,</span> <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">queue</span><span class="p">[</span><span class="n">cursor</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">states</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">)</span> <span class="o">!=</span> <span class="s1">'pending'</span><span class="p">:</span>
+                <span class="n">cursor</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">continue</span>
+            <span class="n">cycle</span> <span class="o">=</span> <span class="n">schedule</span><span class="p">[</span><span class="n">pos</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">standard</span><span class="p">:</span>
+                <span class="n">duration</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'duration_steps'</span><span class="p">])</span>
+                <span class="n">live_eff</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'latest_start_time_step'</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'deadline_time_step'</span><span class="p">])</span> <span class="o">-</span> <span class="n">duration</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">terminal_step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">live_eff</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">live_eff</span><span class="p">,</span> <span class="n">terminal_step</span> <span class="o">-</span> <span class="n">duration</span><span class="p">)</span>
+                <span class="n">in_horizon</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'earliest_start_time_step'</span><span class="p">]),</span> <span class="n">activation</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">live_eff</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">live_eff</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_latest_start_time_step</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+                <span class="n">in_horizon</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_in_episode_horizon</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">live_eff</span> <span class="o">&gt;</span> <span class="n">cached_eff</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">rebuilt</span><span class="p">:</span>
+                <span class="c1"># In-place mutation pushed this cycle later; rebuild order once so earlier cycles are not skipped.</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_cache</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_queue_state</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
+                <span class="n">queue</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+                <span class="n">cursor</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="n">n_queue</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">queue</span><span class="p">)</span>
+                <span class="n">rebuilt</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">in_horizon</span><span class="p">:</span>
+                <span class="n">cursor</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">current_global</span> <span class="o">&lt;=</span> <span class="n">live_eff</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_mark_missed</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
+            <span class="n">cursor</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">cache</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="n">cursor</span>
+        <span class="n">cache</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span> <span class="o">=</span> <span class="n">current_global</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_mark_missed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cycle</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">current_global</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
         <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
@@ -3322,18 +3551,19 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">time_step</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="n">values</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">escalator_simulation</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span> <span class="k">if</span> <span class="n">time_step</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">idx</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
             <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">default</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">IndexError</span><span class="p">):</span>
             <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">default</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">value</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">default</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_available</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'available'</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.5</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_available</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">time_step</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'available'</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">time_step</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.5</span>
 
 <div class="viewcode-block" id="Escalator.action_to_state">
 <a class="viewcode-back" href="../../api/citylearn.energy_model.html#citylearn.energy_model.Escalator.action_to_state">[docs]</a>
@@ -3470,12 +3700,13 @@
 
 <div class="viewcode-block" id="Escalator.observations">
 <a class="viewcode-back" href="../../api/citylearn.energy_model.html#citylearn.energy_model.Escalator.observations">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">observations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">observations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">time_step</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Return current aggregate operating and demand observations."""</span>
 
-        <span class="n">passengers</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'passengers_expected_15min'</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">arriving</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'arriving_trains'</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">departing</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'departing_trains'</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">obs_t</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span> <span class="k">if</span> <span class="n">time_step</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span>
+        <span class="n">passengers</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'passengers_expected_15min'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">arriving</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'arriving_trains'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">departing</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'departing_trains'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">current</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state_history</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span><span class="p">[</span><span class="n">current</span><span class="p">]:</span>
             <span class="n">settled_idx</span> <span class="o">=</span> <span class="n">current</span>
@@ -3489,15 +3720,15 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">power_kw</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s1">'passengers_from_trains_15min'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'passengers_from_trains_15min'</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
-            <span class="s1">'background_pedestrians_15min'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'background_pedestrians_15min'</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
+            <span class="s1">'passengers_from_trains_15min'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'passengers_from_trains_15min'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
+            <span class="s1">'background_pedestrians_15min'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'background_pedestrians_15min'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
             <span class="s1">'passengers_expected_15min'</span><span class="p">:</span> <span class="n">passengers</span><span class="p">,</span>
-            <span class="s1">'people_detected'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'people_detected'</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.5</span><span class="p">),</span>
+            <span class="s1">'people_detected'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'people_detected'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.5</span><span class="p">),</span>
             <span class="c1"># Existing source files carry both arrival and departure flags for a</span>
             <span class="c1"># passing train.  Avoid double counting in the control signal.</span>
             <span class="s1">'passing_trains'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">arriving</span><span class="p">,</span> <span class="n">departing</span><span class="p">),</span>
-            <span class="s1">'minutes_to_next_train'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'minutes_to_next_train'</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
-            <span class="s1">'available'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_available</span><span class="p">()),</span>
+            <span class="s1">'minutes_to_next_train'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'minutes_to_next_train'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
+            <span class="s1">'available'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_available</span><span class="p">(</span><span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">)),</span>
             <span class="s1">'state'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">),</span>
             <span class="s1">'requested_state'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">requested_state</span><span class="p">),</span>
             <span class="s1">'power_kw'</span><span class="p">:</span> <span class="n">power_kw</span><span class="p">,</span>
@@ -3747,7 +3978,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

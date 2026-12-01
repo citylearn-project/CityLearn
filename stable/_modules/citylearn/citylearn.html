@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.citylearn &mdash; CityLearn 3.9.1 documentation</title>
+  <title>citylearn.citylearn &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../../_static/documentation_options.js?v=76da5595"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -145,7 +145,8 @@
            <div itemprop="articleBody">
              
   <h1>Source code for citylearn.citylearn</h1><div class="highlight"><pre>
-<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
+<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">array</span><span class="w"> </span><span class="kn">import</span> <span class="n">array</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
@@ -326,7 +327,7 @@
 <span class="sd">        Whether to simulate power outages. Can be specified for all buildings as single :code:`bool` or for  </span>
 <span class="sd">        each building independently in a :code:`List[bool]`. Will override power outage defined in the :code:`schema`.</span>
 <span class="sd">    solar_generation: Union[bool, List[bool]]</span>
-<span class="sd">        Wehther to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  </span>
+<span class="sd">        Whether to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  </span>
 <span class="sd">        each building independently in a :code:`List[bool]`. Will override :code:`pv` defined in the :code:`schema`.</span>
 <span class="sd">    random_seed: int, optional</span>
 <span class="sd">        Pseudorandom number generator seed for repeatable results.</span>
@@ -392,14 +393,14 @@
 <span class="sd">        ``'requested'`` to the user's requested departure SOC. Defaults to the schema value, else ``'full'``.</span>
 <span class="sd">    physics_version: int, optional</span>
 <span class="sd">        Physics definitions: ``2``, the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the</span>
-<span class="sd">        schema key. See :py:mod:`citylearn.internal.physics_version`.</span>
+<span class="sd">        schema key. See the schema reference guide.</span>
 <span class="sd">    baseline_version: int, optional</span>
 <span class="sd">        Definition of the default KPI baseline (the ``*_without_storage`` series) and of the native BAU HVAC: version</span>
 <span class="sd">        ``2`` removes the battery, the thermal storage and the EV charging of the controlled run, and adds back the</span>
 <span class="sd">        EV charging of the native BAU with the ``'full'`` target, so it is the same for every controller and has no V2G;</span>
 <span class="sd">        its native BAU also runs the HVAC so that it delivers the dataset's own heating and cooling demand. ``2`` is</span>
-<span class="sd">        the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the schema key. See</span>
-<span class="sd">        :py:mod:`citylearn.internal.baseline_version`.</span>
+<span class="sd">        the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the schema key. See the baselines</span>
+<span class="sd">        and KPI reference guides.</span>
 <span class="sd">    debug_timing: bool, optional</span>
 <span class="sd">        Log runtime timings. Defaults to the schema value, else ``False``.</span>
 <span class="sd">    check_observation_limits: bool, optional</span>
@@ -751,6 +752,10 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">[</span><span class="s1">'evaluation_window'</span><span class="p">]</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_evaluation_window_effective</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">buildings</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_all_electric_vehicles</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">electric_vehicles</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_apply_declared_inactive_observations</span><span class="p">(</span><span class="n">inactive_observations</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ev_departure_zero_based</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_detect_ev_departure_zero_based</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">:</span>
+            <span class="n">building</span><span class="o">.</span><span class="n">_ev_departure_zero_based</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ev_departure_zero_based</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">topology_mode</span> <span class="o">==</span> <span class="s1">'dynamic'</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_topology_service</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_all_electric_vehicles</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">buildings</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">)</span>
@@ -2611,6 +2616,59 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">observations</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_info</span><span class="p">()</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_apply_declared_inactive_observations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inactive_observations</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Ensure declared inactive observations also disable constraint-derived flat observations."""</span>
+
+        <span class="n">buildings_schema</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'buildings'</span><span class="p">,</span> <span class="p">{})</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="n">per_building_override</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">inactive_observations</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">inactive_observations</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">inactive_observations</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="nb">list</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">building</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">inactive_observations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">b_inactive</span> <span class="o">=</span> <span class="n">inactive_observations</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="k">if</span> <span class="n">per_building_override</span> <span class="k">else</span> <span class="n">inactive_observations</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">b_schema</span> <span class="o">=</span> <span class="n">buildings_schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="p">{})</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">buildings_schema</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+                <span class="n">b_inactive</span> <span class="o">=</span> <span class="n">b_schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'inactive_observations'</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">b_schema</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="n">inactive_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">b_inactive</span> <span class="ow">or</span> <span class="p">())</span>
+            <span class="n">building</span><span class="o">.</span><span class="n">_declared_inactive_observations</span> <span class="o">=</span> <span class="n">inactive_set</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">inactive_set</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">changed</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">inactive_set</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">building</span><span class="o">.</span><span class="n">observation_metadata</span> <span class="ow">and</span> <span class="n">building</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span>
+                    <span class="n">building</span><span class="o">.</span><span class="n">observation_metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+                    <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">if</span> <span class="n">changed</span><span class="p">:</span>
+                <span class="n">building</span><span class="o">.</span><span class="n">observation_space</span> <span class="o">=</span> <span class="n">building</span><span class="o">.</span><span class="n">estimate_observation_space</span><span class="p">(</span><span class="n">include_all</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">normalize</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_detect_ev_departure_zero_based</span><span class="p">(</span><span class="n">buildings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Detect env-level 0-based EV departure countdown convention across all chargers."""</span>
+
+        <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="n">buildings</span> <span class="ow">or</span> <span class="p">():</span>
+            <span class="k">for</span> <span class="n">charger</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'electric_vehicle_chargers'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
+                <span class="n">sim</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">charger</span><span class="p">,</span> <span class="s1">'charger_simulation'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">sim</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="n">states</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sim</span><span class="p">,</span> <span class="s1">'_electric_vehicle_charger_state'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">departures</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sim</span><span class="p">,</span> <span class="s1">'_electric_vehicle_departure_time'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">states</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">departures</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">states</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sim</span><span class="p">,</span> <span class="s1">'electric_vehicle_charger_state'</span><span class="p">,</span> <span class="p">())</span>
+                    <span class="n">departures</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sim</span><span class="p">,</span> <span class="s1">'electric_vehicle_departure_time'</span><span class="p">,</span> <span class="p">())</span>
+                <span class="n">states_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">states</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+                <span class="n">dep_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">departures</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+                <span class="n">n</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">states_arr</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dep_arr</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="n">states_arr</span> <span class="o">=</span> <span class="n">states_arr</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span>
+                <span class="n">dep_arr</span> <span class="o">=</span> <span class="n">dep_arr</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span>
+                <span class="n">valid</span> <span class="o">=</span> <span class="p">(</span><span class="n">states_arr</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">dep_arr</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">dep_arr</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">valid</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">dep_arr</span><span class="p">[</span><span class="n">valid</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mf">1.0e-9</span><span class="p">)):</span>
+                    <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_ev_soc_carryover_end_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="kc">None</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The window and the EV SOC at the last row of the current episode, if it ran to that row."""</span>
 
@@ -2621,12 +2679,25 @@
 
         <span class="c1"># Devices stop at the last control step: its SOC is the one reached at the episode's last row.</span>
         <span class="n">soc</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">degraded_capacity</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">last_step</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">started_ev_ids</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">set</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_topology_service</span><span class="p">,</span> <span class="s1">'_started_ev_ids'</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">())</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'topology_mode'</span><span class="p">,</span> <span class="s1">'static'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'dynamic'</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
         <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_electric_vehicles'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">electric_vehicles</span> <span class="ow">or</span> <span class="p">[]):</span>
+            <span class="k">if</span> <span class="n">started_ev_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">started_ev_ids</span><span class="p">:</span>
+                <span class="k">continue</span>
             <span class="n">index</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">index</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">soc</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">soc</span><span class="p">[</span><span class="n">index</span><span class="p">]):</span>
                 <span class="n">soc</span><span class="p">[</span><span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">soc</span><span class="p">[</span><span class="n">index</span><span class="p">])</span>
+                <span class="n">last_step</span><span class="p">[</span><span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span> <span class="o">+</span> <span class="n">index</span>
+            <span class="n">deg</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="p">,</span> <span class="s1">'degraded_capacity'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">deg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">deg</span><span class="p">)):</span>
+                <span class="n">degraded_capacity</span><span class="p">[</span><span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">deg</span><span class="p">)</span>
 
-        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="n">end</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">end</span><span class="p">),</span> <span class="n">soc</span><span class="o">=</span><span class="n">soc</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="n">end</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">end</span><span class="p">),</span> <span class="n">soc</span><span class="o">=</span><span class="n">soc</span><span class="p">,</span> <span class="n">degraded_capacity</span><span class="o">=</span><span class="n">degraded_capacity</span><span class="p">,</span> <span class="n">last_step</span><span class="o">=</span><span class="n">last_step</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_ev_soc_carryover_applies</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whether the split mode can carry EV SOC: sequential and explicit-list splits, not random or rolling ones."""</span>
@@ -2708,10 +2779,13 @@
                         <span class="k">if</span> <span class="n">kpi</span><span class="o">.</span><span class="n">_ev_session_connected_before_window</span><span class="p">(</span><span class="n">sim</span><span class="p">):</span>
                             <span class="n">continuing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sim</span><span class="o">.</span><span class="n">electric_vehicle_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
             <span class="n">carried_soc</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="n">carried_degraded_capacity</span> <span class="o">=</span> <span class="p">{}</span>
             <span class="k">if</span> <span class="n">carried</span><span class="p">:</span>
                 <span class="n">raw_soc</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'soc'</span><span class="p">]</span>
-                <span class="c1"># The previous episode stopped before `ev.next_time_step()` on its terminal transition,</span>
-                <span class="c1"># so apply the one boundary standby-loss step consistently across shared and disjoint splits (#511).</span>
+                <span class="n">raw_last</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'last_step'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+                <span class="n">default_last</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'end'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span>
+                <span class="c1"># Apply the exact number of standby-loss steps between the last executed control step</span>
+                <span class="c1"># and the next episode start (1 step for shared splits, 2 steps for disjoint splits).</span>
                 <span class="n">ev_by_name</span> <span class="o">=</span> <span class="p">{</span>
                     <span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">ev</span>
                     <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_electric_vehicles'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">electric_vehicles</span> <span class="ow">or</span> <span class="p">[])</span>
@@ -2719,11 +2793,18 @@
                 <span class="k">for</span> <span class="n">ev_name</span><span class="p">,</span> <span class="n">soc_val</span> <span class="ow">in</span> <span class="n">raw_soc</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                     <span class="n">ev</span> <span class="o">=</span> <span class="n">ev_by_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ev_name</span><span class="p">)</span>
                     <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">step_loss_fraction</span><span class="p">)</span> <span class="k">if</span> <span class="n">ev</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span>
-                    <span class="n">carried_soc</span><span class="p">[</span><span class="n">ev_name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">soc_val</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">loss</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">))</span>
+                    <span class="n">ev_last</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">raw_last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ev_name</span><span class="p">,</span> <span class="n">default_last</span><span class="p">))</span>
+                    <span class="n">gap_steps</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">start</span> <span class="o">-</span> <span class="n">ev_last</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+                    <span class="n">carried_soc</span><span class="p">[</span><span class="n">ev_name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">soc_val</span><span class="p">)</span> <span class="o">*</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">loss</span><span class="p">)</span> <span class="o">**</span> <span class="n">gap_steps</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">))</span>
+                <span class="n">carried_degraded_capacity</span> <span class="o">=</span> <span class="p">{</span>
+                    <span class="n">ev_name</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">deg_val</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">ev_name</span><span class="p">,</span> <span class="n">deg_val</span> <span class="ow">in</span> <span class="p">(</span><span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'degraded_capacity'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">}</span>
             <span class="n">next_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ev_soc_carryover_next_start</span><span class="p">()</span>
             <span class="n">context</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
                 <span class="n">carried_in</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">carried</span><span class="p">),</span>
                 <span class="n">soc</span><span class="o">=</span><span class="n">carried_soc</span><span class="p">,</span>
+                <span class="n">degraded_capacity</span><span class="o">=</span><span class="n">carried_degraded_capacity</span><span class="p">,</span>
                 <span class="n">continuing</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">continuing</span><span class="p">),</span>
                 <span class="c1"># A session still connected on the next episode's first row is scored there, with the</span>
                 <span class="c1"># carried SOC, so the last step only counts those that leave before that row.</span>
@@ -2733,7 +2814,15 @@
             <span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_ev_soc_carryover_context</span> <span class="o">=</span> <span class="n">context</span>
+        <span class="n">carried_deg</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'degraded_capacity'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_electric_vehicles'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">electric_vehicles</span> <span class="ow">or</span> <span class="p">[]):</span>
+            <span class="k">if</span> <span class="n">ev</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">carried_deg</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="p">,</span> <span class="s1">'_capacity_history'</span><span class="p">):</span>
+                <span class="n">deg_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">carried_deg</span><span class="p">[</span><span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">])</span>
+                <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">deg_val</span><span class="p">)</span> <span class="ow">and</span> <span class="n">deg_val</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+                    <span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">_capacity_history</span> <span class="o">=</span> <span class="n">array</span><span class="p">(</span><span class="s1">'d'</span><span class="p">,</span> <span class="p">[</span><span class="nb">min</span><span class="p">(</span><span class="n">deg_val</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">capacity</span><span class="p">))])</span>
+                    <span class="n">cbs</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="p">,</span> <span class="s1">'capacity_before_step'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">cbs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">cbs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                        <span class="n">cbs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">degraded_capacity</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">ev</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">context</span><span class="p">[</span><span class="s1">'soc'</span><span class="p">]:</span>
                 <span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">force_set_soc</span><span class="p">(</span><span class="n">context</span><span class="p">[</span><span class="s1">'soc'</span><span class="p">][</span><span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">])</span>
 
@@ -3005,7 +3094,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

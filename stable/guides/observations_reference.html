@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Observations Reference &mdash; CityLearn 3.9.1 documentation</title>
+  <title>Observations Reference &mdash; CityLearn 3.9.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=4122dfff"></script>
+      <script src="../_static/documentation_options.js?v=76da5595"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -167,7 +167,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.1<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -251,16 +251,16 @@
 </thead>
 <tbody>
 <tr class="row-even"><td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">-1.0</span></code></p></td>
-<td><p>Unavailable/disconnected quantity (<code class="docutils literal notranslate"><span class="pre">UNAVAILABLE_SENTINEL</span></code>): disconnected EV SOC, missing charger EV fields, unavailable deadlines/countdowns, invalid active DR baseline, or absent edge indices (<code class="docutils literal notranslate"><span class="pre">-1</span></code>).</p></td>
+<td><p>Unavailable/disconnected quantity (<code class="docutils literal notranslate"><span class="pre">UNAVAILABLE_SENTINEL</span></code>): disconnected EV SOC, missing charger EV fields, unavailable deadlines/countdowns, or absent edge indices (<code class="docutils literal notranslate"><span class="pre">-1</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">1e6</span></code></p></td>
 <td><p>Unlimited electrical headroom (<code class="docutils literal notranslate"><span class="pre">UNLIMITED_HEADROOM_KW</span></code>).</p></td>
 </tr>
 <tr class="row-even"><td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">-9999.0</span></code></p></td>
-<td><p>Masked feature under <code class="docutils literal notranslate"><span class="pre">observation_contract</span></code> <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code> allowlist (<code class="docutils literal notranslate"><span class="pre">MASKED_CONTRACT_VALUE</span></code>).</p></td>
+<td><p>Masked feature under <code class="docutils literal notranslate"><span class="pre">robustness.agent_observation_contract</span></code> <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code> allowlist (<code class="docutils literal notranslate"><span class="pre">MASKED_CONTRACT_VALUE</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
-<td><p>Physically zero quantity or false binary flag.</p></td>
+<td><p>Physically zero quantity, false binary flag, or inactive/invalid <code class="docutils literal notranslate"><span class="pre">dr_baseline_power_kw</span></code> (paired with <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span> <span class="pre">=</span> <span class="pre">0.0</span></code>).</p></td>
 </tr>
 </tbody>
 </table>
@@ -606,11 +606,11 @@
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">priority</span></code></p></td>
 <td class="text-right"><p>ratio</p></td>
-<td><p>External priority.</p></td>
+<td><p>External priority (observational-only; not enforced by the simulator).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">must_run</span></code></p></td>
 <td class="text-right"><p>binary</p></td>
-<td><p>Mandatory service request.</p></td>
+<td><p>Mandatory service request (observational-only; not enforced by the simulator).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cycle_average_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_peak_power_kw</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
@@ -799,7 +799,7 @@
 </tr>
 </tbody>
 </table>
-<p>Demand-response <code class="docutils literal notranslate"><span class="pre">request_id</span></code> and structured request metadata are exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code> only when demand response or <code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code> is enabled, while numeric baseline validity is emitted directly as <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code> on <code class="docutils literal notranslate"><span class="pre">district</span></code>. Similarly, <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> are included only when robustness or <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code> is enabled (and withheld under <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code>). Explicit <code class="docutils literal notranslate"><span class="pre">active:</span> <span class="pre">false</span></code> toggles in <code class="docutils literal notranslate"><span class="pre">schema[&quot;observations&quot;]</span></code> are respected across all flat, legacy, base, deferrable and bundle tables.</p>
+<p>Demand-response <code class="docutils literal notranslate"><span class="pre">request_id</span></code> and structured request metadata are exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code> only when <code class="docutils literal notranslate"><span class="pre">demand_response</span></code> is enabled, while numeric baseline validity is emitted directly as <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code> on <code class="docutils literal notranslate"><span class="pre">district</span></code>. Similarly, <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> are included only when robustness or <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code> is enabled (and withheld under <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code>). Explicit <code class="docutils literal notranslate"><span class="pre">active:</span> <span class="pre">false</span></code> toggles in <code class="docutils literal notranslate"><span class="pre">schema[&quot;observations&quot;]</span></code> are respected across all flat, legacy, base, deferrable and bundle tables.</p>
 </section>
 <section id="building">
 <h3><code class="docutils literal notranslate"><span class="pre">building</span></code><a class="headerlink" href="#building" title="Link to this heading"></a></h3>
@@ -820,7 +820,7 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">net/import/export/load/pv/bess/ev_charging_power_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
-<td><p>Canonical settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> electrical power by component.</p></td>
+<td><p>Canonical settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> electrical power by component (<code class="docutils literal notranslate"><span class="pre">load_power_kw</span></code> is total settled building electrical load: <code class="docutils literal notranslate"><span class="pre">cooling</span> <span class="pre">+</span> <span class="pre">heating</span> <span class="pre">+</span> <span class="pre">dhw</span> <span class="pre">+</span> <span class="pre">non_shiftable</span> <span class="pre">+</span> <span class="pre">deferrable</span> <span class="pre">+</span> <span class="pre">escalators</span> <span class="pre">+</span> <span class="pre">positive</span> <span class="pre">per-charger</span> <span class="pre">EV</span> <span class="pre">charging</span></code>, excluding BESS and V2G discharge).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">charging_total_service_power_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
@@ -835,7 +835,7 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pv_surplus_power_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
-<td><p>Local PV surplus power after non-flex load.</p></td>
+<td><p>Local PV surplus power after total building load: <code class="docutils literal notranslate"><span class="pre">max(pv_power_kw</span> <span class="pre">-</span> <span class="pre">load_power_kw,</span> <span class="pre">0)</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">building_import/export_headroom_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">import/export_phase_headroom_kw</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code></p></td>
@@ -984,7 +984,7 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">applied_energy_prev_15m_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">applied_power_mean_prev_15m_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">time_since_last_nonzero_action_hours</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code></p></td>
 <td class="text-right"><p>mixed</p></td>
-<td><p>Short action/application history.</p></td>
+<td><p>Short action/application history (<code class="docutils literal notranslate"><span class="pre">applied_energy_prev_15m_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">applied_power_mean_prev_15m_kw</span></code> are emitted only when <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span> <span class="pre">&lt;=</span> <span class="pre">900</span></code>, and are omitted on hourly schemas).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clip_reason_*</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code></p></td>
@@ -1090,12 +1090,21 @@
 <td class="text-right"><p>mixed</p></td>
 <td><p>Previous BESS action request, limited command, applied power and applicable clipping causes (power limit, SOC limit, building/phase/export headroom or outage).</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">applied_energy_prev_15m_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">applied_power_mean_prev_15m_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">time_since_last_nonzero_action_hours</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code></p></td>
+<td class="text-right"><p>mixed</p></td>
+<td><p>Short BESS action/application history (<code class="docutils literal notranslate"><span class="pre">applied_energy_prev_15m_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">applied_power_mean_prev_15m_kw</span></code> are emitted only when <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span> <span class="pre">&lt;=</span> <span class="pre">900</span></code>, and are omitted on hourly schemas).</p></td>
+</tr>
 </tbody>
 </table>
 </section>
 <section id="energy-to-full">
 <h3>Energy to full<a class="headerlink" href="#energy-to-full" title="Link to this heading"></a></h3>
 <p>SOC is relative to the nominal capacity (<code class="docutils literal notranslate"><span class="pre">capacity_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">battery_capacity_kwh</span></code>).
+Storage and connected-EV SOC observations (<code class="docutils literal notranslate"><span class="pre">electrical_storage_soc</span></code>,
+<code class="docutils literal notranslate"><span class="pre">cooling/heating/dhw_storage_soc</span></code>, <code class="docutils literal notranslate"><span class="pre">storage.soc</span></code>, <code class="docutils literal notranslate"><span class="pre">ev.soc</span></code> and
+<code class="docutils literal notranslate"><span class="pre">charger.connected_ev_soc</span></code>) consistently report post-standby SOC
+(<code class="docutils literal notranslate"><span class="pre">energy_init</span> <span class="pre">/</span> <span class="pre">capacity</span></code>, after standby loss from the preceding transition).
 Capacity fade lowers a battery’s internal degraded capacity where <code class="docutils literal notranslate"><span class="pre">Battery.charge</span></code>
 stops, so a faded battery is full below an SOC of 1. Under physics version 2,
 the default, <code class="docutils literal notranslate"><span class="pre">storage.energy_to_full_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">ev.energy_to_full_kwh</span></code> and
@@ -1141,15 +1150,17 @@ direct agent observations.</p>
 </section>
 <section id="deferrable-appliance">
 <span id="deferrable_appliance"></span><h3><code class="docutils literal notranslate"><span class="pre">deferrable_appliance</span></code><a class="headerlink" href="#deferrable-appliance" title="Link to this heading"></a></h3>
-<p>Base deferrable features are in <code class="docutils literal notranslate"><span class="pre">entity_base</span></code> and expose the 21 non-redundant scheduling, energy and power columns: <code class="docutils literal notranslate"><span class="pre">pending</span></code>, <code class="docutils literal notranslate"><span class="pre">running</span></code>, <code class="docutils literal notranslate"><span class="pre">can_start</span></code>, <code class="docutils literal notranslate"><span class="pre">deadline_missed</span></code>, <code class="docutils literal notranslate"><span class="pre">hours_until_earliest_start</span></code>, <code class="docutils literal notranslate"><span class="pre">hours_until_latest_start</span></code>, <code class="docutils literal notranslate"><span class="pre">hours_until_deadline</span></code>, <code class="docutils literal notranslate"><span class="pre">start_window_width_hours</span></code>, <code class="docutils literal notranslate"><span class="pre">slack_steps</span></code>, <code class="docutils literal notranslate"><span class="pre">urgency_ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_duration_steps</span></code>, <code class="docutils literal notranslate"><span class="pre">remaining_duration_steps</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_energy_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">remaining_energy_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">current_step_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">start_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_average_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_peak_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">priority</span></code>, <code class="docutils literal notranslate"><span class="pre">must_run</span></code> and <code class="docutils literal notranslate"><span class="pre">must_start_now</span></code>. Pending cycles remain hidden until <code class="docutils literal notranslate"><span class="pre">current_global</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code> (defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code> when <code class="docutils literal notranslate"><span class="pre">announced_time_step</span></code> is omitted), and <code class="docutils literal notranslate"><span class="pre">can_start</span></code> uses only the scheduling window, active outage and settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> headroom (or declared limits at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>). With <code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code>, deferrables also expose <code class="docutils literal notranslate"><span class="pre">last_start_requested</span></code>, <code class="docutils literal notranslate"><span class="pre">last_start_applied</span></code>, <code class="docutils literal notranslate"><span class="pre">start_blocked</span></code> and <code class="docutils literal notranslate"><span class="pre">clip_reason_*</span></code>.</p>
+<p>Base deferrable features are in <code class="docutils literal notranslate"><span class="pre">entity_base</span></code> and expose the 21 non-redundant scheduling, energy and power columns: <code class="docutils literal notranslate"><span class="pre">pending</span></code>, <code class="docutils literal notranslate"><span class="pre">running</span></code>, <code class="docutils literal notranslate"><span class="pre">can_start</span></code>, <code class="docutils literal notranslate"><span class="pre">deadline_missed</span></code>, <code class="docutils literal notranslate"><span class="pre">hours_until_earliest_start</span></code>, <code class="docutils literal notranslate"><span class="pre">hours_until_latest_start</span></code>, <code class="docutils literal notranslate"><span class="pre">hours_until_deadline</span></code>, <code class="docutils literal notranslate"><span class="pre">start_window_width_hours</span></code>, <code class="docutils literal notranslate"><span class="pre">slack_steps</span></code>, <code class="docutils literal notranslate"><span class="pre">urgency_ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_duration_steps</span></code>, <code class="docutils literal notranslate"><span class="pre">remaining_duration_steps</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_energy_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">remaining_energy_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">current_step_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">start_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_average_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">cycle_peak_power_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">priority</span></code> (observational-only; not enforced by the simulator), <code class="docutils literal notranslate"><span class="pre">must_run</span></code> (observational-only; not enforced by the simulator) and <code class="docutils literal notranslate"><span class="pre">must_start_now</span></code>. Pending cycles remain hidden until <code class="docutils literal notranslate"><span class="pre">current_global</span> <span class="pre">&gt;=</span> <span class="pre">announced_time_step</span></code> (defaulting to <code class="docutils literal notranslate"><span class="pre">earliest_start_time_step</span></code> when <code class="docutils literal notranslate"><span class="pre">announced_time_step</span></code> is omitted), and <code class="docutils literal notranslate"><span class="pre">can_start</span></code> uses only the scheduling window, active outage (checking causal local PV plus prospective BESS/V2B backup supply during an outage) and settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> headroom (or declared limits at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>). With <code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code>, deferrables also expose <code class="docutils literal notranslate"><span class="pre">last_start_requested</span></code>, <code class="docutils literal notranslate"><span class="pre">last_start_applied</span></code>, <code class="docutils literal notranslate"><span class="pre">start_blocked</span></code> and <code class="docutils literal notranslate"><span class="pre">clip_reason_*</span></code>.</p>
 <p>Derived load and PV forecasts default to causal daily persistence
 (<code class="docutils literal notranslate"><span class="pre">load_pv_method</span> <span class="pre">=</span> <span class="pre">&quot;daily_persistence&quot;</span></code>), stepping back by whole persistence
 periods until the source index is strictly in the past (<code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code>, so a <code class="docutils literal notranslate"><span class="pre">24h</span></code>
 horizon reads <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">steps_per_day</span></code>), with a causal Day 0 cold start (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> for
 <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>). A schema can explicitly set
 <code class="docutils literal notranslate"><span class="pre">derived_forecasts.load_pv_method</span> <span class="pre">=</span> <span class="pre">&quot;actual_future&quot;</span></code> for oracle benchmarks.
-Price respects the declared day-ahead publication boundary when configured with
-<code class="docutils literal notranslate"><span class="pre">publication_aware_day_ahead_market_input</span></code>: realised OMIE values are exposed
+<code class="docutils literal notranslate"><span class="pre">derived_forecasts.price_source</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">&quot;known_future_market_input&quot;</span></code>
+(future dataset prices) unless configured otherwise; when configured with
+<code class="docutils literal notranslate"><span class="pre">publication_aware_day_ahead_market_input</span></code>, price respects the declared
+day-ahead publication boundary: realised OMIE values are exposed
 only after publication and otherwise use the schema’s causal fallback (daily
 persistence in the annual REC suite). The exact sources are exposed in
 <code class="docutils literal notranslate"><span class="pre">meta.forecast_config</span></code>; real-world adapters should populate equivalent fields
@@ -1219,7 +1230,7 @@ from operational forecasts.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

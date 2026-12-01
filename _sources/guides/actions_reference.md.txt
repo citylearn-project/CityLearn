@@ -72,8 +72,9 @@ A cycle starts only when all conditions hold:
 | Start window | `earliest_start_time_step <= current_global_time_step <= latest_start_time_step`. |
 | Deadline | `current + duration_steps - 1 <= deadline_time_step`. |
 | Episode window | The full cycle fits inside the current episode. |
+| Headroom and outage | No active power outage blocks the start (or local islanded supply covers it) and the building's electrical-service headroom admits the cycle's starting step power (checked causally for `can_start`). |
 
-If the agent tries too late, the start is rejected. If `latest_start_time_step` passes with no valid start, the cycle is marked as missed.
+If the agent tries too late, the start is rejected. If `latest_start_time_step` passes with no valid start, the cycle is marked as missed. The `must_run` and `priority` schedule attributes are observational-only: the simulator never auto-starts a `must_run` cycle or enforces priority ordering.
 
 Controller recommendation: use `deferrable_appliance_can_start` as the readiness signal and emit `1.0` only when a start is intended.
 
@@ -120,26 +121,18 @@ actions = {
 
 ## Step Ordering
 
-The simplified building action order is:
+The simplified building action order (CityLearn 3.9.x) is:
 
-1. Resolve active/inactive actions.
-2. Apply charging/electrical constraints to EVs and BESS.
-3. Update dynamic demands when applicable.
-4. Update HVAC devices and thermal storage.
-5. Update non-shiftable load.
-6. Update BESS.
-7. Update EV chargers.
-8. Update deferrable appliances.
-9. Update escalators.
-10. Update net balance, rewards, KPIs and observations.
+1. Resolve active/inactive actions and apply any robustness action/asset channel faults.
+2. Update dynamic demands (when applicable), HVAC devices and thermal storage.
+3. Update non-shiftable load.
+4. Allocate electrical-service headroom across the feasible powers of controllable electrical assets (BESS, EV chargers, deferrable appliances and escalators).
+5. Update BESS (when `electrical_storage_action < 0`, BESS discharge is prioritized before other controllable electrical consumption).
+6. Update EV chargers.
+7. Update deferrable appliances.
+8. Update escalators.
+9. Update net balance, rewards, KPIs and observations.
 
-When `electrical_storage_action < 0`, BESS discharge is prioritized before other electrical consumption.
+(In CityLearn 3.6.0, electrical constraints were applied before thermal and non-shiftable updates.)
 
-This is the order of CityLearn 3.6.0. Now the electrical-service allocation shares the
-headroom after the thermal and non-shiftable updates, among the powers the assets can actually take, and during an
-outage the battery and the EVs discharge after the thermal demand and the thermal storage discharges, up to the load
-that PV leaves.
-
-During a power outage, EV charger actions are limited to local supply, and a negative (discharge) action is set to zero unless the building's `power_outage.vehicle_to_building` is `true`. With that option, a connected EV may discharge to the building. The discharge is limited to the non-shiftable load plus the electricity the cooling, heating and DHW devices need for the demand left after storage discharge, less the PV and battery output already available, so nothing is exported to the failed grid. It is applied after the thermal and battery discharges and before those loads; deferrable appliances still start only on supply that the loads leave.
-
-During a power outage a charging thermal storage (a positive `cooling_storage`, `heating_storage` or `dhw_storage` action) is applied after the non-shiftable load, so, like the charging battery, it takes only the supply that the cooling, heating and DHW devices and the non-shiftable load leave. Until CityLearn 3.8.0 it ran right after its own device, before the other devices and the non-shiftable load.
+During a power outage, grid connection limits do not apply and islanded local supply governs dispatch: thermal storage discharges run first, followed by BESS discharge and (when `power_outage.vehicle_to_building` is `true`) EV V2B discharge capped at the building load left after PV and battery output (so nothing is exported to the failed grid). Next, HVAC loads and non-shiftable load are served, followed by `deferrable` appliances and `escalator` loads ahead of charging storage: charging thermal storage (a positive `cooling_storage`, `heating_storage` or `dhw_storage` action), BESS charging and EV charging run last, taking only the local solar surplus remaining after those loads. (Until CityLearn 3.8.0, charging thermal storage ran right after its own device, before other devices and non-shiftable load.)
