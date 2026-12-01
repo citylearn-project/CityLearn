@@ -20508,7 +20508,7 @@
                 "applied_power_kw": null,
                 "applied_value": 0.0,
                 "limitation_reasons": [
-                  "export_headroom"
+                  "building_headroom"
                 ],
                 "limited_value": 0.0,
                 "owner_module_id": "Building_1/washer_1",

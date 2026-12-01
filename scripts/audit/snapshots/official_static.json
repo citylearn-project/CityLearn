@@ -791,11 +791,6 @@
           "legacy": false,
           "unit": "flag"
         },
-        "clip_reason_export_headroom": {
-          "bundle": "entity_action_feedback",
-          "legacy": false,
-          "unit": "flag"
-        },
         "clip_reason_outage": {
           "bundle": "entity_action_feedback",
           "legacy": false,
@@ -949,7 +944,6 @@
         "start_blocked",
         "clip_reason_building_headroom",
         "clip_reason_phase_headroom",
-        "clip_reason_export_headroom",
         "clip_reason_outage",
         "clip_reason_deferrable_window"
       ],
@@ -976,7 +970,6 @@
         "kw",
         "kw",
         "ratio",
-        "flag",
         "flag",
         "flag",
         "flag",

@@ -1282,7 +1282,13 @@ class CityLearnRobustnessService:
             deferrable_actions = mutable.get("deferrable_appliance_actions", {})
             if isinstance(deferrable_actions, Mapping):
                 for action_name in list(deferrable_actions.keys()):
-                    appliance_id = str(action_name).replace("deferrable_appliance_", "")
+                    feature = str(action_name)
+                    prefix = "deferrable_appliance_"
+                    appliance_id = (
+                        feature[len(prefix):]
+                        if feature.startswith(prefix)
+                        else feature
+                    )
 
                     def getter(container=deferrable_actions, action_key=action_name):
                         return float(container.get(action_key, 0.0))

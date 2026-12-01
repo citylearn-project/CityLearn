@@ -197,7 +197,6 @@ class CityLearnEntityInterfaceService:
         "start_blocked",
         "clip_reason_building_headroom",
         "clip_reason_phase_headroom",
-        "clip_reason_export_headroom",
         "clip_reason_outage",
         "clip_reason_deferrable_window",
     ]
@@ -2228,7 +2227,6 @@ class CityLearnEntityInterfaceService:
     _DEFERRABLE_CLIP_REASONS = (
         "building_headroom",
         "phase_headroom",
-        "export_headroom",
         "outage",
         "deferrable_window",
     )

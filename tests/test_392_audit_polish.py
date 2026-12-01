@@ -316,11 +316,11 @@ def test_item3_deferrable_update_cycle_states_semantics_and_o1_latency(tmp_path:
         assert washer.cycle_state["c_clamped"] == "missed"
         assert washer.cycle_state["c_oob"] == "pending"
         assert dryer.cycle_state["c_future"] == "pending"
-        assert len(dryer._horizon_deadline_cache[1]) == 0
+        assert len(dryer._horizon_deadline_cache[2]) == 0
     finally:
         env_var.close()
 
-    # Part B: pt_rec_4 [0..48] short-slice latency & O(1) amortized cycle checks
+    # Part B: pt_rec_4 [0..48] short-slice O(1) complexity & latency
     env = CityLearnEnv(
         SCHEMA_PT_REC_4,
         interface="entity",
@@ -337,16 +337,37 @@ def test_item3_deferrable_update_cycle_states_semantics_and_o1_latency(tmp_path:
         for _ in range(43):
             env.step(zero)
         ms_per_step = (time.perf_counter() - t0) * 1000.0 / 43.0
-        # Before fix: ~8.0 ms/step (3.71x regression). After fix: ~2.1-2.6 ms/step.
-        assert ms_per_step < 5.0, f"pt_rec_4 [0..48] latency regressed: {ms_per_step:.3f} ms/step"
+        # Generous wall-clock guard for slow CI runners; deterministic complexity check follows below.
+        assert ms_per_step < 15.0, f"pt_rec_4 [0..48] latency regressed: {ms_per_step:.3f} ms/step"
 
-        # Verify cache stayed populated and bounded (not scanning full annual schedule per step).
         def_apps = [a for b in env.buildings for a in (b.deferrable_appliances or [])]
         assert def_apps
         for app in def_apps:
             assert isinstance(app, DeferrableAppliance)
             assert app._horizon_deadline_cache is not None
-            assert len(app._horizon_deadline_cache[1]) < len(app.deferrable_appliance_simulation.flexibility_schedule)
+            assert app._horizon_deadline_cache[0] is app.deferrable_appliance_simulation.flexibility_schedule
+            assert len(app._horizon_deadline_cache[2]) < len(app.deferrable_appliance_simulation.flexibility_schedule)
+
+        # Deterministic O(1) amortized call-count check across 45 non-terminal steps:
+        # Before the fix, 30 steps triggered >105,000 calls to _effective_latest_start_time_step.
+        env.reset(seed=0)
+        per_app_calls: Dict[str, int] = {app.name: 0 for app in def_apps}
+        for app in def_apps:
+            orig_eff = DeferrableAppliance._effective_latest_start_time_step
+
+            def _wrapped(self_app, cycle, _orig=orig_eff, _name=app.name):
+                per_app_calls[_name] += 1
+                return _orig(self_app, cycle)
+
+            app._effective_latest_start_time_step = _wrapped.__get__(app, DeferrableAppliance)
+        # Warm step 0 to populate the episode-horizon queue once, then reset counters.
+        env.step(zero)
+        for name in per_app_calls:
+            per_app_calls[name] = 0
+        for _ in range(45):
+            env.step(zero)
+        # O(1) amortized: total stays O(steps) (~600 calls), never O(steps * N_cycles) (>150,000 calls).
+        assert sum(per_app_calls.values()) <= 1000, f"Expected O(1) calls after build, got {per_app_calls}"
     finally:
         env.close()
 
@@ -356,7 +377,7 @@ def test_item3_deferrable_update_cycle_states_semantics_and_o1_latency(tmp_path:
 # ---------------------------------------------------------------------------
 
 
-def test_item4_charging_constraint_violation_emitted_when_include_all_true(tmp_path: Path):
+def test_item4_charging_constraint_violation_penalized_when_observation_hidden(tmp_path: Path):
     ds = _copy_minute(tmp_path, "item4_viol_reward")
     schema = _load_schema(ds, interface="flat")
     schema["buildings"]["Building_1"]["electrical_service"] = {
@@ -364,21 +385,39 @@ def test_item4_charging_constraint_violation_emitted_when_include_all_true(tmp_p
         "limits": {"total": {"import_kw": 2.0}},
         "observations": {"headroom": True, "violation": False},
     }
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = CityLearnEnv(
+        schema,
+        reward_function=Electric_Vehicles_Reward_Function,
+        reward_function_kwargs={"charging_constraint_penalty_coefficient": 10.0},
+        episode_time_steps=4,
+        random_seed=0,
+        export_kpis_on_episode_end=False,
+    )
     try:
         env.reset(seed=0)
         b0 = env.buildings[0]
         assert b0._expose_charging_violation is False
+
+        # Direct observations() calls strictly respect observations.violation = False.
+        assert "charging_constraint_violation_kwh" not in b0.observations(include_all=False, normalize=False)
+        assert "charging_constraint_violation_kwh" not in b0.observations(include_all=True, normalize=False)
+
+        # Stepping with an action that exceeds the 2.0 kW import limit still penalizes EV reward.
+        act = [np.ones(space.shape, dtype=np.float32) for space in env.action_space]
+        env.step(act)
+        assert b0._charging_constraint_last_penalty_kwh > 0.0
+        assert env.reward_function._last_penalties_per_building[0] == pytest.approx(
+            b0._charging_constraint_last_penalty_kwh * 10.0, rel=1e-5
+        )
+
+        # Direct reward_function.calculate() fallback when rf.env is attached and obs omits the key.
         b0._charging_constraint_last_penalty_kwh = 0.5
-
-        agent_obs = b0.observations(include_all=False, normalize=False)
-        reward_obs = b0.observations(include_all=True, normalize=False)
-
-        assert "charging_constraint_violation_kwh" not in agent_obs
-        assert reward_obs["charging_constraint_violation_kwh"] == pytest.approx(0.5)
-
         rf = Electric_Vehicles_Reward_Function(env.get_metadata(), charging_constraint_penalty_coefficient=10.0)
-        assert rf._charging_constraint_penalty(reward_obs) == pytest.approx(5.0)
+        rf.env = env
+        hidden_obs = [b0.observations(include_all=True, normalize=False)]
+        assert "charging_constraint_violation_kwh" not in hidden_obs[0]
+        rf.calculate(hidden_obs)
+        assert rf._last_penalties_per_building[0] == pytest.approx(5.0)
     finally:
         env.close()
 
@@ -472,10 +511,13 @@ def test_item5_flat_headroom_zeroed_during_outage_matches_entity(tmp_path: Path)
 # ---------------------------------------------------------------------------
 
 
-def test_item6_deferrable_exposes_clip_reason_export_headroom(tmp_path: Path):
+def test_item6_deferrable_excludes_export_headroom_and_reports_valid_clip_reasons(tmp_path: Path):
+    # clip_reason_export_headroom remains excluded from deferrable_appliance (#525 Item 9), and
+    # _deferrable_electrical_service_block_reasons only returns valid deferrable clip reasons
+    # ('building_headroom' / 'phase_headroom'), never 'export_headroom'.
     ds = _copy_minute(tmp_path, "item6_def_export_hr")
     b_df = pd.read_csv(ds / "Building_1.csv")
-    b_df["solar_generation"] = 50.0  # W/kW -> large PV export
+    b_df["solar_generation"] = 50.0  # large PV export
     b_df["non_shiftable_load"] = 0.0
     b_df.to_csv(ds / "Building_1.csv", index=False)
 
@@ -498,22 +540,49 @@ def test_item6_deferrable_exposes_clip_reason_export_headroom(tmp_path: Path):
     try:
         env.reset(seed=0)
         def_spec = env.entity_specs["tables"]["deferrable_appliance"]
-        assert "clip_reason_export_headroom" in def_spec["features"]
-        idx = def_spec["features"].index("clip_reason_export_headroom")
-        assert def_spec["units"][idx] == "flag"
-        assert env.observation_space["tables"]["deferrable_appliance"].low[0, idx] == pytest.approx(0.0)
-        assert env.observation_space["tables"]["deferrable_appliance"].high[0, idx] == pytest.approx(1.0)
+        assert "clip_reason_export_headroom" not in def_spec["features"]
 
         act = _zero_entity_actions(env)
         act["tables"]["deferrable_appliance"][0, 0] = 1.0
         obs1, _, _, _, info1 = env.step(act)
         assert env.observation_space.contains(obs1)
         assert _table_val(env, obs1, "deferrable_appliance", "start_blocked") == pytest.approx(1.0)
-        assert _table_val(env, obs1, "deferrable_appliance", "clip_reason_export_headroom") == pytest.approx(1.0)
+        assert _table_val(env, obs1, "deferrable_appliance", "clip_reason_building_headroom") == pytest.approx(1.0)
         def_entry = next(e for e in info1["entity_action_execution"]["entries"] if e["action_name"] == "start")
-        assert def_entry["limitation_reasons"] == ["export_headroom"]
+        assert def_entry["limitation_reasons"] == ["building_headroom"]
+        assert "export_headroom" not in def_entry["limitation_reasons"]
     finally:
         env.close()
+
+    # Phase-only import limit accurately reports phase_headroom (and not building_headroom).
+    ds_p = _copy_minute(tmp_path, "item6_def_phase_hr")
+    schema_p = _load_schema(
+        ds_p,
+        bundles={"entity_core_electrical": True, "entity_action_feedback": True},
+    )
+    _add_deferrable(ds_p, schema_p, appliance_name="washer", earliest=0, latest=2, profile=[0.5, 0.25])
+    schema_p["buildings"]["Building_1"]["electrical_service"] = {
+        "mode": "three_phase",
+        "default_split": "L1",
+        "limits": {
+            "total": {"import_kw": 100.0},
+            "per_phase": {"L1": {"import_kw": 0.1}},
+        },
+        "observations": {"headroom": True},
+    }
+    env_p = CityLearnEnv(schema_p, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    try:
+        env_p.reset(seed=0)
+        act_p = _zero_entity_actions(env_p)
+        act_p["tables"]["deferrable_appliance"][0, 0] = 1.0
+        obs_p1, _, _, _, info_p1 = env_p.step(act_p)
+        assert _table_val(env_p, obs_p1, "deferrable_appliance", "start_blocked") == pytest.approx(1.0)
+        assert _table_val(env_p, obs_p1, "deferrable_appliance", "clip_reason_phase_headroom") == pytest.approx(1.0)
+        assert _table_val(env_p, obs_p1, "deferrable_appliance", "clip_reason_building_headroom") == pytest.approx(0.0)
+        def_entry_p = next(e for e in info_p1["entity_action_execution"]["entries"] if e["action_name"] == "start")
+        assert def_entry_p["limitation_reasons"] == ["phase_headroom"]
+    finally:
+        env_p.close()
 
 
 # ---------------------------------------------------------------------------
@@ -590,6 +659,9 @@ def test_item7_outage_charger_clip_reasons_without_electrical_service(tmp_path: 
         ("district", "dr_active", {"district": ["dr_direction"]}),
         ("district", "dr_active", {"district": ["dr_baseline_valid"]}),
         ("district", "dr_active", {"district": ["dr_baseline_power_kw"]}),
+        ("district", "dr_active", {"district": ["dr_issuer_code"]}),
+        ("district", "dr_active", {"district": ["dr_activation_price_eur_per_kwh"]}),
+        ("district", "dr_active", {"district": ["dr_shortfall_penalty_eur_per_kwh"]}),
         # Family 6: EV/charger capacity & soc_min_ratio + deferrable start_blocked
         ("ev", "battery_capacity_kwh", {"charger": ["connected_ev_battery_capacity_kwh"]}),
         ("ev", "soc_min_ratio", {"charger": ["connected_ev_soc_min_ratio"]}),
@@ -922,7 +994,7 @@ def test_item12_secondary_explicit_filter_pruning(tmp_path: Path):
         schema["buildings"]["Building_1"]["power_outage"] = {"simulate_power_outage": simulate_outage}
         schema["buildings"]["Building_1"]["electrical_service"] = {
             "mode": "three_phase",
-            "default_phase_split": "balanced",
+            "default_split": "balanced",
             "limits": {
                 "total": {"import_kw": 12.0, "export_kw": 8.0},
                 "per_phase": {

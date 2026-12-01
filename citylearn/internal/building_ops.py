@@ -776,7 +776,7 @@ class BuildingOpsService:
                     observations[key] = 0.0 if (outage and isfinite(self._safe_scalar(value, nan))) else value
 
         if getattr(building, '_charging_constraints_enabled', False):
-            if (include_all or getattr(building, '_expose_charging_violation', False)) and (
+            if getattr(building, '_expose_charging_violation', False) and (
                 requested is None or 'charging_constraint_violation_kwh' in requested
             ):
                 observations['charging_constraint_violation_kwh'] = building._charging_constraint_last_penalty_kwh
@@ -3174,7 +3174,6 @@ class BuildingOpsService:
             building, building._electrical_service_limits.get('total', {}), step
         )
         import_limit = self._safe_scalar(total_limits.get('import_kw'), np.nan)
-        export_limit = self._safe_scalar(total_limits.get('export_kw'), np.nan)
         tolerance = 1.0e-6
 
         reasons: List[str] = []
@@ -3183,21 +3182,15 @@ class BuildingOpsService:
 
         per_phase_limits = building._electrical_service_limits.get('per_phase', {})
         phase_import_exceeded = False
-        phase_export_exceeded = False
         for phase_name in self._current_phase_names():
             phase_total = self._safe_scalar(phase_kw.get(phase_name, 0.0), 0.0)
             phase_limits = per_phase_limits.get(phase_name, {})
             phase_import_limit = self._safe_scalar(phase_limits.get('import_kw'), np.nan)
-            phase_export_limit = self._safe_scalar(phase_limits.get('export_kw'), np.nan)
             if isfinite(phase_import_limit) and phase_total > phase_import_limit + tolerance:
                 phase_import_exceeded = True
-            if isfinite(phase_export_limit) and -phase_total > phase_export_limit + tolerance:
-                phase_export_exceeded = True
 
         if phase_import_exceeded:
             reasons.append('phase_headroom')
-        if not reasons and ((isfinite(export_limit) and -total_kw > export_limit + tolerance) or phase_export_exceeded):
-            reasons.append('export_headroom')
         if not reasons:
             reasons.append('building_headroom')
         return reasons
