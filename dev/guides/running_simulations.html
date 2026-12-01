@@ -380,8 +380,8 @@ follows each device’s action contract.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ev_soc_carryover</span></code></p></td>
 <td class="text-right"><p>bool</p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
-<td><p>Start each EV of an episode that continues the previous one in time from its SOC at the end of that episode.</p></td>
-<td><p>Only the EV SOC is carried. Off, episodes are independent but a session across a boundary loses its charge; on, consecutive episodes depend on the previous controller. See the <a class="reference internal" href="kpis_reference.html#departures"><span class="std std-ref">KPI reference</span></a>.</p></td>
+<td><p>Start each EV of an episode that continues the previous one in time from its SOC (with exact gap standby decay across <code class="docutils literal notranslate"><span class="pre">disjoint</span></code> boundaries) and degraded capacity / SOH at the end of that episode.</p></td>
+<td><p>Only EV battery state (SOC and SOH) is carried; stationary batteries, thermal storage, indoor temperatures and deferrable appliances still reset. Off, episodes are independent but a session across a boundary loses its charge; on, consecutive episodes depend on the previous controller. See the <a class="reference internal" href="kpis_reference.html#departures"><span class="std std-ref">KPI reference</span></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code></p></td>
 <td class="text-right"><p>float</p></td>
@@ -1065,7 +1065,7 @@ lists which spellings of a file reference record the same evidence.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

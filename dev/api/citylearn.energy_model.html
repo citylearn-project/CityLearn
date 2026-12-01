@@ -813,7 +813,7 @@ control-step power in [kW] for sizing.</p></li>
 <p>Calculate power demand to meet <cite>output_power</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>output_power</strong> (<em>Union</em><em>[</em><em>float</em><em>, </em><em>Iterable</em><em>[</em><em>float</em><em>]</em><em>]</em>) – Output power from heat pump</p>
+<dd class="field-odd"><p><strong>output_power</strong> (<em>Union</em><em>[</em><em>float</em><em>, </em><em>Iterable</em><em>[</em><em>float</em><em>]</em><em>]</em>) – Output power from electric heater.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>input_power</strong> – Input power as single value or time series depending on input parameter types.</p>
@@ -830,11 +830,11 @@ control-step power in [kW] for sizing.</p></li>
 <dt class="sig sig-object py" id="citylearn.energy_model.ElectricHeater.get_max_output_power">
 <span class="sig-name descname"><span class="pre">get_max_output_power</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">max_electric_power</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step_hours</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/citylearn/energy_model.html#ElectricHeater.get_max_output_power"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.energy_model.ElectricHeater.get_max_output_power" title="Link to this definition"></a></dt>
 <dd><p>Return maximum output power.</p>
-<p>Calculate maximum output power from heat pump given <cite>max_electric_power</cite> limitations.</p>
+<p>Calculate maximum output power from electric heater given <cite>max_electric_power</cite> limitations.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>max_electric_power</strong> (<em>Union</em><em>[</em><em>float</em><em>, </em><em>Iterable</em><em>[</em><em>float</em><em>]</em><em>]</em><em>, </em><em>optional</em>) – Maximum amount of electric power that the heat pump can consume from the power grid.</p></li>
+<li><p><strong>max_electric_power</strong> (<em>Union</em><em>[</em><em>float</em><em>, </em><em>Iterable</em><em>[</em><em>float</em><em>]</em><em>]</em><em>, </em><em>optional</em>) – Maximum amount of electric power that the electric heater can consume from the power grid.</p></li>
 <li><p><strong>step_hours</strong> (<em>float</em><em>, </em><em>optional</em>) – Duration in [h] over which <cite>max_electric_power</cite> is an energy in [kWh]. When given, the
 available power is converted to energy over the same duration before the comparison,
 and the result is an output energy in [kWh] rather than a power.</p></li>
@@ -1407,10 +1407,11 @@ standby losses and exogenous SOC assignments such as vehicle arrivals.</p>
 step duration. The first call in a step can use all of it; a later call in the same step gets only
 what the earlier calls left: a transfer in one direction uses up its share of the step, so charging
 and discharging in the same step share it (<code class="docutils literal notranslate"><span class="pre">|E_in|/max_input_power</span> <span class="pre">+</span> <span class="pre">|E_out|/max_output_power</span> <span class="pre">&lt;=</span> <span class="pre">step</span> <span class="pre">duration</span></code>).</p>
-<p>If charging, soc = min(<cite>soc_init</cite> + energy*sqrt(<cite>efficiency</cite>), <cite>capacity</cite>), with energy limited by the
-remaining charge budget.
-If discharging, soc = max(0, <cite>soc_init</cite> + energy/sqrt(<cite>efficiency</cite>)), with energy limited by the
-remaining discharge budget.</p>
+<p>If charging, <code class="docutils literal notranslate"><span class="pre">energy_final</span> <span class="pre">=</span> <span class="pre">min(energy_init</span> <span class="pre">+</span> <span class="pre">energy</span> <span class="pre">*</span> <span class="pre">one_way_efficiency,</span> <span class="pre">capacity)</span></code>, with
+<code class="docutils literal notranslate"><span class="pre">one_way_efficiency</span> <span class="pre">=</span> <span class="pre">sqrt(efficiency)</span></code> and energy limited by the remaining charge budget.
+If discharging, <code class="docutils literal notranslate"><span class="pre">energy_final</span> <span class="pre">=</span> <span class="pre">max(min(minimum_energy,</span> <span class="pre">energy_init),</span> <span class="pre">energy_init</span> <span class="pre">+</span> <span class="pre">energy</span> <span class="pre">/</span> <span class="pre">one_way_efficiency)</span></code>,
+with energy limited by the remaining discharge budget.
+The resulting state of charge is <code class="docutils literal notranslate"><span class="pre">soc</span> <span class="pre">=</span> <span class="pre">energy_final</span> <span class="pre">/</span> <span class="pre">capacity</span></code>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -1527,7 +1528,7 @@ fractions must be &gt;= 0. Outside its first and last x points a curve keeps its
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

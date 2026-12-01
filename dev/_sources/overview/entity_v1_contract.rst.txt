@@ -49,8 +49,12 @@ At each step, ``reset()`` and ``step()`` return:
                "endogenous": "t_minus_1_settled",
                "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
            },
+           "forecast_config": dict,
            "topology_version": int,
+           # Included only when demand_response is enabled:
+           "demand_response": dict,
            # Included only when robustness or entity_robustness is enabled (and not hidden_faults):
+           "robustness": dict,
            "runtime_status": {
                "version": "runtime_status_v1",
                "emits_health_state": False,
@@ -73,6 +77,7 @@ At each step, ``reset()`` and ``step()`` return:
 * action schemas,
 * edge schemas,
 * topology metadata,
+* temporal semantics contract (``temporal_semantics``),
 * normalization/encoding policy,
 * the optional runtime-status and action-execution subcontracts.
 
@@ -108,9 +113,12 @@ Action execution evidence
 -------------------------
 
 In entity mode, ``step()`` adds ``info["entity_action_execution"]`` with the
-``entity_action_execution_v1`` contract. Each entry preserves, where
-observable, the requested, post-channel, equipment-limited and physically
-applied command. Unobservable values are ``None`` rather than inferred.
+``entity_action_execution_v1`` contract covering building, charger, deferrable
+appliance and escalator actions (``escalator_actions``). Each entry preserves,
+where observable, the requested, post-channel, equipment-limited and physically
+applied command along with device-layer ``limitation_reasons`` (including
+``actuator_channel_modified`` when robustness channel faults alter the command).
+Unobservable values are ``None`` rather than inferred.
 
 ``info["topology_events_applied"]`` lists topology events applied between the
 current action and returned observation.

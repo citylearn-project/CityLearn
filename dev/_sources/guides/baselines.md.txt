@@ -154,18 +154,7 @@ KPIs.
 
 ### Known limits
 
-The BAU estimates the battery's starting dispatch budget using the observed
-non-shiftable demand, PV and already-running appliance load for the step being
-planned. If a required input is unavailable, it uses the existing estimate
-based on settled observations. Thermal device electricity is determined as the
-step is applied. Using the previous thermal load as current demand would
-introduce another time lag. Actual PV surplus can therefore be smaller than
-the estimate on a step with thermal demand, and a charge request can increase
-grid import. The simulator still enforces the configured electrical limits.
-The rule-based baselines plan their battery, EV and appliance budget with the
-same current-step estimate (since `basic-v4`, `smart-local-v4` and
-`community-v4`); before, they used the settled load, PV, battery and EV power of
-the previous step ([#400](https://github.com/citylearn-project/CityLearn/issues/400)).
+Since CityLearn 3.9.0 ([#523](https://github.com/citylearn-project/CityLearn/issues/523)), `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` (as well as the `evaluate_v2()` BAU sidecar) all operate strictly on the same causal `t - 1` settled observations as learned controllers (`_use_current_step_load = False`). At `t = 0`, settled load and PV observations are `0.0`, so dispatch relies on decision-time inputs (SOC, prices, forecasts, connected EV requests and announced deferrables) until the first interval settles. Because settled `t - 1` load and PV can differ from step `t` realizations (especially on hourly datasets or steps with sudden thermal/PV ramps), actual PV surplus can be smaller than the causal estimate and a charge request can increase grid import; the simulator still enforces all configured electrical limits. (Between CityLearn 3.7.0 and 3.8.5, [#400](https://github.com/citylearn-project/CityLearn/issues/400) temporarily used step `t` non-shiftable load and PV before [#523](https://github.com/citylearn-project/CityLearn/issues/523) enforced strict `t - 1` causality.)
 
 The BAU battery serves only the EV power the
 EV can still accept: the `available_charge_power_kw` observation of the

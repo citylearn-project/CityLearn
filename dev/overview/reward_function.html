@@ -278,7 +278,9 @@ exposes the environment setting.</p>
 <span class="sd">    env_metadata: Mapping[str, Any]:</span>
 <span class="sd">        General static information about the environment.</span>
 <span class="sd">    """</span>
-    
+
+    <span class="n">required_observation_names</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'net_electricity_consumption_emission'</span><span class="p">,)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env_metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">env_metadata</span><span class="p">)</span>
  
@@ -345,7 +347,7 @@ penalty is added to <a class="reference internal" href="../api/citylearn.reward_
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

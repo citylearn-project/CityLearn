@@ -235,7 +235,7 @@ each building independently in a <code class="code docutils literal notranslate"
 each building independently in a <code class="code docutils literal notranslate"><span class="pre">List[List[str]]</span></code>. Will override the actions defined in the <code class="code docutils literal notranslate"><span class="pre">schema</span></code>.</p></li>
 <li><p><strong>simulate_power_outage</strong> (<em>Union</em><em>[</em><em>bool</em><em>, </em><em>List</em><em>[</em><em>bool</em><em>]</em><em>]</em>) – Whether to simulate power outages. Can be specified for all buildings as single <code class="code docutils literal notranslate"><span class="pre">bool</span></code> or for
 each building independently in a <code class="code docutils literal notranslate"><span class="pre">List[bool]</span></code>. Will override power outage defined in the <code class="code docutils literal notranslate"><span class="pre">schema</span></code>.</p></li>
-<li><p><strong>solar_generation</strong> (<em>Union</em><em>[</em><em>bool</em><em>, </em><em>List</em><em>[</em><em>bool</em><em>]</em><em>]</em>) – Wehther to allow solar generation. Can be specified for all buildings as single <code class="code docutils literal notranslate"><span class="pre">bool</span></code> or for
+<li><p><strong>solar_generation</strong> (<em>Union</em><em>[</em><em>bool</em><em>, </em><em>List</em><em>[</em><em>bool</em><em>]</em><em>]</em>) – Whether to allow solar generation. Can be specified for all buildings as single <code class="code docutils literal notranslate"><span class="pre">bool</span></code> or for
 each building independently in a <code class="code docutils literal notranslate"><span class="pre">List[bool]</span></code>. Will override <code class="code docutils literal notranslate"><span class="pre">pv</span></code> defined in the <code class="code docutils literal notranslate"><span class="pre">schema</span></code>.</p></li>
 <li><p><strong>random_seed</strong> (<em>int</em><em>, </em><em>optional</em>) – Pseudorandom number generator seed for repeatable results.</p></li>
 <li><p><strong>random_stream_version</strong> (<em>str</em><em>, </em><em>optional</em>) – Keyword argument. How the random streams for unspecified device parameters, away-from-charger EV
@@ -278,13 +278,13 @@ If not provided, defaults to the effective rendering setting (enabled when rende
 <li><p><strong>business_as_usual_ev_charge_target</strong> (<em>str</em><em>, </em><em>optional</em>) – EV charging of the native BAU reference built by <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code>: <code class="docutils literal notranslate"><span class="pre">'full'</span></code> charges to 100%,
 <code class="docutils literal notranslate"><span class="pre">'requested'</span></code> to the user’s requested departure SOC. Defaults to the schema value, else <code class="docutils literal notranslate"><span class="pre">'full'</span></code>.</p></li>
 <li><p><strong>physics_version</strong> (<em>int</em><em>, </em><em>optional</em>) – Physics definitions: <code class="docutils literal notranslate"><span class="pre">2</span></code>, the only version (version <code class="docutils literal notranslate"><span class="pre">1</span></code> was removed in CityLearn 3.8.1). Overrides the
-schema key. See <code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.internal.physics_version</span></code>.</p></li>
+schema key. See the schema reference guide.</p></li>
 <li><p><strong>baseline_version</strong> (<em>int</em><em>, </em><em>optional</em>) – Definition of the default KPI baseline (the <code class="docutils literal notranslate"><span class="pre">*_without_storage</span></code> series) and of the native BAU HVAC: version
 <code class="docutils literal notranslate"><span class="pre">2</span></code> removes the battery, the thermal storage and the EV charging of the controlled run, and adds back the
 EV charging of the native BAU with the <code class="docutils literal notranslate"><span class="pre">'full'</span></code> target, so it is the same for every controller and has no V2G;
 its native BAU also runs the HVAC so that it delivers the dataset’s own heating and cooling demand. <code class="docutils literal notranslate"><span class="pre">2</span></code> is
-the only version (version <code class="docutils literal notranslate"><span class="pre">1</span></code> was removed in CityLearn 3.8.1). Overrides the schema key. See
-<code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.internal.baseline_version</span></code>.</p></li>
+the only version (version <code class="docutils literal notranslate"><span class="pre">1</span></code> was removed in CityLearn 3.8.1). Overrides the schema key. See the baselines
+and KPI reference guides.</p></li>
 <li><p><strong>debug_timing</strong> (<em>bool</em><em>, </em><em>optional</em>) – Log runtime timings. Defaults to the schema value, else <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p></li>
 <li><p><strong>check_observation_limits</strong> (<em>bool</em><em>, </em><em>optional</em>) – Check observations against their estimated bounds. Defaults to the schema value, else <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p></li>
 <li><p><strong>physics_invariant_checks</strong> (<em>bool</em><em>, </em><em>optional</em>) – Check physical invariants at runtime. Defaults to the schema value, else <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p></li>
@@ -1274,7 +1274,7 @@ the CityLearn 3.6.0 behaviour of reading one data row per control step and scali
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

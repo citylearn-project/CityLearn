@@ -167,18 +167,20 @@
 <div class="viewcode-block" id="ElectricVehicle">
 <a class="viewcode-back" href="../../api/citylearn.electric_vehicle.html#citylearn.electric_vehicle.ElectricVehicle">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ElectricVehicle</span><span class="p">(</span><span class="n">Environment</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Represents an electric vehicle with an onboard traction battery."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">episode_tracker</span><span class="p">:</span> <span class="n">EpisodeTracker</span><span class="p">,</span>
                  <span class="n">battery</span><span class="p">:</span> <span class="n">Battery</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Initialize the EVCar class.</span>
+<span class="w">        </span><span class="sd">"""Initialize an :py:class:`ElectricVehicle` instance.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        battery : Battery</span>
-<span class="sd">            An instance of the Battery class.</span>
+<span class="sd">        episode_tracker : EpisodeTracker</span>
+<span class="sd">            Simulation time step tracker shared with the environment.</span>
+<span class="sd">        battery : Battery, optional</span>
+<span class="sd">            An instance of the :py:class:`citylearn.energy_model.Battery` class.</span>
 <span class="sd">        name : str, optional</span>
-<span class="sd">            Unique Electric_Vehicle name.</span>
+<span class="sd">            Unique electric vehicle name.</span>
 
 <span class="sd">        Other Parameters</span>
 <span class="sd">        ----------------</span>
@@ -201,13 +203,13 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Unique building name."""</span>
+<span class="w">        </span><span class="sd">"""Unique electric vehicle name."""</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__name</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">battery</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Battery</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Battery for Electric_Vehicle."""</span>
+<span class="w">        </span><span class="sd">"""Battery for :py:class:`ElectricVehicle`."""</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__battery</span>
 
@@ -239,7 +241,7 @@
 <a class="viewcode-back" href="../../api/citylearn.electric_vehicle.html#citylearn.electric_vehicle.ElectricVehicle.reset">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Reset the EVCar to its initial state.</span>
+<span class="sd">        Reset the ElectricVehicle to its initial state.</span>
 <span class="sd">        """</span>
 
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
@@ -352,7 +354,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

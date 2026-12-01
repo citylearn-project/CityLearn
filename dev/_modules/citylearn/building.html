@@ -4776,9 +4776,9 @@
 <span class="w">        </span><span class="sd">"""Update space cooling demand for current time step.</span>
 
 <span class="sd">        Sets the value of :py:attr:`citylearn.building.Building.energy_simulation.cooling_demand` for the current `time_step` to</span>
-<span class="sd">        the ouput energy of the cooling device where the proportion of its nominal power made available is defined by `action`.</span>
-<span class="sd">        If :py:attr:`citylearn.building.Building.energy_simulation.hvac_mode` at the next time step is = 0, i.e., off, or = 1, </span>
-<span class="sd">        i.e. cooling mode, the demand is set to 0.</span>
+<span class="sd">        the output energy of the cooling device where the proportion of its nominal power made available is defined by `action`.</span>
+<span class="sd">        If :py:attr:`citylearn.building.Building.energy_simulation.hvac_mode` at the current time step is = 0, i.e., off, or = 2,</span>
+<span class="sd">        i.e., heating mode, the demand is set to 0.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -5204,7 +5204,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

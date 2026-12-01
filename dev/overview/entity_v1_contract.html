@@ -213,8 +213,12 @@
             <span class="s2">"endogenous"</span><span class="p">:</span> <span class="s2">"t_minus_1_settled"</span><span class="p">,</span>
             <span class="s2">"event_boundary"</span><span class="p">:</span> <span class="s2">"events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k"</span><span class="p">,</span>
         <span class="p">},</span>
+        <span class="s2">"forecast_config"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
         <span class="s2">"topology_version"</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="c1"># Included only when demand_response is enabled:</span>
+        <span class="s2">"demand_response"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
         <span class="c1"># Included only when robustness or entity_robustness is enabled (and not hidden_faults):</span>
+        <span class="s2">"robustness"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
         <span class="s2">"runtime_status"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"version"</span><span class="p">:</span> <span class="s2">"runtime_status_v1"</span><span class="p">,</span>
             <span class="s2">"emits_health_state"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
@@ -238,6 +242,7 @@
 <li><p>action schemas,</p></li>
 <li><p>edge schemas,</p></li>
 <li><p>topology metadata,</p></li>
+<li><p>temporal semantics contract (<code class="docutils literal notranslate"><span class="pre">temporal_semantics</span></code>),</p></li>
 <li><p>normalization/encoding policy,</p></li>
 <li><p>the optional runtime-status and action-execution subcontracts.</p></li>
 </ul>
@@ -270,9 +275,12 @@ Sparse status collections use the defaults declared by
 <section id="action-execution-evidence">
 <h2>Action execution evidence<a class="headerlink" href="#action-execution-evidence" title="Link to this heading"></a></h2>
 <p>In entity mode, <code class="docutils literal notranslate"><span class="pre">step()</span></code> adds <code class="docutils literal notranslate"><span class="pre">info[&quot;entity_action_execution&quot;]</span></code> with the
-<code class="docutils literal notranslate"><span class="pre">entity_action_execution_v1</span></code> contract. Each entry preserves, where
-observable, the requested, post-channel, equipment-limited and physically
-applied command. Unobservable values are <code class="docutils literal notranslate"><span class="pre">None</span></code> rather than inferred.</p>
+<code class="docutils literal notranslate"><span class="pre">entity_action_execution_v1</span></code> contract covering building, charger, deferrable
+appliance and escalator actions (<code class="docutils literal notranslate"><span class="pre">escalator_actions</span></code>). Each entry preserves,
+where observable, the requested, post-channel, equipment-limited and physically
+applied command along with device-layer <code class="docutils literal notranslate"><span class="pre">limitation_reasons</span></code> (including
+<code class="docutils literal notranslate"><span class="pre">actuator_channel_modified</span></code> when robustness channel faults alter the command).
+Unobservable values are <code class="docutils literal notranslate"><span class="pre">None</span></code> rather than inferred.</p>
 <p><code class="docutils literal notranslate"><span class="pre">info[&quot;topology_events_applied&quot;]</span></code> lists topology events applied between the
 current action and returned observation.</p>
 </section>
@@ -308,7 +316,7 @@ current action and returned observation.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

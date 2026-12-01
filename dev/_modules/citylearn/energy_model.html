@@ -865,12 +865,12 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">get_max_output_power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_electric_power</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">step_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Return maximum output power.</span>
 
-<span class="sd">        Calculate maximum output power from heat pump given `max_electric_power` limitations.</span>
+<span class="sd">        Calculate maximum output power from electric heater given `max_electric_power` limitations.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        max_electric_power : Union[float, Iterable[float]], optional</span>
-<span class="sd">            Maximum amount of electric power that the heat pump can consume from the power grid.</span>
+<span class="sd">            Maximum amount of electric power that the electric heater can consume from the power grid.</span>
 <span class="sd">        step_hours : float, optional</span>
 <span class="sd">            Duration in [h] over which `max_electric_power` is an energy in [kWh]. When given, the</span>
 <span class="sd">            available power is converted to energy over the same duration before the comparison,</span>
@@ -911,7 +911,7 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        output_power : Union[float, Iterable[float]] </span>
-<span class="sd">            Output power from heat pump</span>
+<span class="sd">            Output power from electric heater.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1425,8 +1425,9 @@
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        If charging, soc = min(`soc_init` + energy*`one_way_efficiency`, `capacity`)</span>
-<span class="sd">        If discharging, soc = max(0, `soc_init` + energy/`one_way_efficiency`)</span>
+<span class="sd">        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``.</span>
+<span class="sd">        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``.</span>
+<span class="sd">        The resulting state of charge is ``soc = energy_final / capacity``.</span>
 <span class="sd">        """</span>
         <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
         <span class="n">energy</span> <span class="o">=</span> <span class="p">(</span><span class="n">energy</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">energy</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy</span><span class="p">))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
@@ -1672,10 +1673,11 @@
 <span class="sd">        what the earlier calls left: a transfer in one direction uses up its share of the step, so charging</span>
 <span class="sd">        and discharging in the same step share it (``|E_in|/max_input_power + |E_out|/max_output_power &lt;= step duration``).</span>
 
-<span class="sd">        If charging, soc = min(`soc_init` + energy*sqrt(`efficiency`), `capacity`), with energy limited by the</span>
-<span class="sd">        remaining charge budget.</span>
-<span class="sd">        If discharging, soc = max(0, `soc_init` + energy/sqrt(`efficiency`)), with energy limited by the</span>
-<span class="sd">        remaining discharge budget.</span>
+<span class="sd">        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``, with</span>
+<span class="sd">        ``one_way_efficiency = sqrt(efficiency)`` and energy limited by the remaining charge budget.</span>
+<span class="sd">        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``,</span>
+<span class="sd">        with energy limited by the remaining discharge budget.</span>
+<span class="sd">        The resulting state of charge is ``soc = energy_final / capacity``.</span>
 <span class="sd">        """</span>
         <span class="n">_require_finite_energy</span><span class="p">(</span><span class="n">energy</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
         <span class="c1"># The power limits give one control step of transfer time: a later transfer in the same step gets</span>
@@ -3904,7 +3906,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

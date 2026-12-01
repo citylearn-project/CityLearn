@@ -329,7 +329,7 @@
 <span class="sd">        Whether to simulate power outages. Can be specified for all buildings as single :code:`bool` or for  </span>
 <span class="sd">        each building independently in a :code:`List[bool]`. Will override power outage defined in the :code:`schema`.</span>
 <span class="sd">    solar_generation: Union[bool, List[bool]]</span>
-<span class="sd">        Wehther to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  </span>
+<span class="sd">        Whether to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  </span>
 <span class="sd">        each building independently in a :code:`List[bool]`. Will override :code:`pv` defined in the :code:`schema`.</span>
 <span class="sd">    random_seed: int, optional</span>
 <span class="sd">        Pseudorandom number generator seed for repeatable results.</span>
@@ -395,14 +395,14 @@
 <span class="sd">        ``'requested'`` to the user's requested departure SOC. Defaults to the schema value, else ``'full'``.</span>
 <span class="sd">    physics_version: int, optional</span>
 <span class="sd">        Physics definitions: ``2``, the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the</span>
-<span class="sd">        schema key. See :py:mod:`citylearn.internal.physics_version`.</span>
+<span class="sd">        schema key. See the schema reference guide.</span>
 <span class="sd">    baseline_version: int, optional</span>
 <span class="sd">        Definition of the default KPI baseline (the ``*_without_storage`` series) and of the native BAU HVAC: version</span>
 <span class="sd">        ``2`` removes the battery, the thermal storage and the EV charging of the controlled run, and adds back the</span>
 <span class="sd">        EV charging of the native BAU with the ``'full'`` target, so it is the same for every controller and has no V2G;</span>
 <span class="sd">        its native BAU also runs the HVAC so that it delivers the dataset's own heating and cooling demand. ``2`` is</span>
-<span class="sd">        the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the schema key. See</span>
-<span class="sd">        :py:mod:`citylearn.internal.baseline_version`.</span>
+<span class="sd">        the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the schema key. See the baselines</span>
+<span class="sd">        and KPI reference guides.</span>
 <span class="sd">    debug_timing: bool, optional</span>
 <span class="sd">        Log runtime timings. Defaults to the schema value, else ``False``.</span>
 <span class="sd">    check_observation_limits: bool, optional</span>
@@ -3089,7 +3089,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

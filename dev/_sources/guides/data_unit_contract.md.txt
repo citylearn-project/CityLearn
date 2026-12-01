@@ -74,9 +74,9 @@ Practical rules:
 | EV timestamps | Convert absolute times to integer timesteps used by charger schedules. |
 | Deferrable timestamps | Use global dataset timesteps for `earliest_start_time_step`, `latest_start_time_step` and `deadline_time_step`. |
 | EV charger countdowns | `electric_vehicle_departure_time` and `electric_vehicle_estimated_arrival_time` are step counts, not clock hours. |
-| Entity derived forecasts | Computed from future dataset values in simulator time, with horizons converted from seconds using `seconds_per_time_step`. |
+| Entity derived forecasts | Load and PV forecasts default to causal daily persistence (`load_pv_method="daily_persistence"`, with opt-in `actual_future` oracle mode); price forecasts follow `price_source` (`known_future_market_input` default, `publication_aware_day_ahead_market_input`, or `daily_persistence`), with horizons `>= seconds_per_time_step` converted from seconds using `seconds_per_time_step`. |
 | Entity action feedback | Requested/limited actions are normalized commands; requested/limited/applied power fields are `kW`; short-window energy fields are `kWh`. |
-| Entity BESS energy capacity | `max_*_energy_kwh_step` is nominal power converted by step duration; `available_*_energy_kwh_step` is the constrained SOC/headroom/outage capacity for the same step. |
+| Entity BESS power and energy capacity | Canonical power features `max_{charge,discharge}_power_kw` and `available_{charge,discharge}_power_kw` are in `kW` (incorporating SOC/headroom/outage limits), alongside stored energy headroom `energy_to_full_kwh` and `energy_available_kwh` in `kWh`. |
 | Sub-minute datasets | Include optional `seconds` in `energy_simulation` whenever possible. |
 | Quality flags like `generated` | Keep them in the ingestion/conversion pipeline; they are not native physical CityLearn fields. |
 
@@ -138,11 +138,12 @@ The official format for deferrable loads uses two files per appliance:
 |---|---|---|
 | `cycle_id` | identifier | Unique request/occurrence. |
 | `profile_id` | identifier | Reference to the catalog. |
+| `announced_time_step` | global timestep (optional) | First timestep at which the pending cycle becomes visible to the agent (defaults to `earliest_start_time_step` when omitted). |
 | `earliest_start_time_step` | global timestep | First timestep where the cycle may start. |
 | `latest_start_time_step` | global timestep | Last timestep where the agent may start. |
 | `deadline_time_step` | global timestep | Last timestep by which the cycle must be complete. |
-| `priority` | ratio `[0, 1]` | External request priority/urgency. |
-| `must_run` | bool | Service contract flag. |
+| `priority` | ratio `[0, 1]` | External request priority/urgency (observational-only; not enforced by the simulator). |
+| `must_run` | bool | Service contract flag (observational-only; not enforced by the simulator). |
 
 The RL action is simple: `start`. If the action exceeds the threshold, the simulator tries to start the next pending cycle. The cycle starts only inside `[earliest_start_time_step, latest_start_time_step]` and only if it fits before `deadline_time_step`. If `latest_start_time_step` passes without a valid start, the cycle is marked missed.
 

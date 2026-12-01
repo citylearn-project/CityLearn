@@ -203,7 +203,7 @@
 </section>
 <section id="public-datasets-and-local-data">
 <h2>Public datasets and local data<a class="headerlink" href="#public-datasets-and-local-data" title="Link to this heading"></a></h2>
-<p>Resolve available names with <code class="docutils literal notranslate"><span class="pre">DataSet().get_dataset_names()</span></code> or use the CLI after
+<p>Resolve all 36 packaged public dataset names with <code class="docutils literal notranslate"><span class="pre">DataSet().get_dataset_names()</span></code> (the authoritative catalogue of bundled challenge, neighbourhood, three-phase, DR, robustness and Portugal REC datasets) or use the CLI after
 installing its dependencies. Pass a dataset name to <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code> for automatic
 download and caching, or pass your own local <code class="docutils literal notranslate"><span class="pre">schema.json</span></code> path. Use
 <code class="docutils literal notranslate"><span class="pre">offline=True</span></code> with locally available files to disable network fallbacks.
@@ -479,7 +479,7 @@ a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 </section>
 <section id="entity-observation-bundles-in-packaged-datasets">
 <h2>Entity Observation Bundles in Packaged Datasets<a class="headerlink" href="#entity-observation-bundles-in-packaged-datasets" title="Link to this heading"></a></h2>
-<p>The packaged 15-second entity datasets and <code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2022_phase_all_plus_evs</span></code> opt in to all entity observation bundles:</p>
+<p>The packaged 15-second entity demos and <code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2022_phase_all_plus_evs</span></code> enable the six core operational, forecast, temporal and action-feedback bundles (<code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code>, <code class="docutils literal notranslate"><span class="pre">entity_community_operational</span></code>, <code class="docutils literal notranslate"><span class="pre">entity_forecasts_existing</span></code>, <code class="docutils literal notranslate"><span class="pre">entity_forecasts_derived</span></code>, <code class="docutils literal notranslate"><span class="pre">entity_temporal_derived</span></code> and <code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code>). Optional service bundles are enabled only in matching scenarios (<code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code> in <code class="docutils literal notranslate"><span class="pre">*_demand_response</span></code> and <code class="docutils literal notranslate"><span class="pre">pt_rec_{30,100}</span></code>; <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code> in <code class="docutils literal notranslate"><span class="pre">*_robustness</span></code>; <code class="docutils literal notranslate"><span class="pre">citylearn_three_phase_electrical_service_demo</span></code> declares no <code class="docutils literal notranslate"><span class="pre">observation_bundles</span></code>):</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Bundle</p></th>
@@ -500,13 +500,13 @@ a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 <td><p>Compact point forecasts; the annual REC suite uses causal daily persistence for load/PV and publication-aware OMIE prices.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entity_temporal_derived</span></code></p></td>
-<td><p>Robust calendar and short lag features.</p></td>
+<td><p>3-step rolling net-energy means (<code class="docutils literal notranslate"><span class="pre">district</span></code> and <code class="docutils literal notranslate"><span class="pre">building</span></code>) and cyclical calendar features (<code class="docutils literal notranslate"><span class="pre">district</span></code> only).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_action_feedback</span></code></p></td>
 <td><p>Requested, limited and applied action feedback with clipping reasons.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entity_demand_response</span></code></p></td>
-<td><p>Current district demand-response request, baseline and previous delivery/shortfall.</p></td>
+<td><p>Current district demand-response request, baseline (<code class="docutils literal notranslate"><span class="pre">dr_baseline_power_kw</span></code> with <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code>) and previous delivery/shortfall.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code></p></td>
 <td><p>Active robustness state and previous-step corruption counters.</p></td>
@@ -698,11 +698,11 @@ a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">priority</span></code></p></td>
 <td class="text-right"><p>ratio</p></td>
-<td><p>Priority 0-1, clipped.</p></td>
+<td><p>Priority 0-1, clipped (observational-only; not enforced by the simulator).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">must_run</span></code></p></td>
 <td class="text-right"><p>bool</p></td>
-<td><p>Mandatory request flag.</p></td>
+<td><p>Mandatory request flag (observational-only; not enforced by the simulator).</p></td>
 </tr>
 </tbody>
 </table>
@@ -847,7 +847,7 @@ a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

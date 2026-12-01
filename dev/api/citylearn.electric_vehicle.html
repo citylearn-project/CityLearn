@@ -168,6 +168,7 @@
 <dt class="sig sig-object py" id="citylearn.electric_vehicle.ElectricVehicle">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">citylearn.electric_vehicle.</span></span><span class="sig-name descname"><span class="pre">ElectricVehicle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">episode_tracker</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="citylearn.base.html#citylearn.base.EpisodeTracker" title="citylearn.base.EpisodeTracker"><span class="pre">EpisodeTracker</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">battery</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="citylearn.energy_model.html#citylearn.energy_model.Battery" title="citylearn.energy_model.Battery"><span class="pre">Battery</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/electric_vehicle.html#ElectricVehicle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.electric_vehicle.ElectricVehicle" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference internal" href="citylearn.base.html#citylearn.base.Environment" title="citylearn.base.Environment"><code class="xref py py-class docutils literal notranslate"><span class="pre">Environment</span></code></a></p>
+<p>Represents an electric vehicle with an onboard traction battery.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="citylearn.electric_vehicle.ElectricVehicle.as_dict">
 <span class="sig-name descname"><span class="pre">as_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span></span></span><a class="reference internal" href="../_modules/citylearn/electric_vehicle.html#ElectricVehicle.as_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.electric_vehicle.ElectricVehicle.as_dict" title="Link to this definition"></a></dt>
@@ -177,13 +178,13 @@
 <dl class="py property">
 <dt class="sig sig-object py" id="citylearn.electric_vehicle.ElectricVehicle.battery">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">battery</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="citylearn.energy_model.html#citylearn.energy_model.Battery" title="citylearn.energy_model.Battery"><span class="pre">Battery</span></a></em><a class="headerlink" href="#citylearn.electric_vehicle.ElectricVehicle.battery" title="Link to this definition"></a></dt>
-<dd><p>Battery for Electric_Vehicle.</p>
+<dd><p>Battery for <a class="reference internal" href="#citylearn.electric_vehicle.ElectricVehicle" title="citylearn.electric_vehicle.ElectricVehicle"><code class="xref py py-class docutils literal notranslate"><span class="pre">ElectricVehicle</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="citylearn.electric_vehicle.ElectricVehicle.name">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">name</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></em><a class="headerlink" href="#citylearn.electric_vehicle.ElectricVehicle.name" title="Link to this definition"></a></dt>
-<dd><p>Unique building name.</p>
+<dd><p>Unique electric vehicle name.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -236,7 +237,7 @@ a dictionary with the simulation data and battery data.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="citylearn.electric_vehicle.ElectricVehicle.reset">
 <span class="sig-name descname"><span class="pre">reset</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/electric_vehicle.html#ElectricVehicle.reset"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.electric_vehicle.ElectricVehicle.reset" title="Link to this definition"></a></dt>
-<dd><p>Reset the EVCar to its initial state.</p>
+<dd><p>Reset the ElectricVehicle to its initial state.</p>
 </dd></dl>
 
 </dd></dl>
@@ -255,7 +256,7 @@ a dictionary with the simulation data and battery data.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

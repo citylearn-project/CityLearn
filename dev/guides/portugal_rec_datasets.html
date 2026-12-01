@@ -72,7 +72,10 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Portugal REC Datasets</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#datasets">Datasets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#scenarios">Scenarios</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#loading">Loading</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#loading">Loading</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#schema-notes">Schema notes</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#conventions">Conventions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#folder-contents">Folder contents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#reporting-results">Reporting results</a></li>
@@ -377,7 +380,15 @@ into the CityLearn cache:</p>
 </div>
 <p>All scenarios use the entity interface, and the community market is enabled.
 Begin with a short window: full two-year runs without the BAU reference took
-6 to 127 minutes, from REC-4 to REC-100, on CityLearn 3.3.0. A window with <em>n</em> stored states supports <em>n</em> - 1 transitions.</p>
+6 to 127 minutes, from REC-4 to REC-100, when benchmarked on CityLearn 3.3.0. A window with <em>n</em> stored states supports <em>n</em> - 1 transitions.</p>
+<section id="schema-notes">
+<h3>Schema notes<a class="headerlink" href="#schema-notes" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Robustness diagnostics (<code class="docutils literal notranslate"><span class="pre">rec_30_robustness.json</span></code>, <code class="docutils literal notranslate"><span class="pre">rec_30_combined.json</span></code>, <code class="docutils literal notranslate"><span class="pre">rec_100_allin.json</span></code>):</strong> these schemas set <code class="docutils literal notranslate"><span class="pre">robustness.enabled:</span> <span class="pre">true</span></code> with <code class="docutils literal notranslate"><span class="pre">observation_bundles.entity_robustness:</span> <span class="pre">false</span></code>, so <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> are emitted (under <code class="docutils literal notranslate"><span class="pre">known_faults</span></code>), while <code class="docutils literal notranslate"><span class="pre">robustness_*</span></code> district table columns are omitted unless the caller enables <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code>.</p></li>
+<li><p><strong>Uniform DR table shapes:</strong> all <code class="docutils literal notranslate"><span class="pre">pt_rec_30</span></code> schemas (including <code class="docutils literal notranslate"><span class="pre">rec_30_normal.json</span></code> and <code class="docutils literal notranslate"><span class="pre">rec_30_robustness.json</span></code>) as well as <code class="docutils literal notranslate"><span class="pre">rec_100_normal.json</span></code> and <code class="docutils literal notranslate"><span class="pre">rec_100_allin_no_dr.json</span></code> keep <code class="docutils literal notranslate"><span class="pre">observation_bundles.entity_demand_response:</span> <span class="pre">true</span></code> even when <code class="docutils literal notranslate"><span class="pre">demand_response.enabled</span></code> is <code class="docutils literal notranslate"><span class="pre">false</span></code>. This intentionally emits zeroed <code class="docutils literal notranslate"><span class="pre">dr_*</span></code> district columns so table shapes remain uniform across REC-30 and REC-100 scenarios, while <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code> is omitted when demand response is disabled.</p></li>
+<li><p><strong>Physics invariant checks and legacy forecast keys:</strong> all 19 <code class="docutils literal notranslate"><span class="pre">pt_rec_*</span></code> schemas set <code class="docutils literal notranslate"><span class="pre">physics_invariant_checks:</span> <span class="pre">true</span></code> (adding roughly 0.12 to 0.50 ms/step overhead; pass <code class="docutils literal notranslate"><span class="pre">physics_invariant_checks=False</span></code> to <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code> during RL training when not auditing). They also retain legacy <code class="docutils literal notranslate"><span class="pre">derived_forecasts.cold_start:</span> <span class="pre">&quot;current_step&quot;</span></code> (silently mapped at runtime to causal <code class="docutils literal notranslate"><span class="pre">&quot;previous_step&quot;</span></code>) and unread generator metadata keys (<code class="docutils literal notranslate"><span class="pre">price_publication_time_local</span></code>, <code class="docutils literal notranslate"><span class="pre">price_unpublished_fallback</span></code>).</p></li>
+</ul>
+</section>
 </section>
 <section id="conventions">
 <h2>Conventions<a class="headerlink" href="#conventions" title="Link to this heading"></a></h2>
@@ -559,7 +570,7 @@ Portuguese energy communities”, <em>Scientific Data</em> (under review).</p></
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

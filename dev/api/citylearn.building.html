@@ -1374,9 +1374,9 @@ episode lengths differ, and they would be read as dataset values when that windo
 <span class="sig-name descname"><span class="pre">update_cooling_demand</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">action</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/building.html#LSTMDynamicsBuilding.update_cooling_demand"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.building.LSTMDynamicsBuilding.update_cooling_demand" title="Link to this definition"></a></dt>
 <dd><p>Update space cooling demand for current time step.</p>
 <p>Sets the value of <code class="xref py py-attr docutils literal notranslate"><span class="pre">citylearn.building.Building.energy_simulation.cooling_demand</span></code> for the current <cite>time_step</cite> to
-the ouput energy of the cooling device where the proportion of its nominal power made available is defined by <cite>action</cite>.
-If <code class="xref py py-attr docutils literal notranslate"><span class="pre">citylearn.building.Building.energy_simulation.hvac_mode</span></code> at the next time step is = 0, i.e., off, or = 1,
-i.e. cooling mode, the demand is set to 0.</p>
+the output energy of the cooling device where the proportion of its nominal power made available is defined by <cite>action</cite>.
+If <code class="xref py py-attr docutils literal notranslate"><span class="pre">citylearn.building.Building.energy_simulation.hvac_mode</span></code> at the current time step is = 0, i.e., off, or = 2,
+i.e., heating mode, the demand is set to 0.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>action</strong> (<em>float</em>) – Proportion of cooling device nominal power that is made available.</p>
@@ -1576,7 +1576,7 @@ at the beginning of an episode.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
