@@ -337,7 +337,7 @@ Note a ordem das palavras nos nomes com sinal: `load_factor_penalty_daily_averag
 
 ### Excessos nos limites do alimentador do distrito
 
-Quando `district_electrical_service.enabled` é verdadeiro (ver a [referência do esquema](schema_reference.md#servico-eletrico-do-distrito)), `evaluate_v2()` mede e reporta os excessos face aos limites do alimentador na potência líquida do distrito sem impor cortes nem alterar o despacho dos equipamentos:
+Quando `district_electrical_service.enabled` é verdadeiro (ver a [referência do esquema](schema_reference.md#serviço-elétrico-do-distrito)), `evaluate_v2()` mede e reporta os excessos face aos limites do alimentador na potência líquida do distrito sem impor cortes nem alterar o despacho dos equipamentos:
 
 ```text
 Δh = duração do passo em horas
@@ -355,7 +355,7 @@ As séries por passo ficam expostas em `env.feeder_import_exceedance_kw` e `env.
 
 ### Janela de avaliação recorrente
 
-Quando `evaluation_window.enabled` é verdadeiro (ver a [referência do esquema](schema_reference.md#janela-de-avaliacao)), `evaluate_v2()` e as exportações de KPIs incluem linhas de potência na janela local recorrente aos níveis de edifício, distrito e portefólio:
+Quando `evaluation_window.enabled` é verdadeiro (ver a [referência do esquema](schema_reference.md#janela-de-avaliação)), `evaluate_v2()` e as exportações de KPIs incluem linhas de potência na janela local recorrente aos níveis de edifício, distrito e portefólio:
 
 ```text
 w_t = τ_t / Δt                                fração de sobreposição do passo t em [0, 1]
@@ -700,7 +700,7 @@ A simulação funciona assim:
 - **Início.** Parte do SOC de chegada do VE no início da sessão ligada. Esse SOC é o valor do conjunto de dados ou, na sua falta, o SOC simulado no início da sessão.
 - **Carga máxima (`s_max_simulado`).** Carrega à potência máxima do carregador em todos os passos ligados, através da eficiência do carregador e de uma cópia do modelo da bateria.
 - **SOC mínimo atingível (`s_min_simulado`).** Usado no limite superior `within_upper` de `within_tolerance`. Quando `s_chegada <= within_upper + eps`, não é preciso descarregar e `s_min_simulado = s_chegada`; caso contrário, simula a descarga máxima (ou o decaimento em espera em carregadores unidirecionais) com o mesmo modelo de bateria, zona morta e limites.
-- **Limites de potência (por carregador).** Cada sessão de carregador é simulada de forma independente face à margem do edifício e da fase (sem avaliação conjunta entre vários VE). Quando o edifício impõe restrições de carregamento, a potência é limitada pela margem de importação/exportação do edifício e da fase do carregador, e é nula nos passos com corte de energia. A zona morta de potência mínima do carregador aplica-se sempre.
+- **Limites de potência (por carregador).** Cada sessão de carregador é simulada de forma independente face à margem do edifício e da fase (sem avaliação conjunta entre vários VE). Quando o edifício impõe restrições de carregamento, a potência é limitada pela margem de importação/exportação do edifício e da fase do carregador. A potência é posta a zero nos passos com corte de energia de forma incondicional (mesmo sem restrições de carregamento ativas), e a zona morta de potência mínima do carregador aplica-se sempre.
 - **Casos permissivos.** Um limiar inferior igual a 0 conta como viável (e `within_tolerance` verifica ainda o limite superior quando `s_chegada > within_upper + eps`). Também conta uma partida cuja capacidade da bateria, potência do carregador, duração do passo ou SOC de chegada falte ou seja inválido.
 - **Identidade.** Em consequência, viáveis + inviáveis = `ev_events_departure_count` para cada limiar.
 
@@ -878,7 +878,7 @@ service_feasible_ratio  = feasible_service_met / feasible_service_observed
 |---|---|---|
 | População | Partidas com VE, bateria, alvo válido e SOC finito | Todas as partidas detetadas em carregadores ativos |
 | Dados em falta | Contam como viáveis | Desconhecidas, com motivo |
-| Passos com corte de energia | Potência nula só com restrições de carregamento | Potência sempre nula; inviável com corte passa a desconhecida |
+| Passos com corte de energia | Potência sempre nula; mantém-se inviável | Potência sempre nula; inviável com corte passa a desconhecida (exceto falhas de limite superior em carregadores unidirecionais ou sem V2B) |
 | Denominador da taxa viável | Todas as partidas contadas viáveis | Partidas viáveis com serviço observado |
 | Cobertura | Não reportada | Ratios de cobertura do serviço e da viabilidade |
 

@@ -692,7 +692,7 @@ The replay works as follows:
 - **Start.** It starts from the EV's arrival SOC at the beginning of the connected session. That SOC is the dataset value, or else the simulated SOC at the session start.
 - **Maximum charge (`s_max_replay`).** It charges at the charger's maximum power at every connected step, through the charger efficiency and a copy of the battery model.
 - **Minimum reachable SOC (`s_min_replay`).** Used for the `within_tolerance` upper bound `within_upper`. When `s_arrival <= within_upper + eps`, no discharging is needed and `s_min_replay = s_arrival`; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and limits.
-- **Power limits (single-charger).** Each charger session is replayed independently against the building and phase headroom (non-joint across multiple EVs). When the building enforces charging constraints, the power is capped by the import/export headroom of the building and of the charger's phase, and it is zero at power-outage steps. The charger's minimum-power deadband always applies.
+- **Power limits (single-charger).** Each charger session is replayed independently against the building and phase headroom (non-joint across multiple EVs). When the building enforces charging constraints, the power is capped by the import/export headroom of the building and of the charger's phase. Power is set to zero at power-outage steps unconditionally (even when charging constraints are disabled), and the charger's minimum-power deadband always applies.
 - **Permissive cases.** A lower-bound threshold of 0 counts as feasible (and `within_tolerance` also checks the upper bound when `s_arrival > within_upper + eps`). So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.
 - **Identity.** As a result, feasible + infeasible = `ev_events_departure_count` for every threshold.
 
@@ -870,7 +870,7 @@ service_feasible_ratio  = feasible_service_met / feasible_service_observed
 |---|---|---|
 | Population | Departures with EV, battery, valid target and finite SOC | All detected departures at active chargers |
 | Missing data | Counted as feasible | Unknown, with a reason |
-| Outage steps | Zero power only under charging constraints | Zero power always; infeasible with an outage becomes unknown |
+| Outage steps | Zero power always; stays infeasible | Zero power always; infeasible with an outage becomes unknown (except unidirectional or non-V2B upper-bound failures) |
 | Feasible-rate denominator | All feasible counted departures | Feasible departures with observed service |
 | Coverage | Not reported | Service and feasibility coverage ratios |
 

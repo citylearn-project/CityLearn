@@ -320,7 +320,7 @@ Consulte a [visão geral das funções de recompensa](https://www.citylearn.net/
 | `render_chunk_size` | int | 100000 (CSV), 50000 (Parquet) | Linhas acumuladas antes de cada escrita; valores abaixo de 1 passam a 1. | `render_chunk_size` |
 | `render_session_name` | string | data e hora | Subpasta dentro da pasta de render. Tem de ser relativa, sem `..`. | `render_session_name` |
 | `export_kpis_on_episode_end` | bool | segue o render | Escreve `exported_kpis.csv` no fim do episódio. | `export_kpis_on_episode_end` |
-| `evaluation_window` | bool/objeto | desligada | KPIs de uma janela local recorrente no `evaluate_v2()` e nas exportações de KPIs, sem mudar a simulação. Ver [Janela de avaliação](#janela-de-avaliacao). | `evaluation_window` |
+| `evaluation_window` | bool/objeto | desligada | KPIs de uma janela local recorrente no `evaluate_v2()` e nas exportações de KPIs, sem mudar a simulação. Ver [Janela de avaliação](#janela-de-avaliação). | `evaluation_window` |
 | `export_only_final_episode` | bool | `true` | Quando uma execução planeia os episódios (CLI, `agent.learn`), exporta apenas o último. | `export_only_final_episode` |
 
 `render_directory` e `render_directory_name` são apenas argumentos do construtor.
@@ -334,7 +334,7 @@ Consulte a [visão geral das funções de recompensa](https://www.citylearn.net/
 | `physics_invariant_checks` | bool | `false` | Verifica os balanços de energia em cada passo e lança `PhysicsInvariantError` numa violação. Mais lento. | 3.0.0 |
 | `energy_provenance` | bool | `true` | Mantém o registo por passo da proveniência da energia e os seus KPIs. `false` é mais rápido e não altera nenhum valor simulado; as auditorias de proveniência passam a lançar erro. | 3.2.0 |
 | `metrics_log_interval` | int | `0` | A cada N passos, e no fim, regista uma linha INFO com energia, custo e emissões. `0` desliga-o. | 3.0.0 |
-| `district_electrical_service` | objeto | desligado | Monitorização opcional dos limites de importação e exportação do alimentador do distrito, sobre a potência líquida do distrito. Reporta os excessos e não corta nenhum equipamento. Ver [Serviço elétrico do distrito](#servico-eletrico-do-distrito). | depois da 3.6.0 |
+| `district_electrical_service` | objeto | desligado | Monitorização opcional dos limites de importação e exportação do alimentador do distrito, sobre a potência líquida do distrito. Reporta os excessos e não corta nenhum equipamento. Ver [Serviço elétrico do distrito](#serviço-elétrico-do-distrito). | depois da 3.6.0 |
 
 As seis têm um argumento do construtor com o mesmo nome.
 
@@ -815,8 +815,10 @@ O limite atua como o estático: os carregadores de VE e o armazenamento elétric
 primeiro, e a carga que não pode ser limitada continua a ser servida e conta como violação do
 serviço elétrico. Um limite de 0 kW não coloca o edifício em ilha; use
 [`power_outage`](#falhas-de-energia) para um apagão. Os limites por fase continuam estáticos. A
-observação `available_grid_power` indica o limite do intervalo seguinte; as observações das
-margens descrevem o último intervalo executado, pelo que refletem o limite então em vigor.
+observação `available_grid_power` indica o limite do intervalo seguinte; tanto o flat
+`charging_building_headroom_kw` como o entity `building_import_headroom_kw` calculam a margem a
+partir de `available_grid_power` ao vivo no passo `t` menos a potência liquidada do edifício em
+`t - 1` (ou apenas o limite ao vivo do passo `t` em `t = 0`).
 
 ### Restrições de carregamento antigas
 
@@ -843,9 +845,9 @@ tem `electrical_service`.
 
 Só o carregamento é limitado; a descarga (V2G) não é. Os pedidos acima de um limite são reduzidos proporcionalmente.
 
-## Servico Eletrico do Distrito
+## Serviço Elétrico do Distrito
 
-`district_electrical_service` monitoriza os limites partilhados de potencia de importacao e exportacao do alimentador sobre a potencia liquida do distrito, sem impor cortes nem alterar o despacho dos equipamentos (ver [referencia de KPIs](kpis_reference.md#excessos-nos-limites-do-alimentador-do-distrito)). Todas as grandezas simuladas permanecem identicas a uma execucao sem `district_electrical_service`.
+`district_electrical_service` monitoriza os limites partilhados de potência de importação e exportação do alimentador sobre a potência líquida do distrito, sem impor cortes nem alterar o despacho dos equipamentos (ver [referência de KPIs](kpis_reference.md#excessos-nos-limites-do-alimentador-do-distrito)). Todas as grandezas simuladas permanecem idênticas a uma execução sem `district_electrical_service`.
 
 ```json
 {
@@ -862,10 +864,10 @@ Só o carregamento é limitado; a descarga (V2G) não é. Os pedidos acima de um
 | Campo | Default | O que faz |
 |---|---:|---|
 | `enabled` | `false` | Ativa o registo por step dos excessos do alimentador (`env.feeder_import_exceedance_kw`, `env.feeder_export_exceedance_kw`) e os KPIs de excesso do alimentador em `evaluate_v2()`. |
-| `limits.import_kw` | `null` | Escalar nao negativo em `kW`, sequencia indexada desde o step `0` do dataset com valores `kW`/`null` cobrindo todos os steps executados (`episode_start_time_step + time_step`), ou `null` quando a importacao nao e monitorizada. |
-| `limits.export_kw` | `null` | Escalar nao negativo em `kW`, sequencia indexada desde o step `0` do dataset com valores `kW`/`null` cobrindo todos os steps executados (`episode_start_time_step + time_step`), ou `null` quando a exportacao nao e monitorizada. |
+| `limits.import_kw` | `null` | Escalar não negativo em `kW`, sequência indexada desde o step `0` do dataset com valores `kW`/`null` cobrindo todos os steps executados (`episode_start_time_step + time_step`), ou `null` quando a importação não é monitorizada. |
+| `limits.export_kw` | `null` | Escalar não negativo em `kW`, sequência indexada desde o step `0` do dataset com valores `kW`/`null` cobrindo todos os steps executados (`episode_start_time_step + time_step`), ou `null` quando a exportação não é monitorizada. |
 
-`limits.total.{import_kw,export_kw}` tambem e aceite como alias equivalente ao `electrical_service` dos edificios. Quando ativo, tem de ser indicado pelo menos um de `import_kw` e `export_kw` (um valor finito ou uma sequencia); `enabled: true` sem limite gera `ValueError`, porque todos os KPIs do alimentador ficariam indefinidos. A configuracao normalizada fica registada em `effective_schema` e `comparison_context`, mas nao em `physical_configuration_sha256`, porque a monitorizacao nao altera nenhuma grandeza simulada. `compare_manifests()` segue a regra da [janela de avaliacao](#janela-de-avaliacao): quando ambas as execucoes ativam `district_electrical_service` com limites diferentes, adiciona `'district_electrical_service'` a `mismatches` (`status='incompatible'`); quando apenas uma execucao o ativa, mantem `status='paired'` para todos os KPIs partilhados, regista `'district_electrical_service_one_sided'` em `declared_differences` (`district_electrical_service.status == 'one_sided'`), e `compare_exports()` assinala apenas as linhas do alimentador em `unpaired_feeder_kpis`.
+`limits.total.{import_kw,export_kw}` também é aceite como alias equivalente ao `electrical_service` dos edifícios. Quando ativo, tem de ser indicado pelo menos um de `import_kw` e `export_kw` (um valor finito ou uma sequência); `enabled: true` sem limite gera `ValueError`, porque todos os KPIs do alimentador ficariam indefinidos. A configuração normalizada fica registada em `effective_schema` e `comparison_context`, mas não em `physical_configuration_sha256`, porque a monitorização não altera nenhuma grandeza simulada. `compare_manifests()` segue a regra da [janela de avaliação](#janela-de-avaliação): quando ambas as execuções ativam `district_electrical_service` com limites diferentes, adiciona `'district_electrical_service'` a `mismatches` (`status='incompatible'`); quando apenas uma execução o ativa, mantém `status='paired'` para todos os KPIs partilhados, regista `'district_electrical_service_one_sided'` em `declared_differences` (`district_electrical_service.status == 'one_sided'`), e `compare_exports()` assinala apenas as linhas do alimentador em `unpaired_feeder_kpis`.
 
 ## Veículos elétricos e carregadores
 
@@ -1006,7 +1008,7 @@ ligação define o SOC do VE que chega. Consulte as [colunas dos carregadores](d
 | `attributes.trigger_threshold` | não | `0.5` | Uma ação acima deste valor arranca o próximo ciclo viável. Limitado a [0, 1]. |
 | `attributes.nominal_power` | não | `0` (sem verificação) | kW. Quando é positivo, o pico de potência de cada ciclo tem de ficar igual ou abaixo dele. |
 
-Um ciclo só fica visível nas observações quando `current_global >= announced_time_step` (por omissão `earliest_start_time_step`), `can_start` verifica apenas a janela, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), e uma falha de energia suspende um ciclo em curso. Os campos `priority` e `must_run` em `flexibility_schedule_file` são apenas observacionais: o simulador nunca arranca automaticamente um ciclo `must_run` nem impõe ordenação por prioridade.
+Um ciclo só fica visível nas observações quando `current_global >= announced_time_step` (por omissão `earliest_start_time_step`), `can_start` verifica apenas a janela, a falha de energia ativa (verificando o FV local causal mais o apoio prospetivo de BESS/V2B durante uma falha) e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), e uma falha de energia suspende um ciclo em curso quando a alimentação em ilha não o cobre. Os campos `priority` e `must_run` em `flexibility_schedule_file` são apenas observacionais: o simulador nunca arranca automaticamente um ciclo `must_run` nem impõe ordenação por prioridade.
 
 ## Escadas rolantes
 
@@ -1141,9 +1143,9 @@ As definições são lidas do schema na construção. Alterar depois os atributo
 referência BAU nativa é reconstruída a partir do schema, pelo que `evaluate_v2()` com a comparação BAU lança
 `ValueError` quando diferem. Para mudar o mercado, edite `schema['community_market']` e construa um ambiente novo.
 
-## Janela de Avaliacao
+## Janela de Avaliação
 
-`evaluation_window` ativa KPIs opt-in numa janela local recorrente (`*_energy_grid_window_average_power_*_kw` e `*_ev_window_net_exchange_control_kwh`; ver [referencia de KPIs](kpis_reference.md#janela-de-avaliação-recorrente)) sem alterar a fisica da simulacao nem os nomes dos KPIs quando os limites mudam.
+`evaluation_window` ativa KPIs opt-in numa janela local recorrente (`*_energy_grid_window_average_power_*_kw` e `*_ev_window_net_exchange_control_kwh`; ver [referência de KPIs](kpis_reference.md#janela-de-avaliação-recorrente)) sem alterar a física da simulação nem os nomes dos KPIs quando os limites mudam.
 
 ```json
 {
@@ -1158,12 +1160,12 @@ referência BAU nativa é reconstruída a partir do schema, pelo que `evaluate_v
 
 | Campo | Default | O que faz |
 |---|---:|---|
-| `enabled` | `false` (`true` quando `start` ou `end` e definido) | Ativa os KPIs da janela recorrente em `evaluate_v2()` e nos exports. Passar `"evaluation_window": true` ativa a janela inicial `16:00:00` a `19:00:00`. |
-| `start` | `"16:00:00"` | Inicio da janela em formato 24h `"HH:MM"` ou `"HH:MM:SS"`, incluindo fronteiras sub-horarias. |
+| `enabled` | `false` (`true` quando `start` ou `end` é definido) | Ativa os KPIs da janela recorrente em `evaluate_v2()` e nos exports. Passar `"evaluation_window": true` ativa a janela inicial `16:00:00` a `19:00:00`. |
+| `start` | `"16:00:00"` | Início da janela em formato 24h `"HH:MM"` ou `"HH:MM:SS"`, incluindo fronteiras sub-horárias. |
 | `end` | `"19:00:00"` | Fim da janela em formato 24h `"HH:MM"` ou `"HH:MM:SS"`. Quando `start > end` (por exemplo `"22:00"` a `"06:00"`), a janela atravessa a meia-noite. |
-| `timezone` | `schema.timezone` ou `"scenario_local"` | Fuso horario IANA usado ao converter um calendario UTC `TimeAxis`, ou `"scenario_local"` para colunas de calendario locais do dataset. |
+| `timezone` | `schema.timezone` ou `"scenario_local"` | Fuso horário IANA usado ao converter um calendário UTC `TimeAxis`, ou `"scenario_local"` para colunas de calendário locais do dataset. |
 
-Os valores resolvidos de `start`, `end` e `timezone` ficam registados em `exported_kpis.manifest.json`. Quando ambas as execucoes ativam `evaluation_window` com limites ou fusos horarios diferentes, `compare_manifests()` adiciona `'evaluation_window'` a `mismatches` (`status='incompatible'`). Quando apenas uma execucao ativa `evaluation_window`, e as duas execucoes emparelham em tudo o resto (incluindo uma identidade do controlador dada por `set_experiment_identity()`, ver [Comparar duas execuções exportadas](running_simulations.md#comparar-duas-execuções-exportadas)), `compare_manifests()` mantem `status='paired'` para todos os KPIs partilhados, regista `'evaluation_window_one_sided'` em `declared_differences` (`evaluation_window.status == 'one_sided'`), e `compare_exports()` assinala apenas as linhas da janela em `unpaired_window_kpis`.
+Os valores resolvidos de `start`, `end` e `timezone` ficam registados em `exported_kpis.manifest.json`. Quando ambas as execuções ativam `evaluation_window` com limites ou fusos horários diferentes, `compare_manifests()` adiciona `'evaluation_window'` a `mismatches` (`status='incompatible'`). Quando apenas uma execução ativa `evaluation_window`, e as duas execuções emparelham em tudo o resto (incluindo uma identidade do controlador dada por `set_experiment_identity()`, ver [Comparar duas execuções exportadas](running_simulations.md#comparar-duas-execuções-exportadas)), `compare_manifests()` mantém `status='paired'` para todos os KPIs partilhados, regista `'evaluation_window_one_sided'` em `declared_differences` (`evaluation_window.status == 'one_sided'`), e `compare_exports()` assinala apenas as linhas da janela em `unpaired_window_kpis`.
 
 ## Resposta à procura
 

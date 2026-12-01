@@ -24,7 +24,7 @@ class Charger(Environment):
             self, episode_tracker: EpisodeTracker, charger_simulation: ChargerSimulation, charger_id: str = None, efficiency: float = None, max_charging_power: float = None,
             min_charging_power: float = None, max_discharging_power: float = None, min_discharging_power: float = None, charge_efficiency_curve: Optional[List[List[float]]] = None,
             discharge_efficiency_curve: Optional[List[List[float]]] = None, connected_electric_vehicle: ElectricVehicle = None, incoming_electric_vehicle: ElectricVehicle = None,
-            phase_connection: str = None, time_step_ratio: int = None, nominal_power: float = None, charger_type: Any = None,
+            phase_connection: str = None, time_step_ratio: float = None, nominal_power: float = None, charger_type: Any = None,
             **kwargs
     ):
         r"""Initializes the `Charger` class with the given attributes.
@@ -61,7 +61,7 @@ class Charger(Environment):
             Electric vehicle scheduled to arrive at the charger.
         phase_connection : str, optional
             Phase assignment (for example ``'L1'``, ``'L2'``, ``'L3'`` or ``'all_phases'``).
-        time_step_ratio : int, optional
+        time_step_ratio : float, optional
             Sub-step resolution multiplier relative to dataset steps.
         nominal_power : float, optional
             Rated power of the charger in kW. It is the default of `max_charging_power`.

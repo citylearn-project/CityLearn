@@ -801,8 +801,9 @@ The limit acts like the static one: EV chargers and the electrical storage are c
 first, and load that cannot be curtailed is still served and counted as an electrical-service
 violation. A limit of 0 kW does not island the building; use [`power_outage`](#power-outages)
 for a blackout. Per-phase limits stay static. The `available_grid_power` observation reports
-the limit for the coming interval; the headroom observations describe the last executed
-interval, so they reflect the limit that was in force then.
+the limit for the coming interval; both flat `charging_building_headroom_kw` and entity
+`building_import_headroom_kw` compute headroom from live step `t` `available_grid_power` minus
+settled `t - 1` building power (or the live step `t` limit alone at `t = 0`).
 
 ### Legacy charging constraints
 
@@ -991,7 +992,7 @@ connection row sets the arriving EV's SOC. See [charger columns](dataset_referen
 | `attributes.trigger_threshold` | no | `0.5` | An action above it starts the next feasible cycle. Clipped to [0, 1]. |
 | `attributes.nominal_power` | no | `0` (no check) | kW. When positive, every cycle's peak power must be at or below it. |
 
-A cycle becomes visible in observations only once `current_global >= announced_time_step` (defaulting to `earliest_start_time_step`), `can_start` checks only the window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`), and an outage suspends a running cycle. The `priority` and `must_run` fields in `flexibility_schedule_file` are observational-only: the simulator never auto-starts a `must_run` cycle or enforces priority ordering.
+A cycle becomes visible in observations only once `current_global >= announced_time_step` (defaulting to `earliest_start_time_step`), `can_start` checks only the window, active outage (checking causal local PV plus prospective BESS/V2B backup supply during an outage) and settled `t - 1` headroom (or declared limits at `t = 0`), and an outage suspends a running cycle when islanded supply cannot cover it. The `priority` and `must_run` fields in `flexibility_schedule_file` are observational-only: the simulator never auto-starts a `must_run` cycle or enforces priority ordering.
 
 ## Escalators
 

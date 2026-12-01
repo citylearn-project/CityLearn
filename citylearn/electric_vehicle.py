@@ -85,7 +85,7 @@ class ElectricVehicle(Environment):
 
     def reset(self):
         """
-        Reset the EVCar to its initial state.
+        Reset the ElectricVehicle to its initial state.
         """
 
         super().reset()

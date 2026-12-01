@@ -664,12 +664,12 @@ class ElectricHeater(ElectricDevice):
     def get_max_output_power(self, max_electric_power: Union[float, Iterable[float]] = None, step_hours: float = None) -> Union[float, Iterable[float]]:
         r"""Return maximum output power.
 
-        Calculate maximum output power from heat pump given `max_electric_power` limitations.
+        Calculate maximum output power from electric heater given `max_electric_power` limitations.
 
         Parameters
         ----------
         max_electric_power : Union[float, Iterable[float]], optional
-            Maximum amount of electric power that the heat pump can consume from the power grid.
+            Maximum amount of electric power that the electric heater can consume from the power grid.
         step_hours : float, optional
             Duration in [h] over which `max_electric_power` is an energy in [kWh]. When given, the
             available power is converted to energy over the same duration before the comparison,
@@ -707,7 +707,7 @@ class ElectricHeater(ElectricDevice):
         Parameters
         ----------
         output_power : Union[float, Iterable[float]] 
-            Output power from heat pump
+            Output power from electric heater.
 
         Returns
         -------

@@ -1109,7 +1109,7 @@ def test_bess_capacity_fade_ratio_is_window_sliced(tmp_path):
 
 def test_storage_tank_docstring_realized_unmet_cooling_and_t0_ramping_ratio(tmp_path):
     """Items 16[A2-L5, A3-L4(iii), A4-L2]: StorageTank docstring, realized unmet cooling obs, t=0 legacy ramping NaN."""
-    assert 'sqrt(`efficiency`)' in (StorageTank.charge.__doc__ or '')
+    assert 'sqrt(efficiency)' in (StorageTank.charge.__doc__ or '')
 
     # Realized average_unmet_cooling_setpoint_difference emits 0.0 at t=0 and t-1 thereafter.
     dataset = tmp_path / 'realized_unmet'
