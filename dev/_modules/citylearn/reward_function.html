@@ -906,9 +906,23 @@
         <span class="n">penalty_values</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">reward_list</span> <span class="o">=</span> <span class="p">[]</span>
 
-        <span class="k">for</span> <span class="n">o</span><span class="p">,</span> <span class="n">base_reward</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">observations</span><span class="p">,</span> <span class="n">base_rewards</span><span class="p">):</span>
+        <span class="n">env_buildings</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="n">base_reward</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">observations</span><span class="p">,</span> <span class="n">base_rewards</span><span class="p">)):</span>
             <span class="n">ev_term</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculate_ev_penalty</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="n">base_reward</span><span class="p">)</span> <span class="k">if</span> <span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"electric_vehicles_chargers_dict"</span><span class="p">,</span> <span class="p">{})</span> <span class="k">else</span> <span class="mf">0.0</span>
-            <span class="n">penalty</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_charging_constraint_penalty</span><span class="p">(</span><span class="n">o</span><span class="p">)</span>
+            <span class="n">penalty_obs</span> <span class="o">=</span> <span class="n">o</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="s2">"charging_constraint_violation_kwh"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">o</span>
+                <span class="ow">and</span> <span class="n">env_buildings</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">env_buildings</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env_buildings</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="s2">"_charging_constraints_enabled"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">penalty_obs</span> <span class="o">=</span> <span class="p">{</span>
+                    <span class="o">**</span><span class="n">o</span><span class="p">,</span>
+                    <span class="s2">"charging_constraint_violation_kwh"</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span>
+                        <span class="n">env_buildings</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="s2">"_charging_constraint_last_penalty_kwh"</span><span class="p">,</span> <span class="mf">0.0</span>
+                    <span class="p">),</span>
+                <span class="p">}</span>
+            <span class="n">penalty</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_charging_constraint_penalty</span><span class="p">(</span><span class="n">penalty_obs</span><span class="p">)</span>
             <span class="n">ev_terms</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ev_term</span><span class="p">)</span>
             <span class="n">penalty_values</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">penalty</span><span class="p">)</span>
             <span class="n">reward_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">base_reward</span> <span class="o">+</span> <span class="n">ev_term</span> <span class="o">-</span> <span class="n">penalty</span><span class="p">)</span>
