@@ -2460,7 +2460,14 @@ class CityLearnEnv(Environment, Env):
         soc = {}
         degraded_capacity = {}
         last_step = {}
+        started_ev_ids = (
+            set(getattr(self._topology_service, '_started_ev_ids', ()) or ())
+            if getattr(self, 'topology_mode', 'static') == 'dynamic'
+            else None
+        )
         for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or []):
+            if started_ev_ids is not None and ev.name not in started_ev_ids:
+                continue
             index = int(ev.battery.time_step)
             if index < len(ev.battery.soc) and np.isfinite(ev.battery.soc[index]):
                 soc[ev.name] = float(ev.battery.soc[index])

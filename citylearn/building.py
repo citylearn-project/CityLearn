@@ -3180,6 +3180,8 @@ class Building(Environment):
                         bounds = [limit_low + min_total_kw, limit + max_total_kw]
                     else:
                         bounds = [limit_low - max_total_kw, limit - min_total_kw]
+                    if getattr(self, 'simulate_power_outage', False):
+                        bounds.append(0.0)
                     return np.array([min(bounds), max(bounds)], dtype='float64')
 
                 return np.array([0.0, limit], dtype='float64')

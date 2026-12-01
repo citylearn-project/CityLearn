@@ -39,6 +39,39 @@ _CHARGER_COMMANDED_POWER_ALIASES = {
     ('charger', 'last_limited_power_kw'),
     ('charger', 'last_limited_action_normalized'),
 }
+_STORAGE_LIMITED_POWER_ALIASES = {
+    ('storage', 'last_limited_power_kw'),
+    ('storage', 'last_limited_action_normalized'),
+}
+_STORAGE_REQUESTED_POWER_ALIASES = {
+    ('storage', 'last_requested_power_kw'),
+    ('storage', 'last_requested_action_normalized'),
+}
+_CHARGER_REQUESTED_POWER_ALIASES = {
+    ('charger', 'last_requested_power_kw'),
+    ('charger', 'last_requested_action_normalized'),
+}
+_STORAGE_APPLIED_PREV_15M_ALIASES = {
+    ('storage', 'applied_power_mean_prev_15m_kw'),
+    ('storage', 'applied_energy_prev_15m_kwh'),
+}
+_CHARGER_APPLIED_PREV_15M_ALIASES = {
+    ('charger', 'applied_power_mean_prev_15m_kw'),
+    ('charger', 'applied_energy_prev_15m_kwh'),
+}
+_EV_BATTERY_CAPACITY_ALIASES = {
+    ('ev', 'battery_capacity_kwh'),
+    ('charger', 'connected_ev_battery_capacity_kwh'),
+}
+_EV_SOC_MIN_ALIASES = {
+    ('ev', 'soc_min_ratio'),
+    ('ev', 'depth_of_discharge_ratio'),
+    ('charger', 'connected_ev_soc_min_ratio'),
+}
+_PRICE_PREDICTED_ALIASES = tuple(
+    {('building', f'electricity_pricing_predicted_{h}'), ('district', f'electricity_pricing_predicted_{h}')}
+    for h in (1, 2, 3)
+)
 _BUILDING_EV_POWER_ALIASES = {('building', 'ev_charging_power_kw')}
 _BUILDING_NET_ALIASES = {
     ('building', f) for f in (
@@ -98,6 +131,14 @@ ALIASES = (
     _EV_SOC_ALIASES,
     _CHARGER_APPLIED_POWER_ALIASES,
     _CHARGER_COMMANDED_POWER_ALIASES,
+    _STORAGE_LIMITED_POWER_ALIASES,
+    _STORAGE_REQUESTED_POWER_ALIASES,
+    _CHARGER_REQUESTED_POWER_ALIASES,
+    _STORAGE_APPLIED_PREV_15M_ALIASES,
+    _CHARGER_APPLIED_PREV_15M_ALIASES,
+    _EV_BATTERY_CAPACITY_ALIASES,
+    _EV_SOC_MIN_ALIASES,
+    *_PRICE_PREDICTED_ALIASES,
     _BUILDING_EV_POWER_ALIASES,
     _BUILDING_NET_ALIASES,
     _BUILDING_IMPORT_ALIASES,
@@ -191,10 +232,24 @@ _EXISTING_PRICE_FORECASTS = {
     (table, f'electricity_pricing_predicted_{h}')
     for table in ('district', 'building') for h in (1, 2, 3)
 }
+_FORECAST_HORIZON_LABELS = ('15m', '1h', '3h', '6h', '24h')
 _DERIVED_PRICE_FORECASTS = {
     ('district', f'forecast_price_next_{label}')
-    for label in ('15m', '1h', '3h', '6h', '24h')
+    for label in _FORECAST_HORIZON_LABELS
 }
+_DERIVED_PV_FORECASTS = (
+    {('building', f'forecast_pv_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+    | {('building', f'forecast_net_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+    | {('district', f'forecast_community_pv_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+    | {('district', f'forecast_community_net_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+)
+_DERIVED_LOAD_FORECASTS = (
+    {('building', f'forecast_load_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+    | {('building', f'forecast_net_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+    | {('district', f'forecast_community_load_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+    | {('district', f'forecast_community_net_next_{label}_kw') for label in _FORECAST_HORIZON_LABELS}
+)
+_DEFERRABLE_CAN_START = {('deferrable_appliance', 'can_start')}
 _ASSET_CHARGE_AVAILABILITY = (
     _STORAGE_AVAIL_CHARGE_ALIASES
     | _CHARGER_AVAIL_CHARGE_ALIASES
@@ -290,6 +345,8 @@ DERIVED_CHANNELS = (
         {('building', 'indoor_dry_bulb_temperature_heating_delta')},
     ),
     (_BUILDING_LOAD_ALIASES | _PV_GENERATION_ALIASES, _PV_SURPLUS_ALIASES),
+    (_PV_GENERATION_ALIASES, _DERIVED_PV_FORECASTS),
+    (_BUILDING_LOAD_ALIASES, _DERIVED_LOAD_FORECASTS),
     (_BUILDING_NET_ALIASES, _BUILDING_NET_DERIVED),
     (
         _DISTRICT_NET_ALIASES,
@@ -305,15 +362,20 @@ DERIVED_CHANNELS = (
         {('building', 'available_grid_power')},
         _BUILDING_IMPORT_HEADROOM_ALIASES
         | {('district', 'community_building_headroom_kw')}
-        | _ASSET_CHARGE_AVAILABILITY,
+        | _ASSET_CHARGE_AVAILABILITY
+        | _DEFERRABLE_CAN_START,
     ),
     (
         _BUILDING_IMPORT_HEADROOM_ALIASES,
-        {('district', 'community_building_headroom_kw')} | _ASSET_CHARGE_AVAILABILITY,
+        {('district', 'community_building_headroom_kw')}
+        | _ASSET_CHARGE_AVAILABILITY
+        | _DEFERRABLE_CAN_START,
     ),
     (
         _BUILDING_EXPORT_HEADROOM_ALIASES,
-        {('district', 'community_building_export_headroom_kw')} | _ASSET_DISCHARGE_AVAILABILITY,
+        {('district', 'community_building_export_headroom_kw')}
+        | _ASSET_DISCHARGE_AVAILABILITY
+        | _DEFERRABLE_CAN_START,
     ),
     (
         {('building', 'power_outage')},
@@ -321,6 +383,7 @@ DERIVED_CHANNELS = (
         | _ASSET_DISCHARGE_AVAILABILITY
         | _BUILDING_IMPORT_HEADROOM_ALIASES
         | _BUILDING_EXPORT_HEADROOM_ALIASES
+        | _DEFERRABLE_CAN_START
         | {
             ('building', 'import_phase_headroom_kw'),
             ('building', 'export_phase_headroom_kw'),
@@ -332,11 +395,15 @@ DERIVED_CHANNELS = (
     ),
     (
         {('building', 'import_phase_headroom_kw')},
-        {('district', 'community_phase_headroom_kw')} | _ASSET_CHARGE_AVAILABILITY,
+        {('district', 'community_phase_headroom_kw')}
+        | _ASSET_CHARGE_AVAILABILITY
+        | _DEFERRABLE_CAN_START,
     ),
     (
         {('building', 'export_phase_headroom_kw')},
-        {('district', 'community_phase_export_headroom_kw')} | _ASSET_DISCHARGE_AVAILABILITY,
+        {('district', 'community_phase_export_headroom_kw')}
+        | _ASSET_DISCHARGE_AVAILABILITY
+        | _DEFERRABLE_CAN_START,
     ),
     (_DEFERRABLE_DEADLINE_GROUP, _DEFERRABLE_DEADLINE_GROUP),
     (
@@ -380,6 +447,23 @@ DERIVED_CHANNELS = (
         {
             ('deferrable_appliance', 'start_window_width_hours'),
             ('deferrable_appliance', 'can_start'),
+        },
+    ),
+    (
+        {
+            ('deferrable_appliance', 'last_start_requested'),
+            ('deferrable_appliance', 'last_start_applied'),
+        },
+        {('deferrable_appliance', 'start_blocked')},
+    ),
+    (
+        {('district', 'dr_active')},
+        {
+            ('district', 'dr_time_remaining_hours'),
+            ('district', 'dr_target_power_kw'),
+            ('district', 'dr_direction'),
+            ('district', 'dr_baseline_valid'),
+            ('district', 'dr_baseline_power_kw'),
         },
     ),
     ({('district', 'dr_baseline_valid')}, {('district', 'dr_baseline_power_kw')}),
@@ -533,14 +617,16 @@ def validate(service):
         derived_channels.append((
             phase_import_headroom_cols,
             {('building', 'import_phase_headroom_kw'), ('district', 'community_phase_headroom_kw')}
-            | _ASSET_CHARGE_AVAILABILITY,
+            | _ASSET_CHARGE_AVAILABILITY
+            | _DEFERRABLE_CAN_START,
         ))
     if phase_export_headroom_cols:
         derived_channels.append(({('building', 'export_phase_headroom_kw')}, phase_export_headroom_cols))
         derived_channels.append((
             phase_export_headroom_cols,
             {('building', 'export_phase_headroom_kw'), ('district', 'community_phase_export_headroom_kw')}
-            | _ASSET_DISCHARGE_AVAILABILITY,
+            | _ASSET_DISCHARGE_AVAILABILITY
+            | _DEFERRABLE_CAN_START,
         ))
     if phase_import_headroom_cols or phase_export_headroom_cols:
         derived_channels.append((

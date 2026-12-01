@@ -547,9 +547,12 @@ class CityLearnRuntimeService:
             deferrable_actions = action_dict.get('deferrable_appliance_actions', {})
             if isinstance(deferrable_actions, Mapping):
                 for action_name, value in deferrable_actions.items():
-                    appliance_id = str(action_name).replace(
-                        'deferrable_appliance_',
-                        '',
+                    feature = str(action_name)
+                    prefix = 'deferrable_appliance_'
+                    appliance_id = (
+                        feature[len(prefix):]
+                        if feature.startswith(prefix)
+                        else feature
                     )
                     target_key = (
                         f'deferrable_appliance:{building_id}:{appliance_id}:start'

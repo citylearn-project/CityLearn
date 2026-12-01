@@ -553,9 +553,10 @@ class BuildingOpsService:
                         zero_based = self._is_building_ev_departure_zero_based()
                     if departure_steps >= 0:
                         if include_all:
-                            # Reward observations run post-step (after step t has executed), where 0-based
-                            # countdowns already equal the remaining steps after step t (0 on departure).
-                            usable_steps = float(departure_steps)
+                            # Reward observations run post-step (after step t has executed).
+                            # 0-based countdowns already equal remaining steps after step t (0 on departure);
+                            # 1-based countdowns include step t itself, so subtract 1.0 post-step.
+                            usable_steps = float(departure_steps) if zero_based else max(float(departure_steps) - 1.0, 0.0)
                         else:
                             usable_steps = float(departure_steps) + (
                                 1.0 if (zero_based or departure_steps == 0) else 0.0
@@ -741,6 +742,7 @@ class BuildingOpsService:
             and isinstance(building._charging_constraints_state, dict)
         ):
             state = building._charging_constraints_state
+            outage = bool(getattr(building, 'power_outage', False))
             if requested is None or 'charging_building_headroom_kw' in requested:
                 available_grid = getattr(building, '_available_grid_power', None)
                 if available_grid is not None:
@@ -748,26 +750,33 @@ class BuildingOpsService:
                     step_index = min(max(int(t), 0), max(last, 0))
                     import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, step_index), nan)
                     if isfinite(import_limit):
-                        settled_total_kw = self._safe_scalar(state.get('total_power_kw'), 0.0) if settled else 0.0
-                        observations['charging_building_headroom_kw'] = float(import_limit - settled_total_kw)
+                        if outage:
+                            observations['charging_building_headroom_kw'] = 0.0
+                        else:
+                            settled_total_kw = self._safe_scalar(state.get('total_power_kw'), 0.0) if settled else 0.0
+                            observations['charging_building_headroom_kw'] = float(import_limit - settled_total_kw)
                 else:
                     headroom = state.get('building_headroom_kw')
                     if headroom is not None:
-                        observations['charging_building_headroom_kw'] = headroom
+                        observations['charging_building_headroom_kw'] = (
+                            0.0 if (outage and isfinite(self._safe_scalar(headroom, nan))) else headroom
+                        )
             export_headroom = state.get('building_export_headroom_kw')
             if export_headroom is not None and (requested is None or 'charging_building_export_headroom_kw' in requested):
-                observations['charging_building_export_headroom_kw'] = export_headroom
+                observations['charging_building_export_headroom_kw'] = (
+                    0.0 if (outage and isfinite(self._safe_scalar(export_headroom, nan))) else export_headroom
+                )
             for phase_name, value in (state.get('phase_headroom_kw') or {}).items():
                 key = f'charging_phase_{phase_name}_headroom_kw'
                 if value is not None and (requested is None or key in requested):
-                    observations[key] = value
+                    observations[key] = 0.0 if (outage and isfinite(self._safe_scalar(value, nan))) else value
             for phase_name, value in (state.get('phase_export_headroom_kw') or {}).items():
                 key = f'charging_phase_{phase_name}_export_headroom_kw'
                 if value is not None and (requested is None or key in requested):
-                    observations[key] = value
+                    observations[key] = 0.0 if (outage and isfinite(self._safe_scalar(value, nan))) else value
 
         if getattr(building, '_charging_constraints_enabled', False):
-            if getattr(building, '_expose_charging_violation', False) and (
+            if (include_all or getattr(building, '_expose_charging_violation', False)) and (
                 requested is None or 'charging_constraint_violation_kwh' in requested
             ):
                 observations['charging_constraint_violation_kwh'] = building._charging_constraint_last_penalty_kwh
@@ -1901,7 +1910,7 @@ class BuildingOpsService:
             return []
 
         building = self.building
-        if getattr(building, 'power_outage', False) and getattr(building, '_electrical_service_enabled', False):
+        if getattr(building, 'power_outage', False):
             return []
         state = getattr(building, '_charging_constraints_state', {}) or {}
         reasons: List[str] = []
@@ -2364,7 +2373,14 @@ class BuildingOpsService:
                     and charger.connected_electric_vehicle is not None:
                 # Vehicle-to-building backup supplies only the islanded load that local supply leaves uncovered.
                 requested_power_kw = min(self._charger_requested_power_kw(charger, action), 0.0)
-                target_power_kw = max(requested_power_kw, -self._outage_unserved_load_kw())
+                unserved_kw = self._outage_unserved_load_kw()
+                feasible_power_kw = min(self._feasible_charger_power_kw(charger, action, requested_power_kw), 0.0)
+                if feasible_power_kw < 0.0 and -feasible_power_kw <= unserved_kw + 1.0e-9:
+                    # Near-DoD bottom-off: feasible discharge fits within islanded load even if
+                    # unserved_kw < min_discharging_power; preserve command so battery caps actual power.
+                    target_power_kw = requested_power_kw
+                else:
+                    target_power_kw = max(requested_power_kw, -unserved_kw)
                 return (self._charger_action_from_power_kw(charger, target_power_kw),)
 
             if charger is None or action <= 0.0:
@@ -2373,7 +2389,13 @@ class BuildingOpsService:
             available_energy_kwh = max(self._safe_scalar(building.downward_electrical_flexibility, 0.0), 0.0)
             available_power_kw = self._control_step_energy_to_power_kw(available_energy_kwh)
             requested_power_kw = max(self._charger_requested_power_kw(charger, action), 0.0)
-            target_power_kw = min(requested_power_kw, available_power_kw)
+            feasible_power_kw = max(self._feasible_charger_power_kw(charger, action, requested_power_kw), 0.0)
+            if feasible_power_kw > 0.0 and feasible_power_kw <= available_power_kw + 1.0e-9:
+                # End-of-charge top-off: feasible charge fits within local islanded surplus even if
+                # available_power_kw < min_charging_power; preserve command so battery caps actual power.
+                target_power_kw = requested_power_kw
+            else:
+                target_power_kw = min(requested_power_kw, available_power_kw)
             return (self._charger_action_from_power_kw(charger, target_power_kw),)
         return args
 

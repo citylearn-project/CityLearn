@@ -571,10 +571,11 @@ def test_subhour_ev_charger_reward_observation_uses_physical_hours():
 
     try:
         env.reset(seed=0)
+        # Post-step reward observations (include_all=True) report remaining hours after step t executes;
+        # on 1-based schedules (4 steps at t=0 -> 3 steps left after step 0), subtract 1 step.
         observations = env.buildings[0].observations(include_all=True, normalize=False)
         charger = observations['electric_vehicles_chargers_dict']['charger_1_1']
-
-        assert charger['hours_until_departure'] == pytest.approx(4 * 900 / 3600)
+        assert charger['hours_until_departure'] == pytest.approx(3 * 900 / 3600)
     finally:
         env.close()
 
