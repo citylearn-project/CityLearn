@@ -28,10 +28,10 @@ Valores sentinela comuns (também expostos em `entity_specs["sentinels"]`):
 
 | Valor | Significado |
 |---:|---|
-| `-1.0` | Quantidade indisponível ou desligada (`UNAVAILABLE_SENTINEL`): SOC de VE desligado, campos de VE em falta no carregador, prazos/contagens indisponíveis, referência DR ativa inválida ou índices de aresta ausentes (`-1`). |
+| `-1.0` | Quantidade indisponível ou desligada (`UNAVAILABLE_SENTINEL`): SOC de VE desligado, campos de VE em falta no carregador, prazos/contagens indisponíveis ou índices de aresta ausentes (`-1`). |
 | `1e6` | Margem elétrica ilimitada (`UNLIMITED_HEADROOM_KW`). |
-| `-9999.0` | Feature mascarada pela lista branca `hidden_faults` do `observation_contract` (`MASKED_CONTRACT_VALUE`). |
-| `0.0` | Quantidade fisicamente nula ou flag binária falsa. |
+| `-9999.0` | Feature mascarada pela lista branca `hidden_faults` de `robustness.agent_observation_contract` (`MASKED_CONTRACT_VALUE`). |
+| `0.0` | Quantidade fisicamente nula, flag binária falsa ou `dr_baseline_power_kw` inativo/inválido (em par com `dr_baseline_valid = 0.0`). |
 
 ## Observações flat
 
@@ -136,8 +136,8 @@ As chaves auxiliares `deferrable_appliance_*` são expandidas por aparelho. Os m
 | `cycle_energy_kwh` | kWh | Energia total do ciclo. |
 | `remaining_energy_kwh` | kWh | Energia ainda por servir. |
 | `current_step_energy_kwh` | kWh/step | Energia do ciclo no passo atual. |
-| `priority` | rácio | Prioridade externa. |
-| `must_run` | binário | Pedido de serviço obrigatório. |
+| `priority` | rácio | Prioridade externa (apenas observacional; não imposto pelo simulador). |
+| `must_run` | binário | Pedido de serviço obrigatório (apenas observacional; não imposto pelo simulador). |
 | `cycle_average_power_kw`, `cycle_peak_power_kw` | kW | Potência média e de pico do ciclo. |
 | `cycle_load_factor_ratio`, `cycle_peak_step_offset_ratio` | rácio | Descritores do perfil do ciclo. |
 | `remaining_duration_steps` | passos | Duração restante do ciclo. |
@@ -192,17 +192,17 @@ O modo entity devolve `tables`, `edges` e `meta`. As features disponíveis depen
 | `hour_sin/cos`, `day_type_sin/cos`, `month_sin/cos`, `is_weekend` | `entity_temporal_derived` | adimensional/flag | Features cíclicas de calendário (emitidas apenas em `district`; `hour_sin/cos` usam a hora fracionária incluindo minutos e segundos; `day_type == 8` mapeia para domingo com `is_weekend = 1.0`). O `time_step` em bruto fica apenas no `meta` do payload. |
 | `forecast_price_next_*`, `forecast_community_{load,pv,net}_next_*` | `entity_forecasts_derived` | misto | Previsões pontuais em horizontes `>= seconds_per_time_step` (por exemplo 15m/1h/3h/6h/24h em dados de 15 minutos, 1h/3h/6h/24h em dados horários); a sua origem é declarada em `meta.forecast_config`. |
 
-O `request_id` da resposta à procura e os metadados estruturados do pedido são expostos em `observations["meta"]["demand_response"]` apenas quando a resposta à procura ou `entity_demand_response` está ativa, enquanto a validade numérica da referência é emitida diretamente como `dr_baseline_valid` em `district`. Do mesmo modo, `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` só são incluídos quando a robustez ou `entity_robustness` está ativa (e são omitidos em `hidden_faults`). As definições explícitas `active: false` em `schema["observations"]` são respeitadas em todas as tabelas flat, legacy, base, diferíveis e bundles.
+O `request_id` da resposta à procura e os metadados estruturados do pedido são expostos em `observations["meta"]["demand_response"]` apenas quando `demand_response` está ativa, enquanto a validade numérica da referência é emitida diretamente como `dr_baseline_valid` em `district`. Do mesmo modo, `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` só são incluídos quando a robustez ou `entity_robustness` está ativa (e são omitidos em `hidden_faults`). As definições explícitas `active: false` em `schema["observations"]` são respeitadas em todas as tabelas flat, legacy, base, diferíveis e bundles.
 
 ### `building`
 
 | Grupo de features | Bundle | Unidade | Significado |
 |---|---|---:|---|
 | Observações flat do edifício ativo | legacy | varia | Features flat não partilhadas e não específicas de ativos (com `entity_core_electrical` ativo, as colunas legacy `charging_building_headroom_kw` e `charging_building_export_headroom_kw` são omitidas a favor das canónicas `building_import_headroom_kw` e `building_export_headroom_kw`). |
-| `net/import/export/load/pv/bess/ev_charging_power_kw` | `entity_core_electrical` | kW | Potência elétrica canónica liquidada em `t - 1` por componente. |
+| `net/import/export/load/pv/bess/ev_charging_power_kw` | `entity_core_electrical` | kW | Potência elétrica canónica liquidada em `t - 1` por componente (`load_power_kw` é a carga elétrica total liquidada do edifício: `cooling + heating + dhw + non_shiftable + deferrable + escalators + carregamento positivo por carregador de VE`, excluindo BESS e descarga V2G). |
 | `charging_total_service_power_kw` | `entity_core_electrical` | kW | Potência total do serviço de carregamento. |
 | `charging_phase_{L}_power_kw` | `entity_core_electrical` | kW | Potência de carregamento atual por fase. |
-| `pv_surplus_power_kw` | `entity_core_electrical` | kW | Excedente de potência FV local depois da carga não flexível. |
+| `pv_surplus_power_kw` | `entity_core_electrical` | kW | Excedente de potência FV local depois da carga total do edifício: `max(pv_power_kw - load_power_kw, 0)`. |
 | `building_import/export_headroom_kw`, `import/export_phase_headroom_kw` | `entity_core_electrical` | kW | Margem elétrica local atual (`1e6` quando ilimitada ou quando alguma fase ativa é ilimitada; reflete `available_grid_power` do passo `t` quando configurada). |
 | `flexible_*_power_capacity_kw`, `flexible_energy_*_kwh` | `entity_core_electrical` | misto | Capacidade agregada de potência flexível de carregamento/descarga e folga de energia do BESS e dos VE ligados. |
 | `net_energy_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Média móvel de 3 passos da energia líquida do edifício. |
@@ -234,7 +234,7 @@ O `request_id` da resposta à procura e os metadados estruturados do pedido são
 | `incoming_ev_required_soc_departure`, `incoming_ev_departure_time_step` | `entity_core_electrical` | rácio/passos | Requisito de partida e contagem regressiva relativa do VE que vai chegar, quando conhecidos (`-1.0` quando ausentes). |
 | `incoming_ev_hours_until_departure`, `incoming_ev_time_until_departure_ratio` | `entity_core_electrical` | horas/rácio | Pressão temporal do VE que vai chegar (`-1.0` quando ausente). |
 | `last_requested_*`, `last_limited_*`, `last_projection_error_kw` | `entity_action_feedback` | misto | Pedido bruto anterior da política, comando depois das restrições e erro de projeção (`applied_power_kw` em `entity_core_electrical` é a coluna canónica de potência aplicada). |
-| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | misto | Histórico curto de ações e da sua aplicação. |
+| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | misto | Histórico curto de ações e da sua aplicação (`applied_energy_prev_15m_kwh` e `applied_power_mean_prev_15m_kw` só são emitidas quando `seconds_per_time_step <= 900`, sendo omitidas em schemas horários). |
 | `clip_reason_*` | `entity_action_feedback` | flag | Causas de corte (clipping) aplicáveis a carregadores: disponibilidade, potência/banda morta, SOC, margem do edifício/fase/exportação ou corte de energia. |
 
 ### `ev`
@@ -262,10 +262,15 @@ A telemetria dinâmica dos VE (`soc`, `energy_available_kwh`, `energy_to_full_kw
 | `charge_headroom_ratio`, `discharge_available_ratio`, `usable_soc_ratio` | `entity_core_electrical` | rácio | Margem de carregamento, energia de descarga e SOC dentro da gama utilizável do BESS, normalizados. |
 | `soc_min_ratio` | `entity_core_electrical` | rácio | SOC mínimo permitido pela profundidade de descarga estática. |
 | `last_requested_*`, `last_limited_*`, `last_applied_power_kw`, `last_projection_error_kw`, `clip_reason_*` | `entity_action_feedback` | misto | Pedido de ação anterior do BESS, comando limitado, potência aplicada e causas de corte aplicáveis (limite de potência, limite de SOC, margem do edifício/fase/exportação ou corte de energia). |
+| `applied_energy_prev_15m_kwh`, `applied_power_mean_prev_15m_kw`, `time_since_last_nonzero_action_hours` | `entity_action_feedback` | misto | Histórico curto de ações e aplicação do BESS (`applied_energy_prev_15m_kwh` e `applied_power_mean_prev_15m_kw` só são emitidas quando `seconds_per_time_step <= 900`, sendo omitidas em schemas horários). |
 
 ### Energia até à carga completa
 
 O SOC é relativo à capacidade nominal (`capacity_kwh`, `battery_capacity_kwh`).
+As observações de SOC de armazenamento e de VE ligados (`electrical_storage_soc`,
+`cooling/heating/dhw_storage_soc`, `storage.soc`, `ev.soc` e
+`charger.connected_ev_soc`) reportam de forma consistente o SOC pós-standby
+(`energy_init / capacity`, após a perda em espera da transição anterior).
 A perda de capacidade reduz a capacidade degradada interna onde `Battery.charge`
 para, pelo que uma bateria degradada fica cheia abaixo de um SOC de 1. Na versão
 2 da física, a predefinida, `storage.energy_to_full_kwh`,
@@ -291,7 +296,7 @@ Preenchida por omissão em `entity_base` sempre que um edifício tem um sistema 
 
 ### `deferrable_appliance`
 
-As features base dos aparelhos diferíveis estão em `entity_base` e expõem as 21 colunas não redundantes de escalonamento, energia e potência: `pending`, `running`, `can_start`, `deadline_missed`, `hours_until_earliest_start`, `hours_until_latest_start`, `hours_until_deadline`, `start_window_width_hours`, `slack_steps`, `urgency_ratio`, `cycle_duration_steps`, `remaining_duration_steps`, `cycle_energy_kwh`, `remaining_energy_kwh`, `current_step_power_kw`, `start_power_kw`, `cycle_average_power_kw`, `cycle_peak_power_kw`, `priority`, `must_run` e `must_start_now`. Os ciclos pendentes permanecem ocultos até `current_global >= announced_time_step` (por omissão `earliest_start_time_step` quando `announced_time_step` é omitido), e `can_start` usa apenas a janela de escalonamento, a falha de energia ativa e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`). Com `entity_action_feedback`, os aparelhos diferíveis expõem também `last_start_requested`, `last_start_applied`, `start_blocked` e `clip_reason_*`.
+As features base dos aparelhos diferíveis estão em `entity_base` e expõem as 21 colunas não redundantes de escalonamento, energia e potência: `pending`, `running`, `can_start`, `deadline_missed`, `hours_until_earliest_start`, `hours_until_latest_start`, `hours_until_deadline`, `start_window_width_hours`, `slack_steps`, `urgency_ratio`, `cycle_duration_steps`, `remaining_duration_steps`, `cycle_energy_kwh`, `remaining_energy_kwh`, `current_step_power_kw`, `start_power_kw`, `cycle_average_power_kw`, `cycle_peak_power_kw`, `priority` (apenas observacional; não imposto pelo simulador), `must_run` (apenas observacional; não imposto pelo simulador) e `must_start_now`. Os ciclos pendentes permanecem ocultos até `current_global >= announced_time_step` (por omissão `earliest_start_time_step` quando `announced_time_step` é omitido), e `can_start` usa apenas a janela de escalonamento, a falha de energia ativa (verificando o FV local causal mais o apoio prospetivo de BESS/V2B durante uma falha) e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`). Com `entity_action_feedback`, os aparelhos diferíveis expõem também `last_start_requested`, `last_start_applied`, `start_blocked` e `clip_reason_*`.
 
 As previsões derivadas de carga e FV usam por omissão persistência diária causal
 (`load_pv_method = "daily_persistence"`), recuando múltiplos inteiros do período
@@ -299,13 +304,14 @@ de persistência até o índice de origem estar estritamente no passado (`<= t -
 pelo que o horizonte de `24h` lê `t - steps_per_day`), com arranque a frio causal
 no Dia 0 (`t - 1` para `t > 0` e `0.0` em `t = 0`). Um schema pode definir
 explicitamente `derived_forecasts.load_pv_method = "actual_future"` para
-referências oráculo. Quando configurado com
-`publication_aware_day_ahead_market_input`, o preço respeita a fronteira de
-publicação declarada do mercado do dia seguinte: os valores OMIE realizados só
-são expostos depois da publicação e, caso contrário, é usado o fallback causal
-do schema (persistência diária na suite REC anual). As origens exatas são
-expostas em `meta.forecast_config`; os adaptadores para o mundo real devem
-preencher campos equivalentes a partir de previsões operacionais.
+referências oráculo. `derived_forecasts.price_source` usa por omissão
+`"known_future_market_input"` (preços futuros do dataset), salvo configuração em
+contrário; quando configurado com `publication_aware_day_ahead_market_input`, o
+preço respeita a fronteira de publicação declarada do mercado do dia seguinte: os
+valores OMIE realizados só são expostos depois da publicação e, caso contrário, é
+usado o fallback causal do schema (persistência diária na suite REC anual). As
+origens exatas são expostas em `meta.forecast_config`; os adaptadores para o mundo
+real devem preencher campos equivalentes a partir de previsões operacionais.
 
 ## Arestas entity
 

@@ -684,7 +684,7 @@ Vários KPIs de `evaluate_v2()` mudam de definição, e a versão das definiçõ
 KPIs (`kpi_definition_version`) passa a `2.0.0`. As simulações não mudam; volte a
 executar `evaluate_v2()` sobre os ambientes guardados, ou volte a executar os
 episódios, antes de comparar com tabelas da 3.6.0. A
-[referência de KPIs](kpis_reference.md#definicoes-alteradas-depois-da-360) lista
+[referência de KPIs](kpis_reference.md#definições-alteradas-depois-da-360) lista
 todas as linhas alteradas e o nome que mantém o seu valor da 3.6.0.
 
 - **Os rácios do distrito face à referência** de importação, troca líquida e

@@ -189,7 +189,7 @@ dataset, set `"simulation_start_time_step": 0` and `"simulation_end_time_step": 
 | `rolling_episode_split` | bool | `false` | | With an int `episode_time_steps`, every row from the window start to `end + 1 - N` is a possible episode start (overlapping windows). Ignored for a list. | `rolling_episode_split` | original |
 | `random_episode_split` | bool | `false` | | Pick the episode at random at every reset (with replacement), seeded by `random_seed` and the episode number. Without it, episodes are used in order and cycle. Applies to int and list episodes. | `random_episode_split` | original |
 | `episode_split_boundary` | string | `shared` | `shared`, `disjoint` | For non-rolling int episodes. `shared`: the last row of an episode is the first row of the next, so every interval is simulated (stride `N - 1`). `disjoint`: the 3.6.0 splits (stride `N`), which skip the interval between two episodes. | `episode_split_boundary` | after 3.6.0 |
-| `ev_soc_carryover` | bool | `false` | | Start each EV of an episode that continues the previous one in time (on its last row with `shared`, on the row after it with `disjoint`) from its SOC at the end of that episode, instead of the schedule SOC. Sequential splits and explicit lists carry; random and rolling splits never do. Only the EV SOC is carried. See the [migration guide](migration.md#ev-soc-carried-across-episode-splits). | `ev_soc_carryover` | after 3.6.0 |
+| `ev_soc_carryover` | bool | `false` | | Start each EV of an episode that continues the previous one in time (on its last row with `shared`, on the row after it with `disjoint`) from its SOC and battery SOH (`degraded_capacity`) at the end of that episode, applying exact gap standby decay across `disjoint` boundaries, instead of the schedule SOC. Sequential splits and explicit lists carry; random and rolling splits never do. Only EV battery state (SOC and SOH) is carried. See the [migration guide](migration.md#ev-soc-carried-across-episode-splits). | `ev_soc_carryover` | after 3.6.0 |
 
 Rules:
 
@@ -448,7 +448,7 @@ entity-interface only; see [observation bundles](#entity-interface-observation-b
 | Action | Expanded name | Range | 1.0 means | Needs |
 |---|---|---|---|---|
 | `electrical_storage` | same | [-1, 1] | charge `nominal_power` for one step (negative discharges) | a battery with `capacity` and `nominal_power` above 0, otherwise `ValueError` unless the building lists the action in `inactive_actions` |
-| `cooling_storage`, `heating_storage`, `dhw_storage` | same | `[-discharge_limit, charge_limit]`, where `charge_limit = min(max thermal output / storage capacity, 1)` and `discharge_limit = min(peak thermal demand power / storage capacity, 1)` (using thermal output too for dynamic HVAC control) | charge one full capacity per hour | the storage and its device |
+| `cooling_storage`, `heating_storage`, `dhw_storage` | same | `[-discharge_limit, charge_limit]`, scaled from thermal output / peak thermal demand relative to `capacity` (capped at 1 for standard tanks, and expanded for high-C thermal `StorageTank` units where `max_input_power` or `max_output_power` exceeds `capacity`) | charge one full capacity per hour | the storage and its device |
 | `cooling_device`, `heating_device` | same | [0, 1] | the device at its nominal power | a dynamics building type; on `Building` the action has no effect |
 | `cooling_or_heating_device` | same | [-1, 1] | negative cools, positive heats | a dynamics building type; do not combine with `cooling_device`/`heating_device` |
 | `electric_vehicle_storage` | `electric_vehicle_storage_<charger>` | [-1, 1], or [0, 1] when `max_discharging_power` is 0 | `max_charging_power` (negative: `max_discharging_power`) | chargers |
@@ -621,7 +621,7 @@ the step energy of the cooling and heating demand with kW, a one-hour cap).
 | `efficiency` | drawn in [0.90, 0.98] | round trip | Each direction keeps its square root. |
 | `loss_coefficient` | drawn in [0.001, 0.009] | per hour | Standby loss, compounded per step: `1 - (1 - loss) ** (seconds_per_time_step / 3600)`. The attribute and `get_metadata()` give this hourly value; `step_loss_fraction` gives the compounded loss per control step. |
 | `initial_soc` | `0` | fraction | SOC at the start of an episode. |
-| `max_input_power`, `max_output_power` | `null` (unlimited) | kW | Charging and discharging power limits. |
+| `max_input_power`, `max_output_power` | `null` (unlimited) | kW | Charging and discharging power limits. High-C thermal `StorageTank` configurations with `max_input_power > capacity` or `max_output_power > capacity` are supported by the thermal storage action space. |
 
 ### Battery
 
@@ -777,7 +777,10 @@ Chargers and the battery are placed on a phase with `phase_connection` in their 
 last executed interval. The headroom is shared proportionally among the powers the devices can actually draw, after thermal
 and non-shiftable loads. When proportional scaling pushes a charger below `min_charging_power` (or `min_discharging_power`
 for V2G discharge), the lowest-allocated deadband charger is shed to 0 kW deterministically and the freed headroom is
-re-allocated among the remaining active chargers and battery. During a `power_outage`, grid connection limits are bypassed
+re-allocated among the remaining active chargers and battery. When an EV charger's feasible step-average power is already
+below `min_charging_power` (or `min_discharging_power`) due to end-of-charge top-off (or near-DoD bottom-off), it is
+marked `non_scalable`: scalable controls absorb the electrical limit first while the top-off runs uncurtailed at its
+feasible power, and the top-off is shed to `0.0 kW` only if no scalable headroom remains. During a `power_outage`, grid connection limits are bypassed
 with 0 kW grid power and 0 kWh violation so islanded supply limits govern backup discharge and local solar charging.
 
 ### Available grid power
@@ -798,8 +801,9 @@ The limit acts like the static one: EV chargers and the electrical storage are c
 first, and load that cannot be curtailed is still served and counted as an electrical-service
 violation. A limit of 0 kW does not island the building; use [`power_outage`](#power-outages)
 for a blackout. Per-phase limits stay static. The `available_grid_power` observation reports
-the limit for the coming interval; the headroom observations describe the last executed
-interval, so they reflect the limit that was in force then.
+the limit for the coming interval; both flat `charging_building_headroom_kw` and entity
+`building_import_headroom_kw` compute headroom from live step `t` `available_grid_power` minus
+settled `t - 1` building power (or the live step `t` limit alone at `t = 0`).
 
 ### Legacy charging constraints
 
@@ -988,7 +992,7 @@ connection row sets the arriving EV's SOC. See [charger columns](dataset_referen
 | `attributes.trigger_threshold` | no | `0.5` | An action above it starts the next feasible cycle. Clipped to [0, 1]. |
 | `attributes.nominal_power` | no | `0` (no check) | kW. When positive, every cycle's peak power must be at or below it. |
 
-A cycle becomes visible in observations only once `current_global >= announced_time_step` (defaulting to `earliest_start_time_step`), `can_start` checks only the window, active outage and settled `t - 1` headroom (or declared limits at `t = 0`), and an outage suspends a running cycle.
+A cycle becomes visible in observations only once `current_global >= announced_time_step` (defaulting to `earliest_start_time_step`), `can_start` checks only the window, active outage (checking causal local PV plus prospective BESS/V2B backup supply during an outage) and settled `t - 1` headroom (or declared limits at `t = 0`), and an outage suspends a running cycle when islanded supply cannot cover it. The `priority` and `must_run` fields in `flexibility_schedule_file` are observational-only: the simulator never auto-starts a `must_run` cycle or enforces priority ordering.
 
 ## Escalators
 
@@ -1050,8 +1054,8 @@ battery and EVs discharge after the thermal storage and before the loads are ser
 Charging takes only the supply that the loads leave. The cooling, heating and DHW devices serve
 their demand and the non-shiftable load is served first; then running deferrable cycles and
 feasible new deferrable starts are served from the remaining islanded supply (including battery
-and `vehicle_to_building` backup discharge); then the thermal storages, the battery and the EVs
-charge, followed by escalators, each from what is left. During an outage an escalator bypasses
+and `vehicle_to_building` backup discharge), followed right away by escalators; finally, the
+thermal storages, the battery and the EVs charge, each from what is left. During an outage an escalator bypasses
 `minimum_state_steps` whenever the remaining islanded supply cannot sustain its held state, clips
 its consumption to the available islanded supply and records passengers as unserved when
 unpowered. Until CityLearn 3.8.0 a charging thermal storage ran before the heating and DHW devices
@@ -1192,7 +1196,8 @@ energy × activation price; the penalty is shortfall energy × penalty price. A 
 before the episode, or during which members join or leave, is settled with zeros.
 
 The `entity_demand_response` bundle adds the request to the `district` entity table (`dr_active`, `dr_direction`,
-`dr_target_power_kw`, `dr_baseline_power_kw`, ...). The bundle only adds observations: settlement runs without it. The
+`dr_target_power_kw`, `dr_baseline_power_kw`, `dr_baseline_valid`, ...; when inactive or invalid, `dr_baseline_power_kw`
+emits `0.0` paired with `dr_baseline_valid = 0.0`). The bundle only adds observations: settlement runs without it. The
 active `request_id` is in `observations["meta"]["demand_response"]`.
 
 ## Robustness
@@ -1274,7 +1279,7 @@ ignored, so check `env.observation_space` after construction.
 | `entity_forecasts_derived` | `false` | Compact point forecasts for price, load, PV and net demand; see `derived_forecasts`. |
 | `entity_demand_response` | `false` | Current district DR request fields, frozen baseline and previous-step delivery/shortfall. |
 | `entity_robustness` | `false` | Active robustness state and previous-step corruption counters in the district table. |
-| `entity_temporal_derived` | `false` | Short lags, rolling means and calendar sin/cos features. |
+| `entity_temporal_derived` | `false` | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar sin/cos features (`district` only). |
 | `entity_action_feedback` | `false` | Requested, limited and applied action feedback plus clipping-reason flags. |
 
 ### `derived_forecasts`
@@ -1299,8 +1304,9 @@ Root key (next to `observation_bundles`, not inside it) that configures the `ent
 | `price_source` | `known_future_market_input` | `known_future_market_input`, `publication_aware_day_ahead_market_input`, `daily_persistence` | `known_future_market_input` reads the real future price. `publication_aware_day_ahead_market_input` uses the `electricity_pricing_predicted_*` columns as they were published, and daily persistence when a price is not published yet. |
 | `price_horizon_steps` | `[1, 2, 3]` | three increasing positive ints | Lead, in steps, of `electricity_pricing_predicted_1`, `_2` and `_3`. |
 
-Unknown keys are ignored: a misspelt `load_pv_method` falls back to `daily_persistence`. The keys
-`price_publication_time_local` and `price_unpublished_fallback`, written by some dataset generators, are not read.
+Unknown key names are ignored (for example, a misspelt key such as `load_pv_methd` leaves `load_pv_method` at its default
+`daily_persistence`), whereas an invalid value for `load_pv_method`, `cold_start` or `price_source` raises `ValueError`.
+The keys `price_publication_time_local` and `price_unpublished_fallback`, written by some dataset generators, are not read.
 
 ## Dynamic topology
 
@@ -1429,7 +1435,7 @@ same.
 | `null` for an `electrical_service` limit | The simulation treats it as no limit, but the native BAU used by `evaluate()` and `evaluate_v2()` raises `TypeError`. | Leave the key out for no limit. |
 | `render_mode` in the schema and another value as argument | The schema wins. | Set it in one place. |
 | Changing `env.community_market_*` after construction | `evaluate_v2()` raises. | Edit `schema["community_market"]` and build a new env. |
-| `price_source` or `load_pv_method` left at the default for a benchmark | The agent reads future prices or loads. | Use `daily_persistence` or `publication_aware_day_ahead_market_input`. |
+| `price_source` left at the default (`known_future_market_input`) for a causal day-ahead benchmark | The agent reads future prices past the day-ahead publication boundary (`load_pv_method` already defaults to causal `daily_persistence`). | Set `price_source` to `publication_aware_day_ahead_market_input` or `daily_persistence`. |
 | Non-zero `noise_std` for a building without `pricing` or `carbon_intensity` | Random prices or emissions appear. | Add the files or keep `noise_std` at 0. |
 | EV batteries above 100 kWh with `connected_electric_vehicle_at_charger_battery_capacity` | The observation exceeds its space bound. | Normalise by the capacity, or leave it inactive. |
 | An attribute that a built-in reward does not use, such as a misspelt `exponant` | `TypeError` at construction, with the closest valid name. Rewards defined outside `citylearn.reward_function` still receive unknown keys. | Fix the name, or remove the key. |

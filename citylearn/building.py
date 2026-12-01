@@ -4461,9 +4461,9 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
         """Update space cooling demand for current time step.
 
         Sets the value of :py:attr:`citylearn.building.Building.energy_simulation.cooling_demand` for the current `time_step` to
-        the ouput energy of the cooling device where the proportion of its nominal power made available is defined by `action`.
-        If :py:attr:`citylearn.building.Building.energy_simulation.hvac_mode` at the next time step is = 0, i.e., off, or = 1, 
-        i.e. cooling mode, the demand is set to 0.
+        the output energy of the cooling device where the proportion of its nominal power made available is defined by `action`.
+        If :py:attr:`citylearn.building.Building.energy_simulation.hvac_mode` at the current time step is = 0, i.e., off, or = 2,
+        i.e., heating mode, the demand is set to 0.
 
         Parameters
         ----------

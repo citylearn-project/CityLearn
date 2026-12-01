@@ -664,12 +664,12 @@ class ElectricHeater(ElectricDevice):
     def get_max_output_power(self, max_electric_power: Union[float, Iterable[float]] = None, step_hours: float = None) -> Union[float, Iterable[float]]:
         r"""Return maximum output power.
 
-        Calculate maximum output power from heat pump given `max_electric_power` limitations.
+        Calculate maximum output power from electric heater given `max_electric_power` limitations.
 
         Parameters
         ----------
         max_electric_power : Union[float, Iterable[float]], optional
-            Maximum amount of electric power that the heat pump can consume from the power grid.
+            Maximum amount of electric power that the electric heater can consume from the power grid.
         step_hours : float, optional
             Duration in [h] over which `max_electric_power` is an energy in [kWh]. When given, the
             available power is converted to energy over the same duration before the comparison,
@@ -707,7 +707,7 @@ class ElectricHeater(ElectricDevice):
         Parameters
         ----------
         output_power : Union[float, Iterable[float]] 
-            Output power from heat pump
+            Output power from electric heater.
 
         Returns
         -------
@@ -1193,8 +1193,9 @@ class StorageDevice(Device):
 
         Notes
         -----
-        If charging, soc = min(`soc_init` + energy*`one_way_efficiency`, `capacity`)
-        If discharging, soc = max(0, `soc_init` + energy/`one_way_efficiency`)
+        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``.
+        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``.
+        The resulting state of charge is ``soc = energy_final / capacity``.
         """
         t = self.time_step
         energy = (energy if type(energy) is float else float(energy)) * self.time_step_ratio
@@ -1420,10 +1421,11 @@ class StorageTank(StorageDevice):
         what the earlier calls left: a transfer in one direction uses up its share of the step, so charging
         and discharging in the same step share it (``|E_in|/max_input_power + |E_out|/max_output_power <= step duration``).
 
-        If charging, soc = min(`soc_init` + energy*sqrt(`efficiency`), `capacity`), with energy limited by the
-        remaining charge budget.
-        If discharging, soc = max(0, `soc_init` + energy/sqrt(`efficiency`)), with energy limited by the
-        remaining discharge budget.
+        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``, with
+        ``one_way_efficiency = sqrt(efficiency)`` and energy limited by the remaining charge budget.
+        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``,
+        with energy limited by the remaining discharge budget.
+        The resulting state of charge is ``soc = energy_final / capacity``.
         """
         _require_finite_energy(energy, self)
         # The power limits give one control step of transfer time: a later transfer in the same step gets

@@ -907,8 +907,8 @@ O `Building_4` mostra as mesmas secções escritas apenas com as chaves que não
 | `render_chunk_size` | `null` | 100000 linhas em CSV, 50000 em Parquet | |
 | `render_session_name` | `null` | data e hora | Subpasta das exportações. |
 | `export_kpis_on_episode_end` | `false` | segue o render | `true` escreve `exported_kpis.csv` no fim de cada episódio. |
-| `evaluation_window` | `{"enabled": false}` | desligada | `{"enabled": true, "start": "16:00", "end": "19:00"}` acrescenta os KPIs da janela recorrente ao `evaluate_v2()` e às exportações de KPIs. Ver [Janela de avaliação](schema_reference.md#janela-de-avaliacao). |
-| `district_electrical_service` | desligado | desligado | `{"enabled": true, "limits": {"import_kw": 50.0, "export_kw": 20.0}}` reporta os excessos do alimentador do distrito no `evaluate_v2()` sem cortar nada. Ver [Serviço elétrico do distrito](schema_reference.md#servico-eletrico-do-distrito). |
+| `evaluation_window` | `{"enabled": false}` | desligada | `{"enabled": true, "start": "16:00", "end": "19:00"}` acrescenta os KPIs da janela recorrente ao `evaluate_v2()` e às exportações de KPIs. Ver [Janela de avaliação](schema_reference.md#janela-de-avaliação). |
+| `district_electrical_service` | desligado | desligado | `{"enabled": true, "limits": {"import_kw": 50.0, "export_kw": 20.0}}` reporta os excessos do alimentador do distrito no `evaluate_v2()` sem cortar nada. Ver [Serviço elétrico do distrito](schema_reference.md#serviço-elétrico-do-distrito). |
 | `export_only_final_episode` | `true` | `true` | Para execuções planeadas com vários episódios. |
 | `debug_timing` | `false` | `false` | Campos de tempos em `info` do passo. |
 | `check_observation_limits` | `false` | `false` | Registos DEBUG das observações fora dos limites. |

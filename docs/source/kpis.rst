@@ -10,18 +10,18 @@ page.
 Choose what to read
 *******************
 
-* :doc:`guides/scorecard` — start here: how to read a compact set of KPIs and
+* :doc:`guides/scorecard`: start here: how to read a compact set of KPIs and
   compare controllers.
-* :doc:`guides/scorecard_kpi_names` — the default selection, returned by
+* :doc:`guides/scorecard_kpi_names`: the default selection, returned by
   ``env.scorecard()``.
-* :doc:`guides/kpis_reference` — what each family measures, its equations,
+* :doc:`guides/kpis_reference`: what each family measures, its equations,
   district and portfolio aggregation, and undefined values.
-* :doc:`guides/KPI_V2_TREE` — the KPI catalogue: every name the simulator emits,
+* :doc:`guides/KPI_V2_TREE`: the KPI catalogue: every name the simulator emits,
   with its meaning, grouped by family. A test fails when an emitted name is
   missing from it.
-* :doc:`guides/baselines` — the references behind ``baseline`` and
+* :doc:`guides/baselines`: the references behind ``baseline`` and
   ``business_as_usual`` values.
-* :doc:`overview/cost_function` — the legacy cost functions of ``evaluate()``.
+* :doc:`overview/cost_function`: the legacy cost functions of ``evaluate()``.
 
 .. toctree::
    :hidden:

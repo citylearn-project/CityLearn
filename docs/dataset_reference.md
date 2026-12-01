@@ -15,7 +15,7 @@ CSV and Parquet are interchangeable when the schema path is updated and columns,
 
 ## Public datasets and local data
 
-Resolve available names with `DataSet().get_dataset_names()` or use the CLI after
+Resolve all 36 packaged public dataset names with `DataSet().get_dataset_names()` (the authoritative catalogue of bundled challenge, neighbourhood, three-phase, DR, robustness and Portugal REC datasets) or use the CLI after
 installing its dependencies. Pass a dataset name to `CityLearnEnv` for automatic
 download and caching, or pass your own local `schema.json` path. Use
 `offline=True` with locally available files to disable network fallbacks.
@@ -131,7 +131,7 @@ a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 
 ## Entity Observation Bundles in Packaged Datasets
 
-The packaged 15-second entity datasets and `citylearn_challenge_2022_phase_all_plus_evs` opt in to all entity observation bundles:
+The packaged 15-second entity demos and `citylearn_challenge_2022_phase_all_plus_evs` enable the six core operational, forecast, temporal and action-feedback bundles (`entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived` and `entity_action_feedback`). Optional service bundles are enabled only in matching scenarios (`entity_demand_response` in `*_demand_response` and `pt_rec_{30,100}`; `entity_robustness` in `*_robustness`; `citylearn_three_phase_electrical_service_demo` declares no `observation_bundles`):
 
 | Bundle | Purpose |
 |---|---|
@@ -139,9 +139,9 @@ The packaged 15-second entity datasets and `citylearn_challenge_2022_phase_all_p
 | `entity_community_operational` | Community power, headroom and flexible capacity aggregates. |
 | `entity_forecasts_existing` | Existing dataset `*_predicted_*` observations. |
 | `entity_forecasts_derived` | Compact point forecasts; the annual REC suite uses causal daily persistence for load/PV and publication-aware OMIE prices. |
-| `entity_temporal_derived` | Robust calendar and short lag features. |
+| `entity_temporal_derived` | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar features (`district` only). |
 | `entity_action_feedback` | Requested, limited and applied action feedback with clipping reasons. |
-| `entity_demand_response` | Current district demand-response request, baseline and previous delivery/shortfall. |
+| `entity_demand_response` | Current district demand-response request, baseline (`dr_baseline_power_kw` with `dr_baseline_valid`) and previous delivery/shortfall. |
 | `entity_robustness` | Active robustness state and previous-step corruption counters. |
 
 Other schemas keep the default-compatible behavior unless they declare `observation_bundles`.
@@ -210,8 +210,8 @@ Validation:
 | `earliest_start_time_step` | global timestep | First allowed start. |
 | `latest_start_time_step` | global timestep | Last allowed start. |
 | `deadline_time_step` | global timestep | Completion deadline. |
-| `priority` | ratio | Priority 0-1, clipped. |
-| `must_run` | bool | Mandatory request flag. |
+| `priority` | ratio | Priority 0-1, clipped (observational-only; not enforced by the simulator). |
+| `must_run` | bool | Mandatory request flag (observational-only; not enforced by the simulator). |
 
 Validation:
 

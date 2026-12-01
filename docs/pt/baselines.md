@@ -160,20 +160,7 @@ seus KPIs de conforto.
 
 ### Limitações conhecidas
 
-O BAU estima o orçamento inicial de despacho da bateria com a procura não
-deslocável observada, o FV e a carga dos aparelhos já em funcionamento no passo
-a planear. Se faltar uma entrada necessária, usa a estimativa existente baseada
-nas observações já liquidadas. A eletricidade dos equipamentos térmicos é
-determinada quando o passo é aplicado. Usar a carga térmica anterior como
-procura atual introduziria outro desfasamento temporal. O excedente FV real pode
-por isso ser menor do que o estimado num passo com procura térmica, e um pedido
-de carregamento pode aumentar a importação da rede. O simulador continua a
-impor os limites elétricos configurados.
-As referências baseadas em regras planeiam o orçamento da bateria, dos VE e dos
-aparelhos com a mesma estimativa do passo atual (desde `basic-v4`,
-`smart-local-v4` e `community-v4`); antes, usavam a carga, o FV e as potências da
-bateria e dos VE já liquidadas no passo anterior
-([#400](https://github.com/citylearn-project/CityLearn/issues/400)).
+Desde o CityLearn 3.9.0 ([#523](https://github.com/citylearn-project/CityLearn/issues/523)), o `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` e `RBCCommunityPolicy` (assim como o sidecar BAU de `evaluate_v2()`) operam todos estritamente sobre as mesmas observações causais liquidadas em `t - 1` que os controladores aprendidos (`_use_current_step_load = False`). Em `t = 0`, as observações liquidadas de carga e FV são `0.0`, pelo que o despacho depende das entradas disponíveis no momento da decisão (SOC, preços, previsões, pedidos dos VE ligados e aparelhos diferíveis anunciados) até o primeiro intervalo liquidar. Como a carga e a produção FV liquidadas em `t - 1` podem diferir das realizações do passo `t` (sobretudo em datasets horários ou em passos com rampas súbitas térmicas ou de FV), o excedente FV real pode ser menor do que a estimativa causal e um pedido de carregamento pode aumentar a importação da rede; o simulador continua a impor todos os limites elétricos configurados. (Entre o CityLearn 3.7.0 e a 3.8.5, [#400](https://github.com/citylearn-project/CityLearn/issues/400) usou temporariamente a carga não deslocável e o FV do passo `t` antes de [#523](https://github.com/citylearn-project/CityLearn/issues/523) impor causalidade estrita em `t - 1`.)
 
 A bateria do BAU serve apenas a potência que o VE ainda consegue aceitar: a
 observação `available_charge_power_kw` do grupo `entity_core_electrical` ou, sem

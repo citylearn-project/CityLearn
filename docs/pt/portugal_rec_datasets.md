@@ -105,8 +105,14 @@ env = CityLearnEnv(str(root/'evaluation'/'rec_30_combined.json'), episode_time_s
 
 Todos os cenários usam a interface de entidades e têm o mercado comunitário ativo.
 Comece com uma janela curta: as corridas completas de dois anos sem referência BAU
-demoraram de 6 a 127 minutos, do REC-4 ao REC-100, no CityLearn 3.3.0. Uma janela com
+demoraram de 6 a 127 minutos, do REC-4 ao REC-100, nas medições feitas no CityLearn 3.3.0. Uma janela com
 *n* estados guardados permite *n* - 1 transições.
+
+### Notas de schema
+
+- **Diagnósticos de robustez (`rec_30_robustness.json`, `rec_30_combined.json`, `rec_100_allin.json`):** estes schemas definem `robustness.enabled: true` com `observation_bundles.entity_robustness: false`, pelo que `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` são emitidos (em `known_faults`), enquanto as colunas `robustness_*` da tabela `district` são omitidas salvo se o utilizador ativar `entity_robustness`.
+- **Forma uniforme das tabelas DR:** todos os schemas de `pt_rec_30` (incluindo `rec_30_normal.json` e `rec_30_robustness.json`), bem como `rec_100_normal.json` e `rec_100_allin_no_dr.json`, mantêm `observation_bundles.entity_demand_response: true` mesmo quando `demand_response.enabled` é `false`. Isto emite intencionalmente colunas `dr_*` a zero na tabela `district` para manter formas de tabela uniformes entre os cenários REC-30 e REC-100, enquanto `observations["meta"]["demand_response"]` é omitido quando a resposta à procura está desativada.
+- **Verificações de invariantes físicos e chaves de previsão legadas:** os 19 schemas `pt_rec_*` definem `physics_invariant_checks: true` (acrescentando cerca de 0,12 a 0,50 ms/passo; passe `physics_invariant_checks=False` a `CityLearnEnv` durante treino RL quando não estiver a auditar). Mantêm também o valor legado `derived_forecasts.cold_start: "current_step"` (mapeado silenciosamente em execução para o causal `"previous_step"`) e chaves de metadados de gerador não lidas (`price_publication_time_local`, `price_unpublished_fallback`).
 
 ## Convenções
 

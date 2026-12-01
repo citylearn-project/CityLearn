@@ -17,11 +17,15 @@ Versão em inglês: [../robustness_reference.md](../robustness_reference.md).
     "forecasts": {"enabled": true},
     "actions": {"enabled": true},
     "assets": {"enabled": true}
+  },
+  "agent_observation_contract": {
+    "mode": "known_faults",
+    "features": {}
   }
 }
 ```
 
-`events_file` pode ser CSV ou Parquet e é resolvido a partir da raiz do dataset.
+`events_file` pode ser CSV ou Parquet e é resolvido a partir da raiz do dataset. `agent_observation_contract.mode` usa por omissão `"known_faults"` (o agente recebe `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` quando ativos). Em `"hidden_faults"` (apenas na interface entity), os metadados `robustness` e `runtime_status` são omitidos e todas as características entity não listadas em `agent_observation_contract.features` ficam mascaradas a `-9999.0` (ver [Referência do schema: Robustez](schema_reference.md#robustez)).
 
 ## Ficheiro de eventos
 
