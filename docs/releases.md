@@ -8,6 +8,10 @@ Portuguese version: [pt/releases.md](pt/releases.md).
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+- Charger schedules can include fixed trip energy at session starts. CityLearn applies it to the simulated battery stock so a charging policy's SOC carries through to the next connection.
+
 ## v3.9.3 - 2026-12-03
 
 ### What's new

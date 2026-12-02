@@ -603,6 +603,12 @@ class CityLearnEnv(Environment, Env):
             self.schema['evaluation_window'] = deepcopy(self._evaluation_window_effective)
         self._all_buildings = list(buildings)
         self._all_electric_vehicles = list(electric_vehicles)
+        self._trip_energy_vehicle_ids = frozenset(
+            ev_id
+            for building in self._all_buildings
+            for charger in building.electric_vehicle_chargers or []
+            for ev_id in getattr(charger.charger_simulation, 'trip_energy_vehicle_ids', ())
+        )
         self._apply_declared_inactive_observations(inactive_observations)
         self._ev_departure_zero_based = self._detect_ev_departure_zero_based(self._all_buildings)
         for building in self._all_buildings:

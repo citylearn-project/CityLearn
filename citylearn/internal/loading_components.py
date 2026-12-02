@@ -191,6 +191,7 @@ def load_chargers(loader: "CityLearnLoadingService", building_name, building_sch
                 noise_seed=loader._noise_seed(schema, 'charger:'+building_name+':'+charger_name),
                 noise_start_index=schema['simulation_start_time_step'],
                 soc_unit=soc_unit,
+                electric_vehicle_trip_energy_kwh=charger_simulation_file.get('electric_vehicle_trip_energy_kwh'),
             )
             loader._set_time_step_offset(charger_simulation, schema['simulation_start_time_step'])
             if 'electric_vehicle_current_soc' in charger_simulation_file.columns:

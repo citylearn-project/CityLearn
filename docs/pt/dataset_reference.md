@@ -112,8 +112,15 @@ A procura de arrefecimento e a de aquecimento não podem ser ambas positivas no 
 | `electric_vehicle_estimated_arrival_time` | passos | Passos até à chegada. Valor interno predefinido `-1`. |
 | `electric_vehicle_estimated_soc_arrival` | percentagem ou rácio | SOC estimado à chegada nas linhas a chegar (estado 2). Convertido para rácio. Na ligação, o VE parte da estimativa mais recente na linha imediatamente anterior e nas linhas a chegar contíguas do mesmo VE e da mesma sessão antes dessa linha, normalmente a última linha a chegar. A procura não atravessa uma linha ausente (estado 3), outro VE nem uma mudança de `electric_vehicle_session_id`. Sem essa estimativa, o VE parte da estimativa na sua linha de ligação, se existir, e caso contrário mantém o SOC simulado. As referências de chegada do KPI e da auditoria de partidas usam o mesmo valor. O SOC é uma fração da capacidade nominal; após a degradação, o VE armazena no máximo a sua capacidade degradada. |
 | `electric_vehicle_current_soc` | percentagem ou rácio | Telemetria opcional do SOC atual. Na suite REC anual é uma referência neutra de inicialização de fronteira a taxa constante, usada apenas quando um episódio começa dentro de uma sessão ocupada; não substitui o SOC durante uma execução ininterrupta. |
+| `electric_vehicle_trip_energy_kwh` | kWh com sinal | Energia líquida opcional da bateria usada antes de uma sessão. Registe o valor na primeira linha ligada da sessão. Valores positivos consomem energia da bateria e valores negativos acrescentam energia. As células vazias usam os campos habituais de SOC à chegada. |
 
 Em datasets abaixo da hora, os campos de contagem decrescente têm de ser expressos em passos de tempo da resolução do dataset. Exemplo: 1 hora a 15s são 240 passos.
+
+### Reprodução de trajetos fixos
+
+Gere o horário de veículos e carregadores uma vez e carregue-o através do ficheiro habitual `charger_simulation`. O horário usa passos completos do CityLearn. Numa ligação com um valor de energia de viagem, o CityLearn deduz essa energia da energia simulada na bateria. Uma viagem no início de um novo episódio usa o SOC inicial configurado. O CityLearn aplica os limites de capacidade da bateria e mantém as perdas em standby. Os VE com valores de energia de viagem no horário carregado ficam sem as variações aleatórias simuladas do SOC enquanto estão ausentes. Uma sessão que continua entre episódios com `ev_soc_carryover` mantém o SOC transferido.
+
+Use este modo em estudos que mantêm a mobilidade fixa entre políticas de carregamento. A política pode alterar o SOC à partida e, por conseguinte, o próximo SOC à chegada. Os percursos, os intervalos de estacionamento e as estações registados permanecem fixos. O ambiente de energia é carregado e executado com `CityLearnEnv(schema)` e o ficheiro de horário.
 
 ### Unidade do SOC
 

@@ -16,7 +16,7 @@ from citylearn.internal.actions import (
     building_action_kwargs,
 )
 from citylearn.internal.histories import default_history
-from citylearn.internal.scalars import clip_action, numpy1_scalar
+from citylearn.internal.scalars import clip_action, clip_scalar, numpy1_scalar
 
 from citylearn import random_streams
 from citylearn.base import Environment
@@ -1257,7 +1257,13 @@ class CityLearnRuntimeService:
             prev_state: float,
             prev_id: Union[str, None],
             ev_identifier: str,
+            battery,
         ) -> Union[float, None]:
+            trips = getattr(simulation, 'electric_vehicle_trip_energy_kwh', None)
+            if trips is not None and np.isfinite(trips[step]) and battery.capacity > 0.0:
+                remaining = float(battery.soc[step]) - float(trips[step]) / float(battery.capacity)
+                return clip_scalar(remaining, 0.0, 1.0)
+
             current_soc = getattr(simulation, 'electric_vehicle_current_soc', None)
             if current_soc is not None and 0 <= step < len(current_soc):
                 current_value = current_soc[step]
@@ -1441,7 +1447,7 @@ class CityLearnRuntimeService:
                             and ev.name in carryover.get('soc', {})
                         )
                         soc_value = None if handover or carried else _resolve_arrival_soc(
-                            sim, env.time_step, prev_state, prev_ev_id, ev_id,
+                            sim, env.time_step, prev_state, prev_ev_id, ev_id, ev.battery,
                         )
                         if soc_value is not None:
                             ev.battery.force_set_soc(soc_value)
@@ -1511,6 +1517,7 @@ class CityLearnRuntimeService:
             return
 
         charger_event_by_ev_id = {}
+        trip_energy_vehicle_ids = getattr(env, '_trip_energy_vehicle_ids', ())
         for building in env.buildings:
             for charger in building.electric_vehicle_chargers or []:
                 sim: ChargerSimulation = charger.charger_simulation
@@ -1544,7 +1551,7 @@ class CityLearnRuntimeService:
                 continue
             ev_id = ev.name
             event = charger_event_by_ev_id.get(ev_id)
-            if event is not None:
+            if event is not None or ev_id in trip_energy_vehicle_ids:
                 continue
 
             if t > 0:
@@ -1560,6 +1567,8 @@ class CityLearnRuntimeService:
             # Use a separate stream so suspension does not shift mobility draws for participating EVs.
             drift_std = self._ev_unconnected_drift_std(env.seconds_per_time_step)
             for ev in suspended_evs:
+                if ev.name in trip_energy_vehicle_ids:
+                    continue
                 battery = ev.battery
                 soc_after_standby = float(battery.soc[t])
                 stream = self.ev_drift_generator(ev.name, random_streams.EV_SUSPENDED_SOC_DRIFT)

@@ -7,6 +7,10 @@ Versão em inglês: [../releases.md](../releases.md).
 
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## Por publicar
+
+- Os horários de carregamento podem incluir energia de viagem fixa no início das sessões. O CityLearn aplica essa energia à energia simulada na bateria, para que o SOC resultante da política de carregamento passe para a ligação seguinte.
+
 ## v3.9.3 - 2026-12-03
 
 ### Novidades

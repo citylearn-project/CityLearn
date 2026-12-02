@@ -111,8 +111,15 @@ Cooling and heating demand cannot both be positive in the same timestep.
 | `electric_vehicle_estimated_arrival_time` | steps | Steps until arrival. Internal default `-1`. |
 | `electric_vehicle_estimated_soc_arrival` | percent or ratio | Estimated arrival SOC on the incoming (state 2) rows. Converted to ratio. At connection the EV starts from the latest estimate on the row just before it and the contiguous incoming rows of the same EV and session before that row, usually the last incoming row. The lookup does not pass an away (state 3) row, another EV or a change of `electric_vehicle_session_id`. Without such an estimate the EV starts from the estimate on its connection row, if any, and otherwise keeps its simulated SOC. The KPI and departure-audit arrival references use the same value. The SOC is a fraction of the nominal capacity; after degradation the EV stores at most its degraded capacity. |
 | `electric_vehicle_current_soc` | percent or ratio | Optional current-SOC telemetry. In the annual REC suite this is a neutral constant-rate boundary-initialization reference, used only when an episode starts inside an occupied session; it does not override SOC during an uninterrupted rollout. |
+| `electric_vehicle_trip_energy_kwh` | signed kWh | Optional net battery energy used before a session. Enter it on the first connected row of the session. Positive values consume battery energy and negative values add it. Blank cells use the ordinary arrival SOC fields. |
 
 For sub-hourly datasets, countdown fields must be expressed in timesteps at the dataset resolution. Example: 1 hour at 15s is 240 steps.
+
+### Fixed mobility trace replay
+
+Generate the vehicle and charger schedule once, then load it through the usual `charger_simulation` file. The schedule uses whole CityLearn steps. At a connection with a trip energy value, CityLearn deducts that energy from the EV's simulated battery stock. A trip at the start of a fresh episode uses the configured initial SOC. CityLearn applies its battery capacity limits and keeps ordinary standby losses. EVs with recorded trip energy in the loaded schedule skip simulated random SOC changes while away. A session that continues across an episode boundary with `ev_soc_carryover` keeps its carried SOC.
+
+Use this mode for studies that hold mobility fixed across charging policies. The policy can change departure SOC and therefore the next arrival SOC. The recorded routes, parking intervals and station choices stay fixed. The energy environment loads and runs with `CityLearnEnv(schema)` and the schedule file.
 
 ### SOC unit
 

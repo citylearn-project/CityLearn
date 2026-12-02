@@ -1406,6 +1406,9 @@ class ChargerSimulation(TimeSeriesData):
         Estimated SOC percentage at the time of arrival to the charger (only for state 2),
         normalized to the [0, 1] range and with optional Gaussian noise.
         Defaults to -1.0 when not present.
+    electric_vehicle_trip_energy_kwh : np.array, optional
+        Signed net battery energy used on the trip before a connection, in kWh.
+        Values are read at the start of a session. Missing values use the ordinary arrival SOC rules.
     soc_unit : str or Mapping[str, str]
         Unit of the SOC columns, ``'percent'`` or ``'fraction'``, for both columns or per column
         name. ``None`` (default) infers it once per column: percent if any valid value is above 1.
@@ -1427,6 +1430,7 @@ class ChargerSimulation(TimeSeriesData):
         noise_seed=None,
         noise_start_index=0,
         soc_unit: Union[str, Mapping[str, str]] = None,
+        electric_vehicle_trip_energy_kwh: Iterable[float] = None,
     ):
         """Initialize ChargerSchedule from charger-centric EV CSV input."""
         super().__init__(start_time_step=start_time_step, end_time_step=end_time_step)
@@ -1493,6 +1497,23 @@ class ChargerSimulation(TimeSeriesData):
             random_state=noise_random_state,
             unit=self._soc_units['electric_vehicle_estimated_soc_arrival'],
         )
+
+        self.trip_energy_vehicle_ids = frozenset()
+        self.electric_vehicle_trip_energy_kwh = None
+        if electric_vehicle_trip_energy_kwh is not None:
+            raw = pd.Series(electric_vehicle_trip_energy_kwh, dtype=object)
+            raw = raw.replace(r'^\s*$', np.nan, regex=True)
+            trips = pd.to_numeric(raw, errors='coerce').to_numpy(dtype='float64')
+            recorded = raw.notna().to_numpy()
+            if len(trips) != len(charger_state) or np.any(recorded & ~np.isfinite(trips)):
+                raise ValueError('electric_vehicle_trip_energy_kwh must contain a finite number or a blank for each row.')
+            ids = self._electric_vehicle_id[recorded]
+            if np.any(self._electric_vehicle_charger_state[recorded] != 1) or any(
+                not isinstance(ev_id, str) or ev_id.strip() in ('', 'nan') for ev_id in ids
+            ):
+                raise ValueError('electric_vehicle_trip_energy_kwh requires a connected row with a vehicle ID.')
+            self.electric_vehicle_trip_energy_kwh = trips
+            self.trip_energy_vehicle_ids = frozenset(ids)
 
     @staticmethod
     def arrival_soc_index(
