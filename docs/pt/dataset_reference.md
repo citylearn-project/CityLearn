@@ -140,18 +140,24 @@ era lido como 100 % ([#368](https://github.com/citylearn-project/CityLearn/issue
 
 ### Gerar um horário de carregamento com o SUMO
 
-Execute o SUMO com rotas e paragens fixas para os VE. Equipe cada VE participante com um dispositivo de bateria, selecione uma classe de emissões elétrica e associe um ID de área de estacionamento ou estação de carregamento do SUMO a cada carregador do CityLearn. Desative o carregamento no SUMO para que o CityLearn contabilize a energia. Prolongue a simulação até ao fim das paragens selecionadas.
+Execute o SUMO com rotas e paragens fixas para os VE. Equipe cada VE participante com um dispositivo de bateria, selecione uma classe de emissões elétrica e associe um ID de área de estacionamento ou estação de carregamento do SUMO a cada carregador do CityLearn. Use potência de carregamento zero durante toda a simulação de referência no SUMO. Forneça a cada VE carga inicial suficiente para as suas viagens. Prolongue a simulação até ao fim das paragens selecionadas.
 
-```console
-sumo -c scenario.sumocfg --stop-output stops.xml --stop-output.write-unfinished true --battery-output battery.xml --battery-output.precision 4
-python examples/sumo_to_charger_csv.py stops.xml battery.xml --charger depot charger_depot.csv --step-seconds 60 --steps 1440
+Crie o ficheiro `initial-charge.json` com a carga inicial armazenada em Wh de cada VE participante. Use o valor definido na configuração da bateria do SUMO. O primeiro registo da bateria pode já refletir movimento.
+
+```json
+{"ev_1": 20000}
 ```
 
-Repita `--charger SUMO_STOP_ID OUTPUT.csv` para cada carregador. Inclua apenas as paragens onde o VE pode ligar-se a um carregador do CityLearn. Exclua os locais de estacionamento sem acesso a carregamento. Use a duração de cada passo do dataset do CityLearn em `--step-seconds` e o número de linhas em `--steps`. A linha zero começa no instante zero do SUMO. Se o passo do SUMO tiver uma duração diferente de um segundo, indique `--sumo-step-seconds`. O exemplo também aceita ficheiros `.xml.gz`.
+```console
+sumo -c scenario.sumocfg --stop-output stops.xml --stop-output.write-unfinished true --battery-output battery.xml --battery-output.precision 6
+citylearn sumo-convert stops.xml battery.xml --initial-charge-wh initial-charge.json --charger depot charger_depot.csv --step-seconds 60 --steps 1440
+```
 
-No esquema do CityLearn, aponte cada `charger_simulation` para o ficheiro gerado e defina os VE com os mesmos IDs usados no SUMO. Iguale as capacidades e o SOC inicial das baterias aos da frota simulada. O exemplo conserva apenas os intervalos completos do CityLearn dentro de cada paragem. O exemplo omite visitas que não contêm um intervalo alinhado completo. Use um passo mais curto se o tempo omitido for relevante. Verifique que cada paragem selecionada serve, no máximo, um VE por intervalo conservado.
+Repita `--charger SUMO_STOP_ID OUTPUT.csv` para cada carregador. Inclua apenas as paragens onde o VE pode ligar-se a um carregador do CityLearn. Use a duração de cada passo do dataset do CityLearn em `--step-seconds` e o número de linhas em `--steps`. A linha zero começa no instante zero do SUMO. Se o passo do SUMO tiver uma duração diferente de um segundo, indique `--sumo-step-seconds`. O conversor aceita ficheiros comprimidos `.xml.gz`. Rejeita valores de `energyCharged` diferentes de zero para os VE participantes, incluindo o carregamento durante a circulação.
 
-A primeira linha de cada visita contém o SOC à chegada e a energia líquida da viagem com sinal em `electric_vehicle_trip_energy_kwh`. A energia líquida corresponde à variação do consumo acumulado da bateria menos a regeneração. A primeira viagem começa no instante zero e as seguintes começam na última partida registada. As versões do CityLearn que reproduzem a energia de viagem usam este campo para manter os efeitos do carregamento entre visitas. As versões anteriores carregam o mesmo CSV e usam o SOC registado à chegada em cada visita. O horário de viagens permanece fixo em todos os episódios de treino.
+No esquema do CityLearn, aponte cada `charger_simulation` para o ficheiro gerado e defina os VE com os mesmos IDs usados no SUMO. Iguale as capacidades e o SOC inicial das baterias aos da simulação de referência. O conversor conserva apenas os intervalos completos do CityLearn dentro de cada paragem. Omite visitas sem um intervalo alinhado completo. Use um passo mais curto se o tempo omitido for relevante. Cada paragem selecionada pode servir, no máximo, um VE por intervalo conservado.
+
+A primeira linha de cada visita contém o SOC à chegada registado no SUMO e `electric_vehicle_trip_energy_kwh`. O conversor subtrai a carga armazenada à chegada da carga armazenada à partida e divide o resultado por 1.000. Lê `actualBatteryCapacity` no passo de chegada e no último passo do SUMO antes do fim da paragem selecionada anterior. Na primeira visita, usa a carga inicial armazenada do ficheiro JSON. Um aumento da carga armazenada dá uma energia de viagem negativa. A diferença reflete os limites da capacidade da bateria durante a viagem de referência. As versões do CityLearn que reproduzem a energia de viagem mantêm os efeitos do carregamento entre visitas. As versões anteriores usam o SOC registado à chegada em cada visita. O horário de viagens permanece fixo em todos os episódios de treino.
 
 ## Bundles de observação de entidades nos datasets incluídos
 

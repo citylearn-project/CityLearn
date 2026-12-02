@@ -1,11 +1,11 @@
-"""Convert a SUMO run's stop and battery XML to CityLearn charger schedules."""
+"""Convert a zero-power SUMO run's stop and battery XML to charger schedules."""
 
-import argparse
 from collections import defaultdict
 import csv
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 import gzip
+import json
 import math
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -80,27 +80,27 @@ def read_visits(path, stop_ids, step_seconds, steps):
     )
 
 
-def read_battery(path, targets):
+def read_battery(path, targets, vehicles):
     samples = {}
     for timestep in elements(path, "battery-export", "timestep"):
         time = Decimal(timestep.attrib["time"])
-        if time not in targets:
-            continue
+        selected = targets.get(time, ())
         for item in timestep.findall("vehicle"):
             vehicle_id = item.attrib["id"]
-            if vehicle_id not in targets[time]:
+            if vehicle_id not in vehicles:
                 continue
-            consumed, regenerated, charge, capacity = (
-                float(item.attrib[key])
-                for key in (
-                    "totalEnergyConsumed",
-                    "totalEnergyRegenerated",
-                    "actualBatteryCapacity",
-                    "maximumBatteryCapacity",
+            charged = Decimal(item.attrib["energyCharged"])
+            if not charged.is_finite() or charged != 0:
+                raise ValueError(
+                    f"Expected zero SUMO charging for {vehicle_id!r} at {time} s, got {charged} Wh."
                 )
-            )
+            if vehicle_id not in selected:
+                continue
+            charge = Decimal(item.attrib["actualBatteryCapacity"])
+            capacity = Decimal(item.attrib["maximumBatteryCapacity"])
             if (
-                not all(map(math.isfinite, (consumed, regenerated, charge, capacity)))
+                not charge.is_finite()
+                or not capacity.is_finite()
                 or not 0 <= charge <= capacity
                 or capacity == 0
             ):
@@ -112,14 +112,21 @@ def read_battery(path, targets):
                 raise ValueError(
                     f"Duplicate battery sample for {vehicle_id!r} at {time} s."
                 )
-            samples[key] = (consumed - regenerated, charge / capacity)
+            samples[key] = (charge, capacity)
     return samples
 
 
 def convert(
-    stops, battery, destinations, *, step_seconds, steps, sumo_step_seconds=Decimal(1)
+    stops,
+    battery,
+    destinations,
+    *,
+    initial_charge_wh,
+    step_seconds,
+    steps,
+    sumo_step_seconds=Decimal(1),
 ):
-    """Write one CSV per mapped SUMO stop; use seconds from SUMO time zero."""
+    """Write one CSV per mapped stop, with initial stored charge in Wh keyed by vehicle ID."""
     if (
         step_seconds <= 0
         or steps <= 0
@@ -157,7 +164,7 @@ def convert(
         previous_by_vehicle[visit.vehicle_id] = visit
         previous_by_stop[visit.stop_id] = visit
 
-    samples = read_battery(battery, targets)
+    samples = read_battery(battery, targets, previous_by_vehicle)
     missing = {
         (time, vehicle_id) for time in targets for vehicle_id in targets[time]
     } - samples.keys()
@@ -169,10 +176,26 @@ def convert(
 
     by_stop = defaultdict(list)
     for session, visit in enumerate(visits, start=1):
-        net_wh, arrival_soc = samples[visit.start, visit.vehicle_id]
+        arrival, capacity = samples[visit.start, visit.vehicle_id]
         if visit in departures:
-            net_wh -= samples[departures[visit], visit.vehicle_id][0]
-        by_stop[visit.stop_id].append((visit, session, net_wh / 1000, arrival_soc))
+            departure = samples[departures[visit], visit.vehicle_id][0]
+        else:
+            departure = initial_charge_wh.get(visit.vehicle_id)
+            if not isinstance(departure, (Decimal, float, int)) or isinstance(
+                departure, bool
+            ):
+                raise ValueError(
+                    f"Missing or invalid initial charge in Wh for {visit.vehicle_id!r}."
+                )
+            departure = Decimal(str(departure))
+            if not departure.is_finite() or not 0 <= departure <= capacity:
+                raise ValueError(
+                    f"Initial charge for {visit.vehicle_id!r} must be within [0, {capacity}] Wh."
+                )
+        trip_kwh = (departure - arrival) / 1000
+        by_stop[visit.stop_id].append(
+            (visit, session, trip_kwh, float(arrival / capacity))
+        )
 
     away = (3, "", "", "", "", "", "", "")
     for stop_id, path in destinations.items():
@@ -201,11 +224,18 @@ def convert(
             writer.writerows(away for _ in range(row, steps))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def configure_parser(parser):
+    """Add the converter arguments to the CityLearn command parser."""
     parser.add_argument("stops", type=Path, help="SUMO --stop-output XML or XML.gz")
     parser.add_argument(
         "battery", type=Path, help="SUMO --battery-output XML or XML.gz"
+    )
+    parser.add_argument(
+        "--initial-charge-wh",
+        type=Path,
+        required=True,
+        metavar="JSON",
+        help="JSON object mapping SUMO vehicle IDs to initial stored charge in Wh",
     )
     parser.add_argument(
         "--charger",
@@ -229,22 +259,36 @@ def main():
         type=Decimal,
         help="SUMO step length (default: 1 second)",
     )
-    args = parser.parse_args()
-    destinations = {stop_id: Path(path) for stop_id, path in args.charger}
-    if len(destinations) != len(args.charger):
-        parser.error("Each SUMO stop ID may be mapped once.")
+    parser.set_defaults(func=convert_from_cli)
+
+
+def convert_from_cli(
+    stops, battery, initial_charge_wh, charger, step_seconds, steps, sumo_step_seconds
+):
+    """Read the initial charge manifest and run the converter from the CLI."""
     try:
+        destinations = {stop_id: Path(path) for stop_id, path in charger}
+        if len(destinations) != len(charger):
+            raise ValueError("Each SUMO stop ID may be mapped once.")
+        if initial_charge_wh.resolve() in {
+            path.resolve() for path in destinations.values()
+        }:
+            raise ValueError(
+                "The initial charge manifest must be distinct from every output file."
+            )
+        charge = json.loads(
+            initial_charge_wh.read_text(encoding="utf-8"), parse_float=Decimal
+        )
+        if not isinstance(charge, dict):
+            raise ValueError("The initial charge file must contain a JSON object.")
         convert(
-            args.stops,
-            args.battery,
+            stops,
+            battery,
             destinations,
-            step_seconds=args.step_seconds,
-            steps=args.steps,
-            sumo_step_seconds=args.sumo_step_seconds,
+            initial_charge_wh=charge,
+            step_seconds=step_seconds,
+            steps=steps,
+            sumo_step_seconds=sumo_step_seconds,
         )
     except (ET.ParseError, InvalidOperation, KeyError, OSError, ValueError) as error:
-        parser.error(str(error))
-
-
-if __name__ == "__main__":
-    main()
+        raise SystemExit(f"citylearn sumo-convert: {error}") from None
