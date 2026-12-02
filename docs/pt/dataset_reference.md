@@ -138,6 +138,21 @@ transformaria 0,3 em 0,3 %. O CityLearn 3.6.0 decidia a unidade valor a valor: u
 era um rácio e um valor acima de 1 uma percentagem, pelo que 1 (1 %) num ficheiro em percentagem
 era lido como 100 % ([#368](https://github.com/citylearn-project/CityLearn/issues/368)).
 
+### Gerar um horário de carregamento com o SUMO
+
+Execute o SUMO com rotas e paragens fixas para os VE. Equipe cada VE participante com um dispositivo de bateria, selecione uma classe de emissões elétrica e associe um ID de área de estacionamento ou estação de carregamento do SUMO a cada carregador do CityLearn. Desative o carregamento no SUMO para que o CityLearn contabilize a energia. Prolongue a simulação até ao fim das paragens selecionadas.
+
+```console
+sumo -c scenario.sumocfg --stop-output stops.xml --stop-output.write-unfinished true --battery-output battery.xml --battery-output.precision 4
+python examples/sumo_to_charger_csv.py stops.xml battery.xml --charger depot charger_depot.csv --step-seconds 60 --steps 1440
+```
+
+Repita `--charger SUMO_STOP_ID OUTPUT.csv` para cada carregador. Inclua apenas as paragens onde o VE pode ligar-se a um carregador do CityLearn. Exclua os locais de estacionamento sem acesso a carregamento. Use a duração de cada passo do dataset do CityLearn em `--step-seconds` e o número de linhas em `--steps`. A linha zero começa no instante zero do SUMO. Se o passo do SUMO tiver uma duração diferente de um segundo, indique `--sumo-step-seconds`. O exemplo também aceita ficheiros `.xml.gz`.
+
+No esquema do CityLearn, aponte cada `charger_simulation` para o ficheiro gerado e defina os VE com os mesmos IDs usados no SUMO. Iguale as capacidades e o SOC inicial das baterias aos da frota simulada. O exemplo conserva apenas os intervalos completos do CityLearn dentro de cada paragem. O exemplo omite visitas que não contêm um intervalo alinhado completo. Use um passo mais curto se o tempo omitido for relevante. Verifique que cada paragem selecionada serve, no máximo, um VE por intervalo conservado.
+
+A primeira linha de cada visita contém o SOC à chegada e a energia líquida da viagem com sinal em `electric_vehicle_trip_energy_kwh`. A energia líquida corresponde à variação do consumo acumulado da bateria menos a regeneração. A primeira viagem começa no instante zero e as seguintes começam na última partida registada. As versões do CityLearn que reproduzem a energia de viagem usam este campo para manter os efeitos do carregamento entre visitas. As versões anteriores carregam o mesmo CSV e usam o SOC registado à chegada em cada visita. O horário de viagens permanece fixo em todos os episódios de treino.
+
 ## Bundles de observação de entidades nos datasets incluídos
 
 As demos de entidades a 15 segundos incluídas e `citylearn_challenge_2022_phase_all_plus_evs` ativam os seis bundles principais de operação, previsões, características temporais e retorno de ações (`entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived` e `entity_action_feedback`). Os bundles opcionais de serviço são ativados apenas nos cenários correspondentes (`entity_demand_response` em `*_demand_response` e `pt_rec_{30,100}`; `entity_robustness` em `*_robustness`; `citylearn_three_phase_electrical_service_demo` não declara `observation_bundles`):
