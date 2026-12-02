@@ -2329,6 +2329,7 @@ class CityLearnEnv(Environment, Env):
 
         if self.topology_mode == 'dynamic':
             self._topology_service.reset()
+            self._runtime_service.refresh_trip_energy_vehicles()
             if seed is not None:
                 self.random_seed = seed
         else:
@@ -2339,6 +2340,7 @@ class CityLearnEnv(Environment, Env):
                 ev.reset()
 
         self._ev_soc_carryover_reset(previous_episode_end)
+        self._runtime_service.reset_mobility_trace()
         self._demand_response_service.reset()
         self._robustness_service.reset()
         self.associate_chargers_to_electric_vehicles()
@@ -2503,7 +2505,10 @@ class CityLearnEnv(Environment, Env):
             if deg is not None and np.isfinite(float(deg)):
                 degraded_capacity[ev.name] = float(deg)
 
-        return dict(start=int(start), end=int(end), soc=soc, degraded_capacity=degraded_capacity, last_step=last_step)
+        return dict(
+            start=int(start), end=int(end), soc=soc, degraded_capacity=degraded_capacity, last_step=last_step,
+            terminal_trips=self._runtime_service.terminal_trips.copy(),
+        )
 
     def _ev_soc_carryover_applies(self) -> bool:
         """Whether the split mode can carry EV SOC: sequential and explicit-list splits, not random or rolling ones."""
@@ -2592,6 +2597,8 @@ class CityLearnEnv(Environment, Env):
             if carried:
                 raw_soc = previous_episode_end['soc']
                 raw_last = previous_episode_end.get('last_step') or {}
+                terminal_trips = previous_episode_end.get('terminal_trips') or {}
+                previous_capacity = previous_episode_end.get('degraded_capacity') or {}
                 default_last = int(previous_episode_end['end']) - 1
                 # Apply the exact number of standby-loss steps between the last executed control step
                 # and the next episode start (1 step for shared splits, 2 steps for disjoint splits).
@@ -2604,10 +2611,19 @@ class CityLearnEnv(Environment, Env):
                     loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
                     ev_last = int(raw_last.get(ev_name, default_last))
                     gap_steps = max(start - ev_last, 0)
+                    if ev is not None and ev_name in terminal_trips:
+                        # The terminal row lies outside both disjoint control windows. Apply
+                        # its trip at that row, between the surrounding standby losses.
+                        until_trip = max(int(previous_episode_end['end']) - ev_last, 0)
+                        before_trip = float(soc_val) * (1.0 - loss) ** until_trip
+                        soc_val = self._runtime_service.trip_arrival_soc(
+                            ev.battery, before_trip, terminal_trips[ev_name], degraded_capacity=previous_capacity.get(ev_name),
+                        )
+                        gap_steps -= until_trip
                     carried_soc[ev_name] = float(min(max(float(soc_val) * ((1.0 - loss) ** gap_steps), 0.0), 1.0))
                 carried_degraded_capacity = {
                     ev_name: float(deg_val)
-                    for ev_name, deg_val in (previous_episode_end.get('degraded_capacity') or {}).items()
+                    for ev_name, deg_val in previous_capacity.items()
                 }
             next_start = self._ev_soc_carryover_next_start()
             context = dict(

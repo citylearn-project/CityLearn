@@ -146,6 +146,9 @@ class CityLearnBusinessAsUsualBaselineService:
         # A freshly constructed sidecar has a different episode index: take the episode key of the
         # evaluated episode, so its occupant, outage and away-EV streams are the same.
         baseline_env._random_stream_episode_override = env.episode_tracker.random_stream_episode
+        # The sidecar may load only the evaluated episode. Preserve the source fleet's
+        # trace eligibility so an EV with a trip elsewhere also skips random drift here.
+        baseline_env._trip_energy_vehicle_ids = env._trip_energy_vehicle_ids
         baseline_env._business_as_usual_sidecar_ev_charge_target = ev_charge_target
         if ev_charge_target != 'full':
             # Its own baseline takes the EV charging from this env's 'full' run (`ev_charging`).

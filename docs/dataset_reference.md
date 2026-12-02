@@ -117,9 +117,9 @@ For sub-hourly datasets, countdown fields must be expressed in timesteps at the 
 
 ### Fixed mobility trace replay
 
-Generate the vehicle and charger schedule once, then load it through the usual `charger_simulation` file. The schedule uses whole CityLearn steps. At a connection with a trip energy value, CityLearn deducts that energy from the EV's simulated battery stock. A trip at the start of a fresh episode uses the configured initial SOC. CityLearn applies its battery capacity limits and keeps ordinary standby losses. EVs with recorded trip energy in the loaded schedule skip simulated random SOC changes while away. A session that continues across an episode boundary with `ev_soc_carryover` keeps its carried SOC.
+Generate the vehicle and charger schedule once, then load it through the usual `charger_simulation` file. The schedule uses whole CityLearn steps. Each non-blank trip value belongs on the first connected row of its session. CityLearn deducts that energy from the EV's simulated battery stock and applies the battery's capacity limits. An independent episode that starts after dataset step zero uses the recorded arrival SOC for the vehicle's first visit, when available. If that reference is absent, CityLearn uses the configured initial stock and applies the trip. Later visits apply the trip to the simulated stock. EVs with recorded trip energy in the loaded schedule skip random SOC changes while away and still incur standby loss. Consecutive episodes with `ev_soc_carryover` keep the carried stock and account for each recorded trip once.
 
-Use this mode for studies that hold mobility fixed across charging policies. The policy can change departure SOC and therefore the next arrival SOC. The recorded routes, parking intervals and station choices stay fixed. The energy environment loads and runs with `CityLearnEnv(schema)` and the schedule file.
+Use this mode for studies that hold mobility fixed across charging policies. The policy can change departure SOC and therefore the next arrival SOC. The incoming observation carries the CSV estimate when provided. The realized SOC is computed at connection. See [EV mobility modes](mobility_modes.md) for the SUMO workflow.
 
 ### SOC unit
 

@@ -77,8 +77,11 @@ def connected_start(service, charger, sim, ev, states, step):
     history = getattr(charger, 'past_connected_evs', None)
     countdown = getattr(sim, 'electric_vehicle_departure_time', None)
     sessions = getattr(sim, 'electric_vehicle_session_id', None)
+    trips = getattr(sim, 'electric_vehicle_trip_energy_kwh', None)
     for t in range(start, step):
         if value(history, t) is not ev:
+            start = t + 1
+        if trips is not None and np.isfinite(trips[t + 1]):
             start = t + 1
         previous = service._to_scalar(value(countdown, t), np.nan)
         following = service._to_scalar(value(countdown, t + 1), np.nan)

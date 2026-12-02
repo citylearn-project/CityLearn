@@ -14,6 +14,7 @@ import pandas as pd
 from citylearn.base import EpisodeTracker
 from citylearn.building import Building
 from citylearn.data import (
+    ChargerTripEnergySource,
     DataSet,
     EnergySimulation,
     DeferrableApplianceSimulation,
@@ -28,6 +29,7 @@ from citylearn.internal import grid_availability, loading_inputs, loading_compon
 from citylearn.internal.baseline import BaselineEVChargingSource
 
 LOGGER = logging.getLogger(__name__)
+TRIP_ENERGY_COLUMN = 'electric_vehicle_trip_energy_kwh'
 
 if TYPE_CHECKING:
     from citylearn.citylearn import CityLearnEnv
@@ -961,6 +963,7 @@ class CityLearnLoadingService:
         *,
         csv_dtypes: Optional[Mapping[str, Any]] = None,
         require_window: bool = True,
+        charger_source: bool = False,
     ) -> pd.DataFrame:
         """Read only the configured simulation window from a CSV or Parquet time series file.
 
@@ -980,6 +983,7 @@ class CityLearnLoadingService:
             start_time_step=int(schema['simulation_start_time_step']),
             end_time_step=int(schema['simulation_end_time_step']),
             csv_dtypes=csv_dtypes,
+            charger_source=charger_source,
         )
         if require_window:
             window_rows = int(schema['simulation_end_time_step']) - int(schema['simulation_start_time_step']) + 1
@@ -1006,6 +1010,10 @@ class CityLearnLoadingService:
             )
 
         terminal = dataframe.iloc[-1].copy()
+        cleared_columns = set()
+        if TRIP_ENERGY_COLUMN in dataframe:
+            terminal[TRIP_ENERGY_COLUMN] = np.nan
+            cleared_columns.add(TRIP_ENERGY_COLUMN)
         # The padded row is a terminal observation, not an additional physical
         # interval. Its calendar fields describe the next step boundary.
         if {'month', 'hour', 'day_type'}.issubset(dataframe.columns):
@@ -1039,17 +1047,24 @@ class CityLearnLoadingService:
                 ):
                     if column in dataframe.columns:
                         terminal[column] = np.nan
+                        cleared_columns.add(column)
 
         terminal_frame = pd.DataFrame(
             {
-                column: pd.Series([terminal[column]], dtype=dtype)
+                column: (
+                    dataframe[column].iloc[:0].reindex([0])
+                    if column in cleared_columns
+                    else pd.Series([terminal[column]], dtype=dtype)
+                )
                 for column, dtype in dataframe.dtypes.items()
             }
         )
-        return pd.concat(
+        result = pd.concat(
             [dataframe, terminal_frame],
             ignore_index=True,
         )
+        result.attrs.update(dataframe.attrs)
+        return result
 
     @staticmethod
     def _window_past_data_error(schema: Mapping[str, Any], rows: int, source: str, *, padding: bool) -> ValueError:
@@ -1155,6 +1170,7 @@ class CityLearnLoadingService:
         start_time_step: Optional[int] = None,
         end_time_step: Optional[int] = None,
         csv_dtypes: Optional[Mapping[str, Any]] = None,
+        charger_source: bool = False,
     ) -> pd.DataFrame:
         if start_time_step is not None and end_time_step is not None and end_time_step < start_time_step:
             raise ValueError(
@@ -1162,19 +1178,41 @@ class CityLearnLoadingService:
                 f'for source={filepath}.'
             )
 
+        start = max(0, int(start_time_step or 0))
         if self._file_format(filepath) == 'parquet':
-            return self._read_parquet_timeseries_dataframe(
+            dataframe = self._read_parquet_timeseries_dataframe(
                 filepath,
                 start_time_step=start_time_step,
                 end_time_step=end_time_step,
             )
+        else:
+            nrows = None if end_time_step is None else int(end_time_step) - int(start_time_step or 0) + 1
+            if start > 0:
+                dataframe = pd.read_csv(filepath, skiprows=range(1, start + 1), nrows=nrows, dtype=csv_dtypes)
+            else:
+                dataframe = pd.read_csv(filepath, nrows=nrows, dtype=csv_dtypes)
 
-        nrows = None if end_time_step is None else int(end_time_step) - int(start_time_step or 0) + 1
+        if charger_source and TRIP_ENERGY_COLUMN in dataframe and not dataframe.empty:
+            first_trip = dataframe[TRIP_ENERGY_COLUMN].iloc[0]
+            previous = None
+            if start > 0 and pd.notna(first_trip) and (not isinstance(first_trip, str) or first_trip.strip()):
+                prior_rows = self._read_timeseries_dataframe(
+                    filepath, start_time_step=start - 1, end_time_step=start - 1, csv_dtypes=csv_dtypes,
+                )
+                if not prior_rows.empty:
+                    previous = self._charger_row_values(prior_rows.iloc[0])
+            dataframe.attrs['trip_energy_source'] = ChargerTripEnergySource(str(filepath), start, 0, previous)
 
-        if start_time_step is None or int(start_time_step) <= 0:
-            return pd.read_csv(filepath, nrows=nrows, dtype=csv_dtypes)
+        return dataframe
 
-        return pd.read_csv(filepath, skiprows=range(1, int(start_time_step) + 1), nrows=nrows, dtype=csv_dtypes)
+    @staticmethod
+    def _charger_row_values(row: pd.Series) -> tuple:
+        return (
+            pd.to_numeric(row.get('electric_vehicle_charger_state'), errors='coerce'),
+            row.get('electric_vehicle_id'),
+            row.get('electric_vehicle_session_id'),
+            np.trunc(pd.to_numeric(row.get('electric_vehicle_departure_time'), errors='coerce')),
+        )
 
     @staticmethod
     def _read_parquet_timeseries_dataframe(
@@ -1550,6 +1588,7 @@ class CityLearnLoadingService:
         window: Optional[MemberWindow],
         source_label: str,
         csv_dtypes: Optional[Mapping[str, Any]] = None,
+        charger_source: bool = False,
     ) -> pd.DataFrame:
         """Read a member time series and align it with the simulation window.
 
@@ -1573,6 +1612,7 @@ class CityLearnLoadingService:
             # add_member events, may have a shorter file; load() checks the window against the dataset.
             return self._read_simulation_dataframe(
                 schema, filepath, csv_dtypes=csv_dtypes, require_window=not self._dynamic_mode,
+                charger_source=charger_source,
             )
 
         expected_rows = int(expected_rows)
@@ -1584,6 +1624,7 @@ class CityLearnLoadingService:
             # A member that leaves may have a file that ends early; the dataset length is checked in load().
             dataframe = self._read_simulation_dataframe(
                 schema, filepath, csv_dtypes=csv_dtypes, require_window=False,
+                charger_source=charger_source,
             )
 
             if len(dataframe) >= expected_rows:
@@ -1627,6 +1668,8 @@ class CityLearnLoadingService:
             if len(dataframe) == 0:
                 raise ValueError(f'{source_label} has 0 rows in dynamic mode.')
 
+            if charger_source and TRIP_ENERGY_COLUMN in dataframe:
+                dataframe[TRIP_ENERGY_COLUMN] = np.nan
             return self._place_member_rows(dataframe, expected_rows=expected_rows, local_start=0)
 
         file_start = first - join
@@ -1636,6 +1679,7 @@ class CityLearnLoadingService:
             start_time_step=file_start,
             end_time_step=file_start + rows - 1,
             csv_dtypes=csv_dtypes,
+            charger_source=charger_source,
         )
 
         if len(dataframe) == 0:
@@ -1684,8 +1728,20 @@ class CityLearnLoadingService:
         aligned = pd.DataFrame(index=np.arange(expected_rows), columns=dataframe.columns)
         aligned.iloc[local_start:local_start + rows, :] = dataframe.iloc[:rows].to_numpy()
         for column in aligned.columns:
-            with pd.option_context('future.no_silent_downcasting', True):
-                aligned[column] = aligned[column].ffill().bfill()
+            if column == TRIP_ENERGY_COLUMN:
+                recorded = dataframe[column].iloc[:rows].reset_index(drop=True)
+                recorded.index += local_start
+                aligned[column] = recorded.reindex(aligned.index)
+            else:
+                with pd.option_context('future.no_silent_downcasting', True):
+                    aligned[column] = aligned[column].ffill().bfill()
+        source = dataframe.attrs.get('trip_energy_source')
+        if source is not None:
+            # Validate the original states and IDs beside trip records, before topology alignment fills blanks.
+            trip_rows = np.flatnonzero(dataframe[TRIP_ENERGY_COLUMN].iloc[:rows].notna().to_numpy())
+            context_rows = np.unique(np.concatenate((trip_rows, trip_rows[trip_rows > 0] - 1)))
+            original = {int(row): CityLearnLoadingService._charger_row_values(dataframe.iloc[row]) for row in context_rows}
+            aligned.attrs['trip_energy_source'] = source._replace(first_row=local_start, source_rows=original)
         return aligned.reset_index(drop=True)
 
     def _charger_soc_units(self, filepath: Union[str, os.PathLike]) -> Dict[str, str]:

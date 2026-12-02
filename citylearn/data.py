@@ -9,7 +9,7 @@ from platformdirs import user_cache_dir
 import shutil
 import tempfile
 from urllib.parse import quote
-from typing import Any, Dict, Iterable, Mapping, List, Optional, Union
+from typing import Any, Dict, Iterable, Mapping, List, NamedTuple, Optional, Union
 import numpy as np
 import pandas as pd
 import requests
@@ -1373,6 +1373,16 @@ class CarbonIntensity(TimeSeriesData):
         super().__init__(start_time_step=start_time_step, end_time_step=end_time_step)
         self.carbon_intensity = add_robustness_noise(carbon_intensity, self.noise_std, noise_random_state, lower=0.0)
 
+class ChargerTripEnergySource(NamedTuple):
+    """Physical source context for validating trip events in a simulation window."""
+
+    filepath: str
+    source_start: int
+    first_row: int
+    previous: Optional[tuple]
+    source_rows: Optional[Mapping[int, tuple]] = None
+
+
 class ChargerSimulation(TimeSeriesData):
     """Charger-centric electric vehicle simulation data class.
 
@@ -1408,7 +1418,7 @@ class ChargerSimulation(TimeSeriesData):
         Defaults to -1.0 when not present.
     electric_vehicle_trip_energy_kwh : np.array, optional
         Signed net battery energy used on the trip before a connection, in kWh.
-        Values are read at the start of a session. Missing values use the ordinary arrival SOC rules.
+        Values can occur only at the start of a session. Missing values use the ordinary arrival SOC rules.
     soc_unit : str or Mapping[str, str]
         Unit of the SOC columns, ``'percent'`` or ``'fraction'``, for both columns or per column
         name. ``None`` (default) infers it once per column: percent if any valid value is above 1.
@@ -1431,6 +1441,7 @@ class ChargerSimulation(TimeSeriesData):
         noise_start_index=0,
         soc_unit: Union[str, Mapping[str, str]] = None,
         electric_vehicle_trip_energy_kwh: Iterable[float] = None,
+        trip_energy_source: Optional[ChargerTripEnergySource] = None,
     ):
         """Initialize ChargerSchedule from charger-centric EV CSV input."""
         super().__init__(start_time_step=start_time_step, end_time_step=end_time_step)
@@ -1498,22 +1509,90 @@ class ChargerSimulation(TimeSeriesData):
             unit=self._soc_units['electric_vehicle_estimated_soc_arrival'],
         )
 
+        self._set_trip_energy(electric_vehicle_trip_energy_kwh, trip_energy_source)
+
+    def _set_trip_energy(self, values: Optional[Iterable[float]], source: Optional[ChargerTripEnergySource]) -> None:
         self.trip_energy_vehicle_ids = frozenset()
         self.electric_vehicle_trip_energy_kwh = None
-        if electric_vehicle_trip_energy_kwh is not None:
-            raw = pd.Series(electric_vehicle_trip_energy_kwh, dtype=object)
-            raw = raw.replace(r'^\s*$', np.nan, regex=True)
-            trips = pd.to_numeric(raw, errors='coerce').to_numpy(dtype='float64')
-            recorded = raw.notna().to_numpy()
-            if len(trips) != len(charger_state) or np.any(recorded & ~np.isfinite(trips)):
-                raise ValueError('electric_vehicle_trip_energy_kwh must contain a finite number or a blank for each row.')
-            ids = self._electric_vehicle_id[recorded]
-            if np.any(self._electric_vehicle_charger_state[recorded] != 1) or any(
-                not isinstance(ev_id, str) or ev_id.strip() in ('', 'nan') for ev_id in ids
-            ):
-                raise ValueError('electric_vehicle_trip_energy_kwh requires a connected row with a vehicle ID.')
-            self.electric_vehicle_trip_energy_kwh = trips
-            self.trip_energy_vehicle_ids = frozenset(ids)
+        if values is None:
+            return
+
+        def fail(reason: str, row: Optional[int] = None) -> None:
+            location = ''
+            if source is not None:
+                location = f' in {source.filepath!r}'
+                if row is not None:
+                    location += f' at data row {source.source_start + row - source.first_row + 1}'
+            elif row is not None:
+                location = f' at data row {row + 1}'
+            raise ValueError(f'electric_vehicle_trip_energy_kwh {reason}{location}.')
+
+        dtype = getattr(values, 'dtype', None)
+        if isinstance(dtype, np.dtype) and dtype.kind in 'iuf':
+            trips = np.asarray(values, dtype='float64')
+            recorded = ~np.isnan(trips)
+        else:
+            raw = pd.Series(values, dtype=object)
+            blank = raw.isna() | raw.map(lambda value: isinstance(value, str) and not value.strip())
+            non_real = raw.map(lambda value: isinstance(value, (bool, np.bool_, complex, np.complexfloating)))
+            trips = pd.to_numeric(raw.mask(blank | non_real), errors='coerce').to_numpy(dtype='float64')
+            recorded = ~blank.to_numpy()
+
+        states = self._electric_vehicle_charger_state
+        if trips.ndim != 1 or len(trips) != len(states):
+            fail('must contain a finite number or a blank for each row')
+
+        invalid = np.flatnonzero(recorded & ~np.isfinite(trips))
+        if invalid.size:
+            fail('must be a finite number or a blank', int(invalid[0]))
+
+        ids = self._electric_vehicle_id
+        sessions = self._electric_vehicle_session_id
+        countdowns = self._electric_vehicle_departure_time
+
+        def row_values(row: int) -> tuple:
+            if source is not None and source.source_rows is not None:
+                original = source.source_rows.get(row - source.first_row)
+                if original is not None:
+                    return original
+            return states[row], ids[row], sessions[row], countdowns[row]
+
+        for index in np.flatnonzero(recorded):
+            row = int(index)
+            current = row_values(row)
+            state, vehicle, _, _ = current
+            if state != 1 or not isinstance(vehicle, str) or vehicle.strip().lower() in ('', 'nan'):
+                fail('requires a connected row with a vehicle ID', row)
+            if source is not None and row == source.first_row:
+                previous = source.previous
+            else:
+                previous = row_values(row - 1) if row > 0 else None
+            if not self._trip_energy_session_start(previous, current):
+                fail('requires the first connected row of a session', row)
+
+        self.electric_vehicle_trip_energy_kwh = trips
+        self.trip_energy_vehicle_ids = frozenset(ids[recorded])
+
+    @staticmethod
+    def _trip_energy_session_start(previous: Optional[tuple], current: tuple) -> bool:
+        """Whether a connected row with trip energy starts a new session in the trace."""
+        if previous is None:
+            return True
+
+        previous_state, previous_vehicle, previous_session, previous_countdown = previous
+        _, vehicle, session, countdown = current
+        if previous_state != 1 or not isinstance(previous_vehicle, str) or previous_vehicle != vehicle:
+            return True
+
+        def known(value: Any) -> bool:
+            return isinstance(value, str) and value.strip().lower() not in ('', 'nan')
+
+        if known(session):
+            return known(previous_session) and session != previous_session
+
+        # Without a session ID, a new recorded trip after the last interval can
+        # establish a one-step visit even when the countdown reads one twice.
+        return 0 <= previous_countdown <= 1 and countdown >= previous_countdown
 
     @staticmethod
     def arrival_soc_index(

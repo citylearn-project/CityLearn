@@ -1634,6 +1634,9 @@ class CityLearnKPIService:
             return False
 
         start = int(start)
+        trips = data.get('_electric_vehicle_trip_energy_kwh')
+        if trips is not None and 0 <= start < len(trips) and np.isfinite(trips[start]):
+            return False
         rows = (start - 1, start)
         if rows[0] < 0 or start >= len(states) or any(states[row] != 1 for row in rows):
             return False
@@ -1878,6 +1881,7 @@ class CityLearnKPIService:
             ev_ids = getattr(sim, 'electric_vehicle_id', None)
             session_ids = getattr(sim, 'electric_vehicle_session_id', None)
             departure_times = getattr(sim, 'electric_vehicle_departure_time', None)
+            trips = getattr(sim, 'electric_vehicle_trip_energy_kwh', None)
 
             for t in range(t_start, history_limit + 1):
                 current_state = states[t]
@@ -1918,6 +1922,7 @@ class CityLearnKPIService:
                 )
                 departure_transition = t + 1 < len(states) and (
                     next_state != 1
+                    or (trips is not None and np.isfinite(trips[t + 1]))
                     or (
                         current_session_id is not None
                         and next_session_id is not None
