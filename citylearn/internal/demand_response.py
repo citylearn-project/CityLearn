@@ -261,6 +261,8 @@ class CityLearnDemandResponseService:
             default=self.DEFAULT_BASELINE_WINDOW_SECONDS,
             path="demand_response.baseline_window_seconds",
         )
+        if self.baseline_window_seconds <= 0.0:
+            raise ValueError("demand_response.baseline_window_seconds must be greater than zero.")
         self.allow_overlapping_requests = parse_bool(
             config.get("allow_overlapping_requests", False),
             default=False,
@@ -705,9 +707,15 @@ class CityLearnDemandResponseService:
     def _accumulate_summary(target: Dict[str, float], row: Mapping[str, Any]):
         target["demand_response_active_time_step_count"] += 1.0
         target["demand_response_requested_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("requested_kwh"), 0.0)
-        target["demand_response_valid_requested_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("valid_requested_kwh"), 0.0)
+        valid_req = CityLearnDemandResponseService._to_float(row.get("valid_requested_kwh"), 0.0)
+        credited_step = CityLearnDemandResponseService._to_float(row.get("credited_kwh"), 0.0)
+        target["demand_response_valid_requested_total_kwh"] += valid_req
         target["demand_response_delivered_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("delivered_kwh"), 0.0)
-        target["demand_response_credited_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("credited_kwh"), 0.0)
+        target["demand_response_credited_total_kwh"] += credited_step
+        target["_compliance_credited_kwh"] = (
+            CityLearnDemandResponseService._to_float(target.get("_compliance_credited_kwh"), 0.0)
+            + min(max(credited_step, 0.0), max(valid_req, 0.0))
+        )
         target["demand_response_shortfall_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("shortfall_kwh"), 0.0)
         target["demand_response_revenue_total_eur"] += CityLearnDemandResponseService._to_float(row.get("revenue_eur"), 0.0)
         target["demand_response_penalty_total_eur"] += CityLearnDemandResponseService._to_float(row.get("penalty_eur"), 0.0)
@@ -721,6 +729,7 @@ class CityLearnDemandResponseService:
 
     @staticmethod
     def _finalize_summary(summary: Dict[str, float]):
+        capped_credited = summary.pop("_compliance_credited_kwh", None)
         valid_requested = CityLearnDemandResponseService._to_float(
             summary.get("demand_response_valid_requested_total_kwh"),
             0.0,
@@ -728,7 +737,11 @@ class CityLearnDemandResponseService:
         if valid_requested <= 1.0e-12:
             summary["demand_response_compliance_ratio"] = None
         else:
-            credited = CityLearnDemandResponseService._to_float(summary.get("demand_response_credited_total_kwh"), 0.0)
+            credited = (
+                CityLearnDemandResponseService._to_float(capped_credited, 0.0)
+                if capped_credited is not None
+                else CityLearnDemandResponseService._to_float(summary.get("demand_response_credited_total_kwh"), 0.0)
+            )
             summary["demand_response_compliance_ratio"] = float(np.clip(credited / valid_requested, 0.0, 1.0))
 
     @staticmethod
@@ -753,8 +766,14 @@ class CityLearnDemandResponseService:
 
     @staticmethod
     def _int_value(value, *, path: str) -> int:
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{path} must be an integer.")
+        if isinstance(value, (int, np.integer)):
+            return int(value)
         try:
-            scalar = int(value)
+            as_float = float(value)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{path} must be an integer.") from exc
-        return scalar
+        if not np.isfinite(as_float) or not as_float.is_integer():
+            raise ValueError(f"{path} must be an integer.")
+        return int(as_float)

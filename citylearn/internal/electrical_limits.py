@@ -322,7 +322,7 @@ def allocate_electrical_service(
 
         while True:
             pass_changed = False
-            for _ in range(8):
+            for _ in range(64):
                 changed = False
                 for phase_name, limit_val, export in active_scopes:
                     current_value_kw = total_kw if phase_name is None else phase_kw.get(phase_name, 0.0)

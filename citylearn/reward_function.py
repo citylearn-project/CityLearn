@@ -522,7 +522,7 @@ class ComfortReward(RewardFunction):
                 elif heating_set_point <= indoor_dry_bulb_temperature <= cooling_set_point:
                     reward = 0.0
 
-                elif cooling_set_point < indoor_dry_bulb_temperature < upper_bound_comfortable_indoor_dry_bulb_temperature:
+                elif cooling_set_point < indoor_dry_bulb_temperature <= upper_bound_comfortable_indoor_dry_bulb_temperature:
                     reward = -(abs(cooling_delta))
 
                 else:
@@ -599,7 +599,7 @@ class SolarPenaltyAndComfortReward(RewardFunction):
         self.__coefficients = coefficients
 
     def calculate(self, observations: List[Mapping[str, Union[int, float]]]) -> List[float]:
-        reward = np.array([f.calculate(observations) for f in self.__functions], dtype='float32')
+        reward = np.array([f.calculate(observations) for f in self.__functions], dtype='float64')
         reward = reward*np.reshape(self.coefficients, (len(self.coefficients), 1))
         reward = reward.sum(axis=0).tolist()
 
@@ -720,7 +720,12 @@ class Electric_Vehicles_Reward_Function(MARL):
 
         penalty_total = 0.0
         ev_chargers: dict = o.get("electric_vehicles_chargers_dict", {})
-        net_energy_before = o.get("net_electricity_consumption", 0)
+        charger_ac_total = sum(
+            float(numpy1_scalar(d.get("charger_electricity_consumption_kwh", 0.0) or 0.0))
+            for d in ev_chargers.values()
+            if isinstance(d, Mapping)
+        )
+        net_energy_before = float(numpy1_scalar(o.get("net_electricity_consumption", 0))) - charger_ac_total
 
         # Bounding the multiplier to avoid extreme scaling
         penalty_multiplier = 1.0 / (1.0 + abs(current_reward))
@@ -751,22 +756,45 @@ class Electric_Vehicles_Reward_Function(MARL):
 
             if soc_prev is None or soc_now is None or capacity is None:
                 raise ValueError("Something went wrong, this values should not be none")
-                continue
-            # Battery limits
-            current_energy = soc_prev * numpy1_scalar(capacity) + last_charged_kwh
-            if current_energy > capacity or current_energy < min_capacity:
+            # Battery limits (evaluated in DC stored energy against degraded/min capacity)
+            cap_scalar = float(numpy1_scalar(capacity))
+            min_cap_scalar = float(numpy1_scalar(min_capacity)) if min_capacity is not None else 0.0
+            upper_capacity = data.get("degraded_battery_capacity")
+            upper_capacity = cap_scalar if upper_capacity is None else float(numpy1_scalar(upper_capacity))
+            base_dc_kwh = data.get("energy_init_dc_kwh")
+            if base_dc_kwh is None:
+                base_dc_kwh = float(numpy1_scalar(soc_prev)) * cap_scalar
+            else:
+                base_dc_kwh = float(numpy1_scalar(base_dc_kwh))
+            last_dc_kwh = data.get("last_charged_dc_kwh")
+            if last_dc_kwh is None:
+                last_dc_kwh = float(numpy1_scalar(last_charged_kwh))
+            else:
+                last_dc_kwh = float(numpy1_scalar(last_dc_kwh))
+            limit_eps = 1.0e-5 * max(cap_scalar, 1.0)
+            current_energy = base_dc_kwh + last_dc_kwh
+            if current_energy > upper_capacity + limit_eps or current_energy < min_cap_scalar - limit_eps:
                 contributions["battery_limits"] += self.weights["battery_limits"] * penalty_multiplier
 
             # SoC penalties/rewards
             if required_soc is not None and hours_until_departure >= 0:
-                soc_diff = soc_now - required_soc
-                soc_diff_kWh = soc_diff * numpy1_scalar(capacity)
+                soc_now_f = float(numpy1_scalar(soc_now))
+                req_soc_f = float(numpy1_scalar(required_soc))
+                hours_f = float(numpy1_scalar(hours_until_departure))
+                max_chg_f = float(numpy1_scalar(max_charging_power))
+                max_dis_f = float(numpy1_scalar(max_discharging_power))
+                soc_diff = soc_now_f - req_soc_f
+                soc_diff_kWh = soc_diff * cap_scalar
+                soc_eps_kwh = 1.0e-5 * max(cap_scalar, 1.0)
 
-                max_possible_charge = max(max_charging_power, 0.0) * max(hours_until_departure, 0.0)
-                max_possible_discharge = max(max_discharging_power, 0.0) * max(hours_until_departure, 0.0)
+                max_possible_charge = max(max_chg_f, 0.0) * max(hours_f, 0.0)
+                max_possible_discharge = max(max_dis_f, 0.0) * max(hours_f, 0.0)
 
-                soc_deficit_kwh = max(required_soc - soc_now, 0.0) * numpy1_scalar(capacity)
-                if soc_deficit_kwh > max_possible_charge:
+                soc_deficit_kwh = max(req_soc_f - soc_now_f, 0.0) * cap_scalar
+                if hours_until_departure == 0:
+                    if soc_diff <= -0.10:
+                        contributions["soc_impossible"] += self.weights["soc_impossible"] * penalty_multiplier
+                elif soc_deficit_kwh > max_possible_charge + soc_eps_kwh:
                     contributions["soc_impossible"] += self.weights["soc_impossible"] * penalty_multiplier
 
                 if hours_until_departure == 0:
@@ -778,9 +806,13 @@ class Electric_Vehicles_Reward_Function(MARL):
                         contributions["soc_under"] += severe * penalty_multiplier
                     elif -0.10 < soc_diff <= 0.10:
                         contributions["close_soc"] += self.weights["close_soc"] * penalty_multiplier
-
-                if abs(soc_diff_kWh) <= max(max_possible_charge, max_possible_discharge):
-                    reward_multiplier = 1.0 / (hours_until_departure + 0.1)
+                        proximity = max(0.0, 1.0 - abs(soc_diff) / 0.10)
+                        reward_multiplier = 1.0 / 0.1
+                        contributions["close_soc"] += (
+                            proximity * self.weights["close_soc"] * penalty_multiplier * reward_multiplier
+                        )
+                elif abs(soc_diff_kWh) <= max(max_possible_charge, max_possible_discharge) + soc_eps_kwh:
+                    reward_multiplier = 1.0 / (hours_f + 0.1)
                     contributions["close_soc"] += self.weights["close_soc"] * penalty_multiplier * reward_multiplier
 
             # Self-production reward

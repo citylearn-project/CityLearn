@@ -82,6 +82,14 @@ class InventoryBattery(Battery):
         finally:
             self._charging = charging
 
+    def force_set_soc(self, soc):
+        if np.isfinite(soc) and 0.0 <= soc <= 1.0 and float(soc) > self.max_soc:
+            limit = np.float32(self.max_soc)
+            if float(limit) > self.max_soc:
+                limit = np.nextafter(limit, np.float32(0.0))
+            soc = float(limit)
+        super().force_set_soc(soc)
+
     def get_metadata(self):
         return {**super().get_metadata(), 'max_charge_kw': self.max_charge_kw,
                 'max_discharge_kw': self.max_discharge_kw, 'max_soc': self.max_soc,
@@ -92,7 +100,7 @@ class InventoryBattery(Battery):
 def configure_tariffs(env, config):
     """Load portable per-building tariffs once; invalid explicit data fails closed."""
     env.community_tariffs = {}
-    root = Path(env.schema.get('root_directory') or '.').resolve()
+    root = Path(getattr(env, 'root_directory', None) or env.schema.get('root_directory') or '.').resolve()
     for name, filename in (config.get('tariff_files') or {}).items():
         path = (root/filename).resolve()
         if root not in path.parents:

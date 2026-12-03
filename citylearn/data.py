@@ -1572,6 +1572,69 @@ class ChargerSimulation(TimeSeriesData):
 
             index -= 1
 
+    @classmethod
+    def resolve_estimated_arrival_soc(
+        cls,
+        simulation: Any,
+        time_step: int,
+        states: Optional[Iterable[float]] = None,
+        *,
+        allow_pre_window: bool = True,
+    ) -> Optional[float]:
+        """Resolve estimated arrival SOC for ``time_step``, preserving pre-slice rows across episode boundaries."""
+
+        step = int(time_step)
+        sim_dict = getattr(simulation, '__dict__', None) or {}
+        start_offset = getattr(simulation, 'start_time_step', None)
+        full_states = sim_dict.get('_electric_vehicle_charger_state')
+        full_est_soc = sim_dict.get('_electric_vehicle_estimated_soc_arrival')
+
+        if (
+            allow_pre_window
+            and start_offset is not None
+            and int(start_offset) > 0
+            and full_states is not None
+            and full_est_soc is not None
+        ):
+            global_step = int(start_offset) + step
+            use_unsliced = 0 <= global_step < len(full_states)
+            if use_unsliced and states is not None:
+                try:
+                    local_state = float(states[step])
+                    global_state = float(full_states[global_step])
+                    use_unsliced = (
+                        (np.isnan(local_state) and np.isnan(global_state))
+                        or local_state == global_state
+                    )
+                except (IndexError, TypeError, ValueError):
+                    use_unsliced = False
+            if use_unsliced:
+                full_ev_ids = sim_dict.get('_electric_vehicle_id')
+                full_session_ids = sim_dict.get('_electric_vehicle_session_id')
+                idx = cls.arrival_soc_index(
+                    full_states,
+                    full_ev_ids,
+                    full_est_soc,
+                    global_step,
+                    full_session_ids,
+                )
+                if idx is not None and 0 <= idx < len(full_est_soc):
+                    return float(full_est_soc[idx])
+                return None
+
+        local_states = getattr(simulation, 'electric_vehicle_charger_state', None) if states is None else states
+        local_est_soc = getattr(simulation, 'electric_vehicle_estimated_soc_arrival', None)
+        idx = cls.arrival_soc_index(
+            local_states,
+            getattr(simulation, 'electric_vehicle_id', None),
+            local_est_soc,
+            step,
+            getattr(simulation, 'electric_vehicle_session_id', None),
+        )
+        if idx is not None and local_est_soc is not None and 0 <= idx < len(local_est_soc):
+            return float(local_est_soc[idx])
+        return None
+
     # Units of the SOC columns of a charger file, see `_soc_series_unit`.
     _SOC_UNITS = ('percent', 'fraction')
 
@@ -1742,9 +1805,23 @@ class EscalatorSimulation(TimeSeriesData):
         if frame[numeric_columns].isna().any().any() or not np.isfinite(frame[numeric_columns].to_numpy(dtype='float64')).all():
             raise ValueError(f'{source_label} contains non-finite values in required columns.')
 
-        time_steps = frame['time_step'].to_numpy(dtype='int64')
-        if not np.array_equal(time_steps, np.arange(len(frame), dtype='int64')):
-            raise ValueError(f'{source_label}.time_step must be contiguous and start at 0.')
+        raw_steps = frame['time_step'].to_numpy(dtype='float64')
+        if len(raw_steps) == 0 or not np.all(np.floor(raw_steps) == raw_steps):
+            raise ValueError(f'{source_label}.time_step must contain contiguous non-negative integers.')
+        time_steps = raw_steps.astype('int64')
+        if int(time_steps[0]) < 0:
+            raise ValueError(f'{source_label}.time_step must be non-negative.')
+        expected_contiguous = np.arange(int(time_steps[0]), int(time_steps[0]) + len(frame), dtype='int64')
+        padded_terminal = (
+            len(frame) >= 2
+            and int(time_steps[-1]) == int(time_steps[-2])
+            and np.array_equal(
+                time_steps[:-1],
+                np.arange(int(time_steps[0]), int(time_steps[0]) + len(frame) - 1, dtype='int64'),
+            )
+        )
+        if not (np.array_equal(time_steps, expected_contiguous) or padded_terminal):
+            raise ValueError(f'{source_label}.time_step must be contiguous.')
 
         non_negative = (
             'passengers_from_trains_15min', 'background_pedestrians_15min',

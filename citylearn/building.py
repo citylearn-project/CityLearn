@@ -986,10 +986,13 @@ class Building(Environment):
         if not self.power_outage:
             return np.inf
 
+        thermal_devices = {
+            id(dev): dev
+            for dev in (self.cooling_device, self.heating_device, self.dhw_device)
+            if dev is not None
+        }
         capacity = abs(self.solar_generation[self.time_step]) - (
-            self.cooling_device.electricity_consumption_at(self.time_step)
-            + self.heating_device.electricity_consumption_at(self.time_step)
-            + self.dhw_device.electricity_consumption_at(self.time_step)
+            sum(dev.electricity_consumption_at(self.time_step) for dev in thermal_devices.values())
             + self.non_shiftable_load_device.electricity_consumption_at(self.time_step)
             + self.electrical_storage.electricity_consumption_at(self.time_step)
         )
@@ -1007,7 +1010,19 @@ class Building(Environment):
     def power_outage(self) -> bool:
         """Whether there is power outage at current time step."""
 
-        return self.simulate_power_outage and is_power_outage_value(self.__power_outage_signal[self.time_step])
+        terminal_step = self.__dict__.get('_terminal_observation_time_step')
+        return self._power_outage_at(self.time_step if terminal_step is None else terminal_step)
+
+    def _power_outage_at(self, time_step: Optional[int] = None) -> bool:
+        """Whether there is a power outage at ``time_step`` (defaults to ``self.time_step``)."""
+
+        if not self.simulate_power_outage:
+            return False
+        signal = self.__power_outage_signal
+        if signal is None or len(signal) == 0:
+            return False
+        idx = self.time_step if time_step is None else min(max(int(time_step), 0), len(signal) - 1)
+        return bool(is_power_outage_value(signal[idx]))
 
     @property
     def stochastic_power_outage_model(self) -> PowerOutage:
@@ -1666,15 +1681,25 @@ class Building(Environment):
     @Environment.episode_tracker.setter
     def episode_tracker(self, episode_tracker: EpisodeTracker):
         Environment.episode_tracker.fset(self, episode_tracker)
-        self.cooling_device.episode_tracker = self.episode_tracker
-        self.heating_device.episode_tracker = self.episode_tracker
-        self.dhw_device.episode_tracker = self.episode_tracker
+        for dev in {
+            id(d): d
+            for d in (self.cooling_device, self.heating_device, self.dhw_device)
+            if d is not None
+        }.values():
+            dev.episode_tracker = self.episode_tracker
         self.cooling_storage.episode_tracker = self.episode_tracker
         self.heating_storage.episode_tracker = self.episode_tracker
         self.dhw_storage.episode_tracker = self.episode_tracker
         self.electrical_storage.episode_tracker = self.episode_tracker
         self.non_shiftable_load_device.episode_tracker = self.episode_tracker
         self.pv.episode_tracker = self.episode_tracker
+        for devices in (
+            getattr(self, '_Building__electric_vehicle_chargers', None),
+            getattr(self, '_Building__deferrable_appliances', None),
+            getattr(self, '_Building__escalators', None),
+        ):
+            for device in devices or ():
+                device.episode_tracker = self.episode_tracker
 
     @Environment.time_step_ratio.setter
     def time_step_ratio(self, time_step_ratio: int):
@@ -2004,9 +2029,9 @@ class Building(Environment):
         )
         device = self.cooling_device
         max_electric_power = self._max_outage_electric_power_kw()
-        max_device_output = self._device_power_to_dataset_energy(
+        max_device_output = max(0.0, self._device_power_to_dataset_energy(
             device.get_max_output_power(temperature, heating=False, max_electric_power=max_electric_power)
-        )
+        ))
         remaining_demand = demand - storage_output
         self.___demand_limit_check('cooling', remaining_demand, max_device_output)
         device_output = min(remaining_demand, max_device_output)
@@ -2035,9 +2060,9 @@ class Building(Environment):
         if energy > 0.0:
             # `energy` is control-step kWh; the device limit is power in kW.
             max_electric_power = self._max_outage_electric_power_kw()
-            max_output = float(
+            max_output = max(0.0, float(
                 device.get_max_output_power(temperature, heating=False, max_electric_power=max_electric_power)
-            ) * step_hours
+            ) * step_hours)
             energy = min(max_output, energy)
 
         else:
@@ -2108,10 +2133,10 @@ class Building(Environment):
         device = self.heating_device
         is_hp = isinstance(device, HeatPump)
         max_electric_power = self._max_outage_electric_power_kw()
-        max_device_output = self._device_power_to_dataset_energy(
+        max_device_output = max(0.0, self._device_power_to_dataset_energy(
             device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
             if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
-        )
+        ))
         remaining_demand = demand - storage_output
         self.___demand_limit_check('heating', remaining_demand, max_device_output)
         device_output = min(remaining_demand, max_device_output)
@@ -2144,10 +2169,10 @@ class Building(Environment):
         if energy > 0.0:
             # `energy` is control-step kWh; the device limit is power in kW.
             max_electric_power = self._max_outage_electric_power_kw()
-            max_output = float(
+            max_output = max(0.0, float(
                 device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
                 if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
-            ) * step_hours
+            ) * step_hours)
             energy = min(max_output, energy)
 
         else:
@@ -2215,10 +2240,10 @@ class Building(Environment):
         device = self.dhw_device
         is_hp = isinstance(device, HeatPump)
         max_electric_power = self._max_outage_electric_power_kw()
-        max_device_output = self._device_power_to_dataset_energy(
+        max_device_output = max(0.0, self._device_power_to_dataset_energy(
             device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
             if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
-        )
+        ))
         remaining_demand = demand - storage_output
         self.___demand_limit_check('dhw', remaining_demand, max_device_output)
         device_output = min(remaining_demand, max_device_output)
@@ -2251,10 +2276,10 @@ class Building(Environment):
         if energy > 0.0:
             # `energy` is control-step kWh; the device limit is power in kW.
             max_electric_power = self._max_outage_electric_power_kw()
-            max_output = float(
+            max_output = max(0.0, float(
                 device.get_max_output_power(temperature, heating=True, max_electric_power=max_electric_power)
                 if is_hp else device.get_max_output_power(max_electric_power=max_electric_power)
-            ) * step_hours
+            ) * step_hours)
             energy = min(max_output, energy)
 
         else:
@@ -2453,17 +2478,56 @@ class Building(Environment):
         available = abs(float(self.solar_generation[t])) + max(-float(self.electrical_storage.electricity_consumption[t]), 0.0)
         # Vehicle-to-building discharge is local supply too; it is zero unless `outage_vehicle_to_building` is set.
         available += sum(max(-float(charger.electricity_consumption[t]), 0.0) for charger in self.electric_vehicle_chargers or [])
-        for device in (
-            self.non_shiftable_load_device,
-            self.dhw_device,
-            self.heating_device,
-            self.cooling_device,
+        temperature = self.weather.outdoor_dry_bulb_temperature[t]
+        ratio = self.time_step_ratio
+        device_served_totals = {}
+        device_clipped = set()
+
+        ns_device = self.non_shiftable_load_device
+        ns_current = max(float(ns_device.electricity_consumption[t]), 0.0)
+        ns_served = min(ns_current, available)
+        available = max(available - ns_served, 0.0)
+        if ns_served < ns_current:
+            ns_device.set_electricity_consumption(ns_served, time_step=t)
+            self.__energy_to_non_shiftable_load[t] = to_dataset_resolution_energy(ns_served, ratio)
+
+        for end_use, storage, device, is_heating in (
+            ('dhw', self.dhw_storage, self.dhw_device, True),
+            ('heating', self.heating_storage, self.heating_device, True),
+            ('cooling', self.cooling_storage, self.cooling_device, False),
         ):
-            current = max(float(device.electricity_consumption[t]), 0.0)
-            served = min(current, available)
-            if served < current:
-                device.set_electricity_consumption(served, time_step=t)
-            available = max(available - served, 0.0)
+            is_hp = isinstance(device, HeatPump)
+            chg_ctrl = max(float(storage.energy_balance[t]), 0.0)
+            chg_elec = max(
+                float(device.get_input_power(chg_ctrl, temperature, heating=is_heating) if is_hp else device.get_input_power(chg_ctrl)),
+                0.0,
+            ) if chg_ctrl > 0.0 else 0.0
+            served_chg_elec = min(chg_elec, available)
+            available = max(available - served_chg_elec, 0.0)
+
+            series = getattr(self, f'_Building__energy_from_{end_use}_device')
+            out_ctrl = max(self._dataset_energy_to_control_step(float(series[t])), 0.0)
+            req_elec = max(
+                float(device.get_input_power(out_ctrl, temperature, heating=is_heating) if is_hp else device.get_input_power(out_ctrl)),
+                0.0,
+            ) if out_ctrl > 0.0 else 0.0
+            served_elec = min(req_elec, available)
+            available = max(available - served_elec, 0.0)
+
+            dev_key = id(device)
+            device_served_totals[dev_key] = (
+                device,
+                device_served_totals.get(dev_key, (device, 0.0))[1] + served_chg_elec + served_elec,
+            )
+            if served_chg_elec < chg_elec or served_elec < req_elec:
+                device_clipped.add(dev_key)
+                if served_elec < req_elec:
+                    factor = float(device.get_cop(temperature, is_heating)) if is_hp else float(device.efficiency)
+                    series[t] = to_dataset_resolution_energy(served_elec * factor, ratio)
+
+        for dev_key in device_clipped:
+            dev_obj, served_total = device_served_totals[dev_key]
+            dev_obj.set_electricity_consumption(served_total, time_step=t)
 
     def ___demand_limit_check(self, end_use: str, demand: float, max_device_output: float):
         """Warn once per device and episode when the device cannot meet the demand left after storage.
@@ -2790,6 +2854,25 @@ class Building(Environment):
                     deferrable_limits[name] = getattr(self, f'_deferrable_{name}_observation_high_limit')()
             return deferrable_limits[name]
 
+        net_low_limits = non_shiftable_load_control - (
+            + electrical_storage_energy_limit
+            + charger_discharging_energy_limit
+            + solar_generation_control
+        )
+        net_high_limits = (
+            non_shiftable_load_control
+            + cooling_device_energy_limit
+            + heating_device_energy_limit
+            + dhw_device_energy_limit
+            + electrical_storage_energy_limit
+            + charger_charging_energy_limit
+            + deferrable_appliances_energy_limit
+            + escalators_energy_limit
+            - solar_generation_control
+        )
+        net_low_limit = min(as_float(net_low_limits.min()), 0.0)
+        net_high_limit = max(as_float(net_high_limits.max()), 0.0)
+
         for key in observation_names:
             if key.startswith('charging_phase_one_hot_'):
                 low_limit[key] = 0.0
@@ -2804,37 +2887,31 @@ class Building(Environment):
             if key == 'net_electricity_consumption':
                 # assumes devices and storages have been sized; EV chargers draw (or, with V2G, export)
                 # on top of the building loads, so their power widens both limits.
-                low_limits = non_shiftable_load_control - (
-                    + electrical_storage_energy_limit
-                    + charger_discharging_energy_limit
-                    + solar_generation_control
-                )
-                high_limits = non_shiftable_load_control \
-                    + cooling_device_energy_limit \
-                                + heating_device_energy_limit \
-                                    + dhw_device_energy_limit \
-                                        + electrical_storage_energy_limit \
-                                            + charger_charging_energy_limit \
-                                            + deferrable_appliances_energy_limit \
-                                            + escalators_energy_limit \
-                                            - solar_generation_control
-                low_limit[key] = min(as_float(low_limits.min()), 0.0)
-                high_limit[key] = max(as_float(high_limits.max()), 0.0)
+                low_limit[key] = net_low_limit
+                high_limit[key] = net_high_limit
 
             elif key == 'net_electricity_consumption_without_storage':
-                low_limit[key] = min(as_float(low_limit['net_electricity_consumption']) + electrical_storage_energy_limit, 0.0)
-                high_limit[key] = as_float(high_limit['net_electricity_consumption']) - electrical_storage_energy_limit
+                low_limit[key] = min(net_low_limit + electrical_storage_energy_limit, 0.0)
+                high_limit[key] = net_high_limit - electrical_storage_energy_limit
 
             elif key == 'net_electricity_consumption_without_storage_and_partial_load':
-                low_limit[key] = low_limit['net_electricity_consumption_without_storage']
-                high_limit[key] = high_limit['net_electricity_consumption_without_storage']
+                low_limit[key] = min(net_low_limit + electrical_storage_energy_limit, 0.0)
+                high_limit[key] = net_high_limit - electrical_storage_energy_limit
 
             elif key == 'net_electricity_consumption_without_storage_and_partial_load_and_pv':
-                low_limit[key] = 0.0
-                high_limits = non_shiftable_load_control \
-                                + cooling_device_energy_limit \
-                                    + heating_device_energy_limit \
-                                        + dhw_device_energy_limit
+                low_limit[key] = (
+                    min(as_float((non_shiftable_load_control - charger_discharging_energy_limit).min()), 0.0)
+                    if charger_discharging_energy_limit > 0.0 else 0.0
+                )
+                high_limits = (
+                    non_shiftable_load_control
+                    + cooling_device_energy_limit
+                    + heating_device_energy_limit
+                    + dhw_device_energy_limit
+                    + charger_charging_energy_limit
+                    + deferrable_appliances_energy_limit
+                    + escalators_energy_limit
+                )
                 high_limit[key] = max(as_float(high_limits.max()), 0.0)
 
             elif key in ['cooling_storage_soc', 'heating_storage_soc', 'dhw_storage_soc',
@@ -2935,7 +3012,7 @@ class Building(Environment):
 
             elif 'deferrable_appliance' in key:
                 low_limit[key] = -1.0
-                if key.endswith(('pending', 'running', 'can_start', 'deadline_missed', 'priority', 'must_run')):
+                if key.endswith(('pending', 'running', 'can_start', 'deadline_missed', 'priority', 'must_run', 'must_start_now')):
                     low_limit[key] = 0.0
                     high_limit[key] = 1.0
                 elif key.endswith('_ratio'):
@@ -3167,6 +3244,7 @@ class Building(Environment):
                 base_power_max_kw += max(float(self._deferrable_power_observation_high_limit()), 0.0)
             except Exception:
                 pass
+            base_power_max_kw += sum(float(getattr(e, 'normal_power', 0.0) or 0.0) for e in self.escalators or [])
 
             def _headroom_bounds(limit, *, export: bool = False, limit_low=None, phase: bool = False):
                 limit = float(limit)
@@ -3214,7 +3292,6 @@ class Building(Environment):
                             key = f"charging_phase_{phase['name']}_export_headroom_kw"
                             data[key] = _headroom_bounds(export_limit, export=True, phase=True)
 
-            base_power_max_kw += sum(float(getattr(e, 'normal_power', 0.0) or 0.0) for e in self.escalators or [])
             max_violation_power_kw = (
                 total_charger_power_kw
                 + total_storage_power_kw
@@ -3657,9 +3734,12 @@ class Building(Environment):
     def next_time_step(self):
         r"""Advance all energy storage and electric devices and, PV to next `time_step`."""
 
-        self.cooling_device.next_time_step()
-        self.heating_device.next_time_step()
-        self.dhw_device.next_time_step()
+        for dev in {
+            id(d): d
+            for d in (self.cooling_device, self.heating_device, self.dhw_device)
+            if d is not None
+        }.values():
+            dev.next_time_step()
         self.non_shiftable_load_device.next_time_step()
         self.cooling_storage.next_time_step()
         self.heating_storage.next_time_step()
@@ -3695,9 +3775,12 @@ class Building(Environment):
         self.heating_storage.reset()
         self.dhw_storage.reset()
         self.electrical_storage.reset()
-        self.cooling_device.reset()
-        self.heating_device.reset()
-        self.dhw_device.reset()
+        for dev in {
+            id(d): d
+            for d in (self.cooling_device, self.heating_device, self.dhw_device)
+            if d is not None
+        }.values():
+            dev.reset()
         self.non_shiftable_load_device.reset()
         self.pv.reset()
 
@@ -3846,8 +3929,7 @@ class Building(Environment):
             cooling_demand = self._dataset_energy_to_control_step(
                 self.__energy_from_cooling_device[self.time_step]
             ) + max(float(self.cooling_storage.energy_balance[self.time_step]), 0.0)
-            cooling_electricity_consumption = self.cooling_device.get_input_power(cooling_demand, temperature, heating=False)
-            self.cooling_device.set_electricity_consumption(cooling_electricity_consumption)
+            cooling_electricity_consumption = max(0.0, float(self.cooling_device.get_input_power(cooling_demand, temperature, heating=False)))
 
             # heating electricity consumption
             heating_demand = self._dataset_energy_to_control_step(
@@ -3855,11 +3937,9 @@ class Building(Environment):
             ) + max(float(self.heating_storage.energy_balance[self.time_step]), 0.0)
 
             if isinstance(self.heating_device, HeatPump):
-                heating_electricity_consumption = self.heating_device.get_input_power(heating_demand, temperature, heating=True)
+                heating_electricity_consumption = max(0.0, float(self.heating_device.get_input_power(heating_demand, temperature, heating=True)))
             else:
-                heating_electricity_consumption = self.heating_device.get_input_power(heating_demand)
-
-            self.heating_device.set_electricity_consumption(heating_electricity_consumption)
+                heating_electricity_consumption = max(0.0, float(self.heating_device.get_input_power(heating_demand)))
 
             # dhw electricity consumption
             dhw_demand = self._dataset_energy_to_control_step(
@@ -3867,11 +3947,20 @@ class Building(Environment):
             ) + max(float(self.dhw_storage.energy_balance[self.time_step]), 0.0)
 
             if isinstance(self.dhw_device, HeatPump):
-                dhw_electricity_consumption = self.dhw_device.get_input_power(dhw_demand, temperature, heating=True)
+                dhw_electricity_consumption = max(0.0, float(self.dhw_device.get_input_power(dhw_demand, temperature, heating=True)))
             else:
-                dhw_electricity_consumption = self.dhw_device.get_input_power(dhw_demand)
+                dhw_electricity_consumption = max(0.0, float(self.dhw_device.get_input_power(dhw_demand)))
 
-            self.dhw_device.set_electricity_consumption(dhw_electricity_consumption)
+            device_loads = {}
+            for dev, val in (
+                (self.cooling_device, cooling_electricity_consumption),
+                (self.heating_device, heating_electricity_consumption),
+                (self.dhw_device, dhw_electricity_consumption),
+            ):
+                dev_id = id(dev)
+                device_loads[dev_id] = (dev, device_loads.get(dev_id, (dev, 0.0))[1] + val)
+            for dev, total_val in device_loads.values():
+                dev.set_electricity_consumption(total_val)
 
             # non shiftable load electricity consumption
             non_shiftable_load_electricity_consumption = self._dataset_energy_to_control_step(
@@ -3916,11 +4005,16 @@ class Building(Environment):
 
         self.__escalators_electricity_consumption[self.time_step] = building_escalators_total_electricity_consumption
 
-        devices_electricity_consumption = (self.cooling_device.electricity_consumption_at(self.time_step)
-                                           + self.heating_device.electricity_consumption_at(self.time_step)
-                                           + self.dhw_device.electricity_consumption_at(self.time_step)
-                                           + self.non_shiftable_load_device.electricity_consumption_at(self.time_step)
-                                           + self.electrical_storage.electricity_consumption_at(self.time_step))
+        thermal_devices = {
+            id(d): d
+            for d in (self.cooling_device, self.heating_device, self.dhw_device)
+            if d is not None
+        }
+        devices_electricity_consumption = (
+            sum(dev.electricity_consumption_at(self.time_step) for dev in thermal_devices.values())
+            + self.non_shiftable_load_device.electricity_consumption_at(self.time_step)
+            + self.electrical_storage.electricity_consumption_at(self.time_step)
+        )
 
         # A disconnected surplus is curtailed, not useful consumption. Keep
         # available PV unchanged and report the rejected energy explicitly.
@@ -4284,6 +4378,15 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
     def simulate_dynamics(self) -> bool:
         return super().simulate_dynamics and self.dynamics._model_input[0][0] is not None
 
+    def _dynamics_ready_for_current_step(self) -> bool:
+        """Whether ``_update_dynamics_input`` at the current step will yield a complete lookback window."""
+        if not super().simulate_dynamics:
+            return False
+        lookback = int(getattr(self.dynamics, 'lookback', 0) or 0)
+        if lookback <= 0:
+            return True
+        return self.dynamics._model_input[0][-lookback] is not None
+
     def update_indoor_dry_bulb_temperature(self):
         """Predict and update indoor dry-bulb temperature for current `time_step`.
 
@@ -4344,7 +4447,7 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
     def get_dynamics_input(self) -> np.ndarray:
         model_input = []
 
-        for i, k in enumerate(self.dynamics.input_observation_names):
+        for i, k in enumerate(self.dynamics.input_observation_names[:self.dynamics.input_size]):
             if k == 'indoor_dry_bulb_temperature':
                 # indoor temperature values are t = (t - lookback - 1) : t = (t - 1)
                 #  i.e. use samples from previous time step to current time step
@@ -4487,7 +4590,7 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
         # to use in lookback. Alternatively, one can use the rolled observation values at the end of the time series
         # but it complicates things and is not too realistic.
 
-        if ('cooling_device' in self.active_actions or 'cooling_or_heating_device' in self.active_actions) and self.simulate_dynamics:
+        if ('cooling_device' in self.active_actions or 'cooling_or_heating_device' in self.active_actions) and self._dynamics_ready_for_current_step():
             if self.energy_simulation.hvac_mode[self.time_step] in [1, 3]:
                 # The demand series holds energy per dataset step, which is converted to the control step
                 # later. Scale the requested power by the dataset step's duration only, so the conversion
@@ -4528,7 +4631,7 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
         lookback.
         """
         
-        if ('heating_device' in self.active_actions or 'cooling_or_heating_device' in self.active_actions) and self.simulate_dynamics:
+        if ('heating_device' in self.active_actions or 'cooling_or_heating_device' in self.active_actions) and self._dynamics_ready_for_current_step():
             if self.energy_simulation.hvac_mode[self.time_step] in [2, 3]:
                 # Same scaling as `update_cooling_demand`: energy per dataset step.
                 action = clip_scalar(as_float(action), 0.0, 1.0)
@@ -4606,10 +4709,11 @@ class OccupantInteractionBuilding(DynamicsBuilding):
     
     def apply_actions(self, **kwargs):
         super().apply_actions(**kwargs)
+        self._occupant_episode_stepped = True
 
-        if self.simulate_dynamics:
+        if self.simulate_dynamics and not self.ignore_occupant:
             self.update_set_points()
-        
+
         else:
             pass
 
@@ -4736,6 +4840,10 @@ class LogisticRegressionOccupantInteractionBuilding(OccupantInteractionBuilding,
         self.__set_point_hold_time_steps = np.inf if value is None else int(value)
 
     def update_set_points(self):
+        if self.ignore_occupant:
+            self.occupant.parameters.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta[self.time_step] = 0.0
+            return
+
         current_cooling_set_point = self.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[self.time_step]
         previous_cooling_set_point = self.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[self.time_step - 1]
         current_heating_set_point = self.energy_simulation.indoor_dry_bulb_temperature_heating_set_point[self.time_step]
@@ -4775,10 +4883,20 @@ class LogisticRegressionOccupantInteractionBuilding(OccupantInteractionBuilding,
 
         if abs(setpoint_delta) > 0.0 and not self.ignore_occupant:
             if hvac_mode == 1:
-                self.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[self.time_step:] = self._occupant_set_point(current_set_point, setpoint_delta)
+                new_sp = self._occupant_set_point(current_set_point, setpoint_delta)
+                self.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[self.time_step:] = new_sp
+                self.energy_simulation.indoor_dry_bulb_temperature_heating_set_point[self.time_step:] = np.minimum(
+                    self.energy_simulation.indoor_dry_bulb_temperature_heating_set_point[self.time_step:],
+                    new_sp,
+                )
 
             elif hvac_mode == 2:
-                self.energy_simulation.indoor_dry_bulb_temperature_heating_set_point[self.time_step:] = self._occupant_set_point(current_set_point, setpoint_delta)
+                new_sp = self._occupant_set_point(current_set_point, setpoint_delta)
+                self.energy_simulation.indoor_dry_bulb_temperature_heating_set_point[self.time_step:] = new_sp
+                self.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[self.time_step:] = np.maximum(
+                    self.energy_simulation.indoor_dry_bulb_temperature_cooling_set_point[self.time_step:],
+                    new_sp,
+                )
             
             else:
                 pass
@@ -4835,8 +4953,15 @@ class LogisticRegressionOccupantInteractionBuilding(OccupantInteractionBuilding,
         super().reset_dynamic_variables()
         # Summarize and restore the whole window of the episode that just ended.
         parameters = self.occupant.parameters
-        delta_summary = np.unique(parameters.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta, return_counts=True)
-        self.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta_summary.append([delta_summary[0].tolist(), delta_summary[1].tolist()])
+        if getattr(self, '_occupant_episode_stepped', False):
+            delta_summary = np.unique(
+                parameters.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta,
+                return_counts=True,
+            )
+            self.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta_summary.append(
+                [delta_summary[0].tolist(), delta_summary[1].tolist()]
+            )
+            self._occupant_episode_stepped = False
         parameters.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta[:] = \
             parameters.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta_without_control
 

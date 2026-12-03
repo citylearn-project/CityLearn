@@ -81,17 +81,35 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
         }
         if derived_forecast_bundle_enabled else None
     )
-    first_building_data: Mapping[str, Any] = {}
+    first_building_data: Dict[str, Any] = {}
+    district_needed = set(entity._district_base_observation_names)
+    active_sets = getattr(entity, "_building_active_observation_sets", None)
 
     for i, building in enumerate(env.buildings):
         row = entity._building_obs[i]
+        row.fill(0.0)
+        building_active = active_sets[i] if active_sets is not None and i < len(active_sets) else None
         # Exogenous signals are read at current t, while endogenous values come from
         # the latest settled transition (max(t-1, 0)) to avoid uninitialized buffers.
-        observation_names = (
+        raw_names = (
             entity._first_building_base_observation_names
             if i == 0
             else entity._building_base_observation_names
         )
+        if building_active is not None:
+            observation_names = tuple(
+                name for name in raw_names
+                if name in building_active
+            )
+            missing_district = tuple(
+                name for name in district_needed
+                if name not in first_building_data and name in building_active and name not in observation_names
+            )
+            if missing_district:
+                observation_names = observation_names + missing_district
+        else:
+            observation_names = raw_names
+
         data = building._ops_service.get_observations_data(
             include_all=False,
             observation_names=observation_names,
@@ -103,10 +121,15 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
                 building.escalators,
             )
 
-        if i == 0:
-            first_building_data = data
+        for d_name in district_needed:
+            if d_name not in first_building_data and d_name in data:
+                first_building_data[d_name] = data[d_name]
 
-        entity._fill_obs_row_sparse(row, entity._building_feature_cols, data)
+        if building_active is not None:
+            filtered_data = {k: v for k, v in data.items() if k in building_active}
+            entity._fill_obs_row_sparse(row, entity._building_feature_cols, filtered_data)
+        else:
+            entity._fill_obs_row_sparse(row, entity._building_feature_cols, data)
         electrical_metrics = None
         if requires_building_electrical_metrics:
             electrical_metrics = entity._build_electrical_building_metrics(
@@ -151,6 +174,14 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
                         forecast_values.get(f"forecast_{signal}_next_{label}_kw", 0.0),
                         0.0,
                     )
+
+        inactive_cols = (
+            entity._building_inactive_feature_cols[i]
+            if hasattr(entity, "_building_inactive_feature_cols") and i < len(entity._building_inactive_feature_cols)
+            else ()
+        )
+        for col in inactive_cols:
+            row[col] = entity.UNAVAILABLE_SENTINEL
     return first_building_data, building_electrical_metrics, derived_forecast_community_values
 
 
@@ -528,7 +559,7 @@ def fill_deferrable_rows(entity: "CityLearnEntityInterfaceService", context: Obs
         entity._fill_obs_row_sparse(
             row,
             entity._deferrable_appliance_feature_cols,
-            entity._deferrable_core_decision_metrics(appliance, values),
+            entity._deferrable_core_decision_metrics(appliance, values, control_t=context.time_step),
         )
         if action_feedback_bundle_enabled and context.deferrable_action_feedback:
             entity._fill_obs_row_sparse(

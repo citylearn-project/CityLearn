@@ -576,6 +576,8 @@ class CityLearnEntityInterfaceService:
                         charger_payload = charger_overrides.get(charger_ref.global_id, {})
                         if isinstance(charger_payload, Mapping) and "electric_vehicle_storage" in charger_payload:
                             value = self._action_scalar(charger_payload["electric_vehicle_storage"], float(value))
+                    if isinstance(per_building_map, Mapping) and action_name in per_building_map:
+                        value = self._action_scalar(per_building_map[action_name], float(value))
 
                 elif action_name.startswith("deferrable_appliance_"):
                     row = self._deferrable_appliance_row_by_action_name.get((building_idx, action_name))
@@ -820,16 +822,29 @@ class CityLearnEntityInterfaceService:
         for i, building in enumerate(self.env.buildings):
             space = building.action_space
             lows, highs = space.low.tolist(), space.high.tolist()
-            values = [clip_action(action, low, high) for action, low, high in zip(vectors[i], lows, highs)]
+            values = []
+            for act_name, action, low, high in zip(active_actions[i], vectors[i], lows, highs):
+                if isinstance(action, (bool, np.bool_)):
+                    raise ValueError(
+                        f"Action '{act_name}' of building '{building.name}' is {action!r}; actions must be finite numbers."
+                    )
+                values.append(clip_action(action, low, high))
             parsed_actions.append(building_action_kwargs(active_actions[i], values))
 
         return parsed_actions
 
     def _resolve_observation_bundles(self) -> Mapping[str, bool]:
         schema = self.env.schema if isinstance(self.env.schema, Mapping) else {}
-        raw = schema.get("observation_bundles", {}) if isinstance(schema, Mapping) else {}
-        if not isinstance(raw, Mapping):
+        raw = schema.get("observation_bundles") if isinstance(schema, Mapping) else None
+        if raw is None:
             raw = {}
+        elif not isinstance(raw, Mapping):
+            raise ValueError(f"observation_bundles must be a mapping, got {type(raw).__name__}.")
+
+        unknown = sorted(set(raw.keys()) - set(self.DEFAULT_OBSERVATION_BUNDLES.keys()))
+        if unknown:
+            accepted = sorted(self.DEFAULT_OBSERVATION_BUNDLES.keys())
+            raise ValueError(f"Unknown observation_bundles key(s): {unknown}. Accepted keys: {accepted}.")
 
         resolved = dict(self.DEFAULT_OBSERVATION_BUNDLES)
         for bundle_name in resolved:
@@ -1361,7 +1376,7 @@ class CityLearnEntityInterfaceService:
             else {}
         )
         outage_limited = (
-            bool(getattr(building, "power_outage", False))
+            self._power_outage_at_control_step(building, control_t)
             and getattr(building, "_charging_constraints_enabled", False)
         )
         building_headroom = self._live_building_import_headroom_kw(building, control_t=control_t)
@@ -1520,24 +1535,32 @@ class CityLearnEntityInterfaceService:
     # is the upper bound of the headroom observation space, never 0 kW.
     UNLIMITED_HEADROOM_KW = 1.0e6
 
+    @staticmethod
+    def _power_outage_at_control_step(building, control_t: Optional[int] = None) -> bool:
+        outage_fn = getattr(building, "_power_outage_at", None)
+        if callable(outage_fn):
+            return bool(outage_fn(control_t))
+        return bool(getattr(building, "power_outage", False))
+
     def _live_building_import_headroom_kw(self, building, *, control_t: int) -> float:
         """Building import headroom at step ``control_t``, using live ``available_grid_power[control_t]`` when present."""
         if not getattr(building, "_charging_constraints_enabled", False):
             return np.nan
         state = getattr(building, "_charging_constraints_state", {}) or {}
         available_grid = getattr(building, "_available_grid_power", None)
+        outage = self._power_outage_at_control_step(building, control_t)
         if available_grid is not None:
             last = len(available_grid.values) - 1
             step_index = min(max(int(control_t), 0), max(last, 0))
             import_limit = self._safe_scalar(grid_availability.import_limit_kw(building, step_index), np.nan)
             if not isfinite(import_limit):
                 return np.nan
-            if bool(getattr(building, "power_outage", False)):
+            if outage:
                 return 0.0
             settled_total_kw = self._safe_scalar(state.get("total_power_kw"), 0.0) if int(control_t) > 0 else 0.0
             return float(import_limit - settled_total_kw)
         headroom = self._safe_scalar(state.get("building_headroom_kw"), np.nan)
-        if isfinite(headroom) and bool(getattr(building, "power_outage", False)):
+        if isfinite(headroom) and outage:
             return 0.0
         return headroom
 
@@ -1548,7 +1571,7 @@ class CityLearnEntityInterfaceService:
             state = {}
         unlimited = self.UNLIMITED_HEADROOM_KW
         resolved_control_t = int(getattr(self.env, "time_step", 0)) if control_t is None else int(control_t)
-        outage = bool(getattr(building, "power_outage", False))
+        outage = self._power_outage_at_control_step(building, resolved_control_t)
         values: Dict[str, float] = {}
         live_headroom = self._live_building_import_headroom_kw(building, control_t=resolved_control_t)
         if not isfinite(live_headroom):
@@ -1730,7 +1753,7 @@ class CityLearnEntityInterfaceService:
             battery_capacity,
             max((self._soc_max(battery) - current_soc) * battery_capacity, 0.0),
         )
-        outage = bool(getattr(building, "power_outage", False))
+        outage = self._power_outage_at_control_step(building, resolved_control_t)
 
         charge_efficiency = max(self._safe_scalar(charge_conversion, 1.0), 1.0e-6)
         discharge_efficiency = max(self._safe_scalar(discharge_conversion, 1.0), 1.0e-6)
@@ -1981,7 +2004,7 @@ class CityLearnEntityInterfaceService:
             if isfinite(export_limit):
                 discharge_candidates.append(export_limit)
 
-        outage = bool(getattr(building, "power_outage", False))
+        outage = self._power_outage_at_control_step(building, resolved_control_t)
         if outage:
             outage_pv_limit = self._outage_causal_pv_charge_limit_kw(
                 building,
@@ -2021,7 +2044,7 @@ class CityLearnEntityInterfaceService:
         discharge_power = 0.0
         energy_to_full = 0.0
         energy_available = 0.0
-        outage = bool(getattr(building, "power_outage", False))
+        outage = self._power_outage_at_control_step(building, control_t)
         outage_pv_limit = (
             self._outage_causal_pv_charge_limit_kw(
                 building,
@@ -2179,13 +2202,26 @@ class CityLearnEntityInterfaceService:
             "flexible_energy_available_kwh": energy_available,
         }
 
-    def _deferrable_core_decision_metrics(self, appliance, observations: Mapping[str, float]) -> Mapping[str, float]:
+    def _deferrable_core_decision_metrics(
+        self,
+        appliance,
+        observations: Mapping[str, float],
+        *,
+        control_t: Optional[int] = None,
+    ) -> Mapping[str, float]:
         step_hours = self._step_hours()
+        local_step = int(control_t) if control_t is not None else None
+        global_for_fn = getattr(appliance, "_global_time_step_for", None)
         current_global_fn = getattr(appliance, "_current_global_time_step", None)
         try:
-            current_step = int(current_global_fn()) if callable(current_global_fn) else int(getattr(appliance, "time_step", self.env.time_step))
+            if local_step is not None and callable(global_for_fn):
+                current_step = int(global_for_fn(local_step))
+            elif callable(current_global_fn):
+                current_step = int(current_global_fn())
+            else:
+                current_step = int(local_step if local_step is not None else getattr(appliance, "time_step", self.env.time_step))
         except Exception:
-            current_step = int(getattr(self.env, "time_step", 0))
+            current_step = int(local_step if local_step is not None else getattr(self.env, "time_step", 0))
 
         earliest = self._safe_scalar(observations.get("earliest_start_time_step", -1.0), -1.0)
         latest = self._safe_scalar(observations.get("latest_start_time_step", -1.0), -1.0)
@@ -2914,10 +2950,18 @@ class CityLearnEntityInterfaceService:
             for building in env.buildings
             for charger in (getattr(building, "electric_vehicle_chargers", None) or [])
         )
-        self._charger_departure_zero_based: Dict[int, bool] = {
-            ref.row: env_departure_zero_based
-            for ref in self._charger_refs
-        }
+        classify_fn = getattr(type(env), "_classify_charger_departure_zero_based", None)
+        self._charger_departure_zero_based: Dict[int, bool] = {}
+        for ref in self._charger_refs:
+            charger_obj = env.buildings[ref.building_index]._charger_lookup.get(ref.charger_id)
+            per_charger = (
+                classify_fn(getattr(charger_obj, "charger_simulation", None))
+                if callable(classify_fn)
+                else None
+            )
+            self._charger_departure_zero_based[ref.row] = (
+                env_departure_zero_based if per_charger is None else bool(per_charger)
+            )
         self._phase_names: List[str] = []
         for building in env.buildings:
             if not getattr(building, "_include_phase_encoding", False):
@@ -2952,13 +2996,17 @@ class CityLearnEntityInterfaceService:
 
         shared = set(env.shared_observations)
         self._district_features = []
-        if len(env.buildings) > 0:
-            for name in env.buildings[0].active_observations:
+        for building in env.buildings:
+            for name in building.active_observations:
                 if name in shared and not self._is_entity_specific_observation(name):
-                    self._district_features.append(name)
+                    if name not in self._district_features:
+                        self._district_features.append(name)
 
         self._building_features = []
+        self._building_active_observation_sets = []
         for building in env.buildings:
+            active_set = set(building.active_observations)
+            self._building_active_observation_sets.append(active_set)
             for name in building.active_observations:
                 if name in shared or self._is_entity_specific_observation(name):
                     continue
@@ -3211,6 +3259,40 @@ class CityLearnEntityInterfaceService:
         self._deferrable_appliance_obs = np.zeros((len(self._deferrable_appliance_refs), len(self._deferrable_appliance_features)), dtype=np.float32)
         self._district_feature_cols = {name: i for i, name in enumerate(self._district_features)}
         self._building_feature_cols = {name: i for i, name in enumerate(self._building_features)}
+        forecast_labels = tuple(label for label, _ in self.FORECAST_HORIZONS)
+        self._building_inactive_feature_cols: List[Tuple[int, ...]] = []
+        for i, building in enumerate(env.buildings):
+            active_set = self._building_active_observation_sets[i] if i < len(self._building_active_observation_sets) else set()
+            explicit_inact = set(getattr(building, "inactive_observations", None) or ())
+            missing_base = (set(self._building_base_observation_names) - active_set) | explicit_inact
+            masked_names = set(missing_base)
+            if "non_shiftable_load" in missing_base:
+                masked_names.update({"non_shiftable_load", "load_power_kw", "pv_surplus_power_kw"})
+                masked_names.update(f"forecast_load_next_{lb}_kw" for lb in forecast_labels)
+                masked_names.update(f"forecast_net_next_{lb}_kw" for lb in forecast_labels)
+            if "solar_generation" in missing_base:
+                masked_names.update({"solar_generation", "pv_power_kw", "pv_surplus_power_kw"})
+                masked_names.update(f"forecast_pv_next_{lb}_kw" for lb in forecast_labels)
+                masked_names.update(f"forecast_net_next_{lb}_kw" for lb in forecast_labels)
+            if "net_electricity_consumption" in missing_base:
+                masked_names.update({
+                    "net_electricity_consumption", "net_power_kw", "import_power_kw",
+                    "export_power_kw", "net_energy_prev_3_mean_kwh_step", "charging_total_service_power_kw",
+                })
+            if "electrical_storage_soc" in missing_base:
+                masked_names.update({
+                    "electrical_storage_soc", "flexible_charge_power_capacity_kw",
+                    "flexible_discharge_power_capacity_kw", "flexible_energy_to_full_kwh",
+                    "flexible_energy_available_kwh",
+                })
+            if "electrical_storage_electricity_consumption" in missing_base:
+                masked_names.update({"electrical_storage_electricity_consumption", "bess_power_kw"})
+            cols = tuple(sorted(
+                self._building_feature_cols[name]
+                for name in masked_names
+                if name in self._building_feature_cols
+            ))
+            self._building_inactive_feature_cols.append(cols)
         self._charger_feature_cols = {name: i for i, name in enumerate(self._charger_features)}
         self._ev_feature_cols = {name: i for i, name in enumerate(self._ev_features)}
         self._storage_feature_cols = {name: i for i, name in enumerate(self._storage_features)}
@@ -3851,6 +3933,15 @@ class CityLearnEntityInterfaceService:
                     continue
                 low[i, j] = self._safe_scalar(low_map.get(name, default_low), default_low)
                 high[i, j] = self._safe_scalar(high_map.get(name, default_high), default_high)
+            inact_cols = (
+                self._building_inactive_feature_cols[i]
+                if hasattr(self, "_building_inactive_feature_cols") and i < len(self._building_inactive_feature_cols)
+                else ()
+            )
+            for col in inact_cols:
+                if 0 <= col < cols:
+                    low[i, col] = min(float(low[i, col]), float(self.UNAVAILABLE_SENTINEL))
+                    high[i, col] = max(float(high[i, col]), float(self.UNAVAILABLE_SENTINEL))
 
         return low, high
 
@@ -4293,6 +4384,9 @@ class CityLearnEntityInterfaceService:
 
     def _current_storage_soc(self, storage, endogenous_t: int, fallback: float = 0.0) -> float:
         """Current post-standby storage SOC matching ``storage.energy_init`` and ``get_max_input_power()``."""
+        term_soc = getattr(storage, "_terminal_observation_soc", None)
+        if term_soc is not None and int(getattr(self.env, "time_step", -1)) == term_soc[0]:
+            return self._safe_scalar(term_soc[1], fallback)
         soc_series = getattr(storage, "soc", None)
         if soc_series is None or len(soc_series) == 0:
             return fallback
@@ -4335,12 +4429,14 @@ class CityLearnEntityInterfaceService:
 
     @staticmethod
     def _action_scalar(value: Any, default: float = 0.0) -> float:
-        """Read an action override; keep NaN and inf so the finiteness check rejects them."""
+        """Read an action override; reject non-numeric values, booleans, NaN and inf."""
 
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"Action value {value!r} must be a finite number.")
         try:
             return float(value)
-        except (TypeError, ValueError):
-            return float(default)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Action value {value!r} must be a finite number.") from exc
 
     @staticmethod
     def _safe_scalar(value: Any, default: float = 0.0) -> float:
@@ -4413,14 +4509,22 @@ class CityLearnEntityInterfaceService:
     def _to_2d_array(value: Any, *, rows: int, cols: int) -> Optional[np.ndarray]:
         if value is None:
             return None
-        arr = np.asarray(value, dtype=np.float32)
-        if arr.ndim == 1 and cols > 0 and arr.shape[0] == cols and rows == 1:
-            return arr.reshape(1, cols)
-        if arr.ndim != 2:
+        raw_arr = np.asarray(value)
+        if raw_arr.dtype.kind == "b":
+            raise ValueError("Entity action tables must contain finite numeric values, not booleans.")
+        try:
+            arr64 = np.asarray(raw_arr, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Entity action tables must contain finite numeric values.") from exc
+        if arr64.ndim == 1 and cols > 0 and arr64.shape[0] == cols and rows == 1:
+            arr64 = arr64.reshape(1, cols)
+        if arr64.ndim != 2:
             raise AssertionError("Entity action tables must be 2D arrays.")
-        if arr.shape[0] != rows or arr.shape[1] != cols:
-            raise AssertionError(f"Entity action table shape mismatch: expected ({rows}, {cols}) got {arr.shape}.")
-        return arr
+        if arr64.shape[0] != rows or arr64.shape[1] != cols:
+            raise AssertionError(f"Entity action table shape mismatch: expected ({rows}, {cols}) got {arr64.shape}.")
+        if not np.all(np.isfinite(arr64)):
+            raise ValueError("Entity action tables must be finite.")
+        return np.clip(arr64, -1.0e30, 1.0e30).astype(np.float32)
 
     @staticmethod
     def _has_electrical_storage(building) -> bool:

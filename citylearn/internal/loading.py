@@ -258,6 +258,12 @@ class CityLearnLoadingService:
                 buildings_to_include = []
 
             elif isinstance(kwargs['buildings'][0], str):
+                unknown = [b for b in kwargs['buildings'] if b not in schema['buildings']]
+                if unknown:
+                    raise ValueError(
+                        f"Unknown building name(s) in buildings={kwargs['buildings']!r}: {unknown}. "
+                        f"Available schema buildings: {list(schema['buildings'].keys())}."
+                    )
                 buildings_to_include = [b for b in buildings_to_include if b in kwargs['buildings']]
 
             elif isinstance(kwargs['buildings'][0], int):

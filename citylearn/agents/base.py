@@ -128,7 +128,7 @@ class Agent(Environment):
     def action_dimension(self) -> List[int]:
         """Number of returned actions."""
 
-        return [s.shape[0] for s in self.action_space]
+        return [1 if len(s.shape) == 0 else int(s.shape[0]) for s in self.action_space]
 
     @property
     def actions(self) -> List[List[List[Any]]]:

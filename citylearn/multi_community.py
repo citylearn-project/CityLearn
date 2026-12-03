@@ -715,6 +715,20 @@ class MultiCommunityEnv(Env):
             if len(window_keys) != 1:
                 raise ValueError("MultiCommunityEnv requires all communities to share the same evaluation_window.")
 
+        market_kpi_switches = {
+            community_id: (
+                bool(getattr(env, "community_market_kpi_local_traded_enabled", True)),
+                bool(getattr(env, "community_market_kpi_self_consumption_enabled", True)),
+            )
+            for community_id, env in self.envs.items()
+            if bool(getattr(env, "community_market_enabled", False))
+        }
+        if len(set(market_kpi_switches.values())) > 1:
+            raise ValueError(
+                "MultiCommunityEnv requires all market-enabled communities to share community_market.kpis, "
+                f"got {market_kpi_switches}."
+            )
+
     def _validate_reset_synchronization(self):
         self._validate_constructor_homogeneity()
         time_steps = {int(env.time_step) for env in self.envs.values()}
@@ -855,6 +869,7 @@ class MultiCommunityEnv(Env):
             return pd.DataFrame(columns=list(local.columns))
 
         district["numeric_value"] = pd.to_numeric(district.get("value"), errors="coerce")
+        mixed_market = self._has_mixed_community_markets(district)
         district = self._with_plain_grid_settlement(district, local)
         rows: List[Dict[str, Any]] = []
         rules: Dict[str, Dict[str, Any]] = {}
@@ -907,6 +922,20 @@ class MultiCommunityEnv(Env):
                 ev_fade_total = float(np.clip(ev_fade, 0.0, None).sum())
                 ev_fade_ratio = float(np.clip(ev_fade_total / ev_nominal_capacity, 0.0, 1.0))
                 ev_soh = float(np.clip((ev_nominal_capacity - ev_fade_total) / ev_nominal_capacity, 0.0, 1.0))
+            ev_soh_rows = district[district["cost_function"] == "district_ev_battery_health_terminal_soh_ratio"]
+            if not ev_soh_rows.empty:
+                ev_soh_series = ev_soh_rows.set_index("community_id")["numeric_value"]
+                ev_cap_soh = community_capacity("ev_control", ev_soh_series.index)
+                positive_soh = ev_cap_soh > 0.0
+                if np.isfinite(ev_cap_soh).all() and positive_soh.any() and np.isfinite(ev_soh_series[positive_soh]).all():
+                    ev_soh = float(
+                        np.clip(
+                            (ev_soh_series[positive_soh] * ev_cap_soh[positive_soh]).sum()
+                            / ev_cap_soh[positive_soh].sum(),
+                            0.0,
+                            1.0,
+                        )
+                    )
             pooled_mean_values["district_ev_battery_health_capacity_fade_ratio"] = ev_fade_ratio
             pooled_mean_values["district_ev_battery_health_terminal_soh_ratio"] = ev_soh
             capacity_pooled.update(("district_ev_battery_health_capacity_fade_ratio",
@@ -980,13 +1009,14 @@ class MultiCommunityEnv(Env):
             elif (
                 (metric.startswith("district_energy_grid_window_average_power_") and metric.endswith("_kw"))
                 or metric == "district_ev_window_net_exchange_control_kwh"
+                or metric.startswith("district_electrical_service_")
             ):
                 values = group["numeric_value"].dropna()
                 if values.empty or len(values) != len(group):
                     aggregate = np.nan
                 else:
                     aggregate = float(values.sum())
-                rule = ("window_sum", [])
+                rule = ("sum" if metric.startswith("district_electrical_service_") else "window_sum", [])
             elif metric.endswith(self._SUM_SUFFIXES):
                 values = group["numeric_value"].dropna()
                 if values.empty:
@@ -1012,7 +1042,11 @@ class MultiCommunityEnv(Env):
             row["community_id"] = self.PORTFOLIO_COMMUNITY_ID
             if "unit" in row:
                 row["unit"] = group["unit"].iloc[0]
-                row["description"] = self._portfolio_description(rules[name], group["description"].iloc[0])
+                row["description"] = self._portfolio_description(
+                    rules[name],
+                    group["description"].iloc[0],
+                    mixed_market_settlement=mixed_market and "_community_market_" in metric,
+                )
             if "status" in row:
                 # The status of the district row, with the portfolio name of its replacement (#433).
                 row["status"], row["replacement"] = kpi_status(name)
@@ -1023,7 +1057,13 @@ class MultiCommunityEnv(Env):
         return frame
 
     @classmethod
-    def _portfolio_description(cls, rule: Mapping[str, Any], district_description: Any) -> str:
+    def _portfolio_description(
+        cls,
+        rule: Mapping[str, Any],
+        district_description: Any,
+        *,
+        mixed_market_settlement: bool = False,
+    ) -> str:
         """Portfolio rule, then the district definition the communities report."""
 
         over = rule.get("over") or []
@@ -1031,11 +1071,29 @@ class MultiCommunityEnv(Env):
             over=" and ".join(f"`{name}`" for name in over) if len(over) <= 2 else ", ".join(f"`{n}`" for n in over),
         )
         description = f"Portfolio: {text}."
+        if mixed_market_settlement:
+            description += (
+                " Communities without a community market contribute their plain grid settlement"
+                " (zero local trade and savings)."
+            )
         if isinstance(district_description, str) and district_description:
             description += f" Each community: {district_description}"
         return description
 
-    def _with_plain_grid_settlement(self, district: pd.DataFrame, local: pd.DataFrame) -> pd.DataFrame:
+    def _has_mixed_community_markets(self, district: pd.DataFrame) -> bool:
+        market = {
+            community_id: bool(getattr(env, "community_market_enabled", False))
+            for community_id, env in self.envs.items()
+        }
+        without_market = [
+            community_id for community_id in district["community_id"].unique()
+            if community_id in market and not market[community_id]
+        ]
+        return bool(any(market.values()) and without_market)
+
+    def _with_plain_grid_settlement(
+        self, district: pd.DataFrame, local: pd.DataFrame
+    ) -> pd.DataFrame:
         """Give communities without a market their plain grid settlement in a mixed portfolio (#373).
 
         A community without a community market reports zeros in its community-market rows, which are not a
@@ -1058,6 +1116,8 @@ class MultiCommunityEnv(Env):
         ]
         if not any(market.values()) or not without_market:
             return district
+
+        district = district.copy()
 
         buildings = local[local["level"] == "building"]
         building_values = pd.to_numeric(buildings.get("value"), errors="coerce")

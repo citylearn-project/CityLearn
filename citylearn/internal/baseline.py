@@ -152,6 +152,9 @@ class CityLearnBusinessAsUsualBaselineService:
             baseline_env._baseline_ev_charging_parent = env
         # Start from the same carried EV SOC and count departures as the evaluated episode does.
         baseline_env._ev_soc_carryover_inherited = deepcopy(getattr(env, '_ev_soc_carryover_context', None))
+        next_start_fn = getattr(env, '_ev_soc_carryover_next_start', None)
+        if callable(next_start_fn):
+            baseline_env._inherited_next_episode_start = next_start_fn()
         agent = BusinessAsUsualAgent(baseline_env, ev_charge_target=ev_charge_target, hvac=hvac)
         observations, _ = baseline_env.reset()
         from citylearn import __version__
@@ -481,6 +484,21 @@ class CityLearnBusinessAsUsualBaselineService:
             # source's window instead; the one explicit split still restricts the run to the episode.
             simulation_start = int(getattr(tracker, 'simulation_start_time_step', start))
             simulation_end = int(getattr(tracker, 'simulation_end_time_step', end))
+        elif (
+            bool(getattr(env, 'ev_soc_carryover', False))
+            and getattr(env, 'topology_mode', 'static') != 'dynamic'
+            and any(
+                getattr(b, 'electric_vehicle_chargers', None) or getattr(b, '_had_electric_vehicle_chargers', False)
+                for b in source_buildings
+            )
+        ):
+            # Keep pre-start incoming rows (for arrival SOC lookback) and post-end boundary rows (for
+            # disjoint departure accounting) within the evaluated simulation window.
+            env_sim_start = int(getattr(tracker, 'simulation_start_time_step', start))
+            env_sim_end = int(getattr(tracker, 'simulation_end_time_step', end))
+            day_steps = max(int(round(86400.0 / max(float(getattr(env, 'seconds_per_time_step', 3600.0)), 1.0))), 24)
+            simulation_start = max(env_sim_start, start - day_steps)
+            simulation_end = min(env_sim_end, end + 2)
 
         # Follow the evaluated env's interface: robustness events can target entity tables
         # (EV, storage, PV) that the flat layout does not expose, so a flat reference would
@@ -500,6 +518,7 @@ class CityLearnBusinessAsUsualBaselineService:
             simulation_start_time_step=simulation_start,
             simulation_end_time_step=simulation_end,
             episode_time_steps=[(start, end)],
+            episode_split_boundary=getattr(env, 'episode_split_boundary', 'shared'),
             rolling_episode_split=False,
             random_episode_split=False,
             seconds_per_time_step=float(getattr(env, 'seconds_per_time_step', 3600.0)),

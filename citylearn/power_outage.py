@@ -158,15 +158,45 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
     
     @saifi.setter
     def saifi(self, value: float):
-        self.__saifi = 1.436 if value is None else value
+        if value is None:
+            self.__saifi = 1.436
+            return
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError('saifi must be a finite number in [0, 365].')
+        scalar = float(value)
+        if not np.isfinite(scalar) or scalar < 0.0 or scalar > 365.0:
+            raise ValueError('saifi must be a finite number in [0, 365].')
+        self.__saifi = scalar
 
     @caidi.setter
     def caidi(self, value: float):
-        self.__caidi = 331.2 if value is None else value
+        if value is None:
+            self.__caidi = 331.2
+            return
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError('caidi must be a non-negative finite number.')
+        scalar = float(value)
+        if not np.isfinite(scalar) or scalar < 0.0:
+            raise ValueError('caidi must be a non-negative finite number.')
+        self.__caidi = scalar
 
     @start_time_steps.setter
     def start_time_steps(self, value: List[float]):
-        self.__start_time_steps = value
+        if value is None:
+            self.__start_time_steps = None
+            return
+        items = list(value)
+        if len(items) == 0:
+            raise ValueError('start_time_steps must not be empty when provided.')
+        validated = []
+        for idx, item in enumerate(items):
+            if isinstance(item, (bool, np.bool_)):
+                raise ValueError(f'start_time_steps[{idx}] must be a non-negative finite number.')
+            scalar = float(item)
+            if not np.isfinite(scalar) or scalar < 0.0:
+                raise ValueError(f'start_time_steps[{idx}] must be a non-negative finite number.')
+            validated.append(scalar)
+        self.__start_time_steps = validated
 
     def get_signals(self, time_steps: int, seconds_per_time_step: float, **kwargs) -> np.ndarray:
         """Returns power outage signal time series.
@@ -209,12 +239,16 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         outage_days = nprs.binomial(n=1, p=daily_outage_probability, size=int(math.ceil(day_count - 1e-9)))
         outage_day_ixs = np.flatnonzero(outage_days)
         outage_start_time_steps = nprs.choice(start_time_steps, size=outage_day_ixs.size)
-        outage_durations = nprs.exponential(scale=self.caidi, size=outage_day_ixs.size) # [mins]
+        if self.caidi > 0.0:
+            outage_durations = nprs.exponential(scale=self.caidi, size=outage_day_ixs.size) # [mins]
+        else:
+            outage_durations = np.zeros(outage_day_ixs.size, dtype=float)
         # Round to the nearest step, so durations are not biased half a step short.
         outage_duration_time_steps = np.floor(outage_durations*time_steps_per_minute + 0.5).astype(int)
 
         for i, j, k in zip(outage_day_ixs, outage_start_time_steps, outage_duration_time_steps):
             start_ix = int(math.floor(i*time_steps_per_day + j))
-            signals[start_ix:start_ix + int(k)] = 1
+            if 0 <= start_ix < time_steps and int(k) > 0:
+                signals[start_ix:min(start_ix + int(k), time_steps)] = 1
 
         return signals

@@ -1,6 +1,7 @@
 import math
 from typing import Any, List, Tuple
 import numpy as np
+from gymnasium import spaces
 from citylearn import random_streams
 from citylearn.agents.base import Agent, require_flat_interface
 from citylearn.citylearn import CityLearnEnv
@@ -173,6 +174,11 @@ class TabularQLearning(Agent):
         q_exploitation = [None for _ in self.observation_space]
 
         for i, (od, ad) in enumerate(zip(self.observation_space, self.action_space)):
+            if not isinstance(od, spaces.Discrete) or not isinstance(ad, spaces.Discrete):
+                raise ValueError(
+                    "TabularQLearning requires Discrete observation_space and action_space; "
+                    "wrap the environment with TabularQLearningWrapper first."
+                )
             shape = (od.n, ad.n)
             q[i] = np.ones(shape=shape)*self.q_init_value
             q_exploration[i] = np.zeros(shape=shape)

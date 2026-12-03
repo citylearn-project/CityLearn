@@ -66,7 +66,9 @@ class HourRBC(RBC):
                 self.__verify_action_map(n, m, index=i)
         
         elif isinstance(action_map, dict):
-            if isinstance(list(action_map.values())[0], dict):
+            if len(action_map) == 0:
+                action_map = [{} for _ in self.action_names]
+            elif isinstance(next(iter(action_map.values())), dict):
                 action_names = [a_ for a in self.action_names for a_ in a]
                 action_names = list(set(action_names))
                 self.__verify_action_map(action_names, action_map)
@@ -103,6 +105,8 @@ class HourRBC(RBC):
         
         else:
             for m, a, n, o, s in zip(self.action_map, self.action_names, self.observation_names, observations, self.action_space):
+                if 'hour' not in n:
+                    raise ValueError("HourRBC requires the 'hour' observation to be active.")
                 hour_observation = o[n.index('hour')]
                 hour = int(round(hour_observation))
                 # Support both 0-23 and 1-24 hour encodings.
@@ -151,6 +155,17 @@ class HourRBC(RBC):
 
         return {hour: 1.0 for hour in Building.get_periodic_observation_metadata()['hour']}
 
+    @staticmethod
+    def _ev_unmanaged_charge_map() -> Mapping[int, float]:
+        """Hour map that charges a connected EV at full available power without blind V2G discharge.
+
+        Stationary storage schedules in `BasicRBC`, `OptimizedRBC` and `BasicBatteryRBC` do not observe EV
+        connection state or departure targets; applying their negative discharge hours to V2G EV chargers drains
+        parked vehicles instead of serving mobility demand.
+        """
+
+        return {hour: 1.0 for hour in Building.get_periodic_observation_metadata()['hour']}
+
     def __verify_action_map(self, action_names: List[str], action_map: Mapping[str, Mapping[int, float]], index: int = None):
         missing_actions = [a for a in action_names if a not in list(action_map.keys())]
         message = f'Undefined maps for actions: {missing_actions}'
@@ -189,7 +204,10 @@ class BasicRBC(HourRBC):
             for n in action_names:
                 action_map[n] = {}
                 
-                if 'storage' in n:
+                if n.startswith('electric_vehicle_storage'):
+                    action_map[n] = HourRBC._ev_unmanaged_charge_map()
+
+                elif 'storage' in n:
                     for hour in Building.get_periodic_observation_metadata()['hour']:
                         if 9 <= hour <= 21:
                             value = -0.08
@@ -284,7 +302,10 @@ class OptimizedRBC(BasicRBC):
             for n in action_names:
                 action_map[n] = {}
                 
-                if 'storage' in n:
+                if n.startswith('electric_vehicle_storage'):
+                    action_map[n] = HourRBC._ev_unmanaged_charge_map()
+
+                elif 'storage' in n:
                     for hour in Building.get_periodic_observation_metadata()['hour']:
                         if 7 <= hour <= 15:
                             value = -0.02
@@ -390,7 +411,10 @@ class BasicBatteryRBC(BasicRBC):
             for n in action_names:
                 action_map[n] = {}
 
-                if 'storage' in n:
+                if n.startswith('electric_vehicle_storage'):
+                    action_map[n] = HourRBC._ev_unmanaged_charge_map()
+
+                elif 'storage' in n:
                     for hour in Building.get_periodic_observation_metadata()['hour']:
                         if 6 <= hour <= 14:
                             value = 0.11
@@ -474,7 +498,7 @@ class BasicElectricVehicleRBC_ReferenceController(BasicRBC): #change the name
             for n in action_names:
                 action_map[n] = {}
 
-                if n == "electrical_storage":
+                if n in {"electrical_storage", "cooling_storage", "heating_storage"}:
                     for hour in Building.get_periodic_observation_metadata()['hour']:
                         if 9 <= hour <= 21:
                             value = -0.08

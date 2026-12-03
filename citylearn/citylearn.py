@@ -355,6 +355,9 @@ class CityLearnEnv(Environment, Env):
             raise TypeError(f"CityLearnEnv got unexpected keyword argument(s): {', '.join(details)}.")
         self.offline = offline
         self.schema = schema
+        self.root_directory = root_directory if root_directory is not None else (
+            self.schema.get('root_directory') if isinstance(self.schema, dict) else None
+        )
         self.time_step_ratio_mode = (
             self.schema.get('time_step_ratio_mode') if isinstance(self.schema, dict) and time_step_ratio_mode is None
             else time_step_ratio_mode
@@ -1157,7 +1160,7 @@ class CityLearnEnv(Environment, Env):
     def flat_observation_space(self) -> List[spaces.Box]:
         """Flat interface observation space irrespective of `interface` mode."""
 
-        return self._get_flat_observation_space()
+        return self._robustness_service.adjust_observation_space(self._get_flat_observation_space())
 
     @property
     def flat_action_space(self) -> List[spaces.Box]:
@@ -1655,7 +1658,7 @@ class CityLearnEnv(Environment, Env):
 
         elif isinstance(schema, dict):
             schema = deepcopy(schema)
-            schema['root_directory'] = '' if schema['root_directory'] is None else schema['root_directory']
+            schema['root_directory'] = '' if schema.get('root_directory') is None else schema['root_directory']
         
         else:
             raise UnknownSchemaError()
@@ -2423,28 +2426,46 @@ class CityLearnEnv(Environment, Env):
                 building.observation_space = building.estimate_observation_space(include_all=False, normalize=False)
 
     @staticmethod
-    def _detect_ev_departure_zero_based(buildings) -> bool:
+    def _classify_charger_departure_zero_based(sim) -> bool | None:
+        """Return True for 0-based, False for explicit 1-based, or None when no departure transition is observed."""
+
+        if sim is None:
+            return None
+        states = getattr(sim, '_electric_vehicle_charger_state', None)
+        departures = getattr(sim, '_electric_vehicle_departure_time', None)
+        if states is None or departures is None:
+            states = getattr(sim, 'electric_vehicle_charger_state', ())
+            departures = getattr(sim, 'electric_vehicle_departure_time', ())
+        states_arr = np.asarray(states, dtype=float)
+        dep_arr = np.asarray(departures, dtype=float)
+        n = min(states_arr.size, dep_arr.size)
+        if n <= 0:
+            return None
+        states_arr = states_arr[:n]
+        dep_arr = dep_arr[:n]
+        valid = (states_arr == 1.0) & np.isfinite(dep_arr) & (dep_arr >= 0.0)
+        if not np.any(valid):
+            return None
+        if bool(np.any(dep_arr[valid] <= 1.0e-9)):
+            return True
+        if n >= 2:
+            transitions = (
+                (states_arr[:-1] == 1.0)
+                & (states_arr[1:] != 1.0)
+                & np.isfinite(dep_arr[:-1])
+                & (dep_arr[:-1] >= 0.0)
+            )
+            if bool(np.any(transitions)):
+                return False
+        return None
+
+    @classmethod
+    def _detect_ev_departure_zero_based(cls, buildings) -> bool:
         """Detect env-level 0-based EV departure countdown convention across all chargers."""
 
         for building in buildings or ():
             for charger in getattr(building, 'electric_vehicle_chargers', None) or ():
-                sim = getattr(charger, 'charger_simulation', None)
-                if sim is None:
-                    continue
-                states = getattr(sim, '_electric_vehicle_charger_state', None)
-                departures = getattr(sim, '_electric_vehicle_departure_time', None)
-                if states is None or departures is None:
-                    states = getattr(sim, 'electric_vehicle_charger_state', ())
-                    departures = getattr(sim, 'electric_vehicle_departure_time', ())
-                states_arr = np.asarray(states, dtype=float)
-                dep_arr = np.asarray(departures, dtype=float)
-                n = min(states_arr.size, dep_arr.size)
-                if n <= 0:
-                    continue
-                states_arr = states_arr[:n]
-                dep_arr = dep_arr[:n]
-                valid = (states_arr == 1.0) & np.isfinite(dep_arr) & (dep_arr >= 0.0)
-                if bool(np.any(valid) and np.any(dep_arr[valid] <= 1.0e-9)):
+                if cls._classify_charger_departure_zero_based(getattr(charger, 'charger_simulation', None)) is True:
                     return True
         return False
 
@@ -2493,6 +2514,9 @@ class CityLearnEnv(Environment, Env):
 
     def _ev_soc_carryover_next_start(self) -> Union[int, None]:
         """First row of the episode that follows the current one when episodes are taken in order, else `None`."""
+
+        if hasattr(self, '_inherited_next_episode_start'):
+            return self._inherited_next_episode_start
 
         tracker = self.episode_tracker
         start = tracker.episode_start_time_step
@@ -2552,7 +2576,7 @@ class CityLearnEnv(Environment, Env):
             continuing = []
             if carried:
                 kpi = self._kpi_service
-                for building in getattr(self, '_all_buildings', None) or self.buildings:
+                for building in self.buildings:
                     for charger in building.electric_vehicle_chargers or []:
                         sim = charger.charger_simulation
                         if kpi._ev_session_connected_before_window(sim):
@@ -2588,7 +2612,9 @@ class CityLearnEnv(Environment, Env):
                 # A session still connected on the next episode's first row is scored there, with the
                 # carried SOC, so the last step only counts those that leave before that row.
                 last_step_countdown=(
-                    0.0 if next_start == end and self._ev_soc_carryover_start_after(end) == end else 1.0
+                    0.0
+                    if next_start is not None and next_start == self._ev_soc_carryover_start_after(end)
+                    else 1.0
                 ),
             )
 

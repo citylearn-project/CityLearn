@@ -1250,19 +1250,23 @@ class RulePolicyBase:
                 phase_import_kw: Dict[str, float] = {}
                 phase_export_kw: Dict[str, float] = {}
 
+                def _opt_float(mapping: Dict[str, Any], key: str, default: float) -> float:
+                    raw = mapping.get(key, default)
+                    return float(default if raw is None else raw)
+
                 for phase_name, phase_data in phase_limits.items():
                     if not isinstance(phase_data, dict):
                         continue
                     phase_key = str(phase_name).upper()
-                    phase_import_kw[phase_key] = float(phase_data.get("import_kw", float("nan")))
-                    phase_export_kw[phase_key] = float(phase_data.get("export_kw", float("nan")))
+                    phase_import_kw[phase_key] = _opt_float(phase_data, "import_kw", float("nan"))
+                    phase_export_kw[phase_key] = _opt_float(phase_data, "export_kw", float("nan"))
 
                 electrical_service_info[building_name] = ElectricalServiceInfo(
-                    total_import_kw=float(total_limits.get("import_kw", float("nan"))),
-                    total_export_kw=float(total_limits.get("export_kw", float("nan"))),
+                    total_import_kw=_opt_float(total_limits, "import_kw", float("nan")),
+                    total_export_kw=_opt_float(total_limits, "export_kw", float("nan")),
                     phase_import_kw=phase_import_kw,
                     phase_export_kw=phase_export_kw,
-                    default_split=str(electrical_service.get("default_split", "balanced")),
+                    default_split=str(electrical_service.get("default_split") or "balanced"),
                 )
 
             storage_data = data.get("electrical_storage") or {}
@@ -1301,9 +1305,10 @@ class RulePolicyBase:
                 charger_to_building[charger_id] = building_name
 
         root_dir = Path(root_directory) if root_directory else None
-        for ev_name, ev_def in schema.get("electric_vehicles_def", {}).items():
-            battery_attrs = (ev_def.get("battery", {}) or {}).get("attributes", {})
-            capacity = float(battery_attrs.get("capacity", self.default_capacity))
+        for ev_name, ev_def in (schema.get("electric_vehicles_def") or {}).items():
+            battery_attrs = ((ev_def or {}).get("battery") or {}).get("attributes") or {}
+            raw_cap = battery_attrs.get("capacity", self.default_capacity)
+            capacity = float(self.default_capacity if raw_cap is None else raw_cap)
             csv_file = ev_def.get("energy_simulation")
             charger_id: Optional[str] = None
             if csv_file and root_dir is not None and str(csv_file).endswith(".csv"):
