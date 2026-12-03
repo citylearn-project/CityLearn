@@ -62,7 +62,9 @@ INVENTORY = {
     "charger": {"type", "charger_simulation", "attributes", "autosize", "noise_std", "soc_unit"},
     "charger.attributes": {"nominal_power", "max_charging_power", "min_charging_power", "max_discharging_power",
                            "min_discharging_power", "efficiency", "charge_efficiency_curve",
-                           "discharge_efficiency_curve", "phase_connection", "charger_type"},
+                           "discharge_efficiency_curve", "phase_connection", "charger_type",
+                           "start_delay_seconds", "setpoint_delay_seconds",
+                           "ramp_up_kw_per_second", "ramp_down_kw_per_second", "stop_delay_seconds"},
     "deferrable_appliance": {"type", "cycle_profiles_file", "flexibility_schedule_file", "attributes"},
     "deferrable_appliance.attributes": {"trigger_threshold", "nominal_power", "efficiency"},
     "escalator": {"type", "simulation", "simulation_file", "attributes"},
@@ -89,7 +91,7 @@ INVENTORY = {
     "occupant": {"type", "parameters_filename", "attributes"},
     "occupant.attributes": {"setpoint_increase_model_filename", "setpoint_decrease_model_filename",
                             "delta_output_map"},
-    "electric_vehicle": {"type", "include", "battery"},
+    "electric_vehicle": {"type", "include", "external", "battery"},
     "electric_vehicle.battery": {"type", "attributes"},
     "electric_vehicle.battery.attributes": {
         "capacity", "nominal_power", "initial_soc", "depth_of_discharge", "loss_coefficient", "efficiency",
@@ -116,6 +118,12 @@ INVENTORY = {
 NOT_IN_REFERENCE_SCHEMA = {
     ("community_market", "intra_community_sell_ratio"): "legacy alias of local_price_ratio_to_grid_import",
     ("charger", "autosize"): "accepted and ignored",
+    ("electric_vehicle", "external"): "external mobility provider only",
+    ("charger.attributes", "start_delay_seconds"): "optional session dynamics",
+    ("charger.attributes", "setpoint_delay_seconds"): "optional session dynamics",
+    ("charger.attributes", "ramp_up_kw_per_second"): "optional session dynamics",
+    ("charger.attributes", "ramp_down_kw_per_second"): "optional session dynamics",
+    ("charger.attributes", "stop_delay_seconds"): "optional session dynamics",
     ("escalator", "*"): "an escalator needs its own passenger file",
     ("escalator.attributes", "*"): "an escalator needs its own passenger file",
     ("dynamics", "*"): "needs a PyTorch model and a dynamics building type",
@@ -150,7 +158,7 @@ NOT_SCHEMA_KEYS = {
 CONSTRUCTOR_ONLY = {"offline", "solar_generation", "time_step_ratio", "render_directory", "render_directory_name",
                     "electric_vehicles", "buildings", "reward_function_kwargs", "shared_observations",
                     "active_observations", "inactive_observations", "active_actions", "inactive_actions",
-                    "simulate_power_outage", "random_stream_namespace"}
+                    "simulate_power_outage", "random_stream_namespace", "mobility_provider"}
 
 LOADER_FILES = (
     "citylearn.py", "building.py", "data.py", "community_dataset.py", "multi_community.py",
