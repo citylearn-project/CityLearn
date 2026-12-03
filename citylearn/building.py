@@ -986,15 +986,19 @@ class Building(Environment):
         if not self.power_outage:
             return np.inf
 
-        thermal_devices = {
-            id(dev): dev
-            for dev in (self.cooling_device, self.heating_device, self.dhw_device)
-            if dev is not None
-        }
-        capacity = abs(self.solar_generation[self.time_step]) - (
-            sum(dev.electricity_consumption_at(self.time_step) for dev in thermal_devices.values())
-            + self.non_shiftable_load_device.electricity_consumption_at(self.time_step)
-            + self.electrical_storage.electricity_consumption_at(self.time_step)
+        t = self.time_step
+        cd = self.cooling_device
+        hd = self.heating_device
+        dd = self.dhw_device
+        thermal_elec = cd.electricity_consumption_at(t)
+        if hd is not cd:
+            thermal_elec = thermal_elec + hd.electricity_consumption_at(t)
+        if dd is not cd and dd is not hd:
+            thermal_elec = thermal_elec + dd.electricity_consumption_at(t)
+        capacity = abs(self.solar_generation[t]) - (
+            thermal_elec
+            + self.non_shiftable_load_device.electricity_consumption_at(t)
+            + self.electrical_storage.electricity_consumption_at(t)
         )
 
         # Read live device values: building-level aggregates are only refreshed
@@ -4005,15 +4009,19 @@ class Building(Environment):
 
         self.__escalators_electricity_consumption[self.time_step] = building_escalators_total_electricity_consumption
 
-        thermal_devices = {
-            id(d): d
-            for d in (self.cooling_device, self.heating_device, self.dhw_device)
-            if d is not None
-        }
+        t = self.time_step
+        cd = self.cooling_device
+        hd = self.heating_device
+        dd = self.dhw_device
+        thermal_elec = cd.electricity_consumption_at(t)
+        if hd is not cd:
+            thermal_elec = thermal_elec + hd.electricity_consumption_at(t)
+        if dd is not cd and dd is not hd:
+            thermal_elec = thermal_elec + dd.electricity_consumption_at(t)
         devices_electricity_consumption = (
-            sum(dev.electricity_consumption_at(self.time_step) for dev in thermal_devices.values())
-            + self.non_shiftable_load_device.electricity_consumption_at(self.time_step)
-            + self.electrical_storage.electricity_consumption_at(self.time_step)
+            thermal_elec
+            + self.non_shiftable_load_device.electricity_consumption_at(t)
+            + self.electrical_storage.electricity_consumption_at(t)
         )
 
         # A disconnected surplus is curtailed, not useful consumption. Keep
