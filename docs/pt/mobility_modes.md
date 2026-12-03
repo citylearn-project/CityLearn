@@ -1,6 +1,6 @@
 # Modos de mobilidade dos VE
 
-[English version](../mobility_modes.md)
+Versão em inglês: [../mobility_modes.md](../mobility_modes.md).
 
 | Modo | Quando usar | Fluxo de dados |
 |---|---|---|
@@ -17,18 +17,16 @@ O horário fornece os estados dos carregadores, os identificadores dos VE, os te
 
 ## Trajeto pré-gerado no SUMO
 
-1. Execute o SUMO uma vez com dispositivos de bateria nos VE e potência de carregamento nula nas estações registadas. Guarde os ficheiros de saída das paragens e das baterias. O [guia do modelo elétrico do SUMO](https://sumo.dlr.de/docs/Models/Electric.html) descreve o registo.
-2. Faça corresponder os identificadores dos VE e dos carregadores ao esquema do CityLearn. Converta cada visita em linhas ligadas na grelha temporal do CityLearn. Na primeira linha de cada sessão, registe a energia líquida da viagem em `electric_vehicle_trip_energy_kwh`. Calcule-a em kWh subtraindo a carga à chegada à carga à partida. A primeira viagem parte da carga inicial configurada.
-3. Registe o SOC à chegada nos campos habituais de referência para permitir janelas de treino independentes. Indique o CSV resultante em `charger_simulation` e execute `CityLearnEnv("schema.json")` com cada política.
+1. Execute o SUMO uma vez com dispositivos de bateria nos VE e potência de carregamento nula nas estações registadas, guardando os ficheiros de saída das paragens e das baterias conforme descrito no [guia do modelo elétrico do SUMO](https://sumo.dlr.de/docs/Models/Electric.html).
+2. Faça corresponder os identificadores dos VE e dos carregadores ao esquema do CityLearn, converta cada visita em linhas ligadas na grelha temporal do CityLearn e registe a energia líquida da viagem em `electric_vehicle_trip_energy_kwh` na primeira linha ligada de cada sessão como carga da bateria à partida menos carga à chegada em `kWh` (partindo da carga inicial configurada na primeira viagem no passo zero do dataset).
+3. Registe o SOC de referência à chegada nos campos habituais de SOC para que episódios independentes a meio do ano iniciem a primeira visita de cada veículo a partir de uma referência neutra, apontando depois `charger_simulation` para o CSV resultante e executando `CityLearnEnv("schema.json")` com cada política.
 
-O CityLearn aplica a energia de viagem com sinal à carga que resulta da política. A mobilidade registada é fixa entre políticas. Apresente a proporção de todas as partidas que cumprem o SOC pretendido juntamente com qualquer proporção limitada às partidas viáveis a partir do respetivo SOC à chegada. Uma decisão anterior pode tornar um objetivo posterior inviável.
+O CityLearn aplica a energia de viagem com sinal à carga simulada na bateria de cada política no momento da chegada, mantendo o horário de mobilidade fixo entre políticas. Quando uma política deixa um VE com menos energia armazenada do que a viagem seguinte exige, o SOC à chegada fica limitado a `0.0` enquanto `district_ev_energy_accounting_unserved_trip_energy_kwh` e `district_ev_energy_accounting_depleted_trips_count` quantificam a energia de viagem não servida e o número de chegadas esgotadas. Como uma decisão anterior pode tornar um objetivo posterior inatingível a partir do SOC efetivo à chegada, reporte `ev_departure_audit_*_service_observed_ratio` sobre todas as partidas juntamente com `ev_departure_audit_*_service_feasible_ratio` ([referência de KPIs](kpis_reference.md#veículos-elétricos)).
 
 ## Acoplamento em tempo real com o SUMO
 
-O acoplamento em tempo real requer a interface de fornecedor de mobilidade. Na reinicialização, o fornecedor inicia o SUMO e comunica os veículos inicialmente estacionados. Em cada passo do CityLearn, o fornecedor lê a energia de carregamento contabilizada e o SOC da bateria, avança o SUMO e comunica as próximas chegadas e partidas antes de o CityLearn devolver as observações.
+O acoplamento em tempo real liga o CityLearn a um simulador de tráfego em execução quando as decisões de carga ou despacho V2G alteram o percurso, a duração do estacionamento ou a escolha de estação durante o episódio. Num ciclo externo de co-simulação, a camada de acoplamento inicia o SUMO em `reset()` para comunicar os veículos inicialmente estacionados e, em cada `step()` do CityLearn, lê a energia carregada e o SOC da bateria, avança o SUMO nesse intervalo e atualiza as próximas chegadas e partidas antes da devolução das observações.
 
-1. Faça corresponder cada veículo e estação do SUMO a um VE ou carregador do CityLearn. Atribua a contabilização da energia de carregamento ao CityLearn e defina uma potência nula para o carregamento nativo do SUMO nessas estações.
-2. Sincronize o intervalo de controlo. Use o resultado de um intervalo contabilizado no CityLearn para informar a decisão seguinte de estacionamento ou encaminhamento no SUMO.
-3. Execute cada política num episódio próprio do SUMO quando as suas decisões de carregamento afetam a mobilidade.
-
-O [guia de Python para o TraCI no SUMO](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html) descreve o controlo de uma simulação em execução.
+1. Atribua a cada veículo e estação de carregamento do SUMO uma correspondência estável com um VE e um carregador do CityLearn, delegando a contabilização da energia de carregamento ao CityLearn e definindo potência nula nas estações nativas do SUMO.
+2. Sincronize intervalos inteiros de controlo entre ambos os simuladores para que cada passo liquidado no CityLearn informe a decisão seguinte de estacionamento ou encaminhamento no SUMO.
+3. Execute cada política no seu próprio episódio do SUMO sempre que as decisões de carregamento alterem o tráfego ou a escolha de estação, recorrendo ao [guia de Python para o TraCI no SUMO](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html) para controlar a simulação em curso.

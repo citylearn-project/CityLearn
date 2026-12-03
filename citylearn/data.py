@@ -1511,6 +1511,13 @@ class ChargerSimulation(TimeSeriesData):
 
         self._set_trip_energy(electric_vehicle_trip_energy_kwh, trip_energy_source)
 
+    @staticmethod
+    def _normal_label(value: Any) -> Optional[str]:
+        if not isinstance(value, str):
+            return None
+        stripped = value.strip()
+        return None if stripped.lower() in ('', 'nan') else stripped
+
     def _set_trip_energy(self, values: Optional[Iterable[float]], source: Optional[ChargerTripEnergySource]) -> None:
         self.trip_energy_vehicle_ids = frozenset()
         self.electric_vehicle_trip_energy_kwh = None
@@ -1557,11 +1564,13 @@ class ChargerSimulation(TimeSeriesData):
                     return original
             return states[row], ids[row], sessions[row], countdowns[row]
 
+        normalized_ids = set()
         for index in np.flatnonzero(recorded):
             row = int(index)
             current = row_values(row)
             state, vehicle, _, _ = current
-            if state != 1 or not isinstance(vehicle, str) or vehicle.strip().lower() in ('', 'nan'):
+            norm_vehicle = self._normal_label(vehicle)
+            if state != 1 or norm_vehicle is None:
                 fail('requires a connected row with a vehicle ID', row)
             if source is not None and row == source.first_row:
                 previous = source.previous
@@ -1569,30 +1578,37 @@ class ChargerSimulation(TimeSeriesData):
                 previous = row_values(row - 1) if row > 0 else None
             if not self._trip_energy_session_start(previous, current):
                 fail('requires the first connected row of a session', row)
+            normalized_ids.add(norm_vehicle)
 
         self.electric_vehicle_trip_energy_kwh = trips
-        self.trip_energy_vehicle_ids = frozenset(ids[recorded])
+        self.trip_energy_vehicle_ids = frozenset(normalized_ids)
 
-    @staticmethod
-    def _trip_energy_session_start(previous: Optional[tuple], current: tuple) -> bool:
+    @classmethod
+    def _trip_energy_session_start(cls, previous: Optional[tuple], current: tuple) -> bool:
         """Whether a connected row with trip energy starts a new session in the trace."""
         if previous is None:
             return True
 
         previous_state, previous_vehicle, previous_session, previous_countdown = previous
         _, vehicle, session, countdown = current
-        if previous_state != 1 or not isinstance(previous_vehicle, str) or previous_vehicle != vehicle:
+        prev_v = cls._normal_label(previous_vehicle)
+        curr_v = cls._normal_label(vehicle)
+        if previous_state != 1 or prev_v is None or prev_v != curr_v:
             return True
 
-        def known(value: Any) -> bool:
-            return isinstance(value, str) and value.strip().lower() not in ('', 'nan')
+        prev_s = cls._normal_label(previous_session)
+        curr_s = cls._normal_label(session)
+        if prev_s is not None and curr_s is not None:
+            return curr_s != prev_s
 
-        if known(session):
-            return known(previous_session) and session != previous_session
-
-        # Without a session ID, a new recorded trip after the last interval can
-        # establish a one-step visit even when the countdown reads one twice.
-        return 0 <= previous_countdown <= 1 and countdown >= previous_countdown
+        # Without session IDs on both rows, a new recorded trip after the last interval
+        # starts a new visit when the prior countdown reached its final step.
+        return bool(
+            np.isfinite(previous_countdown)
+            and np.isfinite(countdown)
+            and 0 <= previous_countdown <= 1
+            and countdown >= previous_countdown
+        )
 
     @staticmethod
     def arrival_soc_index(

@@ -1207,8 +1207,10 @@ class CityLearnLoadingService:
 
     @staticmethod
     def _charger_row_values(row: pd.Series) -> tuple:
+        raw_state = pd.to_numeric(row.get('electric_vehicle_charger_state'), errors='coerce')
+        state = raw_state if np.isfinite(raw_state) and raw_state >= 0 and raw_state == np.floor(raw_state) else np.nan
         return (
-            pd.to_numeric(row.get('electric_vehicle_charger_state'), errors='coerce'),
+            state,
             row.get('electric_vehicle_id'),
             row.get('electric_vehicle_session_id'),
             np.trunc(pd.to_numeric(row.get('electric_vehicle_departure_time'), errors='coerce')),

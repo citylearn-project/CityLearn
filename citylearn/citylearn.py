@@ -603,12 +603,13 @@ class CityLearnEnv(Environment, Env):
             self.schema['evaluation_window'] = deepcopy(self._evaluation_window_effective)
         self._all_buildings = list(buildings)
         self._all_electric_vehicles = list(electric_vehicles)
-        self._trip_energy_vehicle_ids = frozenset(
+        self._schema_trip_energy_vehicle_ids = frozenset(
             ev_id
             for building in self._all_buildings
             for charger in building.electric_vehicle_chargers or []
             for ev_id in getattr(charger.charger_simulation, 'trip_energy_vehicle_ids', ())
         )
+        self._trip_energy_vehicle_ids = self._schema_trip_energy_vehicle_ids
         self._apply_declared_inactive_observations(inactive_observations)
         self._ev_departure_zero_based = self._detect_ev_departure_zero_based(self._all_buildings)
         for building in self._all_buildings:
@@ -2327,6 +2328,9 @@ class CityLearnEnv(Environment, Env):
             stream_episode if stream_episode is not None else 0 if seed is not None else self.episode_tracker.episode
         )
 
+        self._trip_energy_vehicle_ids = getattr(
+            self, '_schema_trip_energy_vehicle_ids', self._trip_energy_vehicle_ids,
+        )
         if self.topology_mode == 'dynamic':
             self._topology_service.reset()
             self._runtime_service.refresh_trip_energy_vehicles()
@@ -2505,9 +2509,18 @@ class CityLearnEnv(Environment, Env):
             if deg is not None and np.isfinite(float(deg)):
                 degraded_capacity[ev.name] = float(deg)
 
+        carryover_ctx = getattr(self, '_ev_soc_carryover_context', None) or {}
+        chain_start = int(
+            carryover_ctx.get('chain_start', start)
+            if carryover_ctx.get('carried_in', False)
+            else start
+        )
         return dict(
             start=int(start), end=int(end), soc=soc, degraded_capacity=degraded_capacity, last_step=last_step,
+            chain_start=chain_start,
+            trace_visits=sorted(self._runtime_service._trace_visits),
             terminal_trips=self._runtime_service.terminal_trips.copy(),
+            terminal_trip_references=self._runtime_service.terminal_trip_references.copy(),
         )
 
     def _ev_soc_carryover_applies(self) -> bool:
@@ -2591,13 +2604,18 @@ class CityLearnEnv(Environment, Env):
                     for charger in building.electric_vehicle_chargers or []:
                         sim = charger.charger_simulation
                         if kpi._ev_session_connected_before_window(sim):
-                            continuing.append(str(sim.electric_vehicle_id[0]))
+                            continuing.append(str(sim.electric_vehicle_id[0]).strip())
             carried_soc = {}
             carried_degraded_capacity = {}
+            boundary_unserved_trip_kwh = 0.0
+            boundary_depleted_trips = 0
+            chain_start = int(previous_episode_end.get('chain_start', previous_episode_end['start'])) if carried else int(start)
+            chain_trace_visits = set(previous_episode_end.get('trace_visits') or ()) if carried else set()
             if carried:
                 raw_soc = previous_episode_end['soc']
                 raw_last = previous_episode_end.get('last_step') or {}
                 terminal_trips = previous_episode_end.get('terminal_trips') or {}
+                terminal_trip_references = previous_episode_end.get('terminal_trip_references') or {}
                 previous_capacity = previous_episode_end.get('degraded_capacity') or {}
                 default_last = int(previous_episode_end['end']) - 1
                 # Apply the exact number of standby-loss steps between the last executed control step
@@ -2611,14 +2629,24 @@ class CityLearnEnv(Environment, Env):
                     loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
                     ev_last = int(raw_last.get(ev_name, default_last))
                     gap_steps = max(start - ev_last, 0)
-                    if ev is not None and ev_name in terminal_trips:
+                    if ev is not None and ev_name in terminal_trips and start > int(previous_episode_end['end']):
                         # The terminal row lies outside both disjoint control windows. Apply
                         # its trip at that row, between the surrounding standby losses.
                         until_trip = max(int(previous_episode_end['end']) - ev_last, 0)
-                        before_trip = float(soc_val) * (1.0 - loss) ** until_trip
-                        soc_val = self._runtime_service.trip_arrival_soc(
-                            ev.battery, before_trip, terminal_trips[ev_name], degraded_capacity=previous_capacity.get(ev_name),
-                        )
+                        before_trip = float(np.float32(min(max(float(soc_val) * (1.0 - loss) ** until_trip, 0.0), 1.0)))
+                        boundary_restart = chain_start > 0 and ev_name not in chain_trace_visits
+                        if boundary_restart and ev_name in terminal_trip_references:
+                            deg_cap = float(previous_capacity.get(ev_name, ev.battery.degraded_capacity))
+                            cap = float(ev.battery.capacity)
+                            ceiling = min(float(getattr(ev.battery, 'max_soc', 1.0)), deg_cap / cap) if cap > 0.0 else 1.0
+                            soc_val = float(min(max(float(terminal_trip_references[ev_name]), 0.0), ceiling))
+                        else:
+                            soc_val, unserved_kwh, depleted_count = self._runtime_service.evaluate_trip_arrival(
+                                ev.battery, before_trip, terminal_trips[ev_name], degraded_capacity=previous_capacity.get(ev_name),
+                            )
+                            boundary_unserved_trip_kwh += float(unserved_kwh)
+                            boundary_depleted_trips += int(depleted_count)
+                        chain_trace_visits.add(ev_name)
                         gap_steps -= until_trip
                     carried_soc[ev_name] = float(min(max(float(soc_val) * ((1.0 - loss) ** gap_steps), 0.0), 1.0))
                 carried_degraded_capacity = {
@@ -2631,6 +2659,10 @@ class CityLearnEnv(Environment, Env):
                 soc=carried_soc,
                 degraded_capacity=carried_degraded_capacity,
                 continuing=sorted(continuing),
+                chain_start=int(chain_start),
+                trace_visits=sorted(chain_trace_visits),
+                boundary_unserved_trip_kwh=float(boundary_unserved_trip_kwh),
+                boundary_depleted_trips=int(boundary_depleted_trips),
                 # A session still connected on the next episode's first row is scored there, with the
                 # carried SOC, so the last step only counts those that leave before that row.
                 last_step_countdown=(

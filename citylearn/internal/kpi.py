@@ -1762,6 +1762,10 @@ class CityLearnKPIService:
         if ev0 is not None and ev1 is not None and ev0 != ev1:
             return True
 
+        full_trips = data.get('_electric_vehicle_trip_energy_kwh')
+        if full_trips is not None and 0 <= r1 < len(full_trips) and np.isfinite(self._to_scalar(full_trips[r1], np.nan)):
+            return True
+
         full_session_ids = data.get('_electric_vehicle_session_id')
         s0 = self._normal_ev_id(self._safe_sequence_value(full_session_ids, r0))
         s1 = self._normal_ev_id(self._safe_sequence_value(full_session_ids, r1))
@@ -3897,6 +3901,8 @@ class CityLearnKPIService:
             ('ev_v2g_export_total_kwh', 'ev', 'total', 'v2g_export', None, 'kwh'),
             ('ev_connected_soc_gain_total_kwh', 'ev', 'energy_accounting', 'connected_soc_gain', None, 'kwh'),
             ('ev_energy_accounting_shortfall_kwh', 'ev', 'energy_accounting', 'shortfall', None, 'kwh'),
+            ('ev_unserved_trip_energy_kwh', 'ev', 'energy_accounting', 'unserved_trip_energy', None, 'kwh'),
+            ('ev_depleted_trips_count', 'ev', 'energy_accounting', 'depleted_trips', None, 'count'),
             ('bess_charge_total_kwh', 'battery', 'total', 'charge', None, 'kwh'),
             ('bess_discharge_total_kwh', 'battery', 'total', 'discharge', None, 'kwh'),
             ('bess_throughput_total_kwh', 'battery', 'total', 'throughput', None, 'kwh'),

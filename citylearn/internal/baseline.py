@@ -147,8 +147,11 @@ class CityLearnBusinessAsUsualBaselineService:
         # evaluated episode, so its occupant, outage and away-EV streams are the same.
         baseline_env._random_stream_episode_override = env.episode_tracker.random_stream_episode
         # The sidecar may load only the evaluated episode. Preserve the source fleet's
-        # trace eligibility so an EV with a trip elsewhere also skips random drift here.
-        baseline_env._trip_energy_vehicle_ids = env._trip_energy_vehicle_ids
+        # schema trace eligibility so an EV with a trip elsewhere also skips random drift here,
+        # while dynamic topology events refresh active chargers at their scheduled steps.
+        schema_trace_ids = getattr(env, '_schema_trip_energy_vehicle_ids', env._trip_energy_vehicle_ids)
+        baseline_env._schema_trip_energy_vehicle_ids = schema_trace_ids
+        baseline_env._trip_energy_vehicle_ids = schema_trace_ids
         baseline_env._business_as_usual_sidecar_ev_charge_target = ev_charge_target
         if ev_charge_target != 'full':
             # Its own baseline takes the EV charging from this env's 'full' run (`ev_charging`).
@@ -480,15 +483,34 @@ class CityLearnBusinessAsUsualBaselineService:
         end = int(getattr(tracker, 'episode_end_time_step', max(start, getattr(env, 'time_steps', 1) - 1)) or start)
         simulation_start, simulation_end = start, end
 
+        env_sim_start = int(getattr(tracker, 'simulation_start_time_step', start))
+        env_sim_end = int(getattr(tracker, 'simulation_end_time_step', end))
+        has_trip_replay = bool(
+            getattr(env, '_schema_trip_energy_vehicle_ids', None)
+            or getattr(env, '_trip_energy_vehicle_ids', None)
+        )
+        is_disjoint = getattr(env, 'episode_split_boundary', 'shared') == 'disjoint'
+        needs_trip_pre_rows = has_trip_replay and env_sim_start < start
+        needs_trip_post_rows = has_trip_replay and is_disjoint and end < env_sim_end
         solar_generation = (getattr(env, '_constructor_overrides', None) or {}).get('solar_generation')
-        if self._autosizes_equipment(schema, building_names, solar_generation):
+        if (
+            self._autosizes_equipment(schema, building_names, solar_generation)
+            or (
+                getattr(env, 'topology_mode', 'static') == 'dynamic'
+                and (needs_trip_pre_rows or needs_trip_post_rows)
+            )
+        ):
             # Autosizing (batteries, PV, heat pumps, storage) reads the whole loaded data window, so
             # loading only this episode sizes different equipment than the evaluated env. Load the
             # source's window instead; the one explicit split still restricts the run to the episode.
-            simulation_start = int(getattr(tracker, 'simulation_start_time_step', start))
-            simulation_end = int(getattr(tracker, 'simulation_end_time_step', end))
+            simulation_start = env_sim_start
+            simulation_end = env_sim_end
         elif (
-            bool(getattr(env, 'ev_soc_carryover', False))
+            (
+                bool(getattr(env, 'ev_soc_carryover', False))
+                or needs_trip_pre_rows
+                or needs_trip_post_rows
+            )
             and getattr(env, 'topology_mode', 'static') != 'dynamic'
             and any(
                 getattr(b, 'electric_vehicle_chargers', None) or getattr(b, '_had_electric_vehicle_chargers', False)
@@ -497,11 +519,11 @@ class CityLearnBusinessAsUsualBaselineService:
         ):
             # Keep pre-start incoming rows (for arrival SOC lookback) and post-end boundary rows (for
             # disjoint departure accounting) within the evaluated simulation window.
-            env_sim_start = int(getattr(tracker, 'simulation_start_time_step', start))
-            env_sim_end = int(getattr(tracker, 'simulation_end_time_step', end))
             day_steps = max(int(round(86400.0 / max(float(getattr(env, 'seconds_per_time_step', 3600.0)), 1.0))), 24)
-            simulation_start = max(env_sim_start, start - day_steps)
-            simulation_end = min(env_sim_end, end + 2)
+            if bool(getattr(env, 'ev_soc_carryover', False)) or needs_trip_pre_rows:
+                simulation_start = max(env_sim_start, start - day_steps)
+            if bool(getattr(env, 'ev_soc_carryover', False)) or needs_trip_post_rows:
+                simulation_end = min(env_sim_end, end + 2)
 
         # Follow the evaluated env's interface: robustness events can target entity tables
         # (EV, storage, PV) that the flat layout does not expose, so a flat reference would

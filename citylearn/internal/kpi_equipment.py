@@ -618,6 +618,18 @@ class EquipmentKPIAccumulator:
             kpi._metric('ev_connected_soc_gain_total_kwh', self.ev_connected_soc_gain_total, 'District', 'district'),
             kpi._metric('ev_energy_accounting_shortfall_kwh', self.ev_energy_accounting_shortfall_total, 'District', 'district'),
         ])
+        executed_final_t = int(getattr(env, 'time_step', 0)) - 1 if hasattr(env, 'time_step') else int(max(getattr(env, 'time_step', 0), 0))
+        runtime_service = getattr(env, '_runtime_service', None)
+        trip_replay_active = bool(
+            getattr(env, '_schema_trip_energy_vehicle_ids', None)
+            or getattr(env, '_trip_energy_vehicle_ids', None)
+        )
+        if trip_replay_active and runtime_service is not None and hasattr(runtime_service, 'depleted_trip_totals'):
+            unserved_trip_kwh, depleted_trips_count = runtime_service.depleted_trip_totals(max_step=executed_final_t)
+            extended_district_rows.extend([
+                kpi._metric('ev_unserved_trip_energy_kwh', unserved_trip_kwh, 'District', 'district'),
+                kpi._metric('ev_depleted_trips_count', float(depleted_trips_count), 'District', 'district'),
+            ])
 
         district_bess_cycles = (
             None if self.bess_health_capacity_total <= 0.0

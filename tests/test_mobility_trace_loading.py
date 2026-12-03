@@ -142,6 +142,28 @@ def test_accepts_signed_trip_energy_and_blank_values(values):
     np.testing.assert_allclose(simulation.electric_vehicle_trip_energy_kwh, [-2.0, np.nan])
 
 
+def test_strips_whitespace_vehicle_and_session_ids_and_rejects_fractional_state():
+    simulation = ChargerSimulation(
+        [1, 1], ['  ev_1  ', 'ev_1'], [2, 1], [np.nan] * 2, [np.nan] * 2, [np.nan] * 2,
+        electric_vehicle_trip_energy_kwh=[1.5, np.nan],
+        electric_vehicle_session_id=[' s1 ', 's1'],
+    )
+    assert simulation.trip_energy_vehicle_ids == frozenset({'ev_1'})
+
+    nan_label_sim = ChargerSimulation(
+        [1, 1], ['ev_1', 'ev_1'], [2, 1], [np.nan] * 2, [np.nan] * 2, [np.nan] * 2,
+        electric_vehicle_trip_energy_kwh=[1.5, np.nan],
+        electric_vehicle_session_id=['NaN', '  '],
+    )
+    assert nan_label_sim.trip_energy_vehicle_ids == frozenset({'ev_1'})
+
+    with pytest.raises(ValueError, match=rf'{TRIP}.*connected row'):
+        ChargerSimulation(
+            [1.5, 1], ['ev_1', 'ev_1'], [2, 1], [np.nan] * 2, [np.nan] * 2, [np.nan] * 2,
+            electric_vehicle_trip_energy_kwh=[1.0, np.nan],
+        )
+
+
 def _charger_simulation(values, schedule=None):
     if schedule is None:
         return ChargerSimulation([1, 1], ['ev', 'ev'], [2, 1], [np.nan] * 2, [np.nan] * 2, [np.nan] * 2,
