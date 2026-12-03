@@ -7,6 +7,10 @@ Versão em inglês: [../releases.md](../releases.md).
 
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## Por publicar
+
+- **Geração PV e colunas de previsão com pvlib.** `python -m citylearn.pv_dataset` escreve `solar_generation` (pvlib PVWatts `ModelChain`, W por kW) e colunas estatísticas de irradiância `*_predicted_{1,2,3}` numa cópia de um conjunto de dados, com um ficheiro de proveniência, e valida o pvlib face ao perfil PV do próprio conjunto. O Quartz Solar Forecast cobre apenas os últimos 90 dias, pelo que se limita a `quartz_pv_forecast` e a um script que ajusta o modelo de erro. Extra opcional `citylearn[pvlib]`; os resultados das simulações não mudam. Ver [ferramentas de dados PV](pv_dataset_tools.md).
+
 ## v3.9.3 - 2026-12-03
 
 ### Novidades
