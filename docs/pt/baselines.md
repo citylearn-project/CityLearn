@@ -306,16 +306,20 @@ community = RBCCommunityPolicy(env, community_import_threshold_kw=10.0)
 ```
 
 Estas políticas foram portadas das referências dos Soft-CPS Algorithms (commit
-`725a72a`) e mantêm as suas regras e valores predefinidos, com três alterações
+`725a72a`) e mantêm as suas regras e valores predefinidos, com duas extensões
 do CityLearn. A regra de AVAC acima é própria do CityLearn (`hvac='off'` dá o
-AVAC a zero da versão portada). Desde `basic-v4`, `smart-local-v4` e
-`community-v4`, planeiam com a carga e o FV do passo atual, como o BAU, enquanto
-a versão portada reage às observações liquidadas do passo anterior; por isso, as
-suas ações diferem das da versão portada em todos os datasets. A previsão solar
-que substitui uma previsão de excedente FV em falta também é própria do
+AVAC a zero da versão portada). Desde o CityLearn 3.9.0
+([#523](https://github.com/citylearn-project/CityLearn/issues/523)), `basic-v4`,
+`smart-local-v4` e `community-v4` planeiam estritamente a partir das observações
+causais liquidadas em `t - 1` (`_use_current_step_load = False`), tal como o BAU
+e a versão portada dos Soft-CPS Algorithms (entre a 3.7.0 e a 3.8.5 usaram
+temporariamente a carga e o FV do passo `t` em
+[#400](https://github.com/citylearn-project/CityLearn/issues/400)). A previsão
+solar que substitui uma previsão de excedente FV em falta também é própria do
 CityLearn; nunca atua quando `entity_forecasts_derived` está ativo, como em
-`pt_rec_*` e `citylearn_challenge_2022_phase_all_plus_evs`. `agent.comparison_identity()` regista a classe, a versão da definição
-e os parâmetros resolvidos para os manifestos das experiências.
+`pt_rec_*` e `citylearn_challenge_2022_phase_all_plus_evs`.
+`agent.comparison_identity()` regista a classe, a versão da definição e os
+parâmetros resolvidos para os manifestos das experiências.
 
 As referências baseadas em regras também podem orientar a exploração de `SACRBC`
 e `MARLISARBC`. Passe como `rbc` uma instância construída sobre o mesmo

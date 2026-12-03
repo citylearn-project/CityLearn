@@ -64,6 +64,7 @@ SUMMARY_COLUMNS: Tuple[str, ...] = (
     'unserved_energy_kwh',
     'unserved_energy_ratio',
     'peak_unserved_power_kw',
+    'max_building_peak_unserved_power_kw',
     'cooling_expected_energy_kwh',
     'cooling_served_energy_kwh',
     'cooling_unserved_energy_kwh',

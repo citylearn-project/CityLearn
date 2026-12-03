@@ -100,6 +100,24 @@ class CityLearnPhysicsInvariantService:
         if snapshot is None or snapshot[0] != time_step:
             return
         for name, battery, energy_before, transfer_before, terminal_before in snapshot[1]:
+            cap = max(self._to_scalar(getattr(battery, 'capacity', 0.0), 0.0), 0.0)
+            events = (
+                list(getattr(battery, 'energy_provenance_events', None) or ())
+                if getattr(battery, '_energy_event_step', None) == time_step
+                else []
+            )
+            if cap > 0.0:
+                loss = self._to_scalar(getattr(battery, 'step_loss_fraction', 0.0), 0.0)
+                for ev in events:
+                    if ev.get('kind') == 'standby':
+                        expected_standby = min(max(float(ev['before']) * (1.0 - loss), 0.0), cap)
+                        actual_standby = float(ev['after'])
+                        if not (abs(actual_standby - expected_standby) <= self._storage_energy_tolerance(battery, actual_standby, expected_standby)):
+                            raise PhysicsInvariantError(
+                                f"Battery standby decay mismatch for '{name}' at t={time_step}: "
+                                f"after={actual_standby:.6f} kWh, expected={expected_standby:.6f} kWh."
+                            )
+
             energy_after = float(battery.soc[time_step]) * float(battery.capacity)
             expected_change = battery.stored_energy_transfer - transfer_before
             change = energy_after - energy_before
@@ -113,7 +131,7 @@ class CityLearnPhysicsInvariantService:
             # The terminal energy must be the sum of the step's charge and discharge operations, and the stored
             # energy must follow each operation at its own efficiency (one history entry per operation).
             terminal = self._battery_terminal_energy(battery, time_step) - terminal_before
-            operations = [float(event['terminal']) for event in getattr(battery, 'energy_provenance_events', None) or []
+            operations = [float(event['terminal']) for event in events
                           if event.get('kind') == 'transfer']
             operated = sum(operations)
             if not (abs(terminal - operated) <= self._energy_tolerance(terminal, operated, owner=battery)):
@@ -121,6 +139,49 @@ class CityLearnPhysicsInvariantService:
                     f"Battery terminal energy does not match its charge and discharge operations for '{name}' "
                     f"at t={time_step}: terminal={terminal:.6f} kWh, operations={operated:.6f} kWh."
                 )
+            if operations and cap > 0.0:
+                step_seconds = max(
+                    self._to_scalar(
+                        getattr(battery, 'seconds_per_time_step', getattr(self.env, 'seconds_per_time_step', 3600.0)),
+                        3600.0,
+                    ),
+                    1.0,
+                )
+                operated_in = sum(e for e in operations if e > 0.0)
+                operated_out = sum(-e for e in operations if e < 0.0)
+                limit_in_kwh = None
+                limit_out_kwh = None
+                if operated_in > 0.0 and hasattr(battery, '_step_share_power'):
+                    max_in_kw = max(self._to_scalar(battery._step_share_power(True, energy_before), 0.0), 0.0)
+                    limit_in_kwh = power_kw_to_energy_kwh(max_in_kw, step_seconds)
+                    if not (operated_in <= limit_in_kwh + self._energy_tolerance(operated_in, limit_in_kwh, owner=battery)):
+                        raise PhysicsInvariantError(
+                            f"Battery charge power curve/limit exceeded for '{name}' at t={time_step}: "
+                            f"charge={operated_in:.6f} kWh, limit={limit_in_kwh:.6f} kWh/step."
+                        )
+                if operated_out > 0.0 and hasattr(battery, '_step_share_power'):
+                    max_out_kw = max(self._to_scalar(battery._step_share_power(False, energy_before), 0.0), 0.0)
+                    limit_out_kwh = power_kw_to_energy_kwh(max_out_kw, step_seconds)
+                    if not (operated_out <= limit_out_kwh + self._energy_tolerance(operated_out, limit_out_kwh, owner=battery)):
+                        raise PhysicsInvariantError(
+                            f"Battery discharge power curve/limit exceeded for '{name}' at t={time_step}: "
+                            f"discharge={operated_out:.6f} kWh, limit={limit_out_kwh:.6f} kWh/step."
+                        )
+                if (
+                    operated_in > 0.0
+                    and operated_out > 0.0
+                    and limit_in_kwh is not None
+                    and limit_out_kwh is not None
+                    and limit_in_kwh > 0.0
+                    and limit_out_kwh > 0.0
+                ):
+                    duty_share = operated_in / limit_in_kwh + operated_out / limit_out_kwh
+                    duty_tol = 1.0e-5 + self._step_energy_eps(battery) / max(min(limit_in_kwh, limit_out_kwh), 1.0e-9)
+                    if not (duty_share <= 1.0 + duty_tol):
+                        raise PhysicsInvariantError(
+                            f"Battery combined charge/discharge step duty exceeded for '{name}' at t={time_step}: "
+                            f"duty={duty_share:.6f} > 1.0."
+                        )
             # Only the last entries are read: copying the whole history made each step cost grow with the episode.
             history = getattr(battery, 'efficiency_history', None)
             history = () if history is None else history
@@ -143,6 +204,15 @@ class CityLearnPhysicsInvariantService:
                     raise PhysicsInvariantError(
                         f"Battery discharged below its depth-of-discharge reserve for '{name}' at t={time_step}: "
                         f"stored={energy_after:.6f} kWh, reserve={reserve:.6f} kWh."
+                    )
+            if cap > 0.0 and time_step > 0 and not any(ev.get('kind') == 'external' for ev in events):
+                loss = self._to_scalar(getattr(battery, 'step_loss_fraction', 0.0), 0.0)
+                prev_soc = self._state(battery.soc, time_step - 1, f'{name} previous soc')
+                expected_before = min(max(prev_soc * (1.0 - loss), 0.0), 1.0) * cap
+                if not (abs(energy_before - expected_before) <= self._storage_energy_tolerance(battery, energy_before, expected_before)):
+                    raise PhysicsInvariantError(
+                        f"Battery pre-action energy mismatch after standby loss for '{name}' at t={time_step}: "
+                        f"before_actions={energy_before:.6f} kWh, expected={expected_before:.6f} kWh."
                     )
 
     def _battery_terminal_energy(self, battery, time_step: int) -> float:
@@ -264,10 +334,13 @@ class CityLearnPhysicsInvariantService:
             return
 
         net = self._safe_index(building.net_electricity_consumption, t, 0.0)
+        unique_thermal = {
+            id(d): d
+            for d in (building.cooling_device, building.heating_device, building.dhw_device)
+            if d is not None
+        }
         terms = (
-            self._safe_index(building.cooling_device.electricity_consumption, t, 0.0)
-            + self._safe_index(building.heating_device.electricity_consumption, t, 0.0)
-            + self._safe_index(building.dhw_device.electricity_consumption, t, 0.0)
+            sum(self._safe_index(dev.electricity_consumption, t, 0.0) for dev in unique_thermal.values())
             + self._safe_index(building.non_shiftable_load_device.electricity_consumption, t, 0.0)
             + self._safe_index(building.electrical_storage.electricity_consumption, t, 0.0)
             + self._safe_index(building.solar_generation, t, 0.0)
@@ -467,6 +540,34 @@ class CityLearnPhysicsInvariantService:
                         )
 
             transfers = [float(ev['terminal']) for ev in post_events if ev.get('kind') == 'transfer']
+            if transfers:
+                operated_in = sum(e for e in transfers if e > 0.0)
+                operated_out = sum(-e for e in transfers if e < 0.0)
+                if max_in is not None:
+                    limit_in = power_kw_to_energy_kwh(max(self._to_scalar(max_in, 0.0), 0.0), step_seconds)
+                    if not (operated_in <= limit_in + self._energy_tolerance(operated_in, limit_in, owner=building)):
+                        raise PhysicsInvariantError(
+                            f"Thermal storage charge power bound exceeded for '{label}' at t={t}: "
+                            f"charge={operated_in:.6f} kWh, limit={limit_in:.6f} kWh/step."
+                        )
+                if max_out is not None:
+                    limit_out = power_kw_to_energy_kwh(max(self._to_scalar(max_out, 0.0), 0.0), step_seconds)
+                    if not (operated_out <= limit_out + self._energy_tolerance(operated_out, limit_out, owner=building)):
+                        raise PhysicsInvariantError(
+                            f"Thermal storage discharge power bound exceeded for '{label}' at t={t}: "
+                            f"discharge={operated_out:.6f} kWh, limit={limit_out:.6f} kWh/step."
+                        )
+                if max_in is not None and max_out is not None and operated_in > 0.0 and operated_out > 0.0:
+                    limit_in = power_kw_to_energy_kwh(max(self._to_scalar(max_in, 0.0), 0.0), step_seconds)
+                    limit_out = power_kw_to_energy_kwh(max(self._to_scalar(max_out, 0.0), 0.0), step_seconds)
+                    if limit_in > 0.0 and limit_out > 0.0:
+                        duty_share = operated_in / limit_in + operated_out / limit_out
+                        duty_tol = 1.0e-5 + self._step_energy_eps(storage) / max(min(limit_in, limit_out), 1.0e-9)
+                        if not (duty_share <= 1.0 + duty_tol):
+                            raise PhysicsInvariantError(
+                                f"Thermal storage combined charge/discharge step duty exceeded for '{label}' at t={t}: "
+                                f"duty={duty_share:.6f} > 1.0."
+                            )
             if len(transfers) > 1:
                 operated = sum(transfers)
                 if not (abs(balance - operated) <= self._energy_tolerance(balance, operated, owner=building)):
@@ -527,10 +628,13 @@ class CityLearnPhysicsInvariantService:
         pv_available = max(-solar_generation, 0.0)
         storage_discharge = max(-storage_energy, 0.0) + charger_discharge
         local_sources = pv_available + storage_discharge
+        unique_thermal = {
+            id(d): d
+            for d in (building.cooling_device, building.heating_device, building.dhw_device)
+            if d is not None
+        }
         local_loads = (
-            self._safe_index(building.cooling_device.electricity_consumption, t, 0.0)
-            + self._safe_index(building.heating_device.electricity_consumption, t, 0.0)
-            + self._safe_index(building.dhw_device.electricity_consumption, t, 0.0)
+            sum(self._safe_index(dev.electricity_consumption, t, 0.0) for dev in unique_thermal.values())
             + self._safe_index(building.non_shiftable_load_device.electricity_consumption, t, 0.0)
             + max(storage_energy, 0.0)
             + charger_charge
@@ -574,6 +678,7 @@ class CityLearnPhysicsInvariantService:
                 raise PhysicsInvariantError(
                     f"{name} SOC out of bounds for '{building.name}' at t={t}: soc={soc:.6f}."
                 )
+            self._assert_declared_soc_envelope(f"{building.name}.{name}", storage, soc, t)
             self._assert_within_degraded_capacity(f"{building.name}.{name}", storage, soc, t)
 
         for charger in building.electric_vehicle_chargers or []:
@@ -583,7 +688,18 @@ class CityLearnPhysicsInvariantService:
                     raise PhysicsInvariantError(
                         f"EV SOC out of bounds for '{ev.name}' at t={t}: soc={soc:.6f}."
                     )
+                self._assert_declared_soc_envelope(f"{ev.name}.battery", ev.battery, soc, t)
                 self._assert_within_degraded_capacity(f"{ev.name}.battery", ev.battery, soc, t)
+
+    def _assert_declared_soc_envelope(self, name: str, battery, soc: float, t: int):
+        max_soc = getattr(battery, "max_soc", None)
+        if max_soc is None:
+            return
+        max_soc_f = self._to_scalar(max_soc, 1.0)
+        if not (soc <= max_soc_f + self.SOC_EPS):
+            raise PhysicsInvariantError(
+                f"SOC exceeds declared max_soc for '{name}' at t={t}: soc={soc:.6f}, max_soc={max_soc_f:.6f}."
+            )
 
     def _assert_within_degraded_capacity(self, name: str, battery, soc: float, t: int):
         """A battery stores at most its degraded capacity at the start of the step (#487)."""
@@ -616,11 +732,19 @@ class CityLearnPhysicsInvariantService:
             return
 
         energy_kwh = self._safe_index(building.electrical_storage_electricity_consumption, t, 0.0)
-        max_abs_energy_kwh = power_kw_to_energy_kwh(nominal_power_kw, step_seconds)
-        if not (abs(energy_kwh) <= max_abs_energy_kwh + self._energy_tolerance(energy_kwh, max_abs_energy_kwh, owner=building)):
+        max_ch_kw = min(nominal_power_kw, self._to_scalar(getattr(battery, "max_charge_kw", nominal_power_kw), nominal_power_kw))
+        max_dis_kw = min(nominal_power_kw, self._to_scalar(getattr(battery, "max_discharge_kw", nominal_power_kw), nominal_power_kw))
+        max_charge_kwh = power_kw_to_energy_kwh(max(max_ch_kw, 0.0), step_seconds)
+        max_discharge_kwh = power_kw_to_energy_kwh(max(max_dis_kw, 0.0), step_seconds)
+        if not (energy_kwh <= max_charge_kwh + self._energy_tolerance(energy_kwh, max_charge_kwh, owner=building)):
             raise PhysicsInvariantError(
                 f"Battery power bound exceeded for '{building.name}' at t={t}: "
-                f"energy={energy_kwh:.6f} kWh, limit={max_abs_energy_kwh:.6f} kWh/step."
+                f"energy={energy_kwh:.6f} kWh, limit={max_charge_kwh:.6f} kWh/step."
+            )
+        if not (-energy_kwh <= max_discharge_kwh + self._energy_tolerance(energy_kwh, max_discharge_kwh, owner=building)):
+            raise PhysicsInvariantError(
+                f"Battery power bound exceeded for '{building.name}' at t={t}: "
+                f"energy={energy_kwh:.6f} kWh, limit={-max_discharge_kwh:.6f} kWh/step."
             )
 
     def _assert_charger_power_bounds(self, building, t: int):

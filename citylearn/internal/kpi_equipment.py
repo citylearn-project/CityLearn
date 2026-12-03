@@ -71,9 +71,14 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
 
     capacity = 0.0
     capacity_loss_total = 0.0
+    seen_lineages = set()
     for storage in storages:
         cap = kpi._to_scalar(getattr(storage, 'capacity', 0.0), 0.0)
-        capacity += cap
+        lineage_id = getattr(storage, '_rejoined_storage_lineage_id', None)
+        lineage_key = ('lineage', lineage_id) if lineage_id is not None else ('obj', id(storage))
+        if lineage_key not in seen_lineages:
+            seen_lineages.add(lineage_key)
+            capacity += cap
         deg_final = kpi._to_scalar(getattr(storage, 'degraded_capacity', cap), cap)
         raw_hist = getattr(storage, '_capacity_history', None)
         ep_start_cap = (
@@ -81,18 +86,25 @@ def compute_bess_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[i
             if raw_hist is not None and len(raw_hist) > 0 and np.isfinite(float(raw_hist[0]))
             else cap
         )
+        inst_start = int(getattr(storage, '_activated_at_step', 0) or 0)
+        inst_end = getattr(storage, '_deactivated_at_step', None)
+        seg_start = max(t_start, inst_start)
+        seg_end = t_final if inst_end is None else min(t_final, int(inst_end) - 1)
+        if seg_end < seg_start:
+            continue
+        inst_init_cap = kpi._to_scalar(getattr(storage, '_activation_capacity', ep_start_cap), ep_start_cap)
         before = getattr(storage, 'capacity_before_step', None)
         if before is not None and len(before) > 0:
-            if t_start == 0:
-                cap_start = ep_start_cap
+            if seg_start <= inst_start:
+                cap_start = inst_init_cap
             else:
-                raw_start = kpi._safe_sequence_value(before, t_start)
-                cap_start = float(raw_start) if (raw_start is not None and np.isfinite(float(raw_start))) else ep_start_cap
-            raw_end = kpi._safe_sequence_value(before, t_final + 1)
+                raw_start = kpi._safe_sequence_value(before, seg_start)
+                cap_start = float(raw_start) if (raw_start is not None and np.isfinite(float(raw_start))) else inst_init_cap
+            raw_end = kpi._safe_sequence_value(before, seg_end + 1)
             cap_end = float(raw_end) if (raw_end is not None and np.isfinite(float(raw_end))) else deg_final
             capacity_loss_total += max(cap_start - cap_end, 0.0)
         else:
-            capacity_loss_total += max(ep_start_cap - deg_final, 0.0)
+            capacity_loss_total += max(inst_init_cap - deg_final, 0.0)
 
     degraded_capacity = max(capacity - capacity_loss_total, 0.0)
     equivalent_cycles = None if capacity <= 0.0 else throughput_total / (2.0 * capacity)

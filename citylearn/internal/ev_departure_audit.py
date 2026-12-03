@@ -50,12 +50,17 @@ def arrival_soc(service, sim, battery, states, start):
     """Use a boundary value, never the post-action SOC being judged."""
     value = service._safe_sequence_value
     candidates = [value(getattr(sim, 'electric_vehicle_current_soc', None), start)]
-    estimated = getattr(sim, 'electric_vehicle_estimated_soc_arrival', None)
     # Same estimate row as the runtime arrival and the KPI reference.
-    index = ChargerSimulation.arrival_soc_index(
-        states, getattr(sim, 'electric_vehicle_id', None), estimated, start,
-        getattr(sim, 'electric_vehicle_session_id', None))
-    candidates.append(value(estimated, index))
+    allow_pre_window = not (
+        int(start) == 0
+        and service._ev_soc_carried_in()
+        and getattr(service.env, 'episode_split_boundary', 'shared') == 'shared'
+    )
+    candidates.append(
+        ChargerSimulation.resolve_estimated_arrival_soc(
+            sim, start, states=states, allow_pre_window=allow_pre_window,
+        )
+    )
     if start == 0:
         candidates.append(getattr(battery, 'initial_soc', None))
     for candidate in candidates:
@@ -135,6 +140,9 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
             # Reinstalled assets have distinct instances with the same schedule.
             # Their inactive scheduled departures are not missing observations.
             return None
+    if ev is None and step in (getattr(charger, '_double_booked_steps', None) or ()):
+        # A double-booked secondary port stayed idle while the primary port served and audited the EV.
+        return None
     counts['departures_count'] += 1
     battery = getattr(ev, 'battery', None)
     actual = service._to_scalar(service._safe_sequence_value(

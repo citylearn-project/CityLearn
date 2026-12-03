@@ -183,25 +183,32 @@ def _ref_record_charger_post_apply_feedback(self, charger):
                 )
                 dc_energy = self._electric_device_consumption_at(ev_battery, t)
                 dc_power_kw = abs(self._control_step_energy_to_power_kw(dc_energy))
-                limit_fn = (
-                    getattr(ev_battery, 'get_max_input_power', None)
-                    if limited_power > 0.0
-                    else getattr(ev_battery, 'get_max_output_power', None)
-                )
-                if callable(limit_fn):
-                    try:
-                        dc_max_kw = self._safe_scalar(
-                            limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
-                            np.nan,
-                        )
-                    except TypeError:
-                        dc_max_kw = self._safe_scalar(limit_fn(), np.nan)
-                    if (
-                        np.isfinite(dc_max_kw)
-                        and dc_max_kw >= 0.0
-                        and dc_power_kw >= dc_max_kw - 1.0e-3 * max(1.0, dc_max_kw)
-                    ):
-                        power_limited = True
+                step_share_fn = getattr(ev_battery, '_step_share_power', None)
+                if callable(step_share_fn):
+                    e_ref = energy_before if energy_before is not None else getattr(ev_battery, 'energy_init', None)
+                    dc_max_kw = self._safe_scalar(step_share_fn(limited_power > 0.0, e_ref), np.nan)
+                else:
+                    limit_fn = (
+                        getattr(ev_battery, 'get_max_input_power', None)
+                        if limited_power > 0.0
+                        else getattr(ev_battery, 'get_max_output_power', None)
+                    )
+                    if callable(limit_fn):
+                        try:
+                            dc_max_kw = self._safe_scalar(
+                                limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
+                                np.nan,
+                            )
+                        except TypeError:
+                            dc_max_kw = self._safe_scalar(limit_fn(), np.nan)
+                    else:
+                        dc_max_kw = np.nan
+                if (
+                    np.isfinite(dc_max_kw)
+                    and dc_max_kw >= 0.0
+                    and dc_power_kw >= dc_max_kw - 1.0e-3 * max(1.0, dc_max_kw)
+                ):
+                    power_limited = True
             _ref_set_feedback_reason(self, charger, 'power_limit' if power_limited else 'soc_limit')
 
 
@@ -245,25 +252,32 @@ def _ref_record_storage_post_apply_feedback(self):
             else None
         )
         power_limited = False
-        limit_fn = (
-            getattr(storage, 'get_max_input_power', None)
-            if limited_power > 0.0
-            else getattr(storage, 'get_max_output_power', None)
-        )
-        if callable(limit_fn):
-            try:
-                max_power_kw = self._safe_scalar(
-                    limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
-                    np.nan,
-                )
-            except TypeError:
-                max_power_kw = self._safe_scalar(limit_fn(), np.nan)
-            if (
-                np.isfinite(max_power_kw)
-                and abs(limited_power) > max_power_kw + 1.0e-6
-                and abs(applied_power) >= max_power_kw - 1.0e-4 * max(1.0, max_power_kw)
-            ):
-                power_limited = True
+        step_share_fn = getattr(storage, '_step_share_power', None)
+        if callable(step_share_fn):
+            e_ref = energy_before if energy_before is not None else getattr(storage, 'energy_init', None)
+            max_power_kw = self._safe_scalar(step_share_fn(limited_power > 0.0, e_ref), np.nan)
+        else:
+            limit_fn = (
+                getattr(storage, 'get_max_input_power', None)
+                if limited_power > 0.0
+                else getattr(storage, 'get_max_output_power', None)
+            )
+            if callable(limit_fn):
+                try:
+                    max_power_kw = self._safe_scalar(
+                        limit_fn(energy_init=energy_before) if energy_before is not None else limit_fn(),
+                        np.nan,
+                    )
+                except TypeError:
+                    max_power_kw = self._safe_scalar(limit_fn(), np.nan)
+            else:
+                max_power_kw = np.nan
+        if (
+            np.isfinite(max_power_kw)
+            and abs(limited_power) > max_power_kw + 1.0e-6
+            and abs(applied_power) >= max_power_kw - 1.0e-4 * max(1.0, max_power_kw)
+        ):
+            power_limited = True
         _ref_set_feedback_reason(self, building, 'power_limit' if power_limited else 'soc_limit', prefix=prefix)
 
 
@@ -286,8 +300,12 @@ def _ref_record_deferrable_post_apply_feedback(self, appliance):
     requested = self._safe_index(getattr(appliance, 'action_feedback_last_start_requested', []), t, 0.0)
     if requested <= 0.0:
         return
-    current_energy = self._safe_index(appliance.electricity_consumption, t, 0.0)
-    applied = 1.0 if current_energy > 1.0e-9 else 0.0
+    started_step = getattr(appliance, '_last_started_local_time_step', None)
+    if started_step is not None:
+        applied = 1.0 if int(started_step) == t else 0.0
+    else:
+        current_energy = self._safe_index(appliance.electricity_consumption, t, 0.0)
+        applied = 1.0 if current_energy > 1.0e-9 else 0.0
     _ref_set_feedback_value(self, appliance, 'action_feedback_last_start_applied', applied)
     _ref_set_feedback_value(self, appliance, 'action_feedback_start_blocked', 1.0 if applied <= 0.0 else 0.0)
     if applied <= 0.0:

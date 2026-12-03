@@ -532,6 +532,9 @@ class CityLearnTopologyService:
         for appliance in building.deferrable_appliances or []:
             appliance.time_step = time_step
 
+        for escalator in building.escalators or []:
+            escalator.time_step = time_step
+
     @staticmethod
     def _initialize_storage_at_activation(building: Building, thermal_storage: bool = False):
         """Apply the declared initial SoC at a mid-episode activation boundary.
@@ -583,6 +586,11 @@ class CityLearnTopologyService:
             appliance.episode_tracker = env.episode_tracker
             appliance.random_seed = env.random_seed
             appliance.time_step_ratio = building.time_step_ratio
+
+        for escalator in building.escalators or []:
+            escalator.episode_tracker = env.episode_tracker
+            escalator.random_seed = env.random_seed
+            escalator.time_step_ratio = building.time_step_ratio
 
     @staticmethod
     def _rekey_cloned_member_streams(building: Building, source_member_id: str, target_member_id: str):
@@ -842,9 +850,26 @@ class CityLearnTopologyService:
         if rejoining:
             # Histories keep physical instances; resetting them would erase
             # pre-exit throughput and charger service as well as building totals.
+            prev_storage = building.electrical_storage
+            prev_storage_lineage = None
+            prev_degraded_capacity = None
+            prev_before_prefix = None
+            if prev_storage is not None and float(getattr(prev_storage, 'capacity', 0.0) or 0.0) > 0.0:
+                prev_storage_lineage = getattr(prev_storage, '_rejoined_storage_lineage_id', None)
+                if prev_storage_lineage is None:
+                    prev_storage_lineage = id(prev_storage)
+                    prev_storage._rejoined_storage_lineage_id = prev_storage_lineage
+                prev_degraded_capacity = float(getattr(prev_storage, 'degraded_capacity', prev_storage.capacity))
+                prev_cbs = getattr(prev_storage, 'capacity_before_step', None)
+                if prev_cbs is not None and time_step > 0:
+                    prev_before_prefix = prev_cbs[:min(int(time_step), len(prev_cbs))].copy()
             building.deferrable_appliances = [deepcopy(a) for a in building.deferrable_appliances or []]
             building.electrical_storage = deepcopy(building.electrical_storage)
             building.electric_vehicle_chargers = [deepcopy(c) for c in building.electric_vehicle_chargers or []]
+        else:
+            prev_storage_lineage = None
+            prev_degraded_capacity = None
+            prev_before_prefix = None
         self._bind_building_runtime_context(building)
         building.reset()
         if had_chargers:
@@ -861,6 +886,19 @@ class CityLearnTopologyService:
             storage_prefix if storage_prefix is not None else (None, None)
         )
         self._set_building_time_step(building, time_step)
+        if rejoining and prev_storage_lineage is not None and building.electrical_storage is not None:
+            rejoined_storage = building.electrical_storage
+            rejoined_storage._rejoined_storage_lineage_id = prev_storage_lineage
+            rejoined_storage._activated_at_step = int(time_step)
+            if prev_degraded_capacity is not None and np.isfinite(prev_degraded_capacity):
+                rejoined_storage._activation_capacity = prev_degraded_capacity
+                rejoined_storage._capacity_history.append(max(prev_degraded_capacity, 0.0))
+                cbs = getattr(rejoined_storage, 'capacity_before_step', None)
+                if cbs is not None:
+                    if prev_before_prefix is not None:
+                        cbs[:len(prev_before_prefix)] = prev_before_prefix
+                    if 0 <= int(time_step) < len(cbs):
+                        cbs[int(time_step)] = max(prev_degraded_capacity, 0.0)
         self._initialize_storage_at_activation(building, thermal_storage=True)
         self._skip_expired_deferrable_requests(
             building,
@@ -940,7 +978,10 @@ class CityLearnTopologyService:
         if target_member_id not in self._active_member_ids:
             return False
 
-        for appliance in self._member_pool[target_member_id].deferrable_appliances or []:
+        removed_building = self._member_pool[target_member_id]
+        if getattr(removed_building, 'electrical_storage', None) is not None:
+            removed_building.electrical_storage._deactivated_at_step = int(time_step)
+        for appliance in removed_building.deferrable_appliances or []:
             appliance.cancel_pending_and_running(self._global_time_step(time_step), reason='member_removed')
         self._active_member_ids = [member_id for member_id in self._active_member_ids if member_id != target_member_id]
         lifecycle = self._member_lifecycle.setdefault(target_member_id, {'born_at': None, 'removed_at': None, 'active': False})
@@ -974,11 +1015,14 @@ class CityLearnTopologyService:
         if asset_type == 'electrical_storage':
             source_building = self._resolve_source_building(event)
             # The replaced instance's history stays in the building's series (see _remove_asset).
+            if getattr(building, 'electrical_storage', None) is not None:
+                building.electrical_storage._deactivated_at_step = int(time_step)
             self._archive_replaced_storage(building, time_step)
             building.electrical_storage = deepcopy(self._resolve_source_storage(source_building))
             self._apply_object_overrides(building.electrical_storage, event.overrides, event)
             self._bind_building_runtime_context(building)
             building.electrical_storage.reset()
+            building.electrical_storage._activated_at_step = int(time_step)
             self._set_building_time_step(building, time_step)
             self._initialize_storage_at_activation(building)
             self._sync_electrical_storage_metadata(building)
@@ -1050,6 +1094,8 @@ class CityLearnTopologyService:
             # The removed battery's consumption before `time_step` is part of the building's past net
             # consumption: keep it in the building's series, as removed PV keeps its past production.
             # Otherwise the baselines without storage would add back a dispatch that no longer appears.
+            if getattr(building, 'electrical_storage', None) is not None:
+                building.electrical_storage._deactivated_at_step = int(time_step)
             self._archive_replaced_storage(building, time_step)
             building.electrical_storage = Battery(
                 0.0, 0.0, seconds_per_time_step=building.seconds_per_time_step, random_seed=PLACEHOLDER_DEVICE_RANDOM_SEED,

@@ -1,5 +1,6 @@
 """Explicit agent input contracts; audit metadata stays available to the researcher."""
 
+from collections.abc import Mapping
 import numpy as np
 
 DEFINITION_VERSION = 'agent-observation-contract-v1'
@@ -551,7 +552,10 @@ def _build_masked_columns(specs, features):
 
 
 def configuration(env):
-    config = (env.schema.get('robustness') or {}).get('agent_observation_contract') or {}
+    raw_config = (env.schema.get('robustness') or {}).get('agent_observation_contract')
+    if raw_config is not None and not isinstance(raw_config, Mapping):
+        raise ValueError('robustness.agent_observation_contract must be a mapping.')
+    config = raw_config or {}
     mode = config.get('mode', 'known_faults')
     if mode not in ('known_faults', 'hidden_faults'):
         raise ValueError('agent_observation_contract.mode must be known_faults or hidden_faults')
@@ -576,7 +580,10 @@ def configuration(env):
 
 
 def validate(service):
-    config = (service.env.schema.get('robustness') or {}).get('agent_observation_contract') or {}
+    raw_config = (service.env.schema.get('robustness') or {}).get('agent_observation_contract')
+    if raw_config is not None and not isinstance(raw_config, Mapping):
+        raise ValueError('robustness.agent_observation_contract must be a mapping.')
+    config = raw_config or {}
     if config.get('mode', 'known_faults') == 'known_faults':
         service._observation_contract_cache = None
         return

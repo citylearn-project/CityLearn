@@ -154,17 +154,32 @@ class ElectricVehicle(Environment):
 
         # Gather simulation attributes (only those that are numpy arrays).
         # Build a list of dictionaries for each time step.
+        soc_init = getattr(self.battery, "_StorageDevice__soc_initialized", None)
+        cap_val = self.battery.capacity
+        if isinstance(cap_val, np.generic):
+            cap_val = cap_val.item()
         time_steps = []
+        last_valid_soc = None
         for i in range(num_steps):
-            step_data = {"time_step": i, "battery": {}}
+            step_data = {"time_step": int(i), "battery": {}}
 
-            # Add battery data for this time step.
-            soc_value = self.battery.soc[i]
-            if isinstance(soc_value, np.generic):
-                soc_value = soc_value.item()
+            # Add battery data for this time step; carry forward last initialized SOC on terminal unadvanced step.
+            if (
+                soc_init is not None
+                and i < len(soc_init)
+                and not bool(soc_init[i])
+                and last_valid_soc is not None
+            ):
+                soc_value = last_valid_soc
+            else:
+                soc_value = self.battery.soc[i]
+                if isinstance(soc_value, np.generic):
+                    soc_value = soc_value.item()
+                if soc_init is None or (i < len(soc_init) and bool(soc_init[i])):
+                    last_valid_soc = soc_value
             step_data["battery"] = {
                 "soc": soc_value,
-                "capacity": self.battery.capacity  # capacity is assumed constant over time.
+                "capacity": cap_val,
             }
 
             time_steps.append(step_data)

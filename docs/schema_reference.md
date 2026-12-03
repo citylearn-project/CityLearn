@@ -372,8 +372,8 @@ Constructor-only options, which have no schema key: `offline` (or the `CITYLEARN
 `solar_generation` (`false`, or one bool per building, removes the PV), `time_step_ratio`, `render_directory`,
 `render_directory_name`, `random_stream_namespace` (a non-empty string added to the key of every random stream,
 so two environments with the same seed and the same building and EV names draw independent values;
-`MultiCommunityEnv` sets it to the `community_id`). The `electric_vehicles` argument is accepted but does not select EVs: use
-`electric_vehicles_def.<ev>.include`.
+`MultiCommunityEnv` sets it to the `community_id`). The `electric_vehicles` argument selects EVs by name, index or
+`ElectricVehicle` instance, overriding `electric_vehicles_def.<ev>.include`.
 
 ## Observations and actions
 
@@ -419,12 +419,12 @@ Per-device templates are expanded for every device of the building:
 |---|---|---|
 | `electric_vehicle_charger_connected_state` | `electric_vehicle_charger_<charger>_connected_state` | 1 when an EV is plugged in, else 0 |
 | `connected_electric_vehicle_at_charger_departure_time` | `connected_electric_vehicle_at_charger_<charger>_departure_time` | dataset steps to departure, -1 without EV |
-| `connected_electric_vehicle_at_charger_required_soc_departure` | `connected_electric_vehicle_at_charger_<charger>_required_soc_departure` | SOC fraction, -0.1 without EV |
-| `connected_electric_vehicle_at_charger_soc` | `connected_electric_vehicle_at_charger_<charger>_soc` | SOC fraction, -0.1 without EV |
+| `connected_electric_vehicle_at_charger_required_soc_departure` | `connected_electric_vehicle_at_charger_<charger>_required_soc_departure` | SOC fraction, -1.0 without EV |
+| `connected_electric_vehicle_at_charger_soc` | `connected_electric_vehicle_at_charger_<charger>_soc` | SOC fraction, -1.0 without EV |
 | `connected_electric_vehicle_at_charger_battery_capacity` | `connected_electric_vehicle_at_charger_<charger>_battery_capacity` | kWh, -1 without EV |
 | `electric_vehicle_charger_incoming_state` | `electric_vehicle_charger_<charger>_incoming_state` | 1 when an EV is on its way, else 0 |
 | `incoming_electric_vehicle_at_charger_estimated_arrival_time` | `incoming_electric_vehicle_at_charger_<charger>_estimated_arrival_time` | dataset steps to arrival, -1 without EV |
-| `incoming_electric_vehicle_at_charger_estimated_soc_arrival` | `incoming_electric_vehicle_at_charger_<charger>_estimated_soc_arrival` | SOC fraction, -0.1 without EV |
+| `incoming_electric_vehicle_at_charger_estimated_soc_arrival` | `incoming_electric_vehicle_at_charger_<charger>_estimated_soc_arrival` | SOC fraction, -1.0 without EV |
 | `deferrable_appliance_<feature>` | `deferrable_appliance_<appliance>_<feature>` | `<feature>` is one of `pending`, `running`, `can_start`, `deadline_missed`, `earliest_start_time_step`, `latest_start_time_step`, `deadline_time_step`, `hours_until_latest_start`, `hours_until_deadline`, `slack_steps`, `slack_ratio`, `urgency_ratio`, `cycle_duration_steps`, `cycle_energy_kwh`, `remaining_energy_kwh`, `current_step_energy_kwh`, `priority`, `must_run`, `cycle_average_power_kw`, `cycle_peak_power_kw`, `cycle_load_factor_ratio`, `cycle_peak_step_offset_ratio`, `remaining_duration_steps`, `remaining_average_power_kw`, `current_step_power_kw` |
 | `escalator_<feature>` | `escalator_<escalator>_<feature>` | `<feature>` is one of `passengers_from_trains_15min`, `background_pedestrians_15min`, `passengers_expected_15min`, `people_detected`, `passing_trains`, `minutes_to_next_train`, `available`, `state`, `requested_state`, `power_kw`, `service_required`, `service_met`, `unserved_passengers_15min` |
 
@@ -506,7 +506,7 @@ which actions are applied.
 | `power_outage` | object | `{}` | [Power outages](#power-outages). | `simulate_power_outage` |
 | `dynamics` | object | none | [Thermal dynamics](#thermal-dynamics). | |
 | `occupant` | object | none | [Occupant model](#occupant-model). | |
-| `set_point_hold_time_steps` | int, at least 0, or `null` | `null` (hold until the schedule changes) | Control steps an occupant's set-point change is kept. | occupant building type only |
+| `set_point_hold_time_steps` | int, at least 0, or `null` | `null` (hold for the rest of the episode) | Control steps an occupant's set-point change is kept. | occupant building type only |
 | `set_point_limits` | `[low, high]`, °C | `[15, 30]` | Range an occupant can move a set point to; `low < high`. | occupant building type only; after 3.6.0 |
 
 A device section that is absent becomes a placeholder of size 0, so the building has no such device.
@@ -1077,11 +1077,11 @@ and the non-shiftable load, and could leave them unserved.
 | Field | Default | Purpose |
 |---|---:|---|
 | `enabled` | `false` | Enables local settlement. |
-| `local_price_ratio_to_grid_import` | `0.8` | Local price relative to the member's grid import price. A number from 0 to 1. |
+| `local_price_ratio_to_grid_import` | `0.8` | Local buy and sell price as `ratio * grid_import_price` of the member. A number from 0 to 1; use `tariff_files` when negative import prices or feed-in floors require custom bounds. |
 | `intra_community_sell_ratio` | alias | Legacy name for the same ratio. If both keys are set, they must be equal. |
 | `settlement_version` | `1` | `1` or `2`, as an integer or a string of digits (`2` or `"2"`; `2.0` raises), as every [version](#versions). `2` enables `grid_export_price`; with `1`, residual grid exports earn nothing. |
 | `grid_export_price` | `0.0` | EUR/kWh paid for residual grid exports. A finite number; a non-zero value requires `"settlement_version": 2`. |
-| `tariff_files` | `{}` | Per-member CSV tariffs, `{"<building>": "<file inside the dataset>"}`. Each file has one row per global time step with `grid_export_price`, `community_buy_price` and `community_sell_price` (EUR/kWh) and must cover the episode. A member with a file uses these prices instead of the ratio and `grid_export_price`, under both settlement versions. Resolved from the schema's `root_directory`. |
+| `tariff_files` | `{}` | Per-member CSV tariffs, `{"<building>": "<file inside the dataset>"}`. Each file has one row per global time step with `grid_export_price`, `community_buy_price` and `community_sell_price` (EUR/kWh) and must cover the episode. A member with a file uses these prices instead of the ratio and `grid_export_price`, under both settlement versions. Resolved from `root_directory`. |
 | `local_trading_enabled` | `true` | `false` keeps the market's settlement and KPIs but trades no energy locally. Booleans or `"true"`/`"false"`; `null` means `false`. |
 | `import_member_weights` | `{}` | Weights for allocating local energy among importers, `{"<building>": weight}`. Each building must be in the schema and each weight a finite number of at least 0. |
 | `kpis.community_local_traded_enabled` | `true` | Reports `district_energy_grid_community_market_local_traded_total_kwh` and its daily average. |

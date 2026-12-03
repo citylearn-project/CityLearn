@@ -343,7 +343,7 @@ class IndependentBalanceAudit:
         self.singular_networks = 0
         self._original = {}
         self._tariffs = {}
-        root = Path(env.schema.get("root_directory") or ".")
+        root = Path(getattr(env, "root_directory", None) or env.schema.get("root_directory") or ".")
         for name, filename in (
             (env.schema.get("community_market") or {}).get("tariff_files", {}).items()
         ):
@@ -482,6 +482,17 @@ class IndependentBalanceAudit:
                     self._sink(owner, "external_reset", stock["mix"])
                     stock["mix"] = self._source(("unknown", owner), event["after"])
                 else:
+                    loss = float(getattr(battery, "step_loss_fraction", 0.0) or 0.0)
+                    expected_after = min(
+                        max(float(event["before"]) * (1.0 - loss), 0.0),
+                        float(battery.capacity),
+                    )
+                    self.check(
+                        f"battery standby loss ({owner})",
+                        float(event["after"]),
+                        expected_after,
+                        scale=float(battery.capacity),
+                    )
                     ratio = (
                         event["after"] / event["before"] if event["before"] > 0 else 0.0
                     )
@@ -549,6 +560,7 @@ class IndependentBalanceAudit:
 
     def _check_thermal_stocks_record(self, t: int):
         """Verify thermal storage transfer conservation and capacity bounds at step ``t`` (#510)."""
+        step_hours = max(float(getattr(self.env, "seconds_per_time_step", 3600.0) or 3600.0), 1.0e-9) / 3600.0
         for stock in self.thermal_stocks.values():
             storage = stock["storage"]
             cap = float(storage.capacity)
@@ -556,6 +568,8 @@ class IndependentBalanceAudit:
             label = f"thermal storage {stock['owner']}.{stock['attr']}"
             current = stock["energy"]
             transferred = 0.0
+            in_kwh = 0.0
+            out_kwh = 0.0
             for event in self._pending_storage(stock):
                 self.check(f"{label} initial energy", current, event["before"], scale=cap)
                 after = float(event["after"])
@@ -564,6 +578,10 @@ class IndependentBalanceAudit:
                 elif event["kind"] == "transfer":
                     term = float(event["terminal"])
                     transferred += term
+                    if term > 0.0:
+                        in_kwh += term
+                    elif term < 0.0:
+                        out_kwh += -term
                     expected_delta = term * one_way if term >= 0.0 else term / one_way
                     self.check(
                         f"{label} transfer energy",
@@ -577,11 +595,47 @@ class IndependentBalanceAudit:
                     expected_after = min(max(current * (1.0 - loss), 0.0), cap)
                     self.check(f"{label} standby energy", after, expected_after, scale=cap)
                     current = after
+                self.check(f"{label} capacity lower bound", max(-current, 0.0), 0.0, scale=cap)
+                self.check(f"{label} capacity upper bound", max(current - cap, 0.0), 0.0, scale=cap)
                 stock["cursor"] += 1
             stock["energy"] = current
             self.check(f"{label} final inventory", current, float(storage.energy_init), scale=cap)
             balance = float(storage.energy_balance[t]) if t < len(storage.energy_balance) else 0.0
             self.check(f"{label} terminal balance", balance, transferred, scale=cap)
+            max_in_kw = getattr(storage, "max_input_power", None)
+            max_out_kw = getattr(storage, "max_output_power", None)
+            duty = 0.0
+            has_both_limits = True
+            if max_in_kw is not None and math.isfinite(float(max_in_kw)):
+                in_lim_kw = max(float(max_in_kw), 0.0)
+                self.check(
+                    f"{label} charge power bound",
+                    max(in_kwh - in_lim_kw * step_hours, 0.0),
+                    0.0,
+                    scale=max(cap, in_kwh),
+                )
+                if in_kwh > 0.0:
+                    if in_lim_kw <= 0.0:
+                        raise BalanceAuditError(f"Thermal storage charged with zero max_input_power ({label})")
+                    duty += in_kwh / in_lim_kw
+            else:
+                has_both_limits = False
+            if max_out_kw is not None and math.isfinite(float(max_out_kw)):
+                out_lim_kw = max(float(max_out_kw), 0.0)
+                self.check(
+                    f"{label} discharge power bound",
+                    max(out_kwh - out_lim_kw * step_hours, 0.0),
+                    0.0,
+                    scale=max(cap, out_kwh),
+                )
+                if out_kwh > 0.0:
+                    if out_lim_kw <= 0.0:
+                        raise BalanceAuditError(f"Thermal storage discharged with zero max_output_power ({label})")
+                    duty += out_kwh / out_lim_kw
+            else:
+                has_both_limits = False
+            if has_both_limits and in_kwh > 0.0 and out_kwh > 0.0:
+                self.check(f"{label} interval nameplate duty", max(duty - step_hours, 0.0), 0.0)
 
     def _check_electrical_service_limits(self, b, t: int):
         """Verify three-phase and single-phase electrical-service limit enforcement (#510)."""
@@ -779,8 +833,26 @@ class IndependentBalanceAudit:
             transfers[stock["owner"]] += sum(movements)
             throughput[stock["owner"]] += sum(abs(v) for v in movements)
             if stock["kind"] == "stationary":
-                power = float(stock["battery"].nominal_power)
-                duty = sum(abs(v) for v in movements) / power if power > 0 else 0.0
+                bat = stock["battery"]
+                nom_p = float(bat.nominal_power)
+                max_ch = min(nom_p, float(getattr(bat, "max_charge_kw", nom_p))) if nom_p > 0.0 else 0.0
+                max_dis = min(nom_p, float(getattr(bat, "max_discharge_kw", nom_p))) if nom_p > 0.0 else 0.0
+                duty = 0.0
+                for v in movements:
+                    if not v:
+                        continue
+                    if v > 0.0:
+                        if max_ch <= 0.0:
+                            raise BalanceAuditError(
+                                f"Stationary battery charged with zero charge power ({stock['owner']})"
+                            )
+                        duty += v / max_ch
+                    else:
+                        if max_dis <= 0.0:
+                            raise BalanceAuditError(
+                                f"Stationary battery discharged with zero discharge power ({stock['owner']})"
+                            )
+                        duty += -v / max_dis
             else:
                 port = stock["connection"]
                 duty = 0.0
@@ -805,13 +877,20 @@ class IndependentBalanceAudit:
                 0.0,
             )
         for b in env.buildings:
-            load = sum(
+            unique_thermal = {
+                id(d): d
+                for d in (
+                    getattr(b, "cooling_device", None),
+                    getattr(b, "heating_device", None),
+                    getattr(b, "dhw_device", None),
+                )
+                if d is not None
+            }
+            thermal_load = sum(float(dev.electricity_consumption[t]) for dev in unique_thermal.values())
+            load = thermal_load + sum(
                 float(getattr(b, name)[t])
                 for name in (
                     "non_shiftable_load_electricity_consumption",
-                    "cooling_electricity_consumption",
-                    "heating_electricity_consumption",
-                    "dhw_electricity_consumption",
                     "deferrable_appliances_electricity_consumption",
                     "escalators_electricity_consumption",
                 )
@@ -825,7 +904,7 @@ class IndependentBalanceAudit:
             # terminal series: with the series, each interval's bus was out of balance by its rounding, and the
             # network lost that energy between sources and destinations over a long window (#488).
             net = load + transfers[b.name] - pv
-            curtailed = max(-net, 0.0) if bool(b.power_outage) else 0.0
+            curtailed = max(-net, 0.0) if bool(b._power_outage_at(t)) else 0.0
             self.check(
                 "curtailment cannot exceed available PV", max(curtailed - pv, 0.0), 0.0
             )

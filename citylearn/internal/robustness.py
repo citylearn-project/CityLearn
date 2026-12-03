@@ -201,6 +201,11 @@ class CityLearnRobustnessService:
 
     def initialize(self):
         """Load event definitions after `env.root_directory` is available."""
+        from citylearn.internal.observation_contract import configuration
+        configuration(self.env)
+        top_contract = self.env.schema.get("agent_observation_contract") if isinstance(self.env.schema, Mapping) else None
+        if top_contract is not None and not isinstance(top_contract, Mapping):
+            raise ValueError("agent_observation_contract must be a mapping.")
 
         if not self.enabled:
             self._events = []
@@ -936,6 +941,34 @@ class CityLearnRobustnessService:
                         self._record_application(event, "asset", descriptor, mode="unavailable")
                     self._record_application(event, kind, descriptor, mode=event.mode)
 
+    _CHARGER_EV_TELEMETRY_FEATURES = frozenset({
+        "connected_state",
+        "incoming_state",
+        "connected_ev_soc",
+        "connected_ev_battery_capacity_kwh",
+        "connected_ev_required_soc_departure",
+        "connected_ev_hours_until_departure",
+        "incoming_ev_estimated_soc_arrival",
+        "incoming_ev_hours_until_arrival",
+        "incoming_ev_required_soc_departure",
+        "incoming_ev_hours_until_departure",
+        "energy_to_required_soc_kwh",
+        "energy_to_full_kwh",
+        "energy_available_kwh",
+        "required_average_power_kw",
+        "flexibility_margin_kw",
+        "urgency_ratio",
+        "connected_ev_soc_min_ratio",
+        "connected_ev_soc_max_ratio",
+        "feasible_charge_headroom_kw",
+        "feasible_discharge_headroom_kw",
+    })
+    _EV_DYNAMIC_TELEMETRY_FEATURES = frozenset({
+        "soc",
+        "energy_available_kwh",
+        "energy_to_full_kwh",
+    })
+
     def _apply_entity_observation_events(
         self, payload: Mapping[str, Any], events: Sequence[RobustnessEvent], step: int, *, record: bool = True,
         stuck_values: Optional[Dict[Tuple[str, str], float]] = None,
@@ -945,17 +978,64 @@ class CityLearnRobustnessService:
             return
 
         specs = self.env.entity_specs
+        spec_tables = specs.get("tables", {})
+        edges = payload.get("edges") if isinstance(payload, Mapping) else None
         pre_event_originals: Dict[Tuple[str, int, int], float] = {}
+
+        def _apply_table_cells(
+            event: RobustnessEvent,
+            target_table: str,
+            rows: Sequence[int],
+            feat_indices: Sequence[int],
+            *,
+            record_primary_asset: bool,
+        ):
+            tbl = tables.get(target_table)
+            if not isinstance(tbl, np.ndarray) or tbl.ndim != 2 or not rows or not feat_indices:
+                return
+            t_spec = spec_tables.get(target_table, {})
+            t_features = list(t_spec.get("features", []))
+            t_ids = list(t_spec.get("ids", []))
+            for r_idx in rows:
+                for f_idx in feat_indices:
+                    if r_idx >= tbl.shape[0] or f_idx >= tbl.shape[1]:
+                        continue
+                    feature = t_features[f_idx]
+                    descriptor = self._entity_observation_descriptor(target_table, t_ids, r_idx, feature)
+                    if event.module in {"observation", "forecast"} and not self._observation_feature_allowed(event, feature):
+                        continue
+                    original = float(tbl[r_idx, f_idx])
+                    pre_original = pre_event_originals.setdefault((target_table, r_idx, f_idx), original)
+                    updated = self._apply_observation_value(
+                        event,
+                        original,
+                        descriptor["target_key"],
+                        step,
+                        stuck_values=stuck_values,
+                        target_type=target_table,
+                        feature=feature,
+                        pre_original=pre_original,
+                    )
+                    tbl[r_idx, f_idx] = updated
+                    if not record:
+                        continue
+                    kind = "forecast" if event.module == "forecast" else "observation"
+                    if event.module == "asset":
+                        kind = "observation"
+                        if record_primary_asset:
+                            self._record_application(event, "asset", descriptor, mode="unavailable")
+                    self._record_application(event, kind, descriptor, mode=event.mode)
+
         for event in events:
             table_name = event.target_type
-            if table_name not in tables or table_name not in specs.get("tables", {}):
+            if table_name not in tables or table_name not in spec_tables:
                 continue
 
             table = tables[table_name]
             if not isinstance(table, np.ndarray) or table.ndim != 2:
                 continue
 
-            table_spec = specs["tables"][table_name]
+            table_spec = spec_tables[table_name]
             features = list(table_spec.get("features", []))
             ids = list(table_spec.get("ids", []))
             row_indices = self._matching_entity_rows(event, table_name, ids)
@@ -966,40 +1046,71 @@ class CityLearnRobustnessService:
                 feature_indices = list(range(len(features)))
             else:
                 feature_indices = self._matching_feature_indices(event, features)
+
+            linked_targets: List[Tuple[str, List[int], List[int]]] = []
             if event.module == "asset" and event.target_feature in self.TELEMETRY_FEATURES:
+                row_set = {int(r) for r in row_indices}
+                if table_name == "building":
+                    matched_buildings = {str(ids[r]) for r in row_indices if 0 <= r < len(ids)}
+                    child_charger_rows: set = set()
+                    for child_table in ("storage", "charger", "pv", "deferrable_appliance"):
+                        c_spec = spec_tables.get(child_table)
+                        if not c_spec or child_table not in tables:
+                            continue
+                        c_ids = list(c_spec.get("ids", []))
+                        c_feats = list(c_spec.get("features", []))
+                        c_rows = [
+                            idx for idx, cid in enumerate(c_ids)
+                            if self._building_for_entity(child_table, cid) in matched_buildings
+                        ]
+                        if c_rows and c_feats:
+                            linked_targets.append((child_table, c_rows, list(range(len(c_feats)))))
+                            if child_table == "charger":
+                                child_charger_rows.update(c_rows)
+                    if child_charger_rows and isinstance(edges, Mapping) and "ev" in spec_tables:
+                        conn_pairs = edges.get("charger_to_ev_connected")
+                        if isinstance(conn_pairs, np.ndarray) and conn_pairs.ndim == 2 and conn_pairs.shape[1] >= 2:
+                            ev_rows = sorted({
+                                int(conn_pairs[c_idx, 1])
+                                for c_idx in child_charger_rows
+                                if 0 <= c_idx < conn_pairs.shape[0] and int(conn_pairs[c_idx, 1]) >= 0
+                            })
+                            ev_feats = list(spec_tables["ev"].get("features", []))
+                            ev_cols = [idx for idx, fn in enumerate(ev_feats) if fn in self._EV_DYNAMIC_TELEMETRY_FEATURES]
+                            if ev_rows and ev_cols:
+                                linked_targets.append(("ev", ev_rows, ev_cols))
+                elif table_name == "charger" and isinstance(edges, Mapping) and "ev" in spec_tables:
+                    conn_pairs = edges.get("charger_to_ev_connected")
+                    if isinstance(conn_pairs, np.ndarray) and conn_pairs.ndim == 2 and conn_pairs.shape[1] >= 2:
+                        ev_rows = sorted({
+                            int(conn_pairs[c_idx, 1])
+                            for c_idx in row_set
+                            if 0 <= c_idx < conn_pairs.shape[0] and int(conn_pairs[c_idx, 1]) >= 0
+                        })
+                        ev_feats = list(spec_tables["ev"].get("features", []))
+                        ev_cols = [idx for idx, fn in enumerate(ev_feats) if fn in self._EV_DYNAMIC_TELEMETRY_FEATURES]
+                        if ev_rows and ev_cols:
+                            linked_targets.append(("ev", ev_rows, ev_cols))
+                elif table_name == "ev" and isinstance(edges, Mapping) and "charger" in spec_tables:
+                    affected_chargers: set = set()
+                    for pair_key in ("charger_to_ev_connected", "charger_to_ev_incoming"):
+                        pairs = edges.get(pair_key)
+                        if isinstance(pairs, np.ndarray) and pairs.ndim == 2 and pairs.shape[1] >= 2:
+                            for c_idx in range(pairs.shape[0]):
+                                if int(pairs[c_idx, 1]) in row_set:
+                                    affected_chargers.add(c_idx)
+                    if affected_chargers:
+                        c_feats = list(spec_tables["charger"].get("features", []))
+                        c_cols = [idx for idx, fn in enumerate(c_feats) if fn in self._CHARGER_EV_TELEMETRY_FEATURES]
+                        if c_cols:
+                            linked_targets.append(("charger", sorted(affected_chargers), c_cols))
+
                 self._mask_entity_edges_for_unavailable_asset(payload, table_name, row_indices)
 
-            if not feature_indices:
-                continue
-
-            for row_index in row_indices:
-                for feature_index in feature_indices:
-                    if row_index >= table.shape[0] or feature_index >= table.shape[1]:
-                        continue
-                    feature = features[feature_index]
-                    descriptor = self._entity_observation_descriptor(table_name, ids, row_index, feature)
-                    if event.module in {"observation", "forecast"} and not self._observation_feature_allowed(event, feature):
-                        continue
-                    original = float(table[row_index, feature_index])
-                    pre_original = pre_event_originals.setdefault((table_name, row_index, feature_index), original)
-                    updated = self._apply_observation_value(
-                        event,
-                        original,
-                        descriptor["target_key"],
-                        step,
-                        stuck_values=stuck_values,
-                        target_type=table_name,
-                        feature=feature,
-                        pre_original=pre_original,
-                    )
-                    table[row_index, feature_index] = updated
-                    if not record:
-                        continue
-                    kind = "forecast" if event.module == "forecast" else "observation"
-                    if event.module == "asset":
-                        kind = "observation"
-                        self._record_application(event, "asset", descriptor, mode="unavailable")
-                    self._record_application(event, kind, descriptor, mode=event.mode)
+            if feature_indices:
+                _apply_table_cells(event, table_name, row_indices, feature_indices, record_primary_asset=True)
+            for l_table, l_rows, l_cols in linked_targets:
+                _apply_table_cells(event, l_table, l_rows, l_cols, record_primary_asset=False)
 
     @staticmethod
     def _mask_entity_edges_for_unavailable_asset(
@@ -1134,6 +1245,69 @@ class CityLearnRobustnessService:
 
         return float(original)
 
+    def _flat_feature_descriptor(
+        self,
+        building,
+        feature: str,
+        *,
+        is_shared: bool,
+        central_agent: bool,
+    ) -> Mapping[str, Any]:
+        target_type = "district" if is_shared else "building"
+        target_id = "District" if is_shared else building.name
+        building_name = None if (is_shared and central_agent) else building.name
+        descriptor = dict(
+            self._observation_descriptor(
+                target_type,
+                target_id,
+                feature,
+                building_name=building_name,
+            )
+        )
+        if is_shared and not central_agent:
+            descriptor["target_key"] = f"district:{building.name}:{feature}"
+
+        feat = str(feature)
+        b_name = building.name
+        if feat in {"electrical_storage_soc", "electrical_storage_electricity_consumption"}:
+            descriptor["asset_type"] = "storage"
+            descriptor["asset_raw_id"] = "electrical_storage"
+            descriptor["asset_global_id"] = f"{b_name}/electrical_storage"
+        elif feat == "solar_generation":
+            descriptor["asset_type"] = "pv"
+            descriptor["asset_raw_id"] = "pv"
+            descriptor["asset_global_id"] = f"{b_name}/pv"
+        elif feat.startswith("deferrable_appliance_") and feat != "deferrable_appliance_electricity_consumption":
+            for appliance in getattr(building, "deferrable_appliances", None) or ():
+                aid = str(getattr(appliance, "name", ""))
+                if aid and feat.startswith(f"deferrable_appliance_{aid}_"):
+                    descriptor["asset_type"] = "deferrable_appliance"
+                    descriptor["asset_raw_id"] = aid
+                    descriptor["asset_global_id"] = f"{b_name}/{aid}"
+                    break
+        else:
+            for charger in getattr(building, "electric_vehicle_chargers", None) or ():
+                cid = str(getattr(charger, "charger_id", ""))
+                if not cid:
+                    continue
+                if any(
+                    feat.startswith(f"{prefix}{cid}_")
+                    for prefix in (
+                        "electric_vehicle_charger_",
+                        "connected_electric_vehicle_at_charger_",
+                        "incoming_electric_vehicle_at_charger_",
+                        "charger_",
+                        "charging_phase_one_hot_",
+                    )
+                ):
+                    descriptor["asset_type"] = "charger"
+                    descriptor["asset_raw_id"] = cid
+                    descriptor["asset_global_id"] = f"{b_name}/{cid}"
+                    descriptor["charger_obj"] = charger
+                    break
+
+        return descriptor
+
     def _flat_observation_layout(self) -> List[List[Mapping[str, Any]]]:
         signature = self._layout_signature()
         if self._flat_layout_cache is not None and self._flat_layout_cache[0] == signature:
@@ -1151,26 +1325,22 @@ class CityLearnRobustnessService:
                     if feature in shared and feature in seen_shared:
                         continue
                     is_shared = feature in shared
-                    target_type = "district" if is_shared else "building"
-                    target_id = "District" if is_shared else building.name
-                    building_name = None if is_shared else building.name
                     agent_layout.append(
-                        self._observation_descriptor(target_type, target_id, feature, building_name=building_name)
+                        self._flat_feature_descriptor(
+                            building, feature, is_shared=is_shared, central_agent=True
+                        )
                     )
                     if is_shared:
                         seen_shared.add(feature)
             layout.append(agent_layout)
         else:
             for building in env.buildings:
-                agent_layout = []
-                for feature in building.flat_observation_order:
-                    is_shared = feature in shared
-                    target_type = "district" if is_shared else "building"
-                    target_id = "District" if is_shared else building.name
-                    building_name = None if is_shared else building.name
-                    agent_layout.append(
-                        self._observation_descriptor(target_type, target_id, feature, building_name=building_name)
+                agent_layout = [
+                    self._flat_feature_descriptor(
+                        building, feature, is_shared=(feature in shared), central_agent=False
                     )
+                    for feature in building.flat_observation_order
+                ]
                 layout.append(agent_layout)
 
         self._flat_layout_cache = (signature, layout)
@@ -1338,11 +1508,10 @@ class CityLearnRobustnessService:
                 if not table_spec:
                     return False
                 return bool(self._matching_entity_rows(event, event.target_type, list(table_spec.get("ids", []))))
-            if event.target_type in {"building", "district"}:
-                return any(
-                    self._observation_event_matches(event, descriptor)
-                    for agent in self._flat_observation_layout() for descriptor in agent
-                )
+            return any(
+                self._observation_event_matches(event, descriptor)
+                for agent in self._flat_observation_layout() for descriptor in agent
+            )
 
         if event.module == "action":
             descriptors = self._validation_action_descriptors()
@@ -1413,8 +1582,32 @@ class CityLearnRobustnessService:
     def _target_matches(self, event: RobustnessEvent, descriptor: Mapping[str, Any]) -> bool:
         descriptor_type = str(descriptor.get("target_type", "")).lower()
         if event.target_type != descriptor_type:
-            if event.target_type == "building" and descriptor.get("building") == event.target_id:
-                return True
+            if event.target_type == "building" and descriptor.get("building") is not None:
+                if event.target_id == "*" or descriptor.get("building") == event.target_id:
+                    return True
+            asset_type = str(descriptor.get("asset_type", "")).lower()
+            if asset_type and event.target_type == asset_type:
+                if event.target_id == "*":
+                    return True
+                asset_candidates = {
+                    str(descriptor.get("building", "")),
+                    str(descriptor.get("asset_raw_id", "")),
+                    str(descriptor.get("asset_global_id", "")),
+                }
+                return event.target_id in asset_candidates
+            if asset_type == "charger" and event.target_type == "ev":
+                charger_obj = descriptor.get("charger_obj")
+                if charger_obj is not None:
+                    ev_ids = {
+                        str(getattr(ev_obj, "name", ""))
+                        for ev_obj in (
+                            getattr(charger_obj, "connected_electric_vehicle", None),
+                            getattr(charger_obj, "incoming_electric_vehicle", None),
+                        )
+                        if ev_obj is not None
+                    }
+                    if ev_ids and (event.target_id == "*" or event.target_id in ev_ids):
+                        return True
             return False
 
         if event.target_id == "*":
@@ -1522,7 +1715,9 @@ class CityLearnRobustnessService:
             # remain separate observation/action corruption records, but the
             # asset-time KPI must count the physical entity once per step.
             asset_identity = str(
-                descriptor.get("global_id")
+                descriptor.get("asset_global_id")
+                or descriptor.get("global_id")
+                or descriptor.get("asset_raw_id")
                 or descriptor.get("raw_id")
                 or descriptor.get("target_id")
                 or target_key

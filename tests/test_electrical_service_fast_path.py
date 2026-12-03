@@ -190,7 +190,7 @@ def _ref_allocate_electrical_service(
     shed = set()
     while True:
         pass_changed = False
-        for _ in range(8):
+        for _ in range(64):
             changed = False
             for phase_name in (None, *phase_names):
                 limits = total_limits if phase_name is None else per_phase_limits.get(phase_name, {})

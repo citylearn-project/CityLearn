@@ -39,6 +39,12 @@ class MARLISA(SAC):
         self.pca_compression = pca_compression
 
         super().__init__(*args, **kwargs)
+        if getattr(self.env.unwrapped, 'central_agent', False):
+            raise ValueError('MARLISA requires central_agent=False (multi-agent decentralized control).')
+        if any('net_electricity_consumption' not in names for names in self.observation_names):
+            raise ValueError(
+                "MARLISA requires 'net_electricity_consumption' to be active in observation_names for every building."
+            )
 
         self.regression_buffer_capacity = regression_buffer_capacity
         self.start_regression_time_step = start_regression_time_step
@@ -453,7 +459,12 @@ class MARLISA(SAC):
             self.energy_size_coefficient.append(coef)
             self.total_coefficient += coef
 
-        self.energy_size_coefficient = [c/self.total_coefficient for c in self.energy_size_coefficient]
+        if self.total_coefficient <= 0.0:
+            count = max(len(self.energy_size_coefficient), 1)
+            self.energy_size_coefficient = [1.0 / count for _ in self.energy_size_coefficient]
+            self.total_coefficient = 1.0
+        else:
+            self.energy_size_coefficient = [c/self.total_coefficient for c in self.energy_size_coefficient]
 
     def set_regression_encoders(self) -> List[List[Encoder]]:
         r"""Get observation value transformers/encoders for use in MARLISA agent internal regression model.

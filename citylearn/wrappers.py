@@ -1,9 +1,61 @@
 import itertools
 from collections.abc import Sequence
 from typing import Any, List, Mapping, Tuple
-from gymnasium import ActionWrapper, Env, ObservationWrapper, RewardWrapper, spaces, Wrapper
+from gymnasium import (
+    ActionWrapper as _GymActionWrapper,
+    Env,
+    ObservationWrapper as _GymObservationWrapper,
+    RewardWrapper as _GymRewardWrapper,
+    spaces,
+    Wrapper as _GymWrapper,
+)
 import numpy as np
 import pandas as pd
+
+
+class Wrapper(_GymWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        return self.env.step_many(
+            action,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+
+
+class ObservationWrapper(_GymObservationWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        observation, reward, terminated, truncated, info = self.env.step_many(
+            action,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+        return self.observation(observation), reward, terminated, truncated, info
+
+
+class ActionWrapper(_GymActionWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        return self.env.step_many(
+            self.action(action),
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+
+
+class RewardWrapper(_GymRewardWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        observation, reward, terminated, truncated, info = self.env.step_many(
+            action,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+        if return_substeps and isinstance(info, Mapping) and 'substep_rewards' in info:
+            info = dict(info)
+            info['substep_rewards'] = [self.reward(r) for r in info['substep_rewards']]
+        return observation, self.reward(reward), terminated, truncated, info
 
 try:
     from ray.rllib.env import MultiAgentEnv
@@ -106,6 +158,10 @@ class DiscreteCombinations(Sequence):
         self.sizes = tuple(int(n) for n in sizes)
         self.__length = int(np.prod(self.sizes, dtype=object)) if self.sizes else 1
 
+    @property
+    def size(self) -> int:
+        return self.__length
+
     def __len__(self) -> int:
         return self.__length
 
@@ -113,15 +169,19 @@ class DiscreteCombinations(Sequence):
         position = int(position)
 
         if position < 0:
-            position += len(self)
+            position += self.__length
 
-        if not 0 <= position < len(self):
+        if not 0 <= position < self.__length:
             raise IndexError('combination index out of range')
 
         if not self.sizes:
             return ()
 
-        return tuple(int(v) for v in np.unravel_index(position, self.sizes))
+        coords = [0] * len(self.sizes)
+        remaining = position
+        for idx in range(len(self.sizes) - 1, -1, -1):
+            remaining, coords[idx] = divmod(remaining, self.sizes[idx])
+        return tuple(coords)
 
     def __iter__(self):
         return itertools.product(*[range(n) for n in self.sizes])
@@ -165,7 +225,10 @@ class DiscreteCombinations(Sequence):
         if not self.sizes:
             return 0
 
-        return int(np.ravel_multi_index(tuple(positions), self.sizes))
+        flat_index = 0
+        for pos, size in zip(positions, self.sizes):
+            flat_index = flat_index * size + pos
+        return flat_index
 
     def count(self, combination) -> int:
         return int(combination in self)
@@ -544,7 +607,7 @@ class DiscreteObservationWrapper(ObservationWrapper):
 
         env = self.env
 
-        while isinstance(env, Wrapper):
+        while isinstance(env, _GymWrapper):
             if isinstance(env, NormalizedObservationWrapper):
                 return env._nominal_observation_space()
 
@@ -769,9 +832,15 @@ class TabularQLearningObservationWrapper(ObservationWrapper):
         """Returns observation space for discretized observations."""
 
         observation_space = []
+        max_int64 = int(np.iinfo(np.int64).max)
 
         for c in self.combinations:
-            observation_space.append(spaces.Discrete(len(c)))
+            if c.size > max_int64:
+                raise ValueError(
+                    f"Combined discrete observation space size ({c.size}) exceeds int64 limit; "
+                    "reduce active observations or bin_sizes."
+                )
+            observation_space.append(spaces.Discrete(c.size))
         
         return observation_space
     
@@ -815,16 +884,31 @@ class TabularQLearningActionWrapper(ActionWrapper):
         """Returns action space for discretized actions."""
 
         action_space = []
+        max_int64 = int(np.iinfo(np.int64).max)
 
         for c in self.combinations:
-            action_space.append(spaces.Discrete(len(c)))
+            if c.size > max_int64:
+                raise ValueError(
+                    f"Combined discrete action space size ({c.size}) exceeds int64 limit; "
+                    "reduce active actions or bin_sizes."
+                )
+            action_space.append(spaces.Discrete(c.size))
         
         return action_space
     
     def action(self, actions: List[float]) -> List[List[int]]:
         """Returns discretized actions."""
 
-        return [list(c[a[0]]) for a, c in zip(actions, self.combinations)]
+        resolved = []
+        for a, c in zip(actions, self.combinations):
+            if isinstance(a, (int, np.integer)):
+                idx = int(a)
+            elif isinstance(a, np.ndarray) and a.ndim == 0:
+                idx = int(a.item())
+            else:
+                idx = int(a[0])
+            resolved.append(list(c[idx]))
+        return resolved
     
     def set_combinations(self) -> List['DiscreteCombinations']:
         """Returns all combinations of discrete actions.
@@ -886,10 +970,16 @@ class StableBaselines3ObservationWrapper(ObservationWrapper):
 
         return self.env.observation_space[0]
     
-    def observation(self, observations: List[List[float]]) -> np.ndarray:
-        """Returns observations as 1-dimensional numpy array."""
+    def observation(self, observations: List[List[float]]):
+        """Returns observations as 1-dimensional numpy array (or scalar int for Discrete spaces)."""
 
-        return np.array(observations[0], dtype='float32')
+        space = self.observation_space
+        if isinstance(space, spaces.Discrete):
+            inner = observations[0]
+            if isinstance(inner, (list, tuple, np.ndarray)):
+                return int(np.asarray(inner).reshape(-1)[0])
+            return int(inner)
+        return np.array(observations[0], dtype=getattr(space, 'dtype', None) or 'float32')
 
 class StableBaselines3ActionWrapper(ActionWrapper):
     """Action wrapper for :code:`stable-baselines3` algorithms.
@@ -1078,8 +1168,27 @@ class RLlibMultiAgentActionWrapper(ActionWrapper):
     def action(self, actions: Mapping[str, np.ndarray]) -> List[List[float]]:
         """Parses actions into data structure for :py:meth:`citylearn.citylearn.CityLearnEnv.step`."""
 
-        # Order by agent ID, not by the order of the dictionary, which RLlib does not guarantee.
-        return [list(actions[f'agent_{i}']) for i in range(len(actions))]
+        if not isinstance(actions, Mapping):
+            raise TypeError('RLlibMultiAgentActionWrapper expects a mapping of agent_id -> action.')
+        agent_spaces = list(self.env.action_space)
+        unknown = sorted(set(actions.keys()) - {f'agent_{i}' for i in range(len(agent_spaces))})
+        if unknown:
+            raise KeyError(f'Unknown agent id(s) in action mapping: {unknown}.')
+        parsed = []
+        for i, space in enumerate(agent_spaces):
+            key = f'agent_{i}'
+            if key not in actions:
+                if isinstance(space, spaces.Discrete):
+                    parsed.append([0])
+                else:
+                    parsed.append(np.zeros(space.shape, dtype=space.dtype or 'float32').reshape(-1).tolist())
+                continue
+            raw = actions[key]
+            if np.ndim(raw) == 0:
+                parsed.append([raw.item() if isinstance(raw, np.generic) else raw])
+            else:
+                parsed.append(np.asarray(raw).reshape(-1).tolist())
+        return parsed
 
 class RLlibMultiAgentRewardWrapper(RewardWrapper):
     """Action wrapper for :code:`RLlib` multi-agent algorithms.
@@ -1201,6 +1310,24 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
         truncated = {'__all__': truncated, **{a: truncated for a in self._agent_ids}}
         info = {a: info for a in self._agent_ids}
 
+        return observations, reward, terminated, truncated, info
+
+    def step_many(
+        self,
+        action_dict: Mapping[str, np.ndarray],
+        repeat_steps: int = 1,
+        stop_on_done: bool = True,
+        return_substeps: bool = False,
+    ):
+        observations, reward, terminated, truncated, info = self.env.step_many(
+            action_dict,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+        terminated = {'__all__': terminated, **{a: terminated for a in self._agent_ids}}
+        truncated = {'__all__': truncated, **{a: truncated for a in self._agent_ids}}
+        info = {a: info for a in self._agent_ids}
         return observations, reward, terminated, truncated, info
 
     def evaluate(self, **kwargs) -> pd.DataFrame:

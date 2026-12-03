@@ -330,7 +330,8 @@ class ElectricDevice(Device):
         hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
         hours = 1.0e-12 if hours < 1.0e-12 else hours
         npow = nominal_power if type(nominal_power) is float or type(nominal_power) is int else as_float(nominal_power)
-        return npow - consumption / hours
+        avail = npow - consumption / hours
+        return avail if avail >= 0.0 or avail != avail else 0.0
 
 
     def get_metadata(self) -> Mapping[str, Any]:
@@ -1358,6 +1359,7 @@ class StorageDevice(Device):
         self.__transfer_time_step = self.time_step
         self._balance_time_step = -1
         self._last_transfer_energy = 0.0
+        self._terminal_observation_soc = None
         self._energy_events = []
         self._energy_event_step = self.time_step
 
@@ -1882,12 +1884,18 @@ class Battery(StorageDevice, ElectricDevice):
             self._step_transfer_output_energy = getattr(self, '_step_transfer_output_energy', 0.0) - last
         ratio = self.time_step_ratio
         ratio = 1.0 if ratio in (None, 0) else ratio
+        cap = as_float(self.capacity)
+        stored_after = max(float(self.soc[t]) * cap, 0.0) if cap > 0.0 else 0.0
         if same_step_transfer and len(self._capacity_history) > 1:
             deg = degraded_capacity - self.degrade(last)
+            if last < 0.0 and deg < stored_after:
+                deg = stored_after
             self._capacity_history[-1] = deg if deg >= 0.0 or deg != deg else 0.0
             dataset_resolution_balance = last / ratio
         else:
             deg = degraded_capacity - self.degrade()
+            if last < 0.0 and deg < stored_after:
+                deg = stored_after
             self._capacity_history.append(deg if deg >= 0.0 or deg != deg else 0.0)
             dataset_resolution_balance = self.energy_balance[t] / ratio
         self.update_electricity_consumption(dataset_resolution_balance, enforce_polarity=False)
@@ -2247,6 +2255,8 @@ class Battery(StorageDevice, ElectricDevice):
         r"""Reset `Battery` to initial state."""
 
         super().reset()
+        for attr in ('_rejoined_storage_lineage_id', '_deactivated_at_step', '_activated_at_step', '_activation_capacity'):
+            self.__dict__.pop(attr, None)
         self._efficiency_history = self._efficiency_history[0:1]
         self._capacity_history = self._capacity_history[0:1]
         self.capacity_before_step = np.full(self.episode_tracker.episode_time_steps, np.nan)
@@ -2333,6 +2343,7 @@ class DeferrableAppliance(ElectricDevice):
         super().reset()
         self._cycle_index = None
         self._horizon_deadline_cache = None
+        self._last_started_local_time_step = -1
         self._validate_cycle_profiles_against_nominal_power()
         self.__past_action_values = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.__cycle_state = {}
@@ -2431,6 +2442,7 @@ class DeferrableAppliance(ElectricDevice):
         cycle_id = cycle['cycle_id']
         self._set_cycle_state(cycle_id, 'running')
         self.__cycle_start_time_steps[cycle_id] = current_global
+        self._last_started_local_time_step = int(self.time_step)
         self._service_ledger.start(cycle, current_global)
 
         for offset, energy_kwh in enumerate(cycle['load_profile']):
@@ -3285,7 +3297,7 @@ class Escalator(ElectricDevice):
             available_energy_kwh=available_energy_kwh,
             power_outage=power_outage,
         )
-        power_kw = self._power_for_state(state)
+        power_kw = 0.0 if not self._available() else self._power_for_state(state)
         if power_outage and available_energy_kwh is not None:
             dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
             if dt_hours > 0.0:
@@ -3320,7 +3332,7 @@ class Escalator(ElectricDevice):
         self.requested_state_history[self.time_step] = requested
         self.state_changes[self.time_step] = changed
         self.action_applied[self.time_step] = True
-        power_kw = self._power_for_state(self.__state)
+        power_kw = 0.0 if not self._available() else self._power_for_state(self.__state)
         dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
         required_energy_kwh = power_kw * dt_hours
         if power_outage and available_energy_kwh is not None:
@@ -3358,6 +3370,20 @@ class Escalator(ElectricDevice):
             power_kw = float(self.electricity_consumption_at(settled_idx)) / step_hours
         else:
             power_kw = 0.0
+        if settled_idx is not None:
+            service_req_val = float(self.service_required[settled_idx])
+            service_met_val = float(self.service_met[settled_idx])
+            unserved_val = float(self.unserved_passengers[settled_idx])
+        elif current > 0:
+            prev_passengers = max(self._value('passengers_expected_15min', time_step=current - 1), 0.0)
+            prev_req = prev_passengers > self.service_threshold_passengers
+            service_req_val = float(prev_req)
+            service_met_val = float(not prev_req)
+            unserved_val = float(prev_passengers if prev_req else 0.0)
+        else:
+            service_req_val = 0.0
+            service_met_val = 1.0
+            unserved_val = 0.0
         return {
             'passengers_from_trains_15min': max(self._value('passengers_from_trains_15min', time_step=obs_t), 0.0),
             'background_pedestrians_15min': max(self._value('background_pedestrians_15min', time_step=obs_t), 0.0),
@@ -3371,9 +3397,9 @@ class Escalator(ElectricDevice):
             'state': float(self.state),
             'requested_state': float(self.requested_state),
             'power_kw': power_kw,
-            'service_required': float(self.service_required[settled_idx]) if settled_idx is not None else 0.0,
-            'service_met': float(self.service_met[settled_idx]) if settled_idx is not None else 1.0,
-            'unserved_passengers_15min': float(self.unserved_passengers[settled_idx]) if settled_idx is not None else 0.0,
+            'service_required': service_req_val,
+            'service_met': service_met_val,
+            'unserved_passengers_15min': unserved_val,
         }
 
     def service_summary(self, end_time_step: int = None) -> Mapping[str, float]:

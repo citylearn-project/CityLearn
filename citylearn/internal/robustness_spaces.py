@@ -66,19 +66,46 @@ def adjusted_space(service, observation_space):
             )
         return spaces.Box(low=low, high=high, dtype=box.dtype)
 
-    if service.env.interface == "entity":
+    if isinstance(observation_space, spaces.Dict):
         specs = service.env.entity_specs["tables"]
         tables = {}
+        building_ids_list = list(specs.get("building", {}).get("ids", []))
         for table, box in observation_space["tables"].spaces.items():
             applications = []
             features, ids = specs[table]["features"], specs[table]["ids"]
             for event in events:
-                if event.target_type != table:
+                if event.target_type == table:
+                    columns = (range(len(features)) if event.module == "asset"
+                               else service._matching_feature_indices(event, features))
+                    for row in service._matching_entity_rows(event, table, ids):
+                        applications.extend((event, (row, column)) for column in columns)
                     continue
-                columns = (range(len(features)) if event.module == "asset"
-                           else service._matching_feature_indices(event, features))
-                for row in service._matching_entity_rows(event, table, ids):
-                    applications.extend((event, (row, column)) for column in columns)
+
+                if event.module != "asset" or event.target_feature not in service.TELEMETRY_FEATURES:
+                    continue
+
+                if event.target_type == "building":
+                    b_rows = service._matching_entity_rows(event, "building", building_ids_list)
+                    matched_b = {str(building_ids_list[r]) for r in b_rows if 0 <= r < len(building_ids_list)}
+                    if table in {"storage", "charger", "pv", "deferrable_appliance"} and matched_b:
+                        c_rows = [
+                            idx for idx, cid in enumerate(ids)
+                            if service._building_for_entity(table, cid) in matched_b
+                        ]
+                        for row in c_rows:
+                            applications.extend((event, (row, column)) for column in range(len(features)))
+                    elif table == "ev" and matched_b:
+                        ev_cols = [idx for idx, fn in enumerate(features) if fn in service._EV_DYNAMIC_TELEMETRY_FEATURES]
+                        for row in range(len(ids)):
+                            applications.extend((event, (row, column)) for column in ev_cols)
+                elif event.target_type == "charger" and table == "ev":
+                    ev_cols = [idx for idx, fn in enumerate(features) if fn in service._EV_DYNAMIC_TELEMETRY_FEATURES]
+                    for row in range(len(ids)):
+                        applications.extend((event, (row, column)) for column in ev_cols)
+                elif event.target_type == "ev" and table == "charger":
+                    c_cols = [idx for idx, fn in enumerate(features) if fn in service._CHARGER_EV_TELEMETRY_FEATURES]
+                    for row in range(len(ids)):
+                        applications.extend((event, (row, column)) for column in c_cols)
             tables[table] = adjust_box(box, applications) if applications else box
         return spaces.Dict({**observation_space.spaces, "tables": spaces.Dict(tables)})
 
@@ -108,11 +135,8 @@ def adjusted_normalized_space(service, observation_space):
             is_shared = feature in shared
             if seen_shared is not None and is_shared and feature in seen_shared:
                 continue
-            target_type = "district" if is_shared else "building"
-            target_id = "District" if is_shared else building.name
-            building_name = None if is_shared else building.name
-            descriptor = service._observation_descriptor(
-                target_type, target_id, feature, building_name=building_name
+            descriptor = service._flat_feature_descriptor(
+                building, feature, is_shared=is_shared, central_agent=bool(env.central_agent)
             )
             matching = [event for event in events if service._observation_event_matches(event, descriptor)]
             if feature in periodic:

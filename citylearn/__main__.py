@@ -202,15 +202,15 @@ class Simulator:
 
     @env_kwargs.setter
     def env_kwargs(self, value: Mapping[str, Any]):
-        self.__env_kwargs = {} if value is None else value
+        self.__env_kwargs = {} if value is None else dict(value)
 
     @agent_kwargs.setter
     def agent_kwargs(self, value: Mapping[str, Any]):
-        self.__agent_kwargs = {} if value is None else value
+        self.__agent_kwargs = {} if value is None else dict(value)
 
     @wrappers.setter
     def wrappers(self, value:List[str]):
-        self.__wrappers = [] if value is None else value
+        self.__wrappers = [] if value is None else list(value)
 
     @time_series_variables.setter
     def time_series_variables(self, value: List[str]):
@@ -283,6 +283,13 @@ class Simulator:
             else unwrapped.rewards
         )
 
+        eval_df = unwrapped.evaluate()
+        evaluation_dict = (
+            {}
+            if eval_df.empty
+            else eval_df.pivot(index='name', columns='cost_function', values='value').to_dict('index')
+        )
+
         return {
             'evaluation_episode_time_steps': [
                 unwrapped.episode_tracker.episode_start_time_step, 
@@ -290,7 +297,7 @@ class Simulator:
             ],
             'evaluation_start_timestamp': self.__evaluation_start_timestamp,
             'evaluation_end_timestamp': self.__evaluation_end_timestamp,
-            'evaluation': unwrapped.evaluate().pivot(index='name', columns='cost_function', values='value').to_dict('index'),
+            'evaluation': evaluation_dict,
             'episode_reward_summary': unwrapped.episode_rewards[-1],
             'episode_rewards': episode_rewards,
             'time_series': self.__get_time_series().to_dict('list'),
@@ -327,8 +334,15 @@ class Simulator:
 
     def __get_time_series(self) -> pd.DataFrame:
         data_list = []
+        unwrapped = self.env.unwrapped
+        kpi_svc = getattr(unwrapped, '_kpi_service', None)
+        buildings = (
+            kpi_svc._get_kpi_buildings()
+            if kpi_svc is not None and hasattr(kpi_svc, '_get_kpi_buildings')
+            else list(unwrapped.buildings)
+        )
 
-        for b in self.env.unwrapped.buildings:
+        for b in buildings:
             # Building results hold one value per executed time step. Data and storage SOC series also
             # hold the terminal time step, which is observed but not executed.
             time_steps = len(b.net_electricity_consumption)
@@ -349,6 +363,10 @@ class Simulator:
             data.insert(0, 'time_step', data.index)
             data.insert(1, 'building_name', b.name)
             data_list.append(data)
+
+        if not data_list:
+            cols = ['time_step', 'building_name', *[v.replace('.', '_') for v in self.time_series_variables]]
+            return pd.DataFrame(columns=cols)
 
         return pd.concat(data_list, ignore_index=True)
 

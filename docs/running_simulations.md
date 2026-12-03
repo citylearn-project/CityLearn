@@ -112,7 +112,7 @@ All communities must share `seconds_per_time_step`, effective episode length, `i
 | `schema` | `str`, `Path`, `Mapping` | required | Dataset name, schema path or preloaded dict. | Relative paths are resolved from `root_directory`. |
 | `root_directory` | path | schema | Base folder for dataset files. | Overrides schema value. |
 | `buildings` | list | schema | Subset of buildings to load. | Names or indices. |
-| `electric_vehicles` | list | schema | Accepted, but it does not select EVs. | Use `electric_vehicles_def.<ev>.include` in the schema. |
+| `electric_vehicles` | list | schema | Subset of EVs to load. | Names, indices or `ElectricVehicle` instances; overrides `electric_vehicles_def.<ev>.include`. |
 | `simulation_start_time_step` | int | schema | First global timestep. | Inclusive. |
 | `simulation_end_time_step` | int | schema | Last global timestep. | Inclusive. |
 | `episode_time_steps` | int/list | schema | Episode size or explicit windows. | Can be used with rolling/random splits. |

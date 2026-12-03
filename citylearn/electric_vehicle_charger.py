@@ -498,7 +498,13 @@ class Charger(Environment):
 
         ac_energy = to_ac(efficiency)
         curve = self.__charge_efficiency_curve if charging else self.__discharge_efficiency_curve
-        limited = abs(battery_energy_kwh - commanded_battery_energy_kwh) > 1.0e-9*max(1.0, abs(commanded_battery_energy_kwh))
+        # StorageDevice._charge stores transfers in float32 (~1.19e-7 relative precision);
+        # 1-ULP upward/downward rounding is not battery clipping and must not trigger root-finding.
+        f32_tol = 5.0e-7 * max(1.0, abs(commanded_battery_energy_kwh))
+        limited = (
+            battery_energy_kwh * commanded_battery_energy_kwh < 0.0
+            or abs(battery_energy_kwh) < abs(commanded_battery_energy_kwh) - f32_tol
+        )
         if curve is None or not limited:
             return efficiency, ac_energy
 
@@ -525,7 +531,7 @@ class Charger(Environment):
             return ac_mag - target_dc * eff_val, eff_val
 
         # Bracket within [0, commanded_ac_mag] <= [0, max_ac_energy]: residual(0) <= 0 and
-        # residual(upper) >= 0 whenever target_dc is within the charger's rated transfer.
+        # residual(upper) >= 0 whenever target_dc <= abs(commanded_battery_energy_kwh).
         commanded_ac_mag = (
             abs(commanded_battery_energy_kwh) / max(efficiency, ZERO_DIVISION_PLACEHOLDER)
             if charging else abs(commanded_battery_energy_kwh) * efficiency
@@ -533,8 +539,10 @@ class Charger(Environment):
         hi = min(max(commanded_ac_mag, 0.0), max_ac_energy)
         res_hi, eff_hi = residual(hi)
         if res_hi < 0.0:
-            hi = max_ac_energy
-            res_hi, eff_hi = residual(hi)
+            res_max, eff_max = residual(max_ac_energy)
+            if res_max > res_hi:
+                hi = max_ac_energy
+                res_hi, eff_hi = res_max, eff_max
             if res_hi < 0.0:
                 return eff_hi, sign * hi
 
@@ -646,6 +654,7 @@ class Charger(Environment):
         self.__past_charging_action_values_kwh = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.__past_connected_evs = [None] * self.episode_tracker.episode_time_steps
         self._topology_connection_soc = {}
+        self._double_booked_steps = set()
         self.action_feedback_requested_action_normalized = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.action_feedback_limited_action_normalized = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.action_feedback_requested_power_kw = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
@@ -745,44 +754,68 @@ class Charger(Environment):
         result : dict
             A JSON-like dictionary with the charger name and per-time-step data.
         """
+        def _scalar(value):
+            return value.item() if isinstance(value, np.generic) else value
+
         num_steps = self.episode_tracker.episode_time_steps - 1
-        
+        has_recorded_steps = self.time_step > 0 or any(ev is not None for ev in self.past_connected_evs[:num_steps])
+
         result = {
             'name': self.charger_id,
             'charger_data': []
         }
-        
+
         for t in range(num_steps):
             time_step_data = {
-                'time_step': t,
+                'time_step': int(t),
                 'charger_id': self.charger_id,
-                'electricity_consumption': self.electricity_consumption[t],
+                'electricity_consumption': float(self.electricity_consumption[t]),
                 "Charging Action-kWh": f"{self.past_charging_action_values_kwh[t]}",
                 'connected_ev': None,
                 'incoming_ev': None
             }
-            
-            # Include connected EV data if available
-            if self.connected_electric_vehicle:
-                ev = self.connected_electric_vehicle
+
+            ev = self.past_connected_evs[t] if t < len(self.past_connected_evs) else None
+            if ev is None and not has_recorded_steps and self.connected_electric_vehicle is not None:
+                sim_check = self.charger_simulation
+                if sim_check is None or (
+                    t < len(sim_check.electric_vehicle_charger_state)
+                    and sim_check.electric_vehicle_charger_state[t] == 1
+                ):
+                    ev = self.connected_electric_vehicle
+
+            if ev is not None:
                 sim = self.charger_simulation if self.charger_simulation is not None else getattr(ev, 'electric_vehicle_simulation', None)
+                soc_series = ev.battery.soc
+                soc_init = getattr(ev.battery, '_StorageDevice__soc_initialized', None)
+                if t < len(soc_series):
+                    if soc_init is not None and t < len(soc_init) and not bool(soc_init[t]):
+                        soc_val = float(ev.battery.initial_soc if t == 0 else soc_series[t - 1])
+                    else:
+                        soc_val = float(soc_series[t])
+                else:
+                    soc_val = float(ev.battery.initial_soc)
                 time_step_data['connected_ev'] = {
                     'name': ev.name,
-                    'soc': ev.battery.soc[t],
-                    'capacity': ev.battery.capacity,
-                    'charger_state': sim.electric_vehicle_charger_state[t] if sim is not None else None,
-                    'required_soc_departure': sim.electric_vehicle_required_soc_departure[t] if sim is not None else None,
-                    'estimated_soc_arrival': sim.electric_vehicle_estimated_soc_arrival[t] if sim is not None else None,
-                    'arrival_time': sim.electric_vehicle_estimated_arrival_time[t] if sim is not None else None,
-                    'departure_time': sim.electric_vehicle_departure_time[t] if sim is not None else None,
+                    'soc': soc_val,
+                    'capacity': float(ev.battery.capacity),
+                    'charger_state': _scalar(sim.electric_vehicle_charger_state[t]) if sim is not None and t < len(sim.electric_vehicle_charger_state) else None,
+                    'required_soc_departure': _scalar(sim.electric_vehicle_required_soc_departure[t]) if sim is not None and t < len(sim.electric_vehicle_required_soc_departure) else None,
+                    'estimated_soc_arrival': _scalar(sim.electric_vehicle_estimated_soc_arrival[t]) if sim is not None and t < len(sim.electric_vehicle_estimated_soc_arrival) else None,
+                    'arrival_time': _scalar(sim.electric_vehicle_estimated_arrival_time[t]) if sim is not None and t < len(sim.electric_vehicle_estimated_arrival_time) else None,
+                    'departure_time': _scalar(sim.electric_vehicle_departure_time[t]) if sim is not None and t < len(sim.electric_vehicle_departure_time) else None,
                 }
-            
-            # Include incoming EV data if available
-            if self.incoming_electric_vehicle:
+
+            if not has_recorded_steps and self.incoming_electric_vehicle is not None:
                 time_step_data['incoming_ev'] = {
                     'name': self.incoming_electric_vehicle.name
                 }
-            
+            elif has_recorded_steps and self.charger_simulation is not None and t < len(self.charger_simulation.electric_vehicle_charger_state):
+                if self.charger_simulation.electric_vehicle_charger_state[t] == 2:
+                    ev_id = str(self.charger_simulation.electric_vehicle_id[t]).strip()
+                    if ev_id and ev_id.lower() not in {'nan', 'none', 'null'}:
+                        time_step_data['incoming_ev'] = {'name': ev_id}
+
             result['charger_data'].append(time_step_data)
-        
+
         return result
