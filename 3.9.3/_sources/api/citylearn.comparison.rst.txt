@@ -1,0 +1,7 @@
+citylearn.comparison module
+===========================
+
+.. automodule:: citylearn.comparison
+   :members:
+   :show-inheritance:
+   :undoc-members:

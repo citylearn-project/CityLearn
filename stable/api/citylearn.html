@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn package &mdash; CityLearn 3.9.2 documentation</title>
+  <title>citylearn package &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -152,7 +152,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -630,6 +630,7 @@
 <li class="toctree-l1"><a class="reference internal" href="citylearn.community_dataset.html">citylearn.community_dataset module</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery"><code class="docutils literal notranslate"><span class="pre">InventoryBattery</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery.charge"><code class="docutils literal notranslate"><span class="pre">InventoryBattery.charge()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery.force_set_soc"><code class="docutils literal notranslate"><span class="pre">InventoryBattery.force_set_soc()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery.get_current_efficiency"><code class="docutils literal notranslate"><span class="pre">InventoryBattery.get_current_efficiency()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery.get_max_input_power"><code class="docutils literal notranslate"><span class="pre">InventoryBattery.get_max_input_power()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery.get_max_output_power"><code class="docutils literal notranslate"><span class="pre">InventoryBattery.get_max_output_power()</span></code></a></li>
@@ -680,6 +681,7 @@
 <li class="toctree-l3"><a class="reference internal" href="citylearn.data.html#citylearn.data.ChargerSimulation.soc_unit"><code class="docutils literal notranslate"><span class="pre">ChargerSimulation.soc_unit</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.data.html#citylearn.data.ChargerSimulation.arrival_soc_index"><code class="docutils literal notranslate"><span class="pre">ChargerSimulation.arrival_soc_index()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.data.html#citylearn.data.ChargerSimulation.normalize_soc_series"><code class="docutils literal notranslate"><span class="pre">ChargerSimulation.normalize_soc_series()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.data.html#citylearn.data.ChargerSimulation.resolve_estimated_arrival_soc"><code class="docutils literal notranslate"><span class="pre">ChargerSimulation.resolve_estimated_arrival_soc()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.data.html#citylearn.data.DataSet"><code class="docutils literal notranslate"><span class="pre">DataSet</span></code></a><ul>
@@ -1211,6 +1213,10 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="citylearn.wrappers.html">citylearn.wrappers module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.ActionWrapper"><code class="docutils literal notranslate"><span class="pre">ActionWrapper</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.ActionWrapper.step_many"><code class="docutils literal notranslate"><span class="pre">ActionWrapper.step_many()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.ClippedObservationWrapper"><code class="docutils literal notranslate"><span class="pre">ClippedObservationWrapper</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.ClippedObservationWrapper.observation"><code class="docutils literal notranslate"><span class="pre">ClippedObservationWrapper.observation()</span></code></a></li>
 </ul>
@@ -1224,6 +1230,7 @@
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.DiscreteCombinations"><code class="docutils literal notranslate"><span class="pre">DiscreteCombinations</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.DiscreteCombinations.count"><code class="docutils literal notranslate"><span class="pre">DiscreteCombinations.count()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.DiscreteCombinations.index"><code class="docutils literal notranslate"><span class="pre">DiscreteCombinations.index()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.DiscreteCombinations.size"><code class="docutils literal notranslate"><span class="pre">DiscreteCombinations.size</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.DiscreteObservationWrapper"><code class="docutils literal notranslate"><span class="pre">DiscreteObservationWrapper</span></code></a><ul>
@@ -1245,6 +1252,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.NormalizedSpaceWrapper"><code class="docutils literal notranslate"><span class="pre">NormalizedSpaceWrapper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.ObservationWrapper"><code class="docutils literal notranslate"><span class="pre">ObservationWrapper</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.ObservationWrapper.step_many"><code class="docutils literal notranslate"><span class="pre">ObservationWrapper.step_many()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentActionWrapper"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentActionWrapper</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentActionWrapper.action"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentActionWrapper.action()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentActionWrapper.action_space"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentActionWrapper.action_space</span></code></a></li>
@@ -1256,6 +1267,7 @@
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentEnv.evaluate_v2"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentEnv.evaluate_v2()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentEnv.reset"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentEnv.reset()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentEnv.step"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentEnv.step()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentEnv.step_many"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentEnv.step_many()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentEnv.terminated"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentEnv.terminated</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentEnv.time_step"><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentEnv.time_step</span></code></a></li>
 </ul>
@@ -1270,6 +1282,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RLlibSingleAgentWrapper"><code class="docutils literal notranslate"><span class="pre">RLlibSingleAgentWrapper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RewardWrapper"><code class="docutils literal notranslate"><span class="pre">RewardWrapper</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.RewardWrapper.step_many"><code class="docutils literal notranslate"><span class="pre">RewardWrapper.step_many()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.StableBaselines3ActionWrapper"><code class="docutils literal notranslate"><span class="pre">StableBaselines3ActionWrapper</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.StableBaselines3ActionWrapper.action"><code class="docutils literal notranslate"><span class="pre">StableBaselines3ActionWrapper.action()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.StableBaselines3ActionWrapper.action_space"><code class="docutils literal notranslate"><span class="pre">StableBaselines3ActionWrapper.action_space</span></code></a></li>
@@ -1298,6 +1314,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.TabularQLearningWrapper"><code class="docutils literal notranslate"><span class="pre">TabularQLearningWrapper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.Wrapper"><code class="docutils literal notranslate"><span class="pre">Wrapper</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.wrappers.html#citylearn.wrappers.Wrapper.step_many"><code class="docutils literal notranslate"><span class="pre">Wrapper.step_many()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>

@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.agents.rbc &mdash; CityLearn 3.9.2 documentation</title>
+  <title>citylearn.agents.rbc &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../../../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -218,7 +218,9 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">__verify_action_map</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">i</span><span class="p">)</span>
         
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">action_map</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">action_map</span><span class="o">.</span><span class="n">values</span><span class="p">())[</span><span class="mi">0</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">action_map</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">action_map</span> <span class="o">=</span> <span class="p">[{}</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span><span class="p">]</span>
+            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">action_map</span><span class="o">.</span><span class="n">values</span><span class="p">())),</span> <span class="nb">dict</span><span class="p">):</span>
                 <span class="n">action_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a_</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span> <span class="k">for</span> <span class="n">a_</span> <span class="ow">in</span> <span class="n">a</span><span class="p">]</span>
                 <span class="n">action_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">action_names</span><span class="p">))</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__verify_action_map</span><span class="p">(</span><span class="n">action_names</span><span class="p">,</span> <span class="n">action_map</span><span class="p">)</span>
@@ -257,6 +259,8 @@
         
         <span class="k">else</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">action_map</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_names</span><span class="p">,</span> <span class="n">observations</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span><span class="p">):</span>
+                <span class="k">if</span> <span class="s1">'hour'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"HourRBC requires the 'hour' observation to be active."</span><span class="p">)</span>
                 <span class="n">hour_observation</span> <span class="o">=</span> <span class="n">o</span><span class="p">[</span><span class="n">n</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">'hour'</span><span class="p">)]</span>
                 <span class="n">hour</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">hour_observation</span><span class="p">))</span>
                 <span class="c1"># Support both 0-23 and 1-24 hour encodings.</span>
@@ -306,6 +310,17 @@
 
         <span class="k">return</span> <span class="p">{</span><span class="n">hour</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">Building</span><span class="o">.</span><span class="n">get_periodic_observation_metadata</span><span class="p">()[</span><span class="s1">'hour'</span><span class="p">]}</span>
 
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ev_unmanaged_charge_map</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Hour map that charges a connected EV at full available power without blind V2G discharge.</span>
+
+<span class="sd">        Stationary storage schedules in `BasicRBC`, `OptimizedRBC` and `BasicBatteryRBC` do not observe EV</span>
+<span class="sd">        connection state or departure targets; applying their negative discharge hours to V2G EV chargers drains</span>
+<span class="sd">        parked vehicles instead of serving mobility demand.</span>
+<span class="sd">        """</span>
+
+        <span class="k">return</span> <span class="p">{</span><span class="n">hour</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">Building</span><span class="o">.</span><span class="n">get_periodic_observation_metadata</span><span class="p">()[</span><span class="s1">'hour'</span><span class="p">]}</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">__verify_action_map</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action_names</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">action_map</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
         <span class="n">missing_actions</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">action_names</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">action_map</span><span class="o">.</span><span class="n">keys</span><span class="p">())]</span>
         <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'Undefined maps for actions: </span><span class="si">{</span><span class="n">missing_actions</span><span class="si">}</span><span class="s1">'</span>
@@ -347,7 +362,10 @@
             <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">action_names</span><span class="p">:</span>
                 <span class="n">action_map</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
                 
-                <span class="k">if</span> <span class="s1">'storage'</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'electric_vehicle_storage'</span><span class="p">):</span>
+                    <span class="n">action_map</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="n">HourRBC</span><span class="o">.</span><span class="n">_ev_unmanaged_charge_map</span><span class="p">()</span>
+
+                <span class="k">elif</span> <span class="s1">'storage'</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
                     <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">Building</span><span class="o">.</span><span class="n">get_periodic_observation_metadata</span><span class="p">()[</span><span class="s1">'hour'</span><span class="p">]:</span>
                         <span class="k">if</span> <span class="mi">9</span> <span class="o">&lt;=</span> <span class="n">hour</span> <span class="o">&lt;=</span> <span class="mi">21</span><span class="p">:</span>
                             <span class="n">value</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.08</span>
@@ -445,7 +463,10 @@
             <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">action_names</span><span class="p">:</span>
                 <span class="n">action_map</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
                 
-                <span class="k">if</span> <span class="s1">'storage'</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'electric_vehicle_storage'</span><span class="p">):</span>
+                    <span class="n">action_map</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="n">HourRBC</span><span class="o">.</span><span class="n">_ev_unmanaged_charge_map</span><span class="p">()</span>
+
+                <span class="k">elif</span> <span class="s1">'storage'</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
                     <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">Building</span><span class="o">.</span><span class="n">get_periodic_observation_metadata</span><span class="p">()[</span><span class="s1">'hour'</span><span class="p">]:</span>
                         <span class="k">if</span> <span class="mi">7</span> <span class="o">&lt;=</span> <span class="n">hour</span> <span class="o">&lt;=</span> <span class="mi">15</span><span class="p">:</span>
                             <span class="n">value</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.02</span>
@@ -554,7 +575,10 @@
             <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">action_names</span><span class="p">:</span>
                 <span class="n">action_map</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
-                <span class="k">if</span> <span class="s1">'storage'</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'electric_vehicle_storage'</span><span class="p">):</span>
+                    <span class="n">action_map</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="n">HourRBC</span><span class="o">.</span><span class="n">_ev_unmanaged_charge_map</span><span class="p">()</span>
+
+                <span class="k">elif</span> <span class="s1">'storage'</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
                     <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">Building</span><span class="o">.</span><span class="n">get_periodic_observation_metadata</span><span class="p">()[</span><span class="s1">'hour'</span><span class="p">]:</span>
                         <span class="k">if</span> <span class="mi">6</span> <span class="o">&lt;=</span> <span class="n">hour</span> <span class="o">&lt;=</span> <span class="mi">14</span><span class="p">:</span>
                             <span class="n">value</span> <span class="o">=</span> <span class="mf">0.11</span>
@@ -641,7 +665,7 @@
             <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">action_names</span><span class="p">:</span>
                 <span class="n">action_map</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
-                <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="s2">"electrical_storage"</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"electrical_storage"</span><span class="p">,</span> <span class="s2">"cooling_storage"</span><span class="p">,</span> <span class="s2">"heating_storage"</span><span class="p">}:</span>
                     <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">Building</span><span class="o">.</span><span class="n">get_periodic_observation_metadata</span><span class="p">()[</span><span class="s1">'hour'</span><span class="p">]:</span>
                         <span class="k">if</span> <span class="mi">9</span> <span class="o">&lt;=</span> <span class="n">hour</span> <span class="o">&lt;=</span> <span class="mi">21</span><span class="p">:</span>
                             <span class="n">value</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.08</span>

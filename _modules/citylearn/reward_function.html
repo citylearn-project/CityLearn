@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.reward_function &mdash; CityLearn 3.9.2 documentation</title>
+  <title>citylearn.reward_function &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -730,7 +730,7 @@
                 <span class="k">elif</span> <span class="n">heating_set_point</span> <span class="o">&lt;=</span> <span class="n">indoor_dry_bulb_temperature</span> <span class="o">&lt;=</span> <span class="n">cooling_set_point</span><span class="p">:</span>
                     <span class="n">reward</span> <span class="o">=</span> <span class="mf">0.0</span>
 
-                <span class="k">elif</span> <span class="n">cooling_set_point</span> <span class="o">&lt;</span> <span class="n">indoor_dry_bulb_temperature</span> <span class="o">&lt;</span> <span class="n">upper_bound_comfortable_indoor_dry_bulb_temperature</span><span class="p">:</span>
+                <span class="k">elif</span> <span class="n">cooling_set_point</span> <span class="o">&lt;</span> <span class="n">indoor_dry_bulb_temperature</span> <span class="o">&lt;=</span> <span class="n">upper_bound_comfortable_indoor_dry_bulb_temperature</span><span class="p">:</span>
                     <span class="n">reward</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">cooling_delta</span><span class="p">))</span>
 
                 <span class="k">else</span><span class="p">:</span>
@@ -816,7 +816,7 @@
 <div class="viewcode-block" id="SolarPenaltyAndComfortReward.calculate">
 <a class="viewcode-back" href="../../api/citylearn.reward_function.html#citylearn.reward_function.SolarPenaltyAndComfortReward.calculate">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">calculate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observations</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
-        <span class="n">reward</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">f</span><span class="o">.</span><span class="n">calculate</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__functions</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
+        <span class="n">reward</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">f</span><span class="o">.</span><span class="n">calculate</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__functions</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
         <span class="n">reward</span> <span class="o">=</span> <span class="n">reward</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coefficients</span><span class="p">,</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coefficients</span><span class="p">),</span> <span class="mi">1</span><span class="p">))</span>
         <span class="n">reward</span> <span class="o">=</span> <span class="n">reward</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
 
@@ -952,7 +952,12 @@
 
         <span class="n">penalty_total</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="n">ev_chargers</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"electric_vehicles_chargers_dict"</span><span class="p">,</span> <span class="p">{})</span>
-        <span class="n">net_energy_before</span> <span class="o">=</span> <span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"net_electricity_consumption"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">charger_ac_total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"charger_electricity_consumption_kwh"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">ev_chargers</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">net_energy_before</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"net_electricity_consumption"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span> <span class="o">-</span> <span class="n">charger_ac_total</span>
 
         <span class="c1"># Bounding the multiplier to avoid extreme scaling</span>
         <span class="n">penalty_multiplier</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="nb">abs</span><span class="p">(</span><span class="n">current_reward</span><span class="p">))</span>
@@ -983,22 +988,45 @@
 
             <span class="k">if</span> <span class="n">soc_prev</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">soc_now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">capacity</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Something went wrong, this values should not be none"</span><span class="p">)</span>
-                <span class="k">continue</span>
-            <span class="c1"># Battery limits</span>
-            <span class="n">current_energy</span> <span class="o">=</span> <span class="n">soc_prev</span> <span class="o">*</span> <span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">capacity</span><span class="p">)</span> <span class="o">+</span> <span class="n">last_charged_kwh</span>
-            <span class="k">if</span> <span class="n">current_energy</span> <span class="o">&gt;</span> <span class="n">capacity</span> <span class="ow">or</span> <span class="n">current_energy</span> <span class="o">&lt;</span> <span class="n">min_capacity</span><span class="p">:</span>
+            <span class="c1"># Battery limits (evaluated in DC stored energy against degraded/min capacity)</span>
+            <span class="n">cap_scalar</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">capacity</span><span class="p">))</span>
+            <span class="n">min_cap_scalar</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">min_capacity</span><span class="p">))</span> <span class="k">if</span> <span class="n">min_capacity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="n">upper_capacity</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"degraded_battery_capacity"</span><span class="p">)</span>
+            <span class="n">upper_capacity</span> <span class="o">=</span> <span class="n">cap_scalar</span> <span class="k">if</span> <span class="n">upper_capacity</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">upper_capacity</span><span class="p">))</span>
+            <span class="n">base_dc_kwh</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"energy_init_dc_kwh"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">base_dc_kwh</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">base_dc_kwh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">soc_prev</span><span class="p">))</span> <span class="o">*</span> <span class="n">cap_scalar</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">base_dc_kwh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">base_dc_kwh</span><span class="p">))</span>
+            <span class="n">last_dc_kwh</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_charged_dc_kwh"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">last_dc_kwh</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">last_dc_kwh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">last_charged_kwh</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">last_dc_kwh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">last_dc_kwh</span><span class="p">))</span>
+            <span class="n">limit_eps</span> <span class="o">=</span> <span class="mf">1.0e-5</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">cap_scalar</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+            <span class="n">current_energy</span> <span class="o">=</span> <span class="n">base_dc_kwh</span> <span class="o">+</span> <span class="n">last_dc_kwh</span>
+            <span class="k">if</span> <span class="n">current_energy</span> <span class="o">&gt;</span> <span class="n">upper_capacity</span> <span class="o">+</span> <span class="n">limit_eps</span> <span class="ow">or</span> <span class="n">current_energy</span> <span class="o">&lt;</span> <span class="n">min_cap_scalar</span> <span class="o">-</span> <span class="n">limit_eps</span><span class="p">:</span>
                 <span class="n">contributions</span><span class="p">[</span><span class="s2">"battery_limits"</span><span class="p">]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"battery_limits"</span><span class="p">]</span> <span class="o">*</span> <span class="n">penalty_multiplier</span>
 
             <span class="c1"># SoC penalties/rewards</span>
             <span class="k">if</span> <span class="n">required_soc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">hours_until_departure</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">soc_diff</span> <span class="o">=</span> <span class="n">soc_now</span> <span class="o">-</span> <span class="n">required_soc</span>
-                <span class="n">soc_diff_kWh</span> <span class="o">=</span> <span class="n">soc_diff</span> <span class="o">*</span> <span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">capacity</span><span class="p">)</span>
+                <span class="n">soc_now_f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">soc_now</span><span class="p">))</span>
+                <span class="n">req_soc_f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">required_soc</span><span class="p">))</span>
+                <span class="n">hours_f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">hours_until_departure</span><span class="p">))</span>
+                <span class="n">max_chg_f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">max_charging_power</span><span class="p">))</span>
+                <span class="n">max_dis_f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">max_discharging_power</span><span class="p">))</span>
+                <span class="n">soc_diff</span> <span class="o">=</span> <span class="n">soc_now_f</span> <span class="o">-</span> <span class="n">req_soc_f</span>
+                <span class="n">soc_diff_kWh</span> <span class="o">=</span> <span class="n">soc_diff</span> <span class="o">*</span> <span class="n">cap_scalar</span>
+                <span class="n">soc_eps_kwh</span> <span class="o">=</span> <span class="mf">1.0e-5</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">cap_scalar</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
 
-                <span class="n">max_possible_charge</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_charging_power</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">hours_until_departure</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
-                <span class="n">max_possible_discharge</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_discharging_power</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">hours_until_departure</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+                <span class="n">max_possible_charge</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_chg_f</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">hours_f</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+                <span class="n">max_possible_discharge</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_dis_f</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">hours_f</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 
-                <span class="n">soc_deficit_kwh</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">required_soc</span> <span class="o">-</span> <span class="n">soc_now</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">numpy1_scalar</span><span class="p">(</span><span class="n">capacity</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">soc_deficit_kwh</span> <span class="o">&gt;</span> <span class="n">max_possible_charge</span><span class="p">:</span>
+                <span class="n">soc_deficit_kwh</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">req_soc_f</span> <span class="o">-</span> <span class="n">soc_now_f</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">cap_scalar</span>
+                <span class="k">if</span> <span class="n">hours_until_departure</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">soc_diff</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">0.10</span><span class="p">:</span>
+                        <span class="n">contributions</span><span class="p">[</span><span class="s2">"soc_impossible"</span><span class="p">]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"soc_impossible"</span><span class="p">]</span> <span class="o">*</span> <span class="n">penalty_multiplier</span>
+                <span class="k">elif</span> <span class="n">soc_deficit_kwh</span> <span class="o">&gt;</span> <span class="n">max_possible_charge</span> <span class="o">+</span> <span class="n">soc_eps_kwh</span><span class="p">:</span>
                     <span class="n">contributions</span><span class="p">[</span><span class="s2">"soc_impossible"</span><span class="p">]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"soc_impossible"</span><span class="p">]</span> <span class="o">*</span> <span class="n">penalty_multiplier</span>
 
                 <span class="k">if</span> <span class="n">hours_until_departure</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
@@ -1010,9 +1038,13 @@
                         <span class="n">contributions</span><span class="p">[</span><span class="s2">"soc_under"</span><span class="p">]</span> <span class="o">+=</span> <span class="n">severe</span> <span class="o">*</span> <span class="n">penalty_multiplier</span>
                     <span class="k">elif</span> <span class="o">-</span><span class="mf">0.10</span> <span class="o">&lt;</span> <span class="n">soc_diff</span> <span class="o">&lt;=</span> <span class="mf">0.10</span><span class="p">:</span>
                         <span class="n">contributions</span><span class="p">[</span><span class="s2">"close_soc"</span><span class="p">]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"close_soc"</span><span class="p">]</span> <span class="o">*</span> <span class="n">penalty_multiplier</span>
-
-                <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">soc_diff_kWh</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_possible_charge</span><span class="p">,</span> <span class="n">max_possible_discharge</span><span class="p">):</span>
-                    <span class="n">reward_multiplier</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">hours_until_departure</span> <span class="o">+</span> <span class="mf">0.1</span><span class="p">)</span>
+                        <span class="n">proximity</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">abs</span><span class="p">(</span><span class="n">soc_diff</span><span class="p">)</span> <span class="o">/</span> <span class="mf">0.10</span><span class="p">)</span>
+                        <span class="n">reward_multiplier</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="mf">0.1</span>
+                        <span class="n">contributions</span><span class="p">[</span><span class="s2">"close_soc"</span><span class="p">]</span> <span class="o">+=</span> <span class="p">(</span>
+                            <span class="n">proximity</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"close_soc"</span><span class="p">]</span> <span class="o">*</span> <span class="n">penalty_multiplier</span> <span class="o">*</span> <span class="n">reward_multiplier</span>
+                        <span class="p">)</span>
+                <span class="k">elif</span> <span class="nb">abs</span><span class="p">(</span><span class="n">soc_diff_kWh</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_possible_charge</span><span class="p">,</span> <span class="n">max_possible_discharge</span><span class="p">)</span> <span class="o">+</span> <span class="n">soc_eps_kwh</span><span class="p">:</span>
+                    <span class="n">reward_multiplier</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">hours_f</span> <span class="o">+</span> <span class="mf">0.1</span><span class="p">)</span>
                     <span class="n">contributions</span><span class="p">[</span><span class="s2">"close_soc"</span><span class="p">]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"close_soc"</span><span class="p">]</span> <span class="o">*</span> <span class="n">penalty_multiplier</span> <span class="o">*</span> <span class="n">reward_multiplier</span>
 
             <span class="c1"># Self-production reward</span>

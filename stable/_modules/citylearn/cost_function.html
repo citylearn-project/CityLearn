@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.cost_function &mdash; CityLearn 3.9.2 documentation</title>
+  <title>citylearn.cost_function &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -148,7 +148,7 @@
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">EnergySimulation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">EnergySimulation</span><span class="p">,</span> <span class="n">ZERO_DIVISION_PLACEHOLDER</span>
 
 <div class="viewcode-block" id="CostFunction">
 <a class="viewcode-back" href="../../api/citylearn.cost_function.html#citylearn.cost_function.CostFunction">[docs]</a>
@@ -191,21 +191,22 @@
         <span class="n">net_export</span> <span class="o">=</span> <span class="kc">True</span> <span class="k">if</span> <span class="n">net_export</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">net_export</span>
 
         <span class="n">data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">'net_electricity_consumption'</span><span class="p">:</span><span class="n">net_electricity_consumption</span><span class="p">})</span>
-        <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'net_electricity_consumption'</span><span class="p">]</span> <span class="o">-</span> <span class="n">data</span><span class="p">[</span><span class="s1">'net_electricity_consumption'</span><span class="p">]</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">series</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">data</span><span class="p">[</span><span class="s1">'net_electricity_consumption'</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">net_export</span>
+            <span class="k">else</span> <span class="n">data</span><span class="p">[</span><span class="s1">'net_electricity_consumption'</span><span class="p">]</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="n">series</span> <span class="o">-</span> <span class="n">series</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">down_ramp</span><span class="p">:</span>
             <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span><span class="o">.</span><span class="n">abs</span><span class="p">()</span>
 
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
- 
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">net_export</span><span class="p">:</span>
-            <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s1">'net_electricity_consumption'</span><span class="p">]</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
-        
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">pass</span>
+            <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 
-        <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span><span class="o">.</span><span class="n">rolling</span><span class="p">(</span><span class="n">window</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">min_periods</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+        <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span><span class="o">.</span><span class="n">rolling</span><span class="p">(</span><span class="n">window</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">min_periods</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
         
         <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="s1">'ramping'</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span></div>
 
@@ -232,9 +233,15 @@
 
         <span class="n">window</span> <span class="o">=</span> <span class="mi">730</span> <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">window</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">'net_electricity_consumption'</span><span class="p">:</span><span class="n">net_electricity_consumption</span><span class="p">})</span>
+        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
         <span class="n">data</span><span class="p">[</span><span class="s1">'group'</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="o">/</span><span class="n">window</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s1">'group'</span><span class="p">])[[</span><span class="s1">'net_electricity_consumption'</span><span class="p">]]</span><span class="o">.</span><span class="n">agg</span><span class="p">([</span><span class="s1">'mean'</span><span class="p">,</span><span class="s1">'max'</span><span class="p">])</span>
-        <span class="n">data</span><span class="p">[</span><span class="s1">'load_factor'</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="n">data</span><span class="p">[(</span><span class="s1">'net_electricity_consumption'</span><span class="p">,</span><span class="s1">'mean'</span><span class="p">)]</span><span class="o">/</span><span class="n">data</span><span class="p">[(</span><span class="s1">'net_electricity_consumption'</span><span class="p">,</span><span class="s1">'max'</span><span class="p">)])</span>
+        <span class="n">means</span> <span class="o">=</span> <span class="n">data</span><span class="p">[(</span><span class="s1">'net_electricity_consumption'</span><span class="p">,</span> <span class="s1">'mean'</span><span class="p">)]</span>
+        <span class="n">peaks</span> <span class="o">=</span> <span class="n">data</span><span class="p">[(</span><span class="s1">'net_electricity_consumption'</span><span class="p">,</span> <span class="s1">'max'</span><span class="p">)]</span>
+        <span class="n">valid</span> <span class="o">=</span> <span class="n">peaks</span> <span class="o">&gt;</span> <span class="nb">float</span><span class="p">(</span><span class="n">ZERO_DIVISION_PLACEHOLDER</span><span class="p">)</span>
+        <span class="n">safe_peaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">valid</span><span class="p">,</span> <span class="n">peaks</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+        <span class="n">data</span><span class="p">[</span><span class="s1">'load_factor'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">valid</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="p">(</span><span class="n">means</span> <span class="o">/</span> <span class="n">safe_peaks</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
         <span class="n">data</span><span class="p">[</span><span class="s1">'load_factor'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'load_factor'</span><span class="p">]</span><span class="o">.</span><span class="n">rolling</span><span class="p">(</span><span class="n">window</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">min_periods</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
         
         <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="s1">'load_factor'</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span></div>
@@ -259,6 +266,8 @@
 <span class="sd">            Average daily peak cost.</span>
 <span class="sd">        """</span>
 
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">net_electricity_consumption</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
         <span class="n">window</span> <span class="o">=</span> <span class="mi">24</span> <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">window</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">'net_electricity_consumption'</span><span class="p">:</span><span class="n">net_electricity_consumption</span><span class="p">})</span>
         <span class="n">data</span><span class="p">[</span><span class="s1">'group'</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="o">/</span><span class="n">window</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
@@ -530,14 +539,18 @@
         <span class="n">data</span><span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'expected_energy'</span><span class="p">]</span> <span class="o">-</span> <span class="n">data</span><span class="p">[</span><span class="s1">'served_energy'</span><span class="p">])</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
         <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">outage_num</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">outage_num</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">,</span> <span class="s1">'expected_energy'</span><span class="p">]]</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="n">data</span><span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">]</span><span class="o">.</span><span class="n">rolling</span><span class="p">(</span><span class="n">window</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">min_periods</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
-        <span class="n">expected_energy</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'expected_energy'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
-
-        <span class="k">if</span> <span class="n">expected_energy</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="n">cum_expected</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'expected_energy'</span><span class="p">]</span><span class="o">.</span><span class="n">rolling</span><span class="p">(</span><span class="n">window</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">min_periods</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">float</span><span class="p">(</span><span class="n">cum_expected</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]</span><span class="o">*</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-
-        <span class="n">data</span><span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">]</span><span class="o">/</span><span class="n">expected_energy</span>
-
-        <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span></div>
+        <span class="n">unserved_arr</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'unserved_energy'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+        <span class="n">expected_arr</span> <span class="o">=</span> <span class="n">cum_expected</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">divide</span><span class="p">(</span>
+            <span class="n">unserved_arr</span><span class="p">,</span>
+            <span class="n">expected_arr</span><span class="p">,</span>
+            <span class="n">out</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">unserved_arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">),</span>
+            <span class="n">where</span><span class="o">=</span><span class="n">expected_arr</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">ratio</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span></div>
 </div>
 
 </pre></div>

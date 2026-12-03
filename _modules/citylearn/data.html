@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.data &mdash; CityLearn 3.9.2 documentation</title>
+  <title>citylearn.data &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -137,7 +137,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -1790,6 +1790,72 @@
             <span class="n">index</span> <span class="o">-=</span> <span class="mi">1</span></div>
 
 
+<div class="viewcode-block" id="ChargerSimulation.resolve_estimated_arrival_soc">
+<a class="viewcode-back" href="../../api/citylearn.data.html#citylearn.data.ChargerSimulation.resolve_estimated_arrival_soc">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">resolve_estimated_arrival_soc</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">simulation</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">time_step</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">states</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">allow_pre_window</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Resolve estimated arrival SOC for ``time_step``, preserving pre-slice rows across episode boundaries."""</span>
+
+        <span class="n">step</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span>
+        <span class="n">sim_dict</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'__dict__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">start_offset</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'start_time_step'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">full_states</span> <span class="o">=</span> <span class="n">sim_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_electric_vehicle_charger_state'</span><span class="p">)</span>
+        <span class="n">full_est_soc</span> <span class="o">=</span> <span class="n">sim_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_electric_vehicle_estimated_soc_arrival'</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">allow_pre_window</span>
+            <span class="ow">and</span> <span class="n">start_offset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">start_offset</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="n">full_states</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">full_est_soc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="p">):</span>
+            <span class="n">global_step</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">start_offset</span><span class="p">)</span> <span class="o">+</span> <span class="n">step</span>
+            <span class="n">use_unsliced</span> <span class="o">=</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">global_step</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">full_states</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">use_unsliced</span> <span class="ow">and</span> <span class="n">states</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">local_state</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">states</span><span class="p">[</span><span class="n">step</span><span class="p">])</span>
+                    <span class="n">global_state</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">full_states</span><span class="p">[</span><span class="n">global_step</span><span class="p">])</span>
+                    <span class="n">use_unsliced</span> <span class="o">=</span> <span class="p">(</span>
+                        <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">local_state</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">global_state</span><span class="p">))</span>
+                        <span class="ow">or</span> <span class="n">local_state</span> <span class="o">==</span> <span class="n">global_state</span>
+                    <span class="p">)</span>
+                <span class="k">except</span> <span class="p">(</span><span class="ne">IndexError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+                    <span class="n">use_unsliced</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">if</span> <span class="n">use_unsliced</span><span class="p">:</span>
+                <span class="n">full_ev_ids</span> <span class="o">=</span> <span class="n">sim_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_electric_vehicle_id'</span><span class="p">)</span>
+                <span class="n">full_session_ids</span> <span class="o">=</span> <span class="n">sim_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_electric_vehicle_session_id'</span><span class="p">)</span>
+                <span class="n">idx</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">arrival_soc_index</span><span class="p">(</span>
+                    <span class="n">full_states</span><span class="p">,</span>
+                    <span class="n">full_ev_ids</span><span class="p">,</span>
+                    <span class="n">full_est_soc</span><span class="p">,</span>
+                    <span class="n">global_step</span><span class="p">,</span>
+                    <span class="n">full_session_ids</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">full_est_soc</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">full_est_soc</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+                <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="n">local_states</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'electric_vehicle_charger_state'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">states</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">states</span>
+        <span class="n">local_est_soc</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'electric_vehicle_estimated_soc_arrival'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">arrival_soc_index</span><span class="p">(</span>
+            <span class="n">local_states</span><span class="p">,</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'electric_vehicle_id'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+            <span class="n">local_est_soc</span><span class="p">,</span>
+            <span class="n">step</span><span class="p">,</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'electric_vehicle_session_id'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">local_est_soc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">local_est_soc</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">local_est_soc</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
+
     <span class="c1"># Units of the SOC columns of a charger file, see `_soc_series_unit`.</span>
     <span class="n">_SOC_UNITS</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'percent'</span><span class="p">,</span> <span class="s1">'fraction'</span><span class="p">)</span>
 
@@ -1968,9 +2034,23 @@
         <span class="k">if</span> <span class="n">frame</span><span class="p">[</span><span class="n">numeric_columns</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">frame</span><span class="p">[</span><span class="n">numeric_columns</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s1"> contains non-finite values in required columns.'</span><span class="p">)</span>
 
-        <span class="n">time_steps</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s1">'time_step'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="s1">'int64'</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">time_steps</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">frame</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'int64'</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s1">.time_step must be contiguous and start at 0.'</span><span class="p">)</span>
+        <span class="n">raw_steps</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s1">'time_step'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">raw_steps</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">raw_steps</span><span class="p">)</span> <span class="o">==</span> <span class="n">raw_steps</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s1">.time_step must contain contiguous non-negative integers.'</span><span class="p">)</span>
+        <span class="n">time_steps</span> <span class="o">=</span> <span class="n">raw_steps</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'int64'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_steps</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s1">.time_step must be non-negative.'</span><span class="p">)</span>
+        <span class="n">expected_contiguous</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">time_steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_steps</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">frame</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'int64'</span><span class="p">)</span>
+        <span class="n">padded_terminal</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span>
+            <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">==</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_steps</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span>
+            <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span>
+                <span class="n">time_steps</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">time_steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">time_steps</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'int64'</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">time_steps</span><span class="p">,</span> <span class="n">expected_contiguous</span><span class="p">)</span> <span class="ow">or</span> <span class="n">padded_terminal</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">source_label</span><span class="si">}</span><span class="s1">.time_step must be contiguous.'</span><span class="p">)</span>
 
         <span class="n">non_negative</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s1">'passengers_from_trains_15min'</span><span class="p">,</span> <span class="s1">'background_pedestrians_15min'</span><span class="p">,</span>

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Running Simulations &mdash; CityLearn 3.9.2 documentation</title>
+  <title>Running Simulations &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -168,7 +168,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -336,8 +336,8 @@ follows each device’s action contract.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">electric_vehicles</span></code></p></td>
 <td class="text-right"><p>list</p></td>
 <td class="text-right"><p>schema</p></td>
-<td><p>Accepted, but it does not select EVs.</p></td>
-<td><p>Use <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def.&lt;ev&gt;.include</span></code> in the schema.</p></td>
+<td><p>Subset of EVs to load.</p></td>
+<td><p>Names, indices or <code class="docutils literal notranslate"><span class="pre">ElectricVehicle</span></code> instances; overrides <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def.&lt;ev&gt;.include</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code></p></td>
 <td class="text-right"><p>int</p></td>

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Schema Reference &mdash; CityLearn 3.9.2 documentation</title>
+  <title>Schema Reference &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -233,7 +233,7 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.2<span id="citylearn-version-badge"></span>. Use the version
+  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
   selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
@@ -1271,8 +1271,8 @@ reported as incompatible. Start the name of a comment or note key with <code cla
 <code class="docutils literal notranslate"><span class="pre">solar_generation</span></code> (<code class="docutils literal notranslate"><span class="pre">false</span></code>, or one bool per building, removes the PV), <code class="docutils literal notranslate"><span class="pre">time_step_ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">render_directory</span></code>,
 <code class="docutils literal notranslate"><span class="pre">render_directory_name</span></code>, <code class="docutils literal notranslate"><span class="pre">random_stream_namespace</span></code> (a non-empty string added to the key of every random stream,
 so two environments with the same seed and the same building and EV names draw independent values;
-<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code> sets it to the <code class="docutils literal notranslate"><span class="pre">community_id</span></code>). The <code class="docutils literal notranslate"><span class="pre">electric_vehicles</span></code> argument is accepted but does not select EVs: use
-<code class="docutils literal notranslate"><span class="pre">electric_vehicles_def.&lt;ev&gt;.include</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code> sets it to the <code class="docutils literal notranslate"><span class="pre">community_id</span></code>). The <code class="docutils literal notranslate"><span class="pre">electric_vehicles</span></code> argument selects EVs by name, index or
+<code class="docutils literal notranslate"><span class="pre">ElectricVehicle</span></code> instance, overriding <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def.&lt;ev&gt;.include</span></code>.</p>
 </section>
 </section>
 <section id="observations-and-actions">
@@ -1382,11 +1382,11 @@ only with the occupant building type). Names that start with <code class="docuti
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_required_soc_departure</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_&lt;charger&gt;_required_soc_departure</span></code></p></td>
-<td><p>SOC fraction, -0.1 without EV</p></td>
+<td><p>SOC fraction, -1.0 without EV</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_soc</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_&lt;charger&gt;_soc</span></code></p></td>
-<td><p>SOC fraction, -0.1 without EV</p></td>
+<td><p>SOC fraction, -1.0 without EV</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_battery_capacity</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">connected_electric_vehicle_at_charger_&lt;charger&gt;_battery_capacity</span></code></p></td>
@@ -1402,7 +1402,7 @@ only with the occupant building type). Names that start with <code class="docuti
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">incoming_electric_vehicle_at_charger_estimated_soc_arrival</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">incoming_electric_vehicle_at_charger_&lt;charger&gt;_estimated_soc_arrival</span></code></p></td>
-<td><p>SOC fraction, -0.1 without EV</p></td>
+<td><p>SOC fraction, -1.0 without EV</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deferrable_appliance_&lt;feature&gt;</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">deferrable_appliance_&lt;appliance&gt;_&lt;feature&gt;</span></code></p></td>
@@ -1669,7 +1669,7 @@ Read <code class="docutils literal notranslate"><span class="pre">env.observatio
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_point_hold_time_steps</span></code></p></td>
 <td><p>int, at least 0, or <code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">null</span></code> (hold until the schedule changes)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">null</span></code> (hold for the rest of the episode)</p></td>
 <td><p>Control steps an occupant’s set-point change is kept.</p></td>
 <td><p>occupant building type only</p></td>
 </tr>
@@ -2831,7 +2831,7 @@ and the non-shiftable load, and could leave them unserved.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">local_price_ratio_to_grid_import</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">0.8</span></code></p></td>
-<td><p>Local price relative to the member’s grid import price. A number from 0 to 1.</p></td>
+<td><p>Local buy and sell price as <code class="docutils literal notranslate"><span class="pre">ratio</span> <span class="pre">*</span> <span class="pre">grid_import_price</span></code> of the member. A number from 0 to 1; use <code class="docutils literal notranslate"><span class="pre">tariff_files</span></code> when negative import prices or feed-in floors require custom bounds.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">intra_community_sell_ratio</span></code></p></td>
 <td class="text-right"><p>alias</p></td>
@@ -2847,7 +2847,7 @@ and the non-shiftable load, and could leave them unserved.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tariff_files</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
-<td><p>Per-member CSV tariffs, <code class="docutils literal notranslate"><span class="pre">{&quot;&lt;building&gt;&quot;:</span> <span class="pre">&quot;&lt;file</span> <span class="pre">inside</span> <span class="pre">the</span> <span class="pre">dataset&gt;&quot;}</span></code>. Each file has one row per global time step with <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">community_buy_price</span></code> and <code class="docutils literal notranslate"><span class="pre">community_sell_price</span></code> (EUR/kWh) and must cover the episode. A member with a file uses these prices instead of the ratio and <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>, under both settlement versions. Resolved from the schema’s <code class="docutils literal notranslate"><span class="pre">root_directory</span></code>.</p></td>
+<td><p>Per-member CSV tariffs, <code class="docutils literal notranslate"><span class="pre">{&quot;&lt;building&gt;&quot;:</span> <span class="pre">&quot;&lt;file</span> <span class="pre">inside</span> <span class="pre">the</span> <span class="pre">dataset&gt;&quot;}</span></code>. Each file has one row per global time step with <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">community_buy_price</span></code> and <code class="docutils literal notranslate"><span class="pre">community_sell_price</span></code> (EUR/kWh) and must cover the episode. A member with a file uses these prices instead of the ratio and <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>, under both settlement versions. Resolved from <code class="docutils literal notranslate"><span class="pre">root_directory</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">local_trading_enabled</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
