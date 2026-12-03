@@ -3260,32 +3260,52 @@ class CityLearnEntityInterfaceService:
         self._district_feature_cols = {name: i for i, name in enumerate(self._district_features)}
         self._building_feature_cols = {name: i for i, name in enumerate(self._building_features)}
         forecast_labels = tuple(label for label, _ in self.FORECAST_HORIZONS)
+        schema_buildings = (
+            self.env.schema.get("buildings")
+            if isinstance(getattr(self.env, "schema", None), Mapping)
+            else None
+        ) or {}
+        overrides = getattr(self.env, "_constructor_overrides", None) or {}
+        kw_inact = overrides.get("inactive_observations")
+        kw_act = overrides.get("active_observations")
         self._building_inactive_feature_cols: List[Tuple[int, ...]] = []
         for i, building in enumerate(env.buildings):
-            active_set = self._building_active_observation_sets[i] if i < len(self._building_active_observation_sets) else set()
-            explicit_inact = set(getattr(building, "inactive_observations", None) or ())
-            missing_base = (set(self._building_base_observation_names) - active_set) | explicit_inact
-            masked_names = set(missing_base)
-            if "non_shiftable_load" in missing_base:
+            b_name = str(getattr(building, "name", ""))
+            b_schema = schema_buildings.get(b_name)
+            if kw_inact is not None:
+                inact_seq = (
+                    kw_inact[i]
+                    if isinstance(kw_inact, (list, tuple)) and kw_inact and isinstance(kw_inact[0], (list, tuple)) and i < len(kw_inact)
+                    else kw_inact
+                )
+                explicit_inact = set(inact_seq or ())
+            elif isinstance(b_schema, Mapping) and b_schema.get("inactive_observations") is not None:
+                explicit_inact = set(b_schema.get("inactive_observations") or ())
+            else:
+                explicit_inact = set()
+            if isinstance(kw_act, (list, tuple)) and kw_act and isinstance(kw_act[0], (list, tuple)) and i < len(kw_act):
+                explicit_inact |= set(self._building_base_observation_names) - set(kw_act[i])
+            masked_names = set(explicit_inact)
+            if "non_shiftable_load" in masked_names:
                 masked_names.update({"non_shiftable_load", "load_power_kw", "pv_surplus_power_kw"})
                 masked_names.update(f"forecast_load_next_{lb}_kw" for lb in forecast_labels)
                 masked_names.update(f"forecast_net_next_{lb}_kw" for lb in forecast_labels)
-            if "solar_generation" in missing_base:
+            if "solar_generation" in masked_names:
                 masked_names.update({"solar_generation", "pv_power_kw", "pv_surplus_power_kw"})
                 masked_names.update(f"forecast_pv_next_{lb}_kw" for lb in forecast_labels)
                 masked_names.update(f"forecast_net_next_{lb}_kw" for lb in forecast_labels)
-            if "net_electricity_consumption" in missing_base:
+            if "net_electricity_consumption" in masked_names:
                 masked_names.update({
                     "net_electricity_consumption", "net_power_kw", "import_power_kw",
                     "export_power_kw", "net_energy_prev_3_mean_kwh_step", "charging_total_service_power_kw",
                 })
-            if "electrical_storage_soc" in missing_base:
+            if "electrical_storage_soc" in masked_names:
                 masked_names.update({
                     "electrical_storage_soc", "flexible_charge_power_capacity_kw",
                     "flexible_discharge_power_capacity_kw", "flexible_energy_to_full_kwh",
                     "flexible_energy_available_kwh",
                 })
-            if "electrical_storage_electricity_consumption" in missing_base:
+            if "electrical_storage_electricity_consumption" in masked_names:
                 masked_names.update({"electrical_storage_electricity_consumption", "bess_power_kw"})
             cols = tuple(sorted(
                 self._building_feature_cols[name]
