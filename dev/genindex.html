@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Index &mdash; CityLearn 3.9.2 documentation</title>
+  <title>Index &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=76da5595"></script>
+      <script src="_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -141,7 +141,7 @@
   changes listed under <a href="guides/releases.html">Unreleased</a> that are not yet in a PyPI release.
   Use the version selector or <strong>Other versions</strong> in the left sidebar to switch to the latest stable
   release or an earlier release (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on
-  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.9.2/docs">v3.9.2</a>.</p>
+  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.9.3/docs">v3.9.3</a>.</p>
 </div>
 
            <div itemprop="articleBody">
@@ -243,6 +243,8 @@
 </li>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.Agent.actions">actions (citylearn.agents.base.Agent property)</a>
 </li>
+      <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.ActionWrapper">ActionWrapper (class in citylearn.wrappers)</a>
+</li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.active_actions">active_actions (citylearn.building.Building property)</a>
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.active_observations">active_observations (citylearn.building.Building property)</a>
@@ -251,14 +253,14 @@
 </li>
       <li><a href="api/citylearn.data.html#citylearn.data.add_robustness_noise">add_robustness_noise() (in module citylearn.data)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="glossary.html#term-Agent"><strong>Agent</strong></a>
 
       <ul>
         <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.Agent">(class in citylearn.agents.base)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.end_use_load_profiles.simulate.html#citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator.allow_multi_load_time_step">allow_multi_load_time_step (citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator property)</a>
 </li>
       <li><a href="api/citylearn.agents.rlc.html#citylearn.agents.rlc.RLC.alpha">alpha (citylearn.agents.rlc.RLC property)</a>
@@ -1349,13 +1351,15 @@
 </li>
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.flat_observation_space">flat_observation_space (citylearn.citylearn.CityLearnEnv property)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.flush_render_buffer">flush_render_buffer() (citylearn.exporter.EpisodeExporter method)</a>
 </li>
-      <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.Battery.force_set_soc">force_set_soc() (citylearn.energy_model.Battery method)</a>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery.force_set_soc">force_set_soc() (citylearn.community_dataset.InventoryBattery method)</a>
 
       <ul>
+        <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.Battery.force_set_soc">(citylearn.energy_model.Battery method)</a>
+</li>
         <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.StorageDevice.force_set_soc">(citylearn.energy_model.StorageDevice method)</a>
 </li>
       </ul></li>
@@ -2188,6 +2192,8 @@
         <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.WashingMachine.observations">(citylearn.energy_model.WashingMachine method)</a>
 </li>
       </ul></li>
+      <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.ObservationWrapper">ObservationWrapper (class in citylearn.wrappers)</a>
+</li>
       <li><a href="api/citylearn.occupant.html#citylearn.occupant.Occupant">Occupant (class in citylearn.occupant)</a>
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.occupant_count">occupant_count (citylearn.building.Building property)</a>
@@ -2502,10 +2508,10 @@
 </li>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.require_flat_interface">require_flat_interface() (in module citylearn.agents.base)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.data.html#citylearn.data.EscalatorSimulation.REQUIRED_COLUMNS">REQUIRED_COLUMNS (citylearn.data.EscalatorSimulation attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.Agent.reset">reset() (citylearn.agents.base.Agent method)</a>
 
       <ul>
@@ -2582,6 +2588,8 @@
 </li>
       <li><a href="api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.reset_time_tracking">reset_time_tracking() (citylearn.exporter.EpisodeExporter method)</a>
 </li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerSimulation.resolve_estimated_arrival_soc">resolve_estimated_arrival_soc() (citylearn.data.ChargerSimulation class method)</a>
+</li>
       <li><a href="api/citylearn.utilities.html#citylearn.utilities.FileHandler.resolve_schema_root">resolve_schema_root() (citylearn.utilities.FileHandler static method)</a>
 
       <ul>
@@ -2608,6 +2616,8 @@
         <li><a href="api/citylearn.multi_community.html#citylearn.multi_community.MultiCommunityEnv.rewards">(citylearn.multi_community.MultiCommunityEnv property)</a>
 </li>
       </ul></li>
+      <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.RewardWrapper">RewardWrapper (class in citylearn.wrappers)</a>
+</li>
       <li><a href="api/citylearn.agents.rlc.html#citylearn.agents.rlc.RLC">RLC (class in citylearn.agents.rlc)</a>
 </li>
       <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentActionWrapper">RLlibMultiAgentActionWrapper (class in citylearn.wrappers)</a>
@@ -2768,8 +2778,6 @@
 </li>
       <li><a href="api/citylearn.occupant.html#citylearn.occupant.LogisticRegressionOccupant.setpoint_increase_model_filepath">setpoint_increase_model_filepath (citylearn.occupant.LogisticRegressionOccupant property)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.community_dataset.html#citylearn.community_dataset.settlement_price_arrays">settlement_price_arrays() (in module citylearn.community_dataset)</a>
 </li>
       <li><a href="api/citylearn.community_dataset.html#citylearn.community_dataset.settlement_prices">settlement_prices() (in module citylearn.community_dataset)</a>
@@ -2780,6 +2788,8 @@
         <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.NormalizedObservationWrapper.shared_observations">(citylearn.wrappers.NormalizedObservationWrapper property)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.marlisa.html#citylearn.agents.marlisa.MARLISA.shuffle_coordination_order">shuffle_coordination_order() (citylearn.agents.marlisa.MARLISA method)</a>
 </li>
       <li><a href="api/citylearn.end_use_load_profiles.simulate.html#citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator.simulate">simulate() (citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator method)</a>
@@ -2803,6 +2813,8 @@
       <li><a href="api/citylearn.base.html#citylearn.base.EpisodeTracker.simulation_time_steps">simulation_time_steps (citylearn.base.EpisodeTracker property)</a>
 </li>
       <li><a href="api/citylearn.end_use_load_profiles.neighborhood.html#citylearn.end_use_load_profiles.neighborhood.NeighborhoodBuild.simulators">simulators (citylearn.end_use_load_profiles.neighborhood.NeighborhoodBuild property)</a>
+</li>
+      <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.DiscreteCombinations.size">size (citylearn.wrappers.DiscreteCombinations property)</a>
 </li>
       <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.DeferrableAppliance.skip_cycles_before">skip_cycles_before() (citylearn.energy_model.DeferrableAppliance method)</a>
 </li>
@@ -2873,7 +2885,19 @@
       <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.StorageDevice.step_loss_fraction">step_loss_fraction (citylearn.energy_model.StorageDevice property)</a>
 </li>
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.step_many">step_many() (citylearn.citylearn.CityLearnEnv method)</a>
+
+      <ul>
+        <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.ActionWrapper.step_many">(citylearn.wrappers.ActionWrapper method)</a>
 </li>
+        <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.ObservationWrapper.step_many">(citylearn.wrappers.ObservationWrapper method)</a>
+</li>
+        <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.RewardWrapper.step_many">(citylearn.wrappers.RewardWrapper method)</a>
+</li>
+        <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentEnv.step_many">(citylearn.wrappers.RLlibMultiAgentEnv method)</a>
+</li>
+        <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.Wrapper.step_many">(citylearn.wrappers.Wrapper method)</a>
+</li>
+      </ul></li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.stochastic_power_outage">stochastic_power_outage (citylearn.building.Building property)</a>
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.stochastic_power_outage_model">stochastic_power_outage_model (citylearn.building.Building property)</a>
@@ -3139,6 +3163,8 @@
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.EvaluationCondition.WITHOUT_STORAGE_BUT_WITH_PARTIAL_LOAD_AND_PV">WITHOUT_STORAGE_BUT_WITH_PARTIAL_LOAD_AND_PV (citylearn.citylearn.EvaluationCondition attribute)</a>
 </li>
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.EvaluationCondition.WITHOUT_STORAGE_BUT_WITH_PV">WITHOUT_STORAGE_BUT_WITH_PV (citylearn.citylearn.EvaluationCondition attribute)</a>
+</li>
+      <li><a href="api/citylearn.wrappers.html#citylearn.wrappers.Wrapper">Wrapper (class in citylearn.wrappers)</a>
 </li>
       <li><a href="api/citylearn.utilities.html#citylearn.utilities.FileHandler.write_json">write_json() (citylearn.utilities.FileHandler static method)</a>
 

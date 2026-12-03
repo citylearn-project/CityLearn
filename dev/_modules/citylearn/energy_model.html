@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.energy_model &mdash; CityLearn 3.9.2 documentation</title>
+  <title>citylearn.energy_model &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -141,7 +141,7 @@
   changes listed under <a href="../../guides/releases.html">Unreleased</a> that are not yet in a PyPI release.
   Use the version selector or <strong>Other versions</strong> in the left sidebar to switch to the latest stable
   release or an earlier release (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on
-  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.9.2/docs">v3.9.2</a>.</p>
+  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.9.3/docs">v3.9.3</a>.</p>
 </div>
 
            <div itemprop="articleBody">
@@ -496,7 +496,8 @@
         <span class="n">hours</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
         <span class="n">hours</span> <span class="o">=</span> <span class="mf">1.0e-12</span> <span class="k">if</span> <span class="n">hours</span> <span class="o">&lt;</span> <span class="mf">1.0e-12</span> <span class="k">else</span> <span class="n">hours</span>
         <span class="n">npow</span> <span class="o">=</span> <span class="n">nominal_power</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">int</span> <span class="k">else</span> <span class="n">as_float</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">npow</span> <span class="o">-</span> <span class="n">consumption</span> <span class="o">/</span> <span class="n">hours</span>
+        <span class="n">avail</span> <span class="o">=</span> <span class="n">npow</span> <span class="o">-</span> <span class="n">consumption</span> <span class="o">/</span> <span class="n">hours</span>
+        <span class="k">return</span> <span class="n">avail</span> <span class="k">if</span> <span class="n">avail</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">avail</span> <span class="o">!=</span> <span class="n">avail</span> <span class="k">else</span> <span class="mf">0.0</span>
 
 
 <div class="viewcode-block" id="ElectricDevice.get_metadata">
@@ -1604,6 +1605,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">__transfer_time_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_balance_time_step</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_transfer_energy</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_terminal_observation_soc</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_energy_events</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_energy_event_step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step</span></div>
 </div>
@@ -2149,12 +2151,18 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_step_transfer_output_energy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_transfer_output_energy'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-</span> <span class="n">last</span>
         <span class="n">ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span>
         <span class="n">ratio</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="n">ratio</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="n">as_float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capacity</span><span class="p">)</span>
+        <span class="n">stored_after</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">soc</span><span class="p">[</span><span class="n">t</span><span class="p">])</span> <span class="o">*</span> <span class="n">cap</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="k">if</span> <span class="n">cap</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="mf">0.0</span>
         <span class="k">if</span> <span class="n">same_step_transfer</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">deg</span> <span class="o">=</span> <span class="n">degraded_capacity</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">degrade</span><span class="p">(</span><span class="n">last</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="n">deg</span> <span class="o">&lt;</span> <span class="n">stored_after</span><span class="p">:</span>
+                <span class="n">deg</span> <span class="o">=</span> <span class="n">stored_after</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">deg</span> <span class="k">if</span> <span class="n">deg</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">deg</span> <span class="o">!=</span> <span class="n">deg</span> <span class="k">else</span> <span class="mf">0.0</span>
             <span class="n">dataset_resolution_balance</span> <span class="o">=</span> <span class="n">last</span> <span class="o">/</span> <span class="n">ratio</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">deg</span> <span class="o">=</span> <span class="n">degraded_capacity</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">degrade</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="n">deg</span> <span class="o">&lt;</span> <span class="n">stored_after</span><span class="p">:</span>
+                <span class="n">deg</span> <span class="o">=</span> <span class="n">stored_after</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">deg</span> <span class="k">if</span> <span class="n">deg</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">deg</span> <span class="o">!=</span> <span class="n">deg</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>
             <span class="n">dataset_resolution_balance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">energy_balance</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="o">/</span> <span class="n">ratio</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">update_electricity_consumption</span><span class="p">(</span><span class="n">dataset_resolution_balance</span><span class="p">,</span> <span class="n">enforce_polarity</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
@@ -2544,6 +2552,8 @@
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""Reset `Battery` to initial state."""</span>
 
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'_rejoined_storage_lineage_id'</span><span class="p">,</span> <span class="s1">'_deactivated_at_step'</span><span class="p">,</span> <span class="s1">'_activated_at_step'</span><span class="p">,</span> <span class="s1">'_activation_capacity'</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">attr</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_efficiency_history</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_efficiency_history</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_capacity_history</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">capacity_before_step</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
@@ -2636,6 +2646,7 @@
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cycle_index</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_horizon_deadline_cache</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_last_started_local_time_step</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_cycle_profiles_against_nominal_power</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__past_action_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_state</span> <span class="o">=</span> <span class="p">{}</span>
@@ -2743,6 +2754,7 @@
         <span class="n">cycle_id</span> <span class="o">=</span> <span class="n">cycle</span><span class="p">[</span><span class="s1">'cycle_id'</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_set_cycle_state</span><span class="p">(</span><span class="n">cycle_id</span><span class="p">,</span> <span class="s1">'running'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__cycle_start_time_steps</span><span class="p">[</span><span class="n">cycle_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">current_global</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_last_started_local_time_step</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_service_ledger</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="n">current_global</span><span class="p">)</span>
 
         <span class="k">for</span> <span class="n">offset</span><span class="p">,</span> <span class="n">energy_kwh</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">cycle</span><span class="p">[</span><span class="s1">'load_profile'</span><span class="p">]):</span>
@@ -3642,7 +3654,7 @@
             <span class="n">available_energy_kwh</span><span class="o">=</span><span class="n">available_energy_kwh</span><span class="p">,</span>
             <span class="n">power_outage</span><span class="o">=</span><span class="n">power_outage</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">power_kw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_power_for_state</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+        <span class="n">power_kw</span> <span class="o">=</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_available</span><span class="p">()</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_power_for_state</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">power_outage</span> <span class="ow">and</span> <span class="n">available_energy_kwh</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">dt_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
             <span class="k">if</span> <span class="n">dt_hours</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
@@ -3680,7 +3692,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">requested_state_history</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">requested</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">state_changes</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="n">changed</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="n">power_kw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_power_for_state</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__state</span><span class="p">)</span>
+        <span class="n">power_kw</span> <span class="o">=</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_available</span><span class="p">()</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_power_for_state</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__state</span><span class="p">)</span>
         <span class="n">dt_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
         <span class="n">required_energy_kwh</span> <span class="o">=</span> <span class="n">power_kw</span> <span class="o">*</span> <span class="n">dt_hours</span>
         <span class="k">if</span> <span class="n">power_outage</span> <span class="ow">and</span> <span class="n">available_energy_kwh</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -3721,6 +3733,20 @@
             <span class="n">power_kw</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">electricity_consumption_at</span><span class="p">(</span><span class="n">settled_idx</span><span class="p">))</span> <span class="o">/</span> <span class="n">step_hours</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">power_kw</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">if</span> <span class="n">settled_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">service_req_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">service_required</span><span class="p">[</span><span class="n">settled_idx</span><span class="p">])</span>
+            <span class="n">service_met_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">service_met</span><span class="p">[</span><span class="n">settled_idx</span><span class="p">])</span>
+            <span class="n">unserved_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unserved_passengers</span><span class="p">[</span><span class="n">settled_idx</span><span class="p">])</span>
+        <span class="k">elif</span> <span class="n">current</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">prev_passengers</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'passengers_expected_15min'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">current</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="n">prev_req</span> <span class="o">=</span> <span class="n">prev_passengers</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">service_threshold_passengers</span>
+            <span class="n">service_req_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">prev_req</span><span class="p">)</span>
+            <span class="n">service_met_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="ow">not</span> <span class="n">prev_req</span><span class="p">)</span>
+            <span class="n">unserved_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">prev_passengers</span> <span class="k">if</span> <span class="n">prev_req</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">service_req_val</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="n">service_met_val</span> <span class="o">=</span> <span class="mf">1.0</span>
+            <span class="n">unserved_val</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s1">'passengers_from_trains_15min'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'passengers_from_trains_15min'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
             <span class="s1">'background_pedestrians_15min'</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_value</span><span class="p">(</span><span class="s1">'background_pedestrians_15min'</span><span class="p">,</span> <span class="n">time_step</span><span class="o">=</span><span class="n">obs_t</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span>
@@ -3734,9 +3760,9 @@
             <span class="s1">'state'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">),</span>
             <span class="s1">'requested_state'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">requested_state</span><span class="p">),</span>
             <span class="s1">'power_kw'</span><span class="p">:</span> <span class="n">power_kw</span><span class="p">,</span>
-            <span class="s1">'service_required'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">service_required</span><span class="p">[</span><span class="n">settled_idx</span><span class="p">])</span> <span class="k">if</span> <span class="n">settled_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
-            <span class="s1">'service_met'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">service_met</span><span class="p">[</span><span class="n">settled_idx</span><span class="p">])</span> <span class="k">if</span> <span class="n">settled_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">,</span>
-            <span class="s1">'unserved_passengers_15min'</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unserved_passengers</span><span class="p">[</span><span class="n">settled_idx</span><span class="p">])</span> <span class="k">if</span> <span class="n">settled_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="s1">'service_required'</span><span class="p">:</span> <span class="n">service_req_val</span><span class="p">,</span>
+            <span class="s1">'service_met'</span><span class="p">:</span> <span class="n">service_met_val</span><span class="p">,</span>
+            <span class="s1">'unserved_passengers_15min'</span><span class="p">:</span> <span class="n">unserved_val</span><span class="p">,</span>
         <span class="p">}</span></div>
 
 

@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.multi_community &mdash; CityLearn 3.9.2 documentation</title>
+  <title>citylearn.multi_community &mdash; CityLearn 3.9.3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=76da5595"></script>
+      <script src="../../_static/documentation_options.js?v=d2a2d18c"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -141,7 +141,7 @@
   changes listed under <a href="../../guides/releases.html">Unreleased</a> that are not yet in a PyPI release.
   Use the version selector or <strong>Other versions</strong> in the left sidebar to switch to the latest stable
   release or an earlier release (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on
-  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.9.2/docs">v3.9.2</a>.</p>
+  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.9.3/docs">v3.9.3</a>.</p>
 </div>
 
            <div itemprop="articleBody">
@@ -893,6 +893,20 @@
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">window_keys</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"MultiCommunityEnv requires all communities to share the same evaluation_window."</span><span class="p">)</span>
 
+        <span class="n">market_kpi_switches</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">community_id</span><span class="p">:</span> <span class="p">(</span>
+                <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s2">"community_market_kpi_local_traded_enabled"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)),</span>
+                <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s2">"community_market_kpi_self_consumption_enabled"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)),</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">community_id</span><span class="p">,</span> <span class="n">env</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">envs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s2">"community_market_enabled"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">market_kpi_switches</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"MultiCommunityEnv requires all market-enabled communities to share community_market.kpis, "</span>
+                <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="n">market_kpi_switches</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_reset_synchronization</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_validate_constructor_homogeneity</span><span class="p">()</span>
         <span class="n">time_steps</span> <span class="o">=</span> <span class="p">{</span><span class="nb">int</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span> <span class="k">for</span> <span class="n">env</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">envs</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
@@ -1033,6 +1047,7 @@
             <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">local</span><span class="o">.</span><span class="n">columns</span><span class="p">))</span>
 
         <span class="n">district</span><span class="p">[</span><span class="s2">"numeric_value"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">district</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">),</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">)</span>
+        <span class="n">mixed_market</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_mixed_community_markets</span><span class="p">(</span><span class="n">district</span><span class="p">)</span>
         <span class="n">district</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_with_plain_grid_settlement</span><span class="p">(</span><span class="n">district</span><span class="p">,</span> <span class="n">local</span><span class="p">)</span>
         <span class="n">rows</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">rules</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1085,6 +1100,20 @@
                 <span class="n">ev_fade_total</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">ev_fade</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
                 <span class="n">ev_fade_ratio</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">ev_fade_total</span> <span class="o">/</span> <span class="n">ev_nominal_capacity</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
                 <span class="n">ev_soh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">((</span><span class="n">ev_nominal_capacity</span> <span class="o">-</span> <span class="n">ev_fade_total</span><span class="p">)</span> <span class="o">/</span> <span class="n">ev_nominal_capacity</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+            <span class="n">ev_soh_rows</span> <span class="o">=</span> <span class="n">district</span><span class="p">[</span><span class="n">district</span><span class="p">[</span><span class="s2">"cost_function"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"district_ev_battery_health_terminal_soh_ratio"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">ev_soh_rows</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+                <span class="n">ev_soh_series</span> <span class="o">=</span> <span class="n">ev_soh_rows</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"community_id"</span><span class="p">)[</span><span class="s2">"numeric_value"</span><span class="p">]</span>
+                <span class="n">ev_cap_soh</span> <span class="o">=</span> <span class="n">community_capacity</span><span class="p">(</span><span class="s2">"ev_control"</span><span class="p">,</span> <span class="n">ev_soh_series</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+                <span class="n">positive_soh</span> <span class="o">=</span> <span class="n">ev_cap_soh</span> <span class="o">&gt;</span> <span class="mf">0.0</span>
+                <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">ev_cap_soh</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="ow">and</span> <span class="n">positive_soh</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">ev_soh_series</span><span class="p">[</span><span class="n">positive_soh</span><span class="p">])</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+                    <span class="n">ev_soh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                        <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
+                            <span class="p">(</span><span class="n">ev_soh_series</span><span class="p">[</span><span class="n">positive_soh</span><span class="p">]</span> <span class="o">*</span> <span class="n">ev_cap_soh</span><span class="p">[</span><span class="n">positive_soh</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+                            <span class="o">/</span> <span class="n">ev_cap_soh</span><span class="p">[</span><span class="n">positive_soh</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span>
+                            <span class="mf">0.0</span><span class="p">,</span>
+                            <span class="mf">1.0</span><span class="p">,</span>
+                        <span class="p">)</span>
+                    <span class="p">)</span>
             <span class="n">pooled_mean_values</span><span class="p">[</span><span class="s2">"district_ev_battery_health_capacity_fade_ratio"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev_fade_ratio</span>
             <span class="n">pooled_mean_values</span><span class="p">[</span><span class="s2">"district_ev_battery_health_terminal_soh_ratio"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev_soh</span>
             <span class="n">capacity_pooled</span><span class="o">.</span><span class="n">update</span><span class="p">((</span><span class="s2">"district_ev_battery_health_capacity_fade_ratio"</span><span class="p">,</span>
@@ -1158,13 +1187,14 @@
             <span class="k">elif</span> <span class="p">(</span>
                 <span class="p">(</span><span class="n">metric</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"district_energy_grid_window_average_power_"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">metric</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"_kw"</span><span class="p">))</span>
                 <span class="ow">or</span> <span class="n">metric</span> <span class="o">==</span> <span class="s2">"district_ev_window_net_exchange_control_kwh"</span>
+                <span class="ow">or</span> <span class="n">metric</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"district_electrical_service_"</span><span class="p">)</span>
             <span class="p">):</span>
                 <span class="n">values</span> <span class="o">=</span> <span class="n">group</span><span class="p">[</span><span class="s2">"numeric_value"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span>
                 <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">empty</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">group</span><span class="p">):</span>
                     <span class="n">aggregate</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">aggregate</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
-                <span class="n">rule</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"window_sum"</span><span class="p">,</span> <span class="p">[])</span>
+                <span class="n">rule</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"sum"</span> <span class="k">if</span> <span class="n">metric</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"district_electrical_service_"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"window_sum"</span><span class="p">,</span> <span class="p">[])</span>
             <span class="k">elif</span> <span class="n">metric</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_SUM_SUFFIXES</span><span class="p">):</span>
                 <span class="n">values</span> <span class="o">=</span> <span class="n">group</span><span class="p">[</span><span class="s2">"numeric_value"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span>
                 <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
@@ -1190,7 +1220,11 @@
             <span class="n">row</span><span class="p">[</span><span class="s2">"community_id"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">PORTFOLIO_COMMUNITY_ID</span>
             <span class="k">if</span> <span class="s2">"unit"</span> <span class="ow">in</span> <span class="n">row</span><span class="p">:</span>
                 <span class="n">row</span><span class="p">[</span><span class="s2">"unit"</span><span class="p">]</span> <span class="o">=</span> <span class="n">group</span><span class="p">[</span><span class="s2">"unit"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-                <span class="n">row</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portfolio_description</span><span class="p">(</span><span class="n">rules</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">group</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+                <span class="n">row</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portfolio_description</span><span class="p">(</span>
+                    <span class="n">rules</span><span class="p">[</span><span class="n">name</span><span class="p">],</span>
+                    <span class="n">group</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                    <span class="n">mixed_market_settlement</span><span class="o">=</span><span class="n">mixed_market</span> <span class="ow">and</span> <span class="s2">"_community_market_"</span> <span class="ow">in</span> <span class="n">metric</span><span class="p">,</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="s2">"status"</span> <span class="ow">in</span> <span class="n">row</span><span class="p">:</span>
                 <span class="c1"># The status of the district row, with the portfolio name of its replacement (#433).</span>
                 <span class="n">row</span><span class="p">[</span><span class="s2">"status"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"replacement"</span><span class="p">]</span> <span class="o">=</span> <span class="n">kpi_status</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
@@ -1201,7 +1235,13 @@
         <span class="k">return</span> <span class="n">frame</span>
 
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_portfolio_description</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">rule</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">district_description</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_portfolio_description</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">rule</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">district_description</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">mixed_market_settlement</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Portfolio rule, then the district definition the communities report."""</span>
 
         <span class="n">over</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"over"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
@@ -1209,11 +1249,29 @@
             <span class="n">over</span><span class="o">=</span><span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">`"</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">over</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">over</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">`"</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">over</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="n">description</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Portfolio: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">."</span>
+        <span class="k">if</span> <span class="n">mixed_market_settlement</span><span class="p">:</span>
+            <span class="n">description</span> <span class="o">+=</span> <span class="p">(</span>
+                <span class="s2">" Communities without a community market contribute their plain grid settlement"</span>
+                <span class="s2">" (zero local trade and savings)."</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">district_description</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">district_description</span><span class="p">:</span>
             <span class="n">description</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" Each community: </span><span class="si">{</span><span class="n">district_description</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">return</span> <span class="n">description</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_with_plain_grid_settlement</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">district</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">local</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_has_mixed_community_markets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">district</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">market</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">community_id</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s2">"community_market_enabled"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">community_id</span><span class="p">,</span> <span class="n">env</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">envs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span>
+        <span class="n">without_market</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">community_id</span> <span class="k">for</span> <span class="n">community_id</span> <span class="ow">in</span> <span class="n">district</span><span class="p">[</span><span class="s2">"community_id"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">community_id</span> <span class="ow">in</span> <span class="n">market</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">market</span><span class="p">[</span><span class="n">community_id</span><span class="p">]</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">any</span><span class="p">(</span><span class="n">market</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="ow">and</span> <span class="n">without_market</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_with_plain_grid_settlement</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">district</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">local</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Give communities without a market their plain grid settlement in a mixed portfolio (#373).</span>
 
 <span class="sd">        A community without a community market reports zeros in its community-market rows, which are not a</span>
@@ -1236,6 +1294,8 @@
         <span class="p">]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">market</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">without_market</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">district</span>
+
+        <span class="n">district</span> <span class="o">=</span> <span class="n">district</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 
         <span class="n">buildings</span> <span class="o">=</span> <span class="n">local</span><span class="p">[</span><span class="n">local</span><span class="p">[</span><span class="s2">"level"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"building"</span><span class="p">]</span>
         <span class="n">building_values</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">buildings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">),</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">)</span>

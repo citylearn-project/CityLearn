@@ -295,14 +295,16 @@ community = RBCCommunityPolicy(env, community_import_threshold_kw=10.0)
 ```
 
 These policies are ported from the Soft-CPS Algorithms baselines (commit
-`725a72a`) and keep their rules and defaults, with three CityLearn changes. The
+`725a72a`) and keep their rules and defaults, with two CityLearn extensions. The
 HVAC rule above is CityLearn's own (`hvac='off'` gives the zero HVAC of the
-port). Since `basic-v4`, `smart-local-v4` and `community-v4` they plan with the
-current-step load and PV, as the BAU does, where the port reacts to the settled
-observations of the previous step, so their actions differ from the port on every
-dataset. The solar forecast that stands in for a missing PV-surplus forecast is
-also CityLearn's own; it never acts where `entity_forecasts_derived` is enabled,
-as on `pt_rec_*` and `citylearn_challenge_2022_phase_all_plus_evs`.
+port). Since CityLearn 3.9.0 ([#523](https://github.com/citylearn-project/CityLearn/issues/523)),
+`basic-v4`, `smart-local-v4` and `community-v4` plan strictly from the causal
+settled observations of step `t - 1` (`_use_current_step_load = False`), as the
+BAU and the Soft-CPS port do (between 3.7.0 and 3.8.5 they temporarily used
+step `t` load and PV under [#400](https://github.com/citylearn-project/CityLearn/issues/400)).
+The solar forecast that stands in for a missing PV-surplus forecast is also
+CityLearn's own; it never acts where `entity_forecasts_derived` is enabled, as on
+`pt_rec_*` and `citylearn_challenge_2022_phase_all_plus_evs`.
 `agent.comparison_identity()` records the class, the definition version and the
 resolved parameters for experiment manifests.
 
