@@ -919,6 +919,11 @@ Outra chave dá um `UserWarning` que sugere a chave mais próxima e é ignorada.
 | `discharge_efficiency_curve` | igual | nenhuma | O mesmo para a descarga, em relação a `max_discharging_power`. |
 | `phase_connection` | `L1`, `L2`, `L3`, `all_phases` | `L1` / `all_phases` | Fase sob um [serviço elétrico](#serviço-elétrico); não é usada por `charging_constraints`. |
 | `charger_type` | qualquer | nenhuma | Só uma etiqueta (por exemplo 0 para AC, 1 para DC). |
+| `start_delay_seconds` | s | `0` | Tempo após a ligação do veículo antes de a energia fluir; consulte [dinâmica das sessões de carga](charger_session_dynamics.md). |
+| `setpoint_delay_seconds` | s | `0` | Atraso até o comando de um passo ter efeito. |
+| `ramp_up_kw_per_second` | kW/s | sem limite | Taxa máxima de subida do valor absoluto da potência. |
+| `ramp_down_kw_per_second` | kW/s | sem limite | Taxa máxima de descida do valor absoluto da potência. |
+| `stop_delay_seconds` | s | `0` | A transferência termina este tempo antes de uma partida conhecida. |
 
 Outro nome de atributo lança `ValueError`, que indica o carregador e sugere o nome válido mais próximo. Não defina
 `seconds_per_time_step` nem `time_step_ratio` em `attributes`: são definidos ao carregar o schema, e um valor indicado

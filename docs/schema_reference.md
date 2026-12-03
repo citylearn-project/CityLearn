@@ -904,6 +904,11 @@ Another key gives a `UserWarning` that suggests the closest key and is ignored.
 | `discharge_efficiency_curve` | same | none | Same for discharging, against `max_discharging_power`. |
 | `phase_connection` | `L1`, `L2`, `L3`, `all_phases` | `L1` / `all_phases` | Phase under an [electrical service](#electrical-service); not used by `charging_constraints`. |
 | `charger_type` | any | none | Label only (for example 0 for AC, 1 for DC). |
+| `start_delay_seconds` | s | `0` | Time after a vehicle connects before energy flows; see [charger session dynamics](charger_session_dynamics.md). |
+| `setpoint_delay_seconds` | s | `0` | Delay before a step's command takes effect. |
+| `ramp_up_kw_per_second` | kW/s | unlimited | Largest rise rate of the power magnitude. |
+| `ramp_down_kw_per_second` | kW/s | unlimited | Largest fall rate of the power magnitude. |
+| `stop_delay_seconds` | s | `0` | The transfer stops this long before a known departure. |
 
 Another attribute name raises `ValueError` that names the charger and suggests the closest valid name. Do not set
 `seconds_per_time_step` or `time_step_ratio` in `attributes`: the loader sets them, and a value given there raises
