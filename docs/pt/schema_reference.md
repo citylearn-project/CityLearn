@@ -374,7 +374,7 @@ fora desse hash.
 
 Opções só do construtor, sem chave no schema: `offline` (ou a variável de ambiente `CITYLEARN_OFFLINE`),
 `solar_generation` (`false`, ou um bool por edifício, retira a FV), `time_step_ratio`, `render_directory`,
-`render_directory_name`, `random_stream_namespace` (uma string não vazia acrescentada à chave de todos os fluxos
+`render_directory_name`, `mobility_provider` ([fornecedor de mobilidade](mobility_provider.md) em execução), `random_stream_namespace` (uma string não vazia acrescentada à chave de todos os fluxos
 aleatórios, para que dois ambientes com a mesma semente e os mesmos nomes de edifícios e VE sorteiem valores
 independentes; `MultiCommunityEnv` define-a como o `community_id`). O argumento `electric_vehicles` seleciona VE por nome,
 índice ou instância de `ElectricVehicle`, substituindo `electric_vehicles_def.<ev>.include`.
@@ -897,7 +897,7 @@ Um VE é definido uma vez em `electric_vehicles_def`. Cada carregador lê um fic
 |---|---|---|---|---|
 | (ID do carregador) | string | | Usado nos nomes das observações e das ações e em `charging_constraints.phases[].chargers`. | |
 | `type` | caminho de importação | obrigatório | Classe do carregador, normalmente `citylearn.electric_vehicle_charger.Charger`. | |
-| `charger_simulation` | caminho | obrigatório | Ficheiro de horário do carregador; consulte as [colunas dos carregadores](dataset_reference.md#colunas-da-simulação-de-carregadores). | |
+| `charger_simulation` | caminho ou `{"source": "external"}` | obrigatório | Ficheiro de horário do carregador, ou `{"source": "external"}` para um horário escrito em execução por um [fornecedor de mobilidade](mobility_provider.md); consulte as [colunas dos carregadores](dataset_reference.md#colunas-da-simulação-de-carregadores). | |
 | `attributes` | objeto | `{}` | Consulte [Atributos do carregador](#atributos-do-carregador). | |
 | `soc_unit` | `percent`, `fraction` | inferida por coluna | Unidade das colunas de SOC do ficheiro de horário. Omitida, é inferida uma vez por coluna a partir de todo o ficheiro; consulte [Unidade do SOC](dataset_reference.md#unidade-do-soc). | depois da 3.6.0 |
 | `noise_std` | número | `0.0` | Ruído gaussiano, em pontos percentuais de SOC, somado ao SOC pedido para a partida e ao SOC estimado à chegada. Altera os alvos usados pelos KPIs, não só as observações. | 2.x |
@@ -919,6 +919,11 @@ Outra chave dá um `UserWarning` que sugere a chave mais próxima e é ignorada.
 | `discharge_efficiency_curve` | igual | nenhuma | O mesmo para a descarga, em relação a `max_discharging_power`. |
 | `phase_connection` | `L1`, `L2`, `L3`, `all_phases` | `L1` / `all_phases` | Fase sob um [serviço elétrico](#serviço-elétrico); não é usada por `charging_constraints`. |
 | `charger_type` | qualquer | nenhuma | Só uma etiqueta (por exemplo 0 para AC, 1 para DC). |
+| `start_delay_seconds` | s | `0` | Tempo após a ligação do veículo antes de a energia fluir; consulte [dinâmica das sessões de carga](charger_session_dynamics.md). |
+| `setpoint_delay_seconds` | s | `0` | Atraso até o comando de um passo ter efeito. |
+| `ramp_up_kw_per_second` | kW/s | sem limite | Taxa máxima de subida do valor absoluto da potência. |
+| `ramp_down_kw_per_second` | kW/s | sem limite | Taxa máxima de descida do valor absoluto da potência. |
+| `stop_delay_seconds` | s | `0` | A transferência termina este tempo antes de uma partida conhecida. |
 
 Outro nome de atributo lança `ValueError`, que indica o carregador e sugere o nome válido mais próximo. Não defina
 `seconds_per_time_step` nem `time_step_ratio` em `attributes`: são definidos ao carregar o schema, e um valor indicado
@@ -930,6 +935,10 @@ Receitas:
 - **V2G:** defina `"max_discharging_power": 7.2` e ative `electric_vehicle_storage`.
 - **Carregador na fase L2 de uma casa trifásica:** `"mode": "three_phase"` em `electrical_service` e
   `"phase_connection": "L2"` nos atributos do carregador.
+
+O horário de um carregador externo começa ausente durante todo o episódio; o fornecedor liga, anuncia e
+liberta veículos enquanto o episódio corre. Carregadores externos não são suportados com `topology_mode="dynamic"`.
+Ver [fornecedores externos de mobilidade](mobility_provider.md).
 
 ### Definições dos VE
 
@@ -956,6 +965,7 @@ Receitas:
 | (ID do VE) | string | | Tem de coincidir exatamente, como texto, com os valores de `electric_vehicle_id` dos ficheiros dos carregadores. Uma linha que indica um VE desconhecido ou excluído é ignorada sem aviso, tal como os IDs escritos como números. |
 | `type` | caminho de importação | `citylearn.electric_vehicle.ElectricVehicle` | Classe do VE. |
 | `include` | bool | `true` | Inclui o VE. Sempre verdadeiro na topologia dinâmica. |
+| `external` | bool | `false` | `true` quando um [fornecedor de mobilidade](mobility_provider.md) comunica o SOC do VE: sem deriva aleatória de SOC enquanto está ausente. |
 | `battery.type` | caminho de importação | `citylearn.energy_model.Battery` | Tem de ser uma subclasse de `Battery`. |
 | `battery.attributes` | objeto | obrigatório | Ver abaixo. |
 

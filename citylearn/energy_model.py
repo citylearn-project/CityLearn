@@ -1838,7 +1838,7 @@ class Battery(StorageDevice, ElectricDevice):
             'discharge_power_curve': self.discharge_power_curve,
         }
 
-    def charge(self, energy: float):
+    def charge(self, energy: float, *, duration_seconds: float = None, soc_floor: float = None):
         """Charges or discharges storage with respect to specified energy while considering `capacity` degradation and `soc_init` 
         limitations, losses to the environment quantified by `efficiency`, `power_efficiency_curve` and `capacity_power_curve`.
 
@@ -1846,6 +1846,12 @@ class Battery(StorageDevice, ElectricDevice):
         ----------
         energy : float
             Energy to charge if (+) or discharge if (-) in [kWh].
+        duration_seconds : float, optional
+            Time within the step during which the energy is transferred, e.g. an electric vehicle
+            plugged in for part of the step. Power limits and the power-dependent efficiency refer to
+            this time. Defaults to the whole step.
+        soc_floor : float, optional
+            Discharging stops at this SOC if it is above the depth-of-discharge limit.
 
         Notes
         -----
@@ -1868,7 +1874,14 @@ class Battery(StorageDevice, ElectricDevice):
             same_step_transfer = self._balance_time_step == t
         except AttributeError:
             same_step_transfer = False
-        energy, efficiency = self._limit_charge_energy(energy, energy_init, degraded_capacity)
+        # Read by subclasses whose power limits depend on the transfer time.
+        self._transfer_seconds = duration_seconds
+        try:
+            energy, efficiency = self._limit_charge_energy(
+                energy, energy_init, degraded_capacity, duration_seconds=duration_seconds, soc_floor=soc_floor,
+            )
+        finally:
+            self._transfer_seconds = None
         # One efficiency entry per operation: the efficiency at the power finally applied.
         self.efficiency = efficiency
         if not same_step_transfer:
@@ -1935,7 +1948,10 @@ class Battery(StorageDevice, ElectricDevice):
                 soc = float(limit)
         super().force_set_soc(soc)
 
-    def _limit_charge_energy(self, energy: float, energy_init: float, degraded_capacity: float) -> Tuple[float, float]:
+    def _limit_charge_energy(
+        self, energy: float, energy_init: float, degraded_capacity: float, *,
+        duration_seconds: float = None, soc_floor: float = None,
+    ) -> Tuple[float, float]:
         """Limit a requested charge (+) or discharge (-) and return it with the efficiency at that power.
 
         `energy` and the returned energy are dataset-resolution kWh, as :py:meth:`charge` takes them. The
@@ -1951,9 +1967,10 @@ class Battery(StorageDevice, ElectricDevice):
         ratio = self.time_step_ratio
         ratio = 1.0 if ratio in (None, 0) else ratio
         requested_energy = (energy if type(energy) is float else float(energy)) * ratio
-        seconds = float(self.seconds_per_time_step)
+        seconds = float(self.seconds_per_time_step if duration_seconds is None else duration_seconds)
         raw_hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
         step_hours = 1.0e-12 if raw_hours < 1.0e-12 else raw_hours
+        efficiency = self.efficiency
         t = self.time_step
         try:
             same_step_transfer = self._balance_time_step == t
@@ -2036,7 +2053,12 @@ class Battery(StorageDevice, ElectricDevice):
 
         for i in range(2):
             efficiency = self._validated_efficiency(self.get_current_efficiency(limited_output / step_hours))
-            dod_limited_output = available_dod_energy * efficiency**0.5
+            if soc_floor is not None:
+                eff_minimum_energy = max(minimum_energy, float(soc_floor) * self.capacity)
+                eff_available_dod = max(energy_init - eff_minimum_energy, 0.0)
+            else:
+                eff_available_dod = available_dod_energy
+            dod_limited_output = eff_available_dod * efficiency**0.5
             new_limited = min(requested_output, max_output_energy, dod_limited_output)
             if i == 0 and standard_eff and new_limited == limited_output:
                 limited_output = new_limited

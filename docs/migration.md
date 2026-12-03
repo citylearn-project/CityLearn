@@ -48,6 +48,21 @@ repository-relative path is not created by `pip install`.
 The [release history](releases.md) retains version-specific changes and the
 development-line history.
 
+## Unreleased
+
+### External mobility providers (opt in)
+
+No dataset, schema, export-file or BAU migration is required; environments without a
+mobility provider and without external chargers simulate exactly as before. To drive EV
+connections from a traffic simulator, declare chargers with
+`"charger_simulation": {"source": "external"}` and pass a `mobility_provider`; see
+[external mobility providers](mobility_provider.md). Code that subclasses
+`citylearn.energy_model.Battery` and overrides `charge(energy)` should accept the new
+keyword-only arguments `duration_seconds` and `soc_floor` if its vehicles are connected
+through external chargers that use `connected_seconds` or `discharge_soc_floor`, or chargers
+with [session dynamics](charger_session_dynamics.md). Chargers without the session-dynamics
+attributes keep delivering the commanded power for the whole connected time.
+
 ## Upgrade from 3.6.0 to 3.7.0
 
 ### Dataset cache keyed by content
