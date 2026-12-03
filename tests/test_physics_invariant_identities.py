@@ -176,7 +176,7 @@ def test_battery_discharge_must_stop_at_the_depth_of_discharge_reserve():
     battery._StorageDevice__soc[t] = reserve_soc + 0.02
     # A model that ignores the reserve: no discharge limit other than the stored energy.
     battery._minimum_soc = lambda: 0.0
-    battery._limit_charge_energy = lambda energy, energy_init, degraded_capacity: (energy, battery.efficiency)
+    battery._limit_charge_energy = lambda energy, energy_init, degraded_capacity, **kwargs: (energy, battery.efficiency)
     names = env.action_names[0]
     action = [0.0]*len(names)
     action[names.index('electrical_storage')] = -0.2
@@ -199,7 +199,7 @@ def test_battery_must_not_store_more_than_its_degraded_capacity():
     battery._capacity_history[-1] = degraded
     battery.capacity_before_step[t] = degraded
     battery._StorageDevice__soc[t] = 0.45
-    battery._limit_charge_energy = lambda energy, energy_init, degraded_capacity: (energy, battery.efficiency)
+    battery._limit_charge_energy = lambda energy, energy_init, degraded_capacity, **kwargs: (energy, battery.efficiency)
     names = env.action_names[0]
     action = [0.0]*len(names)
     # 0.5 of the 5 kW nominal power over 15 minutes: 0.625 kWh at the terminals, past the 2.5 kWh limit.

@@ -8,6 +8,10 @@ Portuguese version: [pt/releases.md](pt/releases.md).
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+- **External mobility providers.** A charger declared `"charger_simulation": {"source": "external"}` has no schedule file: a `citylearn.mobility.MobilityProvider`, e.g. an adapter for a traffic simulator such as SUMO, connects, announces and releases vehicles while the episode runs through `env.mobility`. The provider's `update` runs after the finished interval's energy is computed and before the chargers are associated, so the observations returned by `step()` already show the new connections. The written rows feed the association, observations, KPIs, departure audit and BAU reference unchanged. A connection can be limited to part of a time step (`connected_seconds`) and a session can protect a discharge SOC floor (`discharge_soc_floor`). EVs declared `"external": true` get no random SOC drift while away. See [external mobility providers](mobility_provider.md). No dataset, schema or KPI migration is required; environments without a provider and without external chargers simulate exactly as before.
+
 ## v3.9.3 - 2026-12-03
 
 ### What's new

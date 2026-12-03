@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -1360,7 +1361,7 @@ class RulePolicyBase:
                 if not isinstance(charger_data, dict):
                     continue
                 sim_file = charger_data.get("charger_simulation")
-                if not sim_file:
+                if not isinstance(sim_file, (str, os.PathLike)) or not sim_file:
                     continue
                 sim_path = Path(sim_file)
                 if not sim_path.is_absolute():

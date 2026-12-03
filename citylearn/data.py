@@ -215,7 +215,7 @@ class DataSet:
         files = []
 
         def add(*values):
-            files.extend(v for v in values if v)
+            files.extend(v for v in values if isinstance(v, (str, os.PathLike)) and v)
 
         # CityLearnEnv requires topology_mode='dynamic' for such a schema, and the loader then loads every building.
         events = schema.get('topology_events', [])

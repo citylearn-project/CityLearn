@@ -411,12 +411,13 @@ def fill_ev_rows(
                 connected_ev_names.add(charger.connected_electric_vehicle.name)
 
     unavailable = entity.UNAVAILABLE_SENTINEL
+    soc_reported = getattr(getattr(env, "_mobility_service", None), "_soc_set_this_step", ())
     for i, ev in enumerate(env.electric_vehicles):
         row = entity._ev_obs[i]
         capacity = entity._safe_scalar(ev.battery.capacity, 0.0)
         depth_of_discharge = entity._safe_scalar(ev.battery.depth_of_discharge, 0.0)
-        is_connected = ev.name in connected_ev_names
-        if is_connected:
+        has_telemetry = ev.name in connected_ev_names or ev.name in soc_reported
+        if has_telemetry:
             soc = entity._current_storage_soc(ev.battery, endogenous_t, fallback=unavailable)
         else:
             soc = unavailable
@@ -424,7 +425,7 @@ def fill_ev_rows(
         if core_bundle_enabled:
             soc_min = max(1.0 - depth_of_discharge, 0.0)
             soc_max = entity._soc_max(ev.battery)
-            if is_connected and soc >= 0.0:
+            if has_telemetry and soc >= 0.0:
                 energy_available = max((soc - soc_min) * max(capacity, 0.0), 0.0)
                 energy_to_full = entity._energy_to_full_kwh(
                     ev.battery, soc, max(capacity, 0.0), max((soc_max - soc) * max(capacity, 0.0), 0.0)
