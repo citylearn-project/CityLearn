@@ -7,6 +7,10 @@ Versão em inglês: [../releases.md](../releases.md).
 
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## Por publicar
+
+- **Fornecedores externos de mobilidade.** Um carregador declarado `"charger_simulation": {"source": "external"}` não tem ficheiro de calendário: um `citylearn.mobility.MobilityProvider`, por exemplo um adaptador para um simulador de tráfego como o SUMO, liga, anuncia e liberta veículos durante o episódio através de `env.mobility`. O `update` do fornecedor corre depois de calculada a energia do intervalo terminado e antes da associação dos carregadores, pelo que as observações devolvidas por `step()` já mostram as novas ligações. As linhas escritas alimentam sem alterações a associação, as observações, os KPI, a auditoria de partidas e a referência BAU. Uma ligação pode limitar-se a parte de um passo (`connected_seconds`) e uma sessão pode proteger um SOC mínimo de descarga (`discharge_soc_floor`). EVs declarados `"external": true` não têm deriva aleatória de SOC enquanto ausentes. Ver [fornecedores externos de mobilidade](mobility_provider.md). Não é necessária migração de datasets, schemas ou KPI; ambientes sem fornecedor e sem carregadores externos simulam exatamente como antes.
+
 ## v3.9.3 - 2026-12-03
 
 ### Novidades
