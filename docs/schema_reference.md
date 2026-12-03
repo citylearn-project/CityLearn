@@ -370,7 +370,7 @@ reported as incompatible. Start the name of a comment or note key with `_` to ke
 
 Constructor-only options, which have no schema key: `offline` (or the `CITYLEARN_OFFLINE` environment variable),
 `solar_generation` (`false`, or one bool per building, removes the PV), `time_step_ratio`, `render_directory`,
-`render_directory_name`, `random_stream_namespace` (a non-empty string added to the key of every random stream,
+`render_directory_name`, `mobility_provider` (runtime [mobility provider](mobility_provider.md)), `random_stream_namespace` (a non-empty string added to the key of every random stream,
 so two environments with the same seed and the same building and EV names draw independent values;
 `MultiCommunityEnv` sets it to the `community_id`). The `electric_vehicles` argument selects EVs by name, index or
 `ElectricVehicle` instance, overriding `electric_vehicles_def.<ev>.include`.
@@ -882,7 +882,7 @@ column names the EV connected or arriving at each step.
 |---|---|---|---|---|
 | (charger ID) | string | | Used in observation and action names and in `charging_constraints.phases[].chargers`. | |
 | `type` | import path | required | Charger class, normally `citylearn.electric_vehicle_charger.Charger`. | |
-| `charger_simulation` | path | required | Charger schedule file; see [charger columns](dataset_reference.md#charger-simulation-columns). | |
+| `charger_simulation` | path or `{"source": "external"}` | required | Charger schedule file, or `{"source": "external"}` for a schedule written at runtime by a [mobility provider](mobility_provider.md); see [charger columns](dataset_reference.md#charger-simulation-columns). | |
 | `attributes` | object | `{}` | See [Charger attributes](#charger-attributes). | |
 | `soc_unit` | `percent`, `fraction` | inferred per column | Unit of the SOC columns of the schedule file. Omitted, it is inferred once per column from the whole file; see [SOC unit](dataset_reference.md#soc-unit). | after 3.6.0 |
 | `noise_std` | number | `0.0` | Gaussian noise, in SOC percentage points, added to the required departure SOC and the estimated arrival SOC. It changes the targets the KPIs use, not only the observations. | 2.x |
@@ -904,6 +904,11 @@ Another key gives a `UserWarning` that suggests the closest key and is ignored.
 | `discharge_efficiency_curve` | same | none | Same for discharging, against `max_discharging_power`. |
 | `phase_connection` | `L1`, `L2`, `L3`, `all_phases` | `L1` / `all_phases` | Phase under an [electrical service](#electrical-service); not used by `charging_constraints`. |
 | `charger_type` | any | none | Label only (for example 0 for AC, 1 for DC). |
+| `start_delay_seconds` | s | `0` | Time after a vehicle connects before energy flows; see [charger session dynamics](charger_session_dynamics.md). |
+| `setpoint_delay_seconds` | s | `0` | Delay before a step's command takes effect. |
+| `ramp_up_kw_per_second` | kW/s | unlimited | Largest rise rate of the power magnitude. |
+| `ramp_down_kw_per_second` | kW/s | unlimited | Largest fall rate of the power magnitude. |
+| `stop_delay_seconds` | s | `0` | The transfer stops this long before a known departure. |
 
 Another attribute name raises `ValueError` that names the charger and suggests the closest valid name. Do not set
 `seconds_per_time_step` or `time_step_ratio` in `attributes`: the loader sets them, and a value given there raises
@@ -915,6 +920,10 @@ Recipes:
 - **V2G:** set `"max_discharging_power": 7.2` and activate `electric_vehicle_storage`.
 - **Charger on phase L2 of a three-phase house:** `"mode": "three_phase"` in `electrical_service` and
   `"phase_connection": "L2"` in the charger attributes.
+
+An external charger's schedule starts away for the whole episode; the provider connects, announces and
+releases vehicles while the episode runs. External chargers are not supported with `topology_mode="dynamic"`.
+See [external mobility providers](mobility_provider.md).
 
 ### EV definitions
 
@@ -941,6 +950,7 @@ Recipes:
 | (EV ID) | string | | Must match the `electric_vehicle_id` values of the charger files exactly, as text. A charger row naming an unknown or excluded EV is skipped without a warning, and so are IDs written as numbers. |
 | `type` | import path | `citylearn.electric_vehicle.ElectricVehicle` | EV class. |
 | `include` | bool | `true` | Include the EV. Always true under dynamic topology. |
+| `external` | bool | `false` | `true` when a [mobility provider](mobility_provider.md) reports the EV's SOC: no random SOC drift while it is away. |
 | `battery.type` | import path | `citylearn.energy_model.Battery` | Must be a `Battery` subclass. |
 | `battery.attributes` | object | required | See below. |
 
