@@ -1838,7 +1838,14 @@ class Battery(StorageDevice, ElectricDevice):
             'discharge_power_curve': self.discharge_power_curve,
         }
 
-    def charge(self, energy: float, *, duration_seconds: float = None, soc_floor: float = None):
+    def charge(
+        self,
+        energy: float,
+        *,
+        duration_seconds: float = None,
+        soc_floor: float = None,
+        soc_ceiling: float = None,
+    ):
         """Charges or discharges storage with respect to specified energy while considering `capacity` degradation and `soc_init` 
         limitations, losses to the environment quantified by `efficiency`, `power_efficiency_curve` and `capacity_power_curve`.
 
@@ -1852,6 +1859,8 @@ class Battery(StorageDevice, ElectricDevice):
             this time. Defaults to the whole step.
         soc_floor : float, optional
             Discharging stops at this SOC if it is above the depth-of-discharge limit.
+        soc_ceiling : float, optional
+            Charging stops at this SOC if it is below the degraded-capacity limit.
 
         Notes
         -----
@@ -1878,7 +1887,8 @@ class Battery(StorageDevice, ElectricDevice):
         self._transfer_seconds = duration_seconds
         try:
             energy, efficiency = self._limit_charge_energy(
-                energy, energy_init, degraded_capacity, duration_seconds=duration_seconds, soc_floor=soc_floor,
+                energy, energy_init, degraded_capacity,
+                duration_seconds=duration_seconds, soc_floor=soc_floor, soc_ceiling=soc_ceiling,
             )
         finally:
             self._transfer_seconds = None
@@ -1950,7 +1960,7 @@ class Battery(StorageDevice, ElectricDevice):
 
     def _limit_charge_energy(
         self, energy: float, energy_init: float, degraded_capacity: float, *,
-        duration_seconds: float = None, soc_floor: float = None,
+        duration_seconds: float = None, soc_floor: float = None, soc_ceiling: float = None,
     ) -> Tuple[float, float]:
         """Limit a requested charge (+) or discharge (-) and return it with the efficiency at that power.
 
@@ -2016,6 +2026,9 @@ class Battery(StorageDevice, ElectricDevice):
                 degrade_rate = clc * cap / (2.0 * deg_denom)
             else:
                 degrade_rate = 0.0
+            ceiling_headroom = (
+                max(float(soc_ceiling) * cap - energy_init, 0.0) if soc_ceiling is not None else None
+            )
 
             for i in range(2):
                 efficiency = self._validated_efficiency(self.get_current_efficiency(abs(limited_energy) / step_hours))
@@ -2024,6 +2037,11 @@ class Battery(StorageDevice, ElectricDevice):
                 capacity_limited_energy = energy_wrt_degrade / (
                     denom if denom >= ZERO_DIVISION_PLACEHOLDER or denom != denom else ZERO_DIVISION_PLACEHOLDER
                 )
+                if ceiling_headroom is not None:
+                    one_way_denom = (
+                        one_way if one_way >= ZERO_DIVISION_PLACEHOLDER or one_way != one_way else ZERO_DIVISION_PLACEHOLDER
+                    )
+                    capacity_limited_energy = min(capacity_limited_energy, ceiling_headroom / one_way_denom)
                 new_limited = min(requested_energy, max_input_energy, capacity_limited_energy)
                 if i == 0 and standard_eff and new_limited == limited_energy:
                     limited_energy = new_limited
