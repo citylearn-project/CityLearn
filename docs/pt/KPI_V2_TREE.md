@@ -26,7 +26,7 @@ ou `deprecated`) e `replacement`, e os manifestos das exportações registam-nos
 | [Mercado comunitário](#mercado-comunitário) | 36 |
 | [Baterias](#baterias) | 40 |
 | [Serviço elétrico e fases](#serviço-elétrico-e-fases) | 22 |
-| [Veículos elétricos](#veículos-elétricos) | 72 |
+| [Veículos elétricos](#veículos-elétricos) | 74 |
 | [Auditoria das partidas dos VE](#auditoria-das-partidas-dos-ve) | 128 |
 | [Equipamentos flexíveis](#equipamentos-flexíveis) | 48 |
 | [Auditoria dos equipamentos flexíveis](#auditoria-dos-equipamentos-flexíveis) | 68 |
@@ -558,6 +558,8 @@ Equações e regras: [Veículos elétricos](kpis_reference.md#veículos-elétric
 | `ev_ratio_to_business_as_usual_{charge,v2g_export}_total_ratio` | building, district | ratio | Total de carga ou de V2G do controlo sobre o do BAU, conforme as regras comuns; como o BAU nunca usa V2G, o ratio V2G fica indefinido sempre que o controlador descarrega. |
 | `ev_energy_accounting_connected_soc_gain_kwh` | building, district | kWh | Soma, sobre as partidas contadas, de max(SOC à partida − SOC à chegada, 0) vezes a capacidade nominal da bateria. |
 | `ev_energy_accounting_shortfall_kwh` | building, district | kWh | Por membro, max(ganho de SOC − total de carga, 0): ganho de SOC não explicado pela carga medida; o valor do distrito é a soma dos valores dos membros. |
+| `ev_energy_accounting_unserved_trip_energy_kwh` | district | kWh | Energia de viagem acima da carga na bateria do VE antes da chegada, somada sobre as chegadas efetivas com energia de viagem fixa cujo défice excede max(1e-9, 1e-6 · capacidade nominal) kWh enquanto o SOC à chegada fica limitado a 0; emitida quando a reprodução de viagens fixas (`electric_vehicle_trip_energy_kwh`) está ativa. |
+| `ev_energy_accounting_depleted_trips_count` | district | count | Número de chegadas efetivas com energia de viagem fixa cuja energia de viagem excedeu a carga na bateria do VE antes da chegada em mais de max(1e-9, 1e-6 · capacidade nominal) kWh; emitida quando a reprodução de viagens fixas (`electric_vehicle_trip_energy_kwh`) está ativa. |
 | `ev_window_net_exchange_control_kwh` | building, district | kWh | Energia AC líquida com sinal nos carregadores de VE dentro da janela local recorrente `evaluation_window` (positiva no carregamento, negativa na entrega V2X); só é emitida quando `evaluation_window.enabled` é verdadeiro. |
 | `ev_battery_health_terminal_soh_ratio` | building, district | ratio | Estado de saúde terminal opt-in das baterias dos VE ponderado pela capacidade em [0, 1] (`include_battery_health_audit=True`). Ao nível do edifício, é lido no fim da última ligação efetiva de cada VE ligado e inclui o desgaste recebido noutros edifícios, pelo que o SOH do edifício pode ser inferior a 1 − ev_battery_health_capacity_fade_ratio; no distrito e no portefólio, é agregado sobre os VE elegíveis únicos da frota pela capacidade nominal (igual a 1 − rácio de perda); indefinido quando a capacidade nominal ≤ 0. |
 | `ev_battery_health_capacity_fade_kwh` | building, district | kWh | Capacidade acumulada opt-in das baterias dos VE perdida por degradação em [kWh] (`include_battery_health_audit=True`), atribuída às transferências executadas nos carregadores do membro ao nível do edifício e somada sobre os VE elegíveis únicos da frota no distrito e no portefólio. |
@@ -565,7 +567,7 @@ Equações e regras: [Veículos elétricos](kpis_reference.md#veículos-elétric
 | `ev_battery_health_equivalent_full_cycles_count` | building, district | count | Ciclos completos equivalentes opt-in das baterias dos VE a partir da energia bruta aceite nos terminais da bateria sobre (2 · capacidade nominal) (`include_battery_health_audit=True`), atribuídos às transferências executadas sobre a capacidade dos VE efetivamente ligados no edifício e agregados pela capacidade nominal dos VE elegíveis únicos da frota no distrito e no portefólio; indefinido quando a capacidade nominal ≤ 0 (enquanto `Battery.equivalent_full_cycles` devolve `0.0`). |
 
 <details>
-<summary>Todos os 72 nomes</summary>
+<summary>Todos os 74 nomes</summary>
 
 ```text
 building_ev_battery_health_capacity_fade_kwh
@@ -609,7 +611,9 @@ district_ev_battery_health_capacity_fade_ratio
 district_ev_battery_health_equivalent_full_cycles_count
 district_ev_battery_health_terminal_soh_ratio
 district_ev_energy_accounting_connected_soc_gain_kwh
+district_ev_energy_accounting_depleted_trips_count
 district_ev_energy_accounting_shortfall_kwh
+district_ev_energy_accounting_unserved_trip_energy_kwh
 district_ev_events_departure_count
 district_ev_events_departure_met_count
 district_ev_events_departure_min_acceptable_count

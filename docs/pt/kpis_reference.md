@@ -749,6 +749,17 @@ shortfall_kwh (membro) = max(connected_soc_gain_kwh - ev_total_charge_kwh, 0)
 - **Significado:** a insuficiência assinala ganho de SOC que a carga medida não explica.
 - **Cobertura:** o total de carga cobre todos os passos da janela, incluindo sessões sem partida contada, pelo que a verificação é unilateral.
 
+Quando a reprodução de viagens fixas (`electric_vehicle_trip_energy_kwh`) está ativa em pelo menos um horário de carregador, `evaluate_v2()` emite também duas linhas de contabilidade ao nível do distrito para chegadas cuja energia de viagem registada excede a carga simulada na bateria antes da chegada:
+
+```text
+tol_i      = max(1e-9, 1e-6 · C_i)
+défice_k   = viagem_k − max(s_antes,k, 0) · C_i
+district_ev_energy_accounting_unserved_trip_energy_kwh = Σ_{k : défice_k > tol_i} défice_k
+district_ev_energy_accounting_depleted_trips_count     = número de chegadas efetivas k com défice_k > tol_i
+```
+
+Aqui `C_i` é a capacidade nominal da bateria do VE `i` em `kWh`, e `s_antes,k` é a fração simulada de SOC na bateria antes de deduzir `viagem_k`. A tolerância `tol_i` acompanha a resolução `float32` do SOC da bateria para que viagens de capacidade exata registem défice nulo enquanto o SOC físico à chegada fica limitado a `0.0`. Ambas as linhas cobrem chegadas efetivas na janela de controlo executada (`0 ≤ t < time_step`), incluindo uma viagem na fronteira ignorada de uma divisão `disjoint` transportada para o passo `0` assim que o passo `0` é executado.
+
 ### Saúde e desgaste das baterias
 
 Cada instância de `Battery` (armazenamento estacionário e `ElectricVehicle.battery`) expõe quatro propriedades só de leitura de saúde e desgaste: `current_state_of_health` (rácio adimensional em `[0, 1]`, `clip(degraded_capacity / capacity, 0, 1)`, devolvendo `1.0` quando `capacity <= 0` ou antes do primeiro passo), `state_of_health` (vetor `float64` de rácios adimensionais em `[0, 1]` até `time_step + 1`, devolvendo uns quando `capacity <= 0` e `[1.0]` antes do primeiro passo), `equivalent_full_cycles` (contagem adimensional de ciclos `(Σ carga + Σ descarga) / (2 · capacity)`, devolvendo `0.0` antes do primeiro passo e `0.0` quando `capacity <= 0`, enquanto os KPIs de ciclos `*_battery_health_equivalent_full_cycles_count` e `*_ev_battery_health_equivalent_full_cycles_count` ficam indefinidos quando a capacidade nominal é zero) e `capacity_fade_kwh` (capacidade acumulada perdida por degradação em `kWh`, `máx(0, capacity − degraded_capacity)`, devolvendo `0.0` quando `capacity <= 0` ou antes do primeiro passo). Os KPIs de desgaste das baterias estacionárias são reportados pela família [Baterias](#baterias).
@@ -777,6 +788,7 @@ Como `building_ev_battery_health_terminal_soh_ratio` reflete o estado acumulado 
 - as contagens, as energias e o ganho de SOC são somas dos membros;
 - as taxas e as médias são recalculadas a partir dos numeradores e denominadores somados;
 - a insuficiência é a soma das insuficiências dos membros, cada uma já limitada a 0, e não o limite dos totais do distrito;
+- `district_ev_energy_accounting_unserved_trip_energy_kwh` e `district_ev_energy_accounting_depleted_trips_count` acumulam-se diretamente na frota de VE do distrito quando a reprodução de viagens fixas está ativa;
 - a linha da tolerância é o valor configurado;
 - as linhas opt-in `ev_battery_health_*` agregam a população da frota de VE do distrito, definida como os VE elegíveis únicos com `capacity > 0` (`electric_vehicles` em topologia estática, ou os VE que entraram em participação durante o episódio, `electric_vehicles` união com os VE suspensos, em topologia dinâmica), contando cada VE elegível uma única vez independentemente do número de edifícios onde se liga (os VE elegíveis da frota que nunca se ligam contribuem com a sua capacidade nominal com energia movimentada nula, perda nula e SOH terminal `1.0`).
 

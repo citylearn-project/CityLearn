@@ -8,6 +8,10 @@ Portuguese version: [pt/releases.md](pt/releases.md).
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## Unreleased
+
+- Charger schedules accept optional fixed trip energy (`electric_vehicle_trip_energy_kwh`) on session-start rows, deducting signed trip energy from the simulated EV battery stock across visits and `ev_soc_carryover` boundaries, initializing first visits in independent mid-year windows from recorded arrival SOC references, and reporting depleted arrivals through `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count` ([#553](https://github.com/citylearn-project/CityLearn/pull/553)).
+
 ## v3.9.3 - 2026-12-03
 
 ### What's new

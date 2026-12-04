@@ -147,6 +147,7 @@ def load_chargers(loader: "CityLearnLoadingService", building_name, building_sch
                 window=charger_window,
                 source_label=f'buildings.{building_name}.chargers.{charger_name}.charger_simulation',
                 csv_dtypes={'electric_vehicle_session_id': object},
+                charger_source=True,
             )
 
             # Keep the constructor contract stable when charger datasets add
@@ -191,6 +192,8 @@ def load_chargers(loader: "CityLearnLoadingService", building_name, building_sch
                 noise_seed=loader._noise_seed(schema, 'charger:'+building_name+':'+charger_name),
                 noise_start_index=schema['simulation_start_time_step'],
                 soc_unit=soc_unit,
+                electric_vehicle_trip_energy_kwh=charger_simulation_file.get('electric_vehicle_trip_energy_kwh'),
+                trip_energy_source=charger_simulation_file.attrs.get('trip_energy_source'),
             )
             loader._set_time_step_offset(charger_simulation, schema['simulation_start_time_step'])
             if 'electric_vehicle_current_soc' in charger_simulation_file.columns:

@@ -15,6 +15,7 @@ diferença, prevalece a versão inglesa.
 | [Schema](schema_reference.md) | Todas as chaves do schema: edifícios, equipamentos, VE, topologia, mercado e serviços. |
 | [Schema de referência completo](schema_full_reference.md) | Um schema com todas as opções, explicado chave a chave. |
 | [Datasets](dataset_reference.md) | Ficheiros, CSV/Parquet e conversão de unidades. |
+| [Modos de mobilidade dos VE](mobility_modes.md) | Horários de carregamento e integração com o SUMO. |
 | [REC de Portugal](portugal_rec_datasets.md) | Quatro comunidades portuguesas e cenários de avaliação. |
 | [Unidades](data_unit_contract.md) | Contrato de energia, potência, preços e duração dos passos. |
 | [Observações](observations_reference.md) | Campos, unidades, tabelas de entidades e relações. |

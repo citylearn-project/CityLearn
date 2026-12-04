@@ -16,7 +16,7 @@ from citylearn.internal.actions import (
     building_action_kwargs,
 )
 from citylearn.internal.histories import default_history
-from citylearn.internal.scalars import clip_action, numpy1_scalar
+from citylearn.internal.scalars import clip_action, clip_scalar, numpy1_scalar
 
 from citylearn import random_streams
 from citylearn.base import Environment
@@ -31,6 +31,111 @@ class CityLearnRuntimeService:
 
     def __init__(self, env: "CityLearnEnv"):
         self.env = env
+        self._trace_visits = set()
+        self.terminal_trips = {}
+        self.terminal_trip_references = {}
+        self._depleted_trip_events = {}
+
+    def reset_mobility_trace(self):
+        self._trace_visits.clear()
+        self.terminal_trips.clear()
+        self.terminal_trip_references.clear()
+        self._depleted_trip_events.clear()
+        carryover = getattr(self.env, '_ev_soc_carryover_context', None) or {}
+        if carryover.get('carried_in', False):
+            self._trace_visits.update(carryover.get('trace_visits') or ())
+            unserved = float(carryover.get('boundary_unserved_trip_kwh', 0.0) or 0.0)
+            depleted = int(carryover.get('boundary_depleted_trips', 0) or 0)
+            if depleted > 0 or unserved > 0.0:
+                self._depleted_trip_events[('boundary', '', 0)] = (unserved, depleted)
+
+    def depleted_trip_totals(self, *, max_step: int) -> tuple[float, int]:
+        if max_step < 0 or not self._depleted_trip_events:
+            return 0.0, 0
+        unserved_total = 0.0
+        count_total = 0
+        for (_, _, step), (unserved_kwh, count) in self._depleted_trip_events.items():
+            if 0 <= int(step) <= int(max_step):
+                unserved_total += float(unserved_kwh)
+                count_total += int(count)
+        return float(unserved_total), int(count_total)
+
+    @staticmethod
+    def evaluate_trip_arrival(battery, soc, trip_kwh, *, degraded_capacity=None):
+        capacity = float(battery.capacity)
+        if capacity <= 0.0:
+            return float(soc), 0.0, 0
+        soc_val = float(soc)
+        trip_val = float(trip_kwh)
+        available_kwh = max(soc_val, 0.0) * capacity
+        raw_deficit_kwh = trip_val - available_kwh
+        tol_kwh = max(1.0e-9, 1.0e-6 * capacity)
+        if raw_deficit_kwh > tol_kwh:
+            unserved_kwh = raw_deficit_kwh
+            depleted_count = 1
+        else:
+            unserved_kwh = 0.0
+            depleted_count = 0
+        degraded = float(battery.degraded_capacity if degraded_capacity is None else degraded_capacity)
+        ceiling = min(float(getattr(battery, 'max_soc', 1.0)), degraded / capacity)
+        arrival_soc = clip_scalar(soc_val - trip_val / capacity, 0.0, ceiling)
+        return arrival_soc, unserved_kwh, depleted_count
+
+    @classmethod
+    def trip_arrival_soc(cls, battery, soc, trip_kwh, *, degraded_capacity=None):
+        arrival_soc, _, _ = cls.evaluate_trip_arrival(
+            battery, soc, trip_kwh, degraded_capacity=degraded_capacity,
+        )
+        return arrival_soc
+
+    def refresh_trip_energy_vehicles(self):
+        env = self.env
+        env._trip_energy_vehicle_ids = env._trip_energy_vehicle_ids.union(
+            ev_id for building in env.buildings
+            for charger in building.electric_vehicle_chargers or []
+            for ev_id in getattr(charger.charger_simulation, 'trip_energy_vehicle_ids', ())
+        )
+
+    def _capture_terminal_trips(self, step):
+        """Capture arrivals at the uncontrolled row for a subsequent disjoint reset."""
+        active_evs = {ev.name for ev in self.env.electric_vehicles}
+        chargers = [charger for building in self.env.buildings
+                    for charger in building.electric_vehicle_chargers or []]
+
+        def priority(charger):
+            sim = charger.charger_simulation
+            previous = charger.past_connected_evs[step - 1] if step > 0 else None
+            raw_ev_id = sim.electric_vehicle_id[step] if step < len(sim.electric_vehicle_id) else ''
+            ev_name = raw_ev_id.strip() if isinstance(raw_ev_id, str) else ''
+            continues = previous is not None and previous.name == ev_name
+            return not continues, getattr(charger, '_topology_added_time_step', -1)
+
+        chargers.sort(key=priority)
+        seen = set()
+        for charger in chargers:
+            sim = charger.charger_simulation
+            if step >= len(sim.electric_vehicle_charger_state) or sim.electric_vehicle_charger_state[step] != 1:
+                continue
+            raw_ev_id = sim.electric_vehicle_id[step] if step < len(sim.electric_vehicle_id) else ''
+            ev_id = raw_ev_id.strip() if isinstance(raw_ev_id, str) else ''
+            if ev_id in seen or ev_id not in active_evs:
+                continue
+            seen.add(ev_id)
+            trips = getattr(sim, 'electric_vehicle_trip_energy_kwh', None)
+            if trips is not None and step < len(trips) and np.isfinite(trips[step]):
+                self.terminal_trips[ev_id] = float(trips[step])
+                ref = None
+                current_soc = getattr(sim, 'electric_vehicle_current_soc', None)
+                if current_soc is not None and 0 <= step < len(current_soc):
+                    cv = current_soc[step]
+                    if isinstance(cv, (float, np.floating)) and not np.isnan(cv) and 0.0 <= cv <= 1.0:
+                        ref = float(cv)
+                if ref is None:
+                    est = ChargerSimulation.resolve_estimated_arrival_soc(sim, step, allow_pre_window=True)
+                    if est is not None:
+                        ref = float(est)
+                if ref is not None:
+                    self.terminal_trip_references[ev_id] = float(ref)
 
     @staticmethod
     def _ev_unconnected_drift_std(seconds_per_time_step: float) -> float:
@@ -1134,6 +1239,13 @@ class CityLearnRuntimeService:
         timer_start = time.perf_counter() if debug_timing else 0.0
         previous_active_evs = env.electric_vehicles
         topology_changed = topology is not None and topology.apply_events_for_time_step(int(env.time_step))
+        if topology_changed:
+            self.refresh_trip_energy_vehicles()
+        if (
+            reached_terminal_transition and getattr(env, '_trip_energy_vehicle_ids', ())
+            and env.ev_soc_carryover and env.episode_split_boundary == 'disjoint'
+        ):
+            self._capture_terminal_trips(int(env.time_step))
         if debug_timing:
             timings['topology_time'] = time.perf_counter() - timer_start
 
@@ -1150,7 +1262,7 @@ class CityLearnRuntimeService:
 
         if not reached_terminal_transition:
             timer_start = time.perf_counter() if debug_timing else 0.0
-            self.associate_chargers_to_electric_vehicles()
+            self.associate_chargers_to_electric_vehicles(terminal=reached_terminal_transition)
             if debug_timing:
                 timings['next_time_step_associate_chargers_time'] = time.perf_counter() - timer_start
         else:
@@ -1175,6 +1287,8 @@ class CityLearnRuntimeService:
         env = self.env
         t = int(env.time_step)
         ev_by_name = {ev.name: ev for ev in env.electric_vehicles}
+        trace_vehicles = getattr(env, '_trip_energy_vehicle_ids', ())
+        carryover = getattr(env, '_ev_soc_carryover_context', None) or {}
         chargers = [
             charger
             for building in env.buildings
@@ -1191,7 +1305,27 @@ class CityLearnRuntimeService:
             sim = charger.charger_simulation
             if sim is None or t >= len(sim.electric_vehicle_id):
                 return False
-            return previous is not None and previous.name == sim.electric_vehicle_id[t]
+            if not trace_vehicles:
+                return previous is not None and previous.name == sim.electric_vehicle_id[t]
+            ev_label = ChargerSimulation._normal_label(sim.electric_vehicle_id[t])
+            if previous is None or previous.name != ev_label:
+                return False
+            trips = getattr(sim, 'electric_vehicle_trip_energy_kwh', None)
+            if trips is not None and t < len(trips) and np.isfinite(trips[t]):
+                return False
+            session_ids = getattr(sim, 'electric_vehicle_session_id', None)
+            curr_sess = ChargerSimulation._normal_label(session_ids[t]) if session_ids is not None and t < len(session_ids) else None
+            prev_sess = ChargerSimulation._normal_label(session_ids[t - 1]) if session_ids is not None and t - 1 < len(session_ids) else None
+            if curr_sess is not None and prev_sess is not None:
+                return curr_sess == prev_sess
+            if curr_sess is None:
+                departure_time = getattr(sim, 'electric_vehicle_departure_time', None)
+                if departure_time is not None and t < len(departure_time):
+                    prev_cd = departure_time[t - 1]
+                    curr_cd = departure_time[t]
+                    if np.isfinite(prev_cd) and np.isfinite(curr_cd) and prev_cd <= 1 and curr_cd > prev_cd:
+                        return False
+            return True
 
         chargers.sort(key=lambda c: (
             0 if _continues_session(c) else 1,
@@ -1207,9 +1341,15 @@ class CityLearnRuntimeService:
             if np.isnan(state) or state not in [1, 2]:
                 continue
             ev_id = sim.electric_vehicle_id[t] if t < len(sim.electric_vehicle_id) else None
-            if not (isinstance(ev_id, str) and ev_id.strip() not in ['', 'nan']):
-                continue
-            ev = ev_by_name.get(ev_id)
+            if trace_vehicles:
+                ev_lookup = ChargerSimulation._normal_label(ev_id)
+                if ev_lookup is None:
+                    continue
+            else:
+                if not (isinstance(ev_id, str) and ev_id.strip() not in ['', 'nan']):
+                    continue
+                ev_lookup = ev_id
+            ev = ev_by_name.get(ev_lookup)
             if ev is None:
                 continue
             if state == 1:
@@ -1218,24 +1358,78 @@ class CityLearnRuntimeService:
                 charger.connected_electric_vehicle = ev
                 holder_by_ev[ev.name] = charger
                 if not _continues_session(charger):
-                    soc_val = None
+                    cap_attr = getattr(ev.battery, 'capacity', None)
+                    cap = 0.0 if cap_attr is None else float(cap_attr)
+                    deg_attr = getattr(ev.battery, 'degraded_capacity', None)
+                    deg = cap if deg_attr is None else float(deg_attr)
+                    max_soc_attr = getattr(ev.battery, 'max_soc', None)
+                    max_soc = 1.0 if max_soc_attr is None else float(max_soc_attr)
+                    dod_attr = getattr(ev.battery, 'depth_of_discharge', None)
+                    dod = 1.0 if dod_attr is None else float(dod_attr)
+                    min_soc = max(0.0, 1.0 - dod)
+                    batt_t = int(ev.battery.time_step)
+                    elapsed = max(t - batt_t, 0)
+                    loss_attr = getattr(ev.battery, 'step_loss_fraction', None)
+                    loss = 0.0 if loss_attr is None else float(loss_attr)
+                    before_soc = float(np.float32(min(max(float(ev.battery.soc[batt_t]) * ((1.0 - loss) ** elapsed), 0.0), 1.0)))
+
+                    trips = getattr(sim, 'electric_vehicle_trip_energy_kwh', None)
+                    trip_kwh = float(trips[t]) if trips is not None and 0 <= t < len(trips) else np.nan
+                    traced = np.isfinite(trip_kwh)
+
+                    reference = None
                     current_soc = getattr(sim, 'electric_vehicle_current_soc', None)
                     if current_soc is not None and 0 <= t < len(current_soc):
                         cv = current_soc[t]
                         if isinstance(cv, (float, np.floating)) and not np.isnan(cv) and 0.0 <= cv <= 1.0:
-                            soc_val = float(cv)
-                    if soc_val is None:
-                        soc_val = ChargerSimulation.resolve_estimated_arrival_soc(sim, t, allow_pre_window=True)
+                            reference = float(cv)
+
+                    soc_val = None
+                    used_trip = False
+                    chain_start = int(
+                        carryover.get('chain_start', env.episode_tracker.episode_start_time_step or 0)
+                        if carryover.get('carried_in', False)
+                        else (env.episode_tracker.episode_start_time_step or 0)
+                    )
+                    restart = (
+                        traced and chain_start > 0
+                        and ev.name not in self._trace_visits
+                    )
+                    if reference is not None and not traced:
+                        soc_val = reference
+                    elif traced and not restart:
+                        soc_val = self.trip_arrival_soc(ev.battery, before_soc, trip_kwh)
+                        used_trip = True
+                    elif reference is not None:
+                        soc_val = reference
+                    else:
+                        est = ChargerSimulation.resolve_estimated_arrival_soc(sim, t, allow_pre_window=True)
+                        if est is not None:
+                            soc_val = float(est)
+                        elif traced:
+                            soc_val = self.trip_arrival_soc(ev.battery, before_soc, trip_kwh)
+                            used_trip = True
+                        elif ev.name in trace_vehicles:
+                            soc_val = before_soc
+                            used_trip = True
+
                     if soc_val is not None:
-                        cap = float(getattr(ev.battery, 'capacity', 0.0) or 0.0)
-                        deg = float(getattr(ev.battery, 'degraded_capacity', cap) or cap)
-                        max_soc = float(getattr(ev.battery, 'max_soc', 1.0) or 1.0)
-                        min_soc = max(0.0, 1.0 - float(getattr(ev.battery, 'depth_of_discharge', 1.0) or 1.0))
-                        soc_val = min(max(float(soc_val), min_soc), max_soc)
-                        if cap > 0.0 and soc_val * cap > deg:
-                            lim = np.float32(deg / cap)
-                            if float(lim) * cap > deg:
+                        if not used_trip:
+                            soc_val = min(max(float(soc_val), min_soc), max_soc)
+                            if cap > 0.0 and soc_val * cap > deg:
+                                lim = np.float32(deg / cap)
+                                if float(lim) * cap > deg:
+                                    lim = np.nextafter(lim, np.float32(0.0))
+                                soc_val = float(lim)
+                        else:
+                            soc_val = min(max(float(soc_val), 0.0), max_soc)
+                            lim = np.float32(soc_val)
+                            if float(lim) > max_soc:
                                 lim = np.nextafter(lim, np.float32(0.0))
+                            if cap > 0.0 and float(lim) * cap > deg:
+                                lim = np.float32(deg / cap)
+                                if float(lim) * cap > deg:
+                                    lim = np.nextafter(lim, np.float32(0.0))
                             soc_val = float(lim)
                         ev.battery._terminal_observation_soc = (t, float(soc_val))
                         boundary_soc = getattr(charger, '_topology_connection_soc', None)
@@ -1245,11 +1439,12 @@ class CityLearnRuntimeService:
             elif state == 2:
                 charger.incoming_electric_vehicle = ev
 
-    def associate_chargers_to_electric_vehicles(self):
+    def associate_chargers_to_electric_vehicles(self, *, terminal=False):
         r"""Associate charger to its corresponding EV based on charger simulation state."""
 
         env = self.env
         ev_by_name = {ev.name: ev for ev in env.electric_vehicles}
+        trace_vehicles = getattr(env, '_trip_energy_vehicle_ids', ())
 
         def _resolve_arrival_soc(
             simulation: ChargerSimulation,
@@ -1257,32 +1452,77 @@ class CityLearnRuntimeService:
             prev_state: float,
             prev_id: Union[str, None],
             ev_identifier: str,
+            ev,
+            trip_kwh,
         ) -> Union[float, None]:
             current_soc = getattr(simulation, 'electric_vehicle_current_soc', None)
+            reference = None
             if current_soc is not None and 0 <= step < len(current_soc):
                 current_value = current_soc[step]
                 if isinstance(current_value, (float, np.floating)) and not np.isnan(current_value) and 0.0 <= current_value <= 1.0:
-                    return float(current_value)
+                    reference = float(current_value)
+            traced = np.isfinite(trip_kwh)
+            if reference is not None and not traced:
+                return reference
 
             if prev_state in (2, 3) and step > 0:
-                if isinstance(prev_id, str) and prev_id.strip() not in {'', 'nan'} and prev_id != ev_identifier:
+                if trace_vehicles:
+                    prev_norm = ChargerSimulation._normal_label(prev_id)
+                    curr_norm = ChargerSimulation._normal_label(ev_identifier)
+                    if prev_norm is not None and prev_norm != curr_norm:
+                        raise ValueError(
+                            f"Charger dataset EV mismatch: expected '{curr_norm}' but found '{prev_norm}' at time step {step - 1}."
+                        )
+                elif isinstance(prev_id, str) and prev_id.strip() not in {'', 'nan'} and prev_id != ev_identifier:
                     raise ValueError(
                         f"Charger dataset EV mismatch: expected '{ev_identifier}' but found '{prev_id}' at time step {step - 1}."
                     )
+
+            # Independent windows start from recorded arrival SOC when available. A carried
+            # stock or an earlier visit in this episode supplies the base for relative trips.
+            carryover = getattr(env, '_ev_soc_carryover_context', None) or {}
+            chain_start = int(
+                carryover.get('chain_start', env.episode_tracker.episode_start_time_step or 0)
+                if carryover.get('carried_in', False)
+                else (env.episode_tracker.episode_start_time_step or 0)
+            )
+            restart = (
+                traced and chain_start > 0
+                and ev.name not in self._trace_visits
+            )
+            if traced and not restart:
+                arrival_soc, unserved_kwh, depleted_count = self.evaluate_trip_arrival(
+                    ev.battery, ev.battery.soc[step], trip_kwh,
+                )
+                if not terminal and depleted_count > 0:
+                    self._depleted_trip_events[('arrival', ev.name, int(step))] = (unserved_kwh, depleted_count)
+                return arrival_soc
+            if reference is not None:
+                return reference
 
             # The estimate sits on the incoming rows of this session, not always on the last one, or
             # else on the connection row; the KPI and departure-audit references use the same row.
             # On step 0 of a shared carryover episode, arrivals without a step-0 file value keep the
             # carried SOC (`test_ev_soc_carryover`); disjoint splits inspect the skipped boundary row.
             carryover_ctx = getattr(env, '_ev_soc_carryover_context', None) or {}
-            allow_pre_window = not (
+            allow_pre_window = restart or not (
                 step == 0
                 and carryover_ctx.get('carried_in', False)
                 and getattr(env, 'episode_split_boundary', 'shared') == 'shared'
             )
-            return ChargerSimulation.resolve_estimated_arrival_soc(
+            estimated = ChargerSimulation.resolve_estimated_arrival_soc(
                 simulation, step, allow_pre_window=allow_pre_window,
             )
+            if estimated is not None:
+                return float(estimated)
+            if traced:
+                arrival_soc, unserved_kwh, depleted_count = self.evaluate_trip_arrival(
+                    ev.battery, ev.battery.soc[step], trip_kwh,
+                )
+                if not terminal and depleted_count > 0:
+                    self._depleted_trip_events[('arrival', ev.name, int(step))] = (unserved_kwh, depleted_count)
+                return arrival_soc
+            return None
 
         chargers = [
             charger
@@ -1304,7 +1544,9 @@ class CityLearnRuntimeService:
             if t <= 0 or t - 1 >= len(charger.past_connected_evs):
                 return False
             previous = charger.past_connected_evs[t - 1]
-            return previous is not None and previous.name == charger.charger_simulation.electric_vehicle_id[t]
+            raw_id = charger.charger_simulation.electric_vehicle_id[t]
+            target_id = ChargerSimulation._normal_label(raw_id) if trace_vehicles else raw_id
+            return previous is not None and previous.name == target_id
 
         chargers.sort(key=lambda c: (
             0 if _continues_session(c) else 1,
@@ -1328,8 +1570,14 @@ class CityLearnRuntimeService:
                 if idx < len(sim.electric_vehicle_id):
                     prev_ev_id = sim.electric_vehicle_id[idx]
 
-            if isinstance(ev_id, str) and ev_id.strip() not in ['', 'nan']:
-                ev = ev_by_name.get(ev_id)
+            ev_lookup = ChargerSimulation._normal_label(ev_id) if trace_vehicles else (
+                ev_id if isinstance(ev_id, str) and ev_id.strip() not in ['', 'nan'] else None
+            )
+            if ev_lookup is not None:
+                if trace_vehicles:
+                    ev_id = ev_lookup
+                    prev_ev_id = ChargerSimulation._normal_label(prev_ev_id)
+                ev = ev_by_name.get(ev_lookup)
                 if ev is None:
                     continue
 
@@ -1387,16 +1635,30 @@ class CityLearnRuntimeService:
                         and env.time_step - 1 < len(session_ids)
                         else None
                     )
-                    has_session_identity = (
-                        isinstance(session_id, str)
-                        and session_id.strip() not in {'', 'nan'}
-                    )
-                    session_changed = (
-                        has_session_identity
-                        and isinstance(previous_session_id, str)
-                        and previous_session_id.strip() not in {'', 'nan'}
-                        and session_id != previous_session_id
-                    )
+                    if trace_vehicles:
+                        norm_session = ChargerSimulation._normal_label(session_id)
+                        norm_prev_session = ChargerSimulation._normal_label(previous_session_id)
+                        has_session_identity = norm_session is not None
+                        session_changed = (
+                            has_session_identity
+                            and norm_prev_session is not None
+                            and norm_session != norm_prev_session
+                        )
+                    else:
+                        has_session_identity = (
+                            isinstance(session_id, str)
+                            and session_id.strip() not in {'', 'nan'}
+                        )
+                        session_changed = (
+                            has_session_identity
+                            and isinstance(previous_session_id, str)
+                            and previous_session_id.strip() not in {'', 'nan'}
+                            and session_id != previous_session_id
+                        )
+                    trips = getattr(sim, 'electric_vehicle_trip_energy_kwh', None)
+                    trip_kwh = np.nan if trips is None else trips[env.time_step]
+                    traced = np.isfinite(trip_kwh)
+                    session_changed = session_changed or traced
                     # Legacy charger files do not expose session identity.
                     # A countdown reset after a value of one is the exact
                     # boundary-compatible fallback for a back-to-back
@@ -1440,9 +1702,13 @@ class CityLearnRuntimeService:
                             and ev.name in carryover.get('continuing', ())
                             and ev.name in carryover.get('soc', {})
                         )
-                        soc_value = None if handover or carried else _resolve_arrival_soc(
-                            sim, env.time_step, prev_state, prev_ev_id, ev_id,
+                        # The terminal row has no control interval. For shared splits the
+                        # next reset applies the arrival; disjoint splits carry it explicitly.
+                        soc_value = None if handover or carried or (traced and terminal) else _resolve_arrival_soc(
+                            sim, env.time_step, prev_state, prev_ev_id, ev_id, ev, trip_kwh,
                         )
+                        if not terminal and ev.name in trace_vehicles:
+                            self._trace_visits.add(ev.name)
                         if soc_value is not None:
                             ev.battery.force_set_soc(soc_value)
                             ev._arrival_soc_time_step = env.time_step
@@ -1453,6 +1719,12 @@ class CityLearnRuntimeService:
                             if boundary_soc is None:
                                 boundary_soc = charger._topology_connection_soc = {}
                             boundary_soc[env.time_step] = float(ev.battery.soc[env.time_step])
+                        elif not handover and not (terminal and traced) and ev.name in trace_vehicles:
+                            boundary_soc = getattr(charger, '_topology_connection_soc', None)
+                            if boundary_soc is None:
+                                boundary_soc = charger._topology_connection_soc = {}
+                            boundary_soc[env.time_step] = float(ev.battery.soc[env.time_step])
+                            ev._arrival_soc_time_step = env.time_step
                         # An EV that arrives on the first row of a carried episode without an arrival SOC in
                         # the file keeps its simulated SOC, which is the carried one, as in one run.
                         kept_carried = (
@@ -1470,7 +1742,7 @@ class CityLearnRuntimeService:
                             if boundary_soc is None:
                                 boundary_soc = charger._topology_connection_soc = {}
                             boundary_soc[env.time_step] = float(ev.battery.soc[env.time_step])
-                        if topology_connection:
+                        if topology_connection and not (terminal and traced):
                             # Capture the real boundary before any action changes the new stock.
                             boundary_soc = getattr(charger, '_topology_connection_soc', None)
                             if boundary_soc is None:
@@ -1511,6 +1783,7 @@ class CityLearnRuntimeService:
             return
 
         charger_event_by_ev_id = {}
+        trip_energy_vehicle_ids = getattr(env, '_trip_energy_vehicle_ids', ())
         for building in env.buildings:
             for charger in building.electric_vehicle_chargers or []:
                 sim: ChargerSimulation = charger.charger_simulation
@@ -1544,7 +1817,7 @@ class CityLearnRuntimeService:
                 continue
             ev_id = ev.name
             event = charger_event_by_ev_id.get(ev_id)
-            if event is not None:
+            if event is not None or ev_id in trip_energy_vehicle_ids:
                 continue
 
             if t > 0:
@@ -1560,6 +1833,8 @@ class CityLearnRuntimeService:
             # Use a separate stream so suspension does not shift mobility draws for participating EVs.
             drift_std = self._ev_unconnected_drift_std(env.seconds_per_time_step)
             for ev in suspended_evs:
+                if ev.name in trip_energy_vehicle_ids:
+                    continue
                 battery = ev.battery
                 soc_after_standby = float(battery.soc[t])
                 stream = self.ev_drift_generator(ev.name, random_streams.EV_SUSPENDED_SOC_DRIFT)

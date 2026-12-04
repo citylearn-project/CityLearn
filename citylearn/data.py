@@ -9,7 +9,7 @@ from platformdirs import user_cache_dir
 import shutil
 import tempfile
 from urllib.parse import quote
-from typing import Any, Dict, Iterable, Mapping, List, Optional, Union
+from typing import Any, Dict, Iterable, Mapping, List, NamedTuple, Optional, Union
 import numpy as np
 import pandas as pd
 import requests
@@ -1373,6 +1373,16 @@ class CarbonIntensity(TimeSeriesData):
         super().__init__(start_time_step=start_time_step, end_time_step=end_time_step)
         self.carbon_intensity = add_robustness_noise(carbon_intensity, self.noise_std, noise_random_state, lower=0.0)
 
+class ChargerTripEnergySource(NamedTuple):
+    """Physical source context for validating trip events in a simulation window."""
+
+    filepath: str
+    source_start: int
+    first_row: int
+    previous: Optional[tuple]
+    source_rows: Optional[Mapping[int, tuple]] = None
+
+
 class ChargerSimulation(TimeSeriesData):
     """Charger-centric electric vehicle simulation data class.
 
@@ -1406,6 +1416,9 @@ class ChargerSimulation(TimeSeriesData):
         Estimated SOC percentage at the time of arrival to the charger (only for state 2),
         normalized to the [0, 1] range and with optional Gaussian noise.
         Defaults to -1.0 when not present.
+    electric_vehicle_trip_energy_kwh : np.array, optional
+        Signed net battery energy used on the trip before a connection, in kWh.
+        Values can occur only at the start of a session. Missing values use the ordinary arrival SOC rules.
     soc_unit : str or Mapping[str, str]
         Unit of the SOC columns, ``'percent'`` or ``'fraction'``, for both columns or per column
         name. ``None`` (default) infers it once per column: percent if any valid value is above 1.
@@ -1427,6 +1440,8 @@ class ChargerSimulation(TimeSeriesData):
         noise_seed=None,
         noise_start_index=0,
         soc_unit: Union[str, Mapping[str, str]] = None,
+        electric_vehicle_trip_energy_kwh: Iterable[float] = None,
+        trip_energy_source: Optional[ChargerTripEnergySource] = None,
     ):
         """Initialize ChargerSchedule from charger-centric EV CSV input."""
         super().__init__(start_time_step=start_time_step, end_time_step=end_time_step)
@@ -1492,6 +1507,107 @@ class ChargerSimulation(TimeSeriesData):
             noise_std=self.noise_std,
             random_state=noise_random_state,
             unit=self._soc_units['electric_vehicle_estimated_soc_arrival'],
+        )
+
+        self._set_trip_energy(electric_vehicle_trip_energy_kwh, trip_energy_source)
+
+    @staticmethod
+    def _normal_label(value: Any) -> Optional[str]:
+        if not isinstance(value, str):
+            return None
+        stripped = value.strip()
+        return None if stripped.lower() in ('', 'nan') else stripped
+
+    def _set_trip_energy(self, values: Optional[Iterable[float]], source: Optional[ChargerTripEnergySource]) -> None:
+        self.trip_energy_vehicle_ids = frozenset()
+        self.electric_vehicle_trip_energy_kwh = None
+        if values is None:
+            return
+
+        def fail(reason: str, row: Optional[int] = None) -> None:
+            location = ''
+            if source is not None:
+                location = f' in {source.filepath!r}'
+                if row is not None:
+                    location += f' at data row {source.source_start + row - source.first_row + 1}'
+            elif row is not None:
+                location = f' at data row {row + 1}'
+            raise ValueError(f'electric_vehicle_trip_energy_kwh {reason}{location}.')
+
+        dtype = getattr(values, 'dtype', None)
+        if isinstance(dtype, np.dtype) and dtype.kind in 'iuf':
+            trips = np.asarray(values, dtype='float64')
+            recorded = ~np.isnan(trips)
+        else:
+            raw = pd.Series(values, dtype=object)
+            blank = raw.isna() | raw.map(lambda value: isinstance(value, str) and not value.strip())
+            non_real = raw.map(lambda value: isinstance(value, (bool, np.bool_, complex, np.complexfloating)))
+            trips = pd.to_numeric(raw.mask(blank | non_real), errors='coerce').to_numpy(dtype='float64')
+            recorded = ~blank.to_numpy()
+
+        states = self._electric_vehicle_charger_state
+        if trips.ndim != 1 or len(trips) != len(states):
+            fail('must contain a finite number or a blank for each row')
+
+        invalid = np.flatnonzero(recorded & ~np.isfinite(trips))
+        if invalid.size:
+            fail('must be a finite number or a blank', int(invalid[0]))
+
+        ids = self._electric_vehicle_id
+        sessions = self._electric_vehicle_session_id
+        countdowns = self._electric_vehicle_departure_time
+
+        def row_values(row: int) -> tuple:
+            if source is not None and source.source_rows is not None:
+                original = source.source_rows.get(row - source.first_row)
+                if original is not None:
+                    return original
+            return states[row], ids[row], sessions[row], countdowns[row]
+
+        normalized_ids = set()
+        for index in np.flatnonzero(recorded):
+            row = int(index)
+            current = row_values(row)
+            state, vehicle, _, _ = current
+            norm_vehicle = self._normal_label(vehicle)
+            if state != 1 or norm_vehicle is None:
+                fail('requires a connected row with a vehicle ID', row)
+            if source is not None and row == source.first_row:
+                previous = source.previous
+            else:
+                previous = row_values(row - 1) if row > 0 else None
+            if not self._trip_energy_session_start(previous, current):
+                fail('requires the first connected row of a session', row)
+            normalized_ids.add(norm_vehicle)
+
+        self.electric_vehicle_trip_energy_kwh = trips
+        self.trip_energy_vehicle_ids = frozenset(normalized_ids)
+
+    @classmethod
+    def _trip_energy_session_start(cls, previous: Optional[tuple], current: tuple) -> bool:
+        """Whether a connected row with trip energy starts a new session in the trace."""
+        if previous is None:
+            return True
+
+        previous_state, previous_vehicle, previous_session, previous_countdown = previous
+        _, vehicle, session, countdown = current
+        prev_v = cls._normal_label(previous_vehicle)
+        curr_v = cls._normal_label(vehicle)
+        if previous_state != 1 or prev_v is None or prev_v != curr_v:
+            return True
+
+        prev_s = cls._normal_label(previous_session)
+        curr_s = cls._normal_label(session)
+        if prev_s is not None and curr_s is not None:
+            return curr_s != prev_s
+
+        # Without session IDs on both rows, a new recorded trip after the last interval
+        # starts a new visit when the prior countdown reached its final step.
+        return bool(
+            np.isfinite(previous_countdown)
+            and np.isfinite(countdown)
+            and 0 <= previous_countdown <= 1
+            and countdown >= previous_countdown
         )
 
     @staticmethod

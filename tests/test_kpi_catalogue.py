@@ -49,8 +49,11 @@ def _names(kpis):
 
 
 @pytest.fixture(scope="module")
-def emitted():
+def emitted(tmp_path_factory):
     """(name, level) of every row evaluate_v2() returns on the scenarios, with the BAU comparison."""
+    import shutil
+    import pandas as pd
+
     names = set()
     for dataset, steps, kwargs in SCENARIOS:
         env = CityLearnEnv(str(DATASETS / dataset / "schema.json"), episode_time_steps=steps, render_mode="none", **kwargs)
@@ -64,6 +67,22 @@ def emitted():
                 names |= _names(env.evaluate_v2(include_business_as_usual=False, include_battery_health_audit=True))
         finally:
             env.close()
+
+    trip_dir = tmp_path_factory.mktemp("trip_replay") / "minute_ev_demo"
+    shutil.copytree(ROOT / "tests" / "data" / "minute_ev_demo", trip_dir)
+    charger_csv = trip_dir / "charger_1_1.csv"
+    charger_df = pd.read_csv(charger_csv)
+    charger_df["electric_vehicle_trip_energy_kwh"] = [10.0] + [np.nan] * (len(charger_df) - 1)
+    charger_df.to_csv(charger_csv, index=False)
+
+    trip_env = CityLearnEnv(str(trip_dir / "schema.json"), central_agent=True, episode_time_steps=4, render_mode="none")
+    try:
+        trip_env.reset(seed=0)
+        while not trip_env.terminated:
+            trip_env.step([np.zeros(space.shape, dtype="float32") for space in trip_env.action_space])
+        names |= _names(trip_env.evaluate_v2())
+    finally:
+        trip_env.close()
 
     portfolio = MultiCommunityEnv(communities=[
         {
@@ -85,6 +104,31 @@ def emitted():
         names |= _names(portfolio.evaluate_v2(include_business_as_usual=False, include_battery_health_audit=True))
     finally:
         portfolio.close()
+
+    trip_portfolio = MultiCommunityEnv(communities=[
+        {
+            "community_id": "standard",
+            "schema": str(ROOT / "tests" / "data" / "minute_ev_demo" / "schema.json"),
+            "weight": 1.0,
+            "env_kwargs": {"central_agent": True, "episode_time_steps": 4, "render_mode": "none"},
+        },
+        {
+            "community_id": "traced",
+            "schema": str(trip_dir / "schema.json"),
+            "weight": 1.0,
+            "env_kwargs": {"central_agent": True, "episode_time_steps": 4, "render_mode": "none"},
+        },
+    ])
+    try:
+        trip_portfolio.reset(seed=0)
+        while not trip_portfolio.terminated:
+            trip_portfolio.step({
+                community_id: [np.zeros(space.shape, dtype="float32") for space in env.action_space]
+                for community_id, env in trip_portfolio.envs.items()
+            })
+        names |= _names(trip_portfolio.evaluate_v2())
+    finally:
+        trip_portfolio.close()
 
     return names
 

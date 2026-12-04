@@ -650,6 +650,26 @@
       is the sum of the member values.'
     pt: 'Por membro, max(ganho de SOC − total de carga, 0): ganho de SOC não explicado pela carga medida; o valor
       do distrito é a soma dos valores dos membros.'
+  - names: ev_energy_accounting_unserved_trip_energy_kwh
+    levels:
+    - district
+    unit: kWh
+    en: Trip energy exceeding the EV battery stock before arrival, summed over realized fixed-trip arrivals whose
+      deficit exceeds max(1e-9, 1e-6 · nominal capacity) kWh while arrival SOC clamps at 0; emitted when fixed-trip
+      replay (`electric_vehicle_trip_energy_kwh`) is active.
+    pt: Energia de viagem acima da carga na bateria do VE antes da chegada, somada sobre as chegadas efetivas com
+      energia de viagem fixa cujo défice excede max(1e-9, 1e-6 · capacidade nominal) kWh enquanto o SOC à chegada
+      fica limitado a 0; emitida quando a reprodução de viagens fixas (`electric_vehicle_trip_energy_kwh`) está ativa.
+  - names: ev_energy_accounting_depleted_trips_count
+    levels:
+    - district
+    unit: count
+    en: Number of realized fixed-trip arrivals whose trip energy exceeded the EV battery stock before arrival by
+      more than max(1e-9, 1e-6 · nominal capacity) kWh; emitted when fixed-trip replay
+      (`electric_vehicle_trip_energy_kwh`) is active.
+    pt: Número de chegadas efetivas com energia de viagem fixa cuja energia de viagem excedeu a carga na bateria do
+      VE antes da chegada em mais de max(1e-9, 1e-6 · capacidade nominal) kWh; emitida quando a reprodução de
+      viagens fixas (`electric_vehicle_trip_energy_kwh`) está ativa.
   - names: ev_window_net_exchange_control_kwh
     levels:
     - building
