@@ -66,6 +66,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -478,6 +479,8 @@
       <li><a href="api/citylearn.building.html#citylearn.building.Building.chargers_electricity_consumption">chargers_electricity_consumption (citylearn.building.Building property)</a>
 </li>
       <li><a href="api/citylearn.data.html#citylearn.data.ChargerSimulation">ChargerSimulation (class in citylearn.data)</a>
+</li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerTripEnergySource">ChargerTripEnergySource (class in citylearn.data)</a>
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.charging_building_limit_kw">charging_building_limit_kw (citylearn.building.Building property)</a>
 </li>
@@ -1037,6 +1040,8 @@
 </li>
       <li><a href="api/citylearn.data.html#citylearn.data.ChargerSimulation.electric_vehicle_session_id">electric_vehicle_session_id (citylearn.data.ChargerSimulation attribute)</a>
 </li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerSimulation.electric_vehicle_trip_energy_kwh">electric_vehicle_trip_energy_kwh (citylearn.data.ChargerSimulation attribute)</a>
+</li>
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.electric_vehicles">electric_vehicles (citylearn.citylearn.CityLearnEnv property)</a>
 </li>
       <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.Electric_Vehicles_Reward_Function">Electric_Vehicles_Reward_Function (class in citylearn.reward_function)</a>
@@ -1343,6 +1348,10 @@
         <li><a href="api/citylearn.utils.file_handler.html#citylearn.utils.file_handler.FileHandler">(class in citylearn.utils.file_handler)</a>
 </li>
       </ul></li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerTripEnergySource.filepath">filepath (citylearn.data.ChargerTripEnergySource attribute)</a>
+</li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerTripEnergySource.first_row">first_row (citylearn.data.ChargerTripEnergySource attribute)</a>
+</li>
       <li><a href="glossary.html#term-Flat-interface"><strong>Flat interface</strong></a>
 </li>
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.flat_action_space">flat_action_space (citylearn.citylearn.CityLearnEnv property)</a>
@@ -1351,10 +1360,10 @@
 </li>
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.flat_observation_space">flat_observation_space (citylearn.citylearn.CityLearnEnv property)</a>
 </li>
-      <li><a href="api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.flush_render_buffer">flush_render_buffer() (citylearn.exporter.EpisodeExporter method)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.flush_render_buffer">flush_render_buffer() (citylearn.exporter.EpisodeExporter method)</a>
+</li>
       <li><a href="api/citylearn.community_dataset.html#citylearn.community_dataset.InventoryBattery.force_set_soc">force_set_soc() (citylearn.community_dataset.InventoryBattery method)</a>
 
       <ul>
@@ -2292,8 +2301,6 @@
 </li>
       <li><a href="api/citylearn.power_outage.html#citylearn.power_outage.PowerOutage">PowerOutage (class in citylearn.power_outage)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.Agent.predict">predict() (citylearn.agents.base.Agent method)</a>
 
       <ul>
@@ -2312,6 +2319,8 @@
         <li><a href="api/citylearn.occupant.html#citylearn.occupant.Occupant.predict">(citylearn.occupant.Occupant method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.marlisa.html#citylearn.agents.marlisa.MARLISA.predict_demand">predict_demand() (citylearn.agents.marlisa.MARLISA method)</a>
 </li>
       <li><a href="api/citylearn.end_use_load_profiles.lstm_model.preprocessing.html#citylearn.end_use_load_profiles.lstm_model.preprocessing.preprocess_df">preprocess_df() (in module citylearn.end_use_load_profiles.lstm_model.preprocessing)</a>
@@ -2335,6 +2344,8 @@
       <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.DeferrableAppliance.preview_start_profile_kwh">preview_start_profile_kwh() (citylearn.energy_model.DeferrableAppliance method)</a>
 </li>
       <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.Escalator.preview_state">preview_state() (citylearn.energy_model.Escalator method)</a>
+</li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerTripEnergySource.previous">previous (citylearn.data.ChargerTripEnergySource attribute)</a>
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.pricing">pricing (citylearn.building.Building property)</a>
 </li>
@@ -2835,6 +2846,10 @@
       <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.SolarPenaltyAndComfortReward">SolarPenaltyAndComfortReward (class in citylearn.reward_function)</a>
 </li>
       <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.SolarPenaltyReward">SolarPenaltyReward (class in citylearn.reward_function)</a>
+</li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerTripEnergySource.source_rows">source_rows (citylearn.data.ChargerTripEnergySource attribute)</a>
+</li>
+      <li><a href="api/citylearn.data.html#citylearn.data.ChargerTripEnergySource.source_start">source_start (citylearn.data.ChargerTripEnergySource attribute)</a>
 </li>
       <li><a href="api/citylearn.random_streams.html#citylearn.random_streams.spawn_key">spawn_key() (in module citylearn.random_streams)</a>
 </li>

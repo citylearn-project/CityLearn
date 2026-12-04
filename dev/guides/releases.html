@@ -69,6 +69,7 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -102,6 +103,7 @@
 <li class="toctree-l1"><a class="reference internal" href="developer_guide.html">Developer Guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="publishing.html">Publishing CityLearn</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Releases</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#unreleased">Unreleased</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#v3-9-3-2026-12-03">v3.9.3 - 2026-12-03</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#what-s-new">What’s new</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#changed">Changed</a></li>
@@ -300,6 +302,12 @@
 CityLearn release. Older notes are retained in the <a class="reference internal" href="releases_archive.html"><span class="std std-doc">release archive</span></a>.</p>
 <p>For package publication, version policy and the release checklist, see the
 <a class="reference internal" href="publishing.html"><span class="std std-doc">publishing guide</span></a>.</p>
+<section id="unreleased">
+<h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>Charger schedules accept optional fixed trip energy (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) on session-start rows, deducting signed trip energy from the simulated EV battery stock across visits and <code class="docutils literal notranslate"><span class="pre">ev_soc_carryover</span></code> boundaries, initializing first visits in independent mid-year windows from recorded arrival SOC references, and reporting depleted arrivals through <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_unserved_trip_energy_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_depleted_trips_count</span></code> (<a class="reference external" href="https://github.com/citylearn-project/CityLearn/pull/553">#553</a>).</p></li>
+</ul>
+</section>
 <section id="v3-9-3-2026-12-03">
 <span id="v393---2026-12-03"></span><h2>v3.9.3 - 2026-12-03<a class="headerlink" href="#v3-9-3-2026-12-03" title="Link to this heading"></a></h2>
 <section id="what-s-new">

@@ -85,6 +85,7 @@ for the bibliography.
    guides/schema_reference
    guides/schema_full_reference
    guides/dataset_reference
+   guides/mobility_modes
    guides/portugal_rec_datasets
    guides/data_unit_contract
    guides/interfaces_flat_entity

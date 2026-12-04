@@ -66,6 +66,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../guides/schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -158,7 +159,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">requests</span>
@@ -1588,6 +1589,19 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">carbon_intensity</span> <span class="o">=</span> <span class="n">add_robustness_noise</span><span class="p">(</span><span class="n">carbon_intensity</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise_std</span><span class="p">,</span> <span class="n">noise_random_state</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="ChargerTripEnergySource">
+<a class="viewcode-back" href="../../api/citylearn.data.html#citylearn.data.ChargerTripEnergySource">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ChargerTripEnergySource</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Physical source context for validating trip events in a simulation window."""</span>
+
+    <span class="n">filepath</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">source_start</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">first_row</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">previous</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]</span>
+    <span class="n">source_rows</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+
+
 <div class="viewcode-block" id="ChargerSimulation">
 <a class="viewcode-back" href="../../api/citylearn.data.html#citylearn.data.ChargerSimulation">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ChargerSimulation</span><span class="p">(</span><span class="n">TimeSeriesData</span><span class="p">):</span>
@@ -1623,6 +1637,9 @@
 <span class="sd">        Estimated SOC percentage at the time of arrival to the charger (only for state 2),</span>
 <span class="sd">        normalized to the [0, 1] range and with optional Gaussian noise.</span>
 <span class="sd">        Defaults to -1.0 when not present.</span>
+<span class="sd">    electric_vehicle_trip_energy_kwh : np.array, optional</span>
+<span class="sd">        Signed net battery energy used on the trip before a connection, in kWh.</span>
+<span class="sd">        Values can occur only at the start of a session. Missing values use the ordinary arrival SOC rules.</span>
 <span class="sd">    soc_unit : str or Mapping[str, str]</span>
 <span class="sd">        Unit of the SOC columns, ``'percent'`` or ``'fraction'``, for both columns or per column</span>
 <span class="sd">        name. ``None`` (default) infers it once per column: percent if any valid value is above 1.</span>
@@ -1644,6 +1661,8 @@
         <span class="n">noise_seed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">noise_start_index</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
         <span class="n">soc_unit</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">electric_vehicle_trip_energy_kwh</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">trip_energy_source</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ChargerTripEnergySource</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize ChargerSchedule from charger-centric EV CSV input."""</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">start_time_step</span><span class="o">=</span><span class="n">start_time_step</span><span class="p">,</span> <span class="n">end_time_step</span><span class="o">=</span><span class="n">end_time_step</span><span class="p">)</span>
@@ -1709,6 +1728,107 @@
             <span class="n">noise_std</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">noise_std</span><span class="p">,</span>
             <span class="n">random_state</span><span class="o">=</span><span class="n">noise_random_state</span><span class="p">,</span>
             <span class="n">unit</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_soc_units</span><span class="p">[</span><span class="s1">'electric_vehicle_estimated_soc_arrival'</span><span class="p">],</span>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_trip_energy</span><span class="p">(</span><span class="n">electric_vehicle_trip_energy_kwh</span><span class="p">,</span> <span class="n">trip_energy_source</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_normal_label</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">stripped</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">stripped</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">''</span><span class="p">,</span> <span class="s1">'nan'</span><span class="p">)</span> <span class="k">else</span> <span class="n">stripped</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_trip_energy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">]],</span> <span class="n">source</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ChargerTripEnergySource</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_energy_vehicle_ids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">electric_vehicle_trip_energy_kwh</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">fail</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">location</span> <span class="o">=</span> <span class="s1">''</span>
+            <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">location</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">' in </span><span class="si">{</span><span class="n">source</span><span class="o">.</span><span class="n">filepath</span><span class="si">!r}</span><span class="s1">'</span>
+                <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">location</span> <span class="o">+=</span> <span class="sa">f</span><span class="s1">' at data row </span><span class="si">{</span><span class="n">source</span><span class="o">.</span><span class="n">source_start</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">source</span><span class="o">.</span><span class="n">first_row</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s1">'</span>
+            <span class="k">elif</span> <span class="n">row</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">location</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">' at data row </span><span class="si">{</span><span class="n">row</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s1">'</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'electric_vehicle_trip_energy_kwh </span><span class="si">{</span><span class="n">reason</span><span class="si">}{</span><span class="n">location</span><span class="si">}</span><span class="s1">.'</span><span class="p">)</span>
+
+        <span class="n">dtype</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="s1">'dtype'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span> <span class="ow">and</span> <span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s1">'iuf'</span><span class="p">:</span>
+            <span class="n">trips</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+            <span class="n">recorded</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">trips</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">raw</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+            <span class="n">blank</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span> <span class="o">|</span> <span class="n">raw</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">value</span><span class="p">:</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+            <span class="n">non_real</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">value</span><span class="p">:</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">,</span> <span class="nb">complex</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">complexfloating</span><span class="p">)))</span>
+            <span class="n">trips</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">mask</span><span class="p">(</span><span class="n">blank</span> <span class="o">|</span> <span class="n">non_real</span><span class="p">),</span> <span class="n">errors</span><span class="o">=</span><span class="s1">'coerce'</span><span class="p">)</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+            <span class="n">recorded</span> <span class="o">=</span> <span class="o">~</span><span class="n">blank</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+
+        <span class="n">states</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electric_vehicle_charger_state</span>
+        <span class="k">if</span> <span class="n">trips</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">trips</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">):</span>
+            <span class="n">fail</span><span class="p">(</span><span class="s1">'must contain a finite number or a blank for each row'</span><span class="p">)</span>
+
+        <span class="n">invalid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">recorded</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">trips</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">invalid</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+            <span class="n">fail</span><span class="p">(</span><span class="s1">'must be a finite number or a blank'</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">invalid</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+
+        <span class="n">ids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electric_vehicle_id</span>
+        <span class="n">sessions</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electric_vehicle_session_id</span>
+        <span class="n">countdowns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electric_vehicle_departure_time</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">row_values</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">source</span><span class="o">.</span><span class="n">source_rows</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">original</span> <span class="o">=</span> <span class="n">source</span><span class="o">.</span><span class="n">source_rows</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">row</span> <span class="o">-</span> <span class="n">source</span><span class="o">.</span><span class="n">first_row</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">original</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">original</span>
+            <span class="k">return</span> <span class="n">states</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">ids</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">sessions</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">countdowns</span><span class="p">[</span><span class="n">row</span><span class="p">]</span>
+
+        <span class="n">normalized_ids</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">recorded</span><span class="p">):</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">row_values</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+            <span class="n">state</span><span class="p">,</span> <span class="n">vehicle</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">current</span>
+            <span class="n">norm_vehicle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normal_label</span><span class="p">(</span><span class="n">vehicle</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">state</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">norm_vehicle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">fail</span><span class="p">(</span><span class="s1">'requires a connected row with a vehicle ID'</span><span class="p">,</span> <span class="n">row</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row</span> <span class="o">==</span> <span class="n">source</span><span class="o">.</span><span class="n">first_row</span><span class="p">:</span>
+                <span class="n">previous</span> <span class="o">=</span> <span class="n">source</span><span class="o">.</span><span class="n">previous</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">previous</span> <span class="o">=</span> <span class="n">row_values</span><span class="p">(</span><span class="n">row</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">row</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trip_energy_session_start</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">current</span><span class="p">):</span>
+                <span class="n">fail</span><span class="p">(</span><span class="s1">'requires the first connected row of a session'</span><span class="p">,</span> <span class="n">row</span><span class="p">)</span>
+            <span class="n">normalized_ids</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">norm_vehicle</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">electric_vehicle_trip_energy_kwh</span> <span class="o">=</span> <span class="n">trips</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_energy_vehicle_ids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">normalized_ids</span><span class="p">)</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_trip_energy_session_start</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">previous</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="n">current</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether a connected row with trip energy starts a new session in the trace."""</span>
+        <span class="k">if</span> <span class="n">previous</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+
+        <span class="n">previous_state</span><span class="p">,</span> <span class="n">previous_vehicle</span><span class="p">,</span> <span class="n">previous_session</span><span class="p">,</span> <span class="n">previous_countdown</span> <span class="o">=</span> <span class="n">previous</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">vehicle</span><span class="p">,</span> <span class="n">session</span><span class="p">,</span> <span class="n">countdown</span> <span class="o">=</span> <span class="n">current</span>
+        <span class="n">prev_v</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_normal_label</span><span class="p">(</span><span class="n">previous_vehicle</span><span class="p">)</span>
+        <span class="n">curr_v</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_normal_label</span><span class="p">(</span><span class="n">vehicle</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">previous_state</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">prev_v</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">prev_v</span> <span class="o">!=</span> <span class="n">curr_v</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+
+        <span class="n">prev_s</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_normal_label</span><span class="p">(</span><span class="n">previous_session</span><span class="p">)</span>
+        <span class="n">curr_s</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_normal_label</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">prev_s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">curr_s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">curr_s</span> <span class="o">!=</span> <span class="n">prev_s</span>
+
+        <span class="c1"># Without session IDs on both rows, a new recorded trip after the last interval</span>
+        <span class="c1"># starts a new visit when the prior countdown reached its final step.</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">previous_countdown</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">countdown</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">previous_countdown</span> <span class="o">&lt;=</span> <span class="mi">1</span>
+            <span class="ow">and</span> <span class="n">countdown</span> <span class="o">&gt;=</span> <span class="n">previous_countdown</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="ChargerSimulation.arrival_soc_index">

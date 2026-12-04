@@ -27,7 +27,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Portugal REC Datasets" href="portugal_rec_datasets.html" />
+    <link rel="next" title="EV mobility modes" href="mobility_modes.html" />
     <link rel="prev" title="Full Reference Schema" href="schema_full_reference.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
@@ -75,6 +75,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#energy-simulation-columns"><code class="docutils literal notranslate"><span class="pre">energy_simulation</span></code> Columns</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#weather-pricing-and-carbon-files">Weather, Pricing and Carbon Files</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#charger-simulation-columns">Charger Simulation Columns</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#fixed-mobility-trace-replay">Fixed mobility trace replay</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#soc-unit">SOC unit</a></li>
 </ul>
 </li>
@@ -92,6 +93,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#new-dataset-checklist">New Dataset Checklist</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -458,9 +460,18 @@ kW = kWh_per_step * 3600 / seconds_per_time_step
 <td class="text-right"><p>percent or ratio</p></td>
 <td><p>Optional current-SOC telemetry. In the annual REC suite this is a neutral constant-rate boundary-initialization reference, used only when an episode starts inside an occupied session; it does not override SOC during an uninterrupted rollout.</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code></p></td>
+<td class="text-right"><p>signed kWh</p></td>
+<td><p>Optional net battery energy used before a session. Enter it on the first connected row of the session. Positive values consume battery energy and negative values add it. Blank cells use the ordinary arrival SOC fields.</p></td>
+</tr>
 </tbody>
 </table>
 <p>For sub-hourly datasets, countdown fields must be expressed in timesteps at the dataset resolution. Example: 1 hour at 15s is 240 steps.</p>
+<section id="fixed-mobility-trace-replay">
+<h3>Fixed mobility trace replay<a class="headerlink" href="#fixed-mobility-trace-replay" title="Link to this heading"></a></h3>
+<p>Fixed mobility trace replay loads a pre-generated vehicle and charger schedule through the standard <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code> file on whole CityLearn steps, placing each finite <code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code> value on the first connected row of its session. At connection, CityLearn deducts that signed trip energy from the EV’s simulated battery stock within <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">min(max_soc,</span> <span class="pre">degraded_capacity</span> <span class="pre">/</span> <span class="pre">capacity)]</span></code>, clamping arrival SOC at <code class="docutils literal notranslate"><span class="pre">0.0</span></code> on depleted arrivals and reporting <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_unserved_trip_energy_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_depleted_trips_count</span></code>. An independent episode starting after dataset step zero initializes each traced EV’s first visit from <code class="docutils literal notranslate"><span class="pre">electric_vehicle_current_soc</span></code> or <code class="docutils literal notranslate"><span class="pre">electric_vehicle_estimated_soc_arrival</span></code>, including contiguous incoming (state <code class="docutils literal notranslate"><span class="pre">2</span></code>) rows within the loaded simulation before the episode slice. When neither arrival reference is recorded for that first visit, CityLearn deducts the trip energy from the configured initial SOC, and subsequent visits use the simulated stock. Traced EVs skip random away-state SOC drift while still incurring standby loss, and consecutive episodes with <code class="docutils literal notranslate"><span class="pre">ev_soc_carryover=True</span></code> carry the simulated battery stock forward while counting each recorded trip once.</p>
+<p>Fixed mobility trace replay holds routes and parking visits constant across charging policies so departure SOC changes propagate into subsequent visits. Incoming (state <code class="docutils literal notranslate"><span class="pre">2</span></code>) observations report the CSV arrival estimate when present, whereas the realized arrival SOC is computed at connection (see <a class="reference internal" href="mobility_modes.html"><span class="std std-doc">EV mobility modes</span></a> for the SUMO workflow).</p>
+</section>
 <section id="soc-unit">
 <h3>SOC unit<a class="headerlink" href="#soc-unit" title="Link to this heading"></a></h3>
 <p>Each SOC column of a charger file has one unit. Under physics version 2 it is decided once from the
@@ -841,7 +852,7 @@ a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="schema_full_reference.html" class="btn btn-neutral float-left" title="Full Reference Schema" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="portugal_rec_datasets.html" class="btn btn-neutral float-right" title="Portugal REC Datasets" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mobility_modes.html" class="btn btn-neutral float-right" title="EV mobility modes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

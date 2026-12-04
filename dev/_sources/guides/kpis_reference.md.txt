@@ -739,6 +739,17 @@ shortfall_kwh (member) = max(connected_soc_gain_kwh - ev_total_charge_kwh, 0)
 - **Meaning:** the shortfall flags SOC gain that metered charging does not explain.
 - **Coverage:** the charge total covers every step in the window, including sessions with no counted departure, so the check is one-sided.
 
+When fixed-trip replay (`electric_vehicle_trip_energy_kwh`) is active on at least one charger schedule, `evaluate_v2()` also emits two district-level accounting rows for arrivals whose recorded trip energy exceeds the simulated battery stock before arrival:
+
+```text
+tol_i      = max(1e-9, 1e-6 · C_i)
+deficit_k  = trip_k − max(s_before,k, 0) · C_i
+district_ev_energy_accounting_unserved_trip_energy_kwh = Σ_{k : deficit_k > tol_i} deficit_k
+district_ev_energy_accounting_depleted_trips_count     = count of realized fixed-trip arrivals k with deficit_k > tol_i
+```
+
+Here `C_i` is the nominal capacity of EV battery `i` in `kWh`, and `s_before,k` is the simulated pre-trip battery SOC fraction before deducting `trip_k`. The tolerance `tol_i` matches `float32` battery SOC resolution so exact-capacity trips record zero deficit while the physical arrival SOC clamps at `0.0`. Both rows cover realized arrivals over the executed control window (`0 ≤ t < time_step`), including a skipped `disjoint` boundary trip carried into episode step `0` once step `0` executes.
+
 ### Battery health and wear
 
 Every `Battery` instance (stationary storage and `ElectricVehicle.battery`) exposes four read-only health and wear properties: `current_state_of_health` (dimensionless ratio in `[0, 1]`, `clip(degraded_capacity / capacity, 0, 1)`, returning `1.0` when `capacity <= 0` or before the first step), `state_of_health` (`float64` array of dimensionless ratios in `[0, 1]` up to `time_step + 1`, returning ones when `capacity <= 0` and `[1.0]` before the first step), `equivalent_full_cycles` (dimensionless cycle count `(Σ charge + Σ discharge) / (2 · capacity)`, returning `0.0` before the first step and `0.0` when `capacity <= 0`, whereas the cycle KPIs `*_battery_health_equivalent_full_cycles_count` and `*_ev_battery_health_equivalent_full_cycles_count` are undefined when nominal capacity is zero), and `capacity_fade_kwh` (cumulative capacity lost to degradation in `kWh`, `max(0, capacity − degraded_capacity)`, returning `0.0` when `capacity <= 0` or before the first step). Stationary battery wear KPIs are reported by the [Batteries](kpis_reference.md#batteries) family.
@@ -767,6 +778,7 @@ Because `building_ev_battery_health_terminal_soh_ratio` reflects cumulative batt
 - counts, energies and the SOC gain are sums over members;
 - rates and means are recomputed from the summed numerators and denominators;
 - the shortfall is the sum of the member shortfalls, each already clipped at 0, not the clip of the district totals;
+- `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count` are accumulated directly across the district EV fleet when fixed-trip replay is active;
 - the tolerance row is the configured value;
 - the opt-in `ev_battery_health_*` rows pool the district EV fleet population, defined as the unique eligible EVs with `capacity > 0` (`electric_vehicles` in static topology, or the EVs that entered participation during the episode, `electric_vehicles` union suspended EVs, in dynamic topology), counting each eligible EV once regardless of how many buildings it visits (eligible fleet EVs that never connect contribute their nominal capacity with zero throughput, zero fade and terminal SOH `1.0`).
 

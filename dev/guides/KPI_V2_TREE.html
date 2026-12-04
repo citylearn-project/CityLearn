@@ -69,6 +69,7 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -231,7 +232,7 @@ Which rows appear depends on the scenario’s assets and services.</p>
 <td class="text-right"><p>22</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#electric-vehicles"><span class="std std-ref">Electric vehicles</span></a></p></td>
-<td class="text-right"><p>72</p></td>
+<td class="text-right"><p>74</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ev-departure-audit"><span class="std std-ref">EV departure audit</span></a></p></td>
 <td class="text-right"><p>128</p></td>
@@ -1088,6 +1089,16 @@ district_electrical_service_phase_violations_event_count
 <td><p>kWh</p></td>
 <td><p>Per member, max(SOC gain − charge total, 0): SOC gain not explained by metered charging; the district value is the sum of the member values.</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ev_energy_accounting_unserved_trip_energy_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>kWh</p></td>
+<td><p>Trip energy exceeding the EV battery stock before arrival, summed over realized fixed-trip arrivals whose deficit exceeds max(1e-9, 1e-6 · nominal capacity) kWh while arrival SOC clamps at 0; emitted when fixed-trip replay (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) is active.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ev_energy_accounting_depleted_trips_count</span></code></p></td>
+<td><p>district</p></td>
+<td><p>count</p></td>
+<td><p>Number of realized fixed-trip arrivals whose trip energy exceeded the EV battery stock before arrival by more than max(1e-9, 1e-6 · nominal capacity) kWh; emitted when fixed-trip replay (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) is active.</p></td>
+</tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ev_window_net_exchange_control_kwh</span></code></p></td>
 <td><p>building, district</p></td>
 <td><p>kWh</p></td>
@@ -1116,7 +1127,7 @@ district_electrical_service_phase_violations_event_count
 </tbody>
 </table>
 <details>
-<summary>All 72 names</summary>
+<summary>All 74 names</summary>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>building_ev_battery_health_capacity_fade_kwh
 building_ev_battery_health_capacity_fade_ratio
 building_ev_battery_health_equivalent_full_cycles_count
@@ -1158,7 +1169,9 @@ district_ev_battery_health_capacity_fade_ratio
 district_ev_battery_health_equivalent_full_cycles_count
 district_ev_battery_health_terminal_soh_ratio
 district_ev_energy_accounting_connected_soc_gain_kwh
+district_ev_energy_accounting_depleted_trips_count
 district_ev_energy_accounting_shortfall_kwh
+district_ev_energy_accounting_unserved_trip_energy_kwh
 district_ev_events_departure_count
 district_ev_events_departure_met_count
 district_ev_events_departure_min_acceptable_count

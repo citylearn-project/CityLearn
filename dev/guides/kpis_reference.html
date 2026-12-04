@@ -69,6 +69,7 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -959,6 +960,14 @@ shortfall_kwh (member) = max(connected_soc_gain_kwh - ev_total_charge_kwh, 0)
 <li><p><strong>Meaning:</strong> the shortfall flags SOC gain that metered charging does not explain.</p></li>
 <li><p><strong>Coverage:</strong> the charge total covers every step in the window, including sessions with no counted departure, so the check is one-sided.</p></li>
 </ul>
+<p>When fixed-trip replay (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) is active on at least one charger schedule, <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> also emits two district-level accounting rows for arrivals whose recorded trip energy exceeds the simulated battery stock before arrival:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>tol_i      = max(1e-9, 1e-6 · C_i)
+deficit_k  = trip_k − max(s_before,k, 0) · C_i
+district_ev_energy_accounting_unserved_trip_energy_kwh = Σ_{k : deficit_k &gt; tol_i} deficit_k
+district_ev_energy_accounting_depleted_trips_count     = count of realized fixed-trip arrivals k with deficit_k &gt; tol_i
+</pre></div>
+</div>
+<p>Here <code class="docutils literal notranslate"><span class="pre">C_i</span></code> is the nominal capacity of EV battery <code class="docutils literal notranslate"><span class="pre">i</span></code> in <code class="docutils literal notranslate"><span class="pre">kWh</span></code>, and <code class="docutils literal notranslate"><span class="pre">s_before,k</span></code> is the simulated pre-trip battery SOC fraction before deducting <code class="docutils literal notranslate"><span class="pre">trip_k</span></code>. The tolerance <code class="docutils literal notranslate"><span class="pre">tol_i</span></code> matches <code class="docutils literal notranslate"><span class="pre">float32</span></code> battery SOC resolution so exact-capacity trips record zero deficit while the physical arrival SOC clamps at <code class="docutils literal notranslate"><span class="pre">0.0</span></code>. Both rows cover realized arrivals over the executed control window (<code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">≤</span> <span class="pre">t</span> <span class="pre">&lt;</span> <span class="pre">time_step</span></code>), including a skipped <code class="docutils literal notranslate"><span class="pre">disjoint</span></code> boundary trip carried into episode step <code class="docutils literal notranslate"><span class="pre">0</span></code> once step <code class="docutils literal notranslate"><span class="pre">0</span></code> executes.</p>
 </section>
 <section id="battery-health-and-wear">
 <h3>Battery health and wear<a class="headerlink" href="#battery-health-and-wear" title="Link to this heading"></a></h3>
@@ -985,6 +994,7 @@ ev_battery_health_equivalent_full_cycles_count   = Σ_i T_i / (2 · Σ_i C_i)   
 <li><p>counts, energies and the SOC gain are sums over members;</p></li>
 <li><p>rates and means are recomputed from the summed numerators and denominators;</p></li>
 <li><p>the shortfall is the sum of the member shortfalls, each already clipped at 0, not the clip of the district totals;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_unserved_trip_energy_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_depleted_trips_count</span></code> are accumulated directly across the district EV fleet when fixed-trip replay is active;</p></li>
 <li><p>the tolerance row is the configured value;</p></li>
 <li><p>the opt-in <code class="docutils literal notranslate"><span class="pre">ev_battery_health_*</span></code> rows pool the district EV fleet population, defined as the unique eligible EVs with <code class="docutils literal notranslate"><span class="pre">capacity</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> (<code class="docutils literal notranslate"><span class="pre">electric_vehicles</span></code> in static topology, or the EVs that entered participation during the episode, <code class="docutils literal notranslate"><span class="pre">electric_vehicles</span></code> union suspended EVs, in dynamic topology), counting each eligible EV once regardless of how many buildings it visits (eligible fleet EVs that never connect contribute their nominal capacity with zero throughput, zero fade and terminal SOH <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></li>
 </ul>
