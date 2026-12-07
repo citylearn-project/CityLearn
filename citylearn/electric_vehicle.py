@@ -16,18 +16,20 @@ EV_SERVICE_SOC_TOLERANCE = 0.005
 LOGGER = logging.getLogger(__name__)
 
 class ElectricVehicle(Environment):
+    """Represents an electric vehicle with an onboard traction battery."""
 
     def __init__(self, episode_tracker: EpisodeTracker,
                  battery: Battery = None, name: str = None, **kwargs):
-        """
-        Initialize the EVCar class.
+        """Initialize an :py:class:`ElectricVehicle` instance.
 
         Parameters
         ----------
-        battery : Battery
-            An instance of the Battery class.
+        episode_tracker : EpisodeTracker
+            Simulation time step tracker shared with the environment.
+        battery : Battery, optional
+            An instance of the :py:class:`citylearn.energy_model.Battery` class.
         name : str, optional
-            Unique Electric_Vehicle name.
+            Unique electric vehicle name.
 
         Other Parameters
         ----------------
@@ -50,13 +52,13 @@ class ElectricVehicle(Environment):
 
     @property
     def name(self) -> str:
-        """Unique building name."""
+        """Unique electric vehicle name."""
 
         return self.__name
 
     @property
     def battery(self) -> Battery:
-        """Battery for Electric_Vehicle."""
+        """Battery for :py:class:`ElectricVehicle`."""
 
         return self.__battery
 
@@ -71,13 +73,19 @@ class ElectricVehicle(Environment):
         else:
             self.__battery = battery
 
+    @Environment.random_seed.setter
+    def random_seed(self, seed: int):
+        Environment.random_seed.fset(self, seed)
+        if hasattr(self, '_ElectricVehicle__battery') and self.__battery is not None:
+            self.__battery.random_seed = self.random_seed
+
     def next_time_step(self) -> Mapping[int, str]:
         self.battery.next_time_step()
         super().next_time_step()
 
     def reset(self):
         """
-        Reset the EVCar to its initial state.
+        Reset the ElectricVehicle to its initial state.
         """
 
         super().reset()
@@ -146,17 +154,32 @@ class ElectricVehicle(Environment):
 
         # Gather simulation attributes (only those that are numpy arrays).
         # Build a list of dictionaries for each time step.
+        soc_init = getattr(self.battery, "_StorageDevice__soc_initialized", None)
+        cap_val = self.battery.capacity
+        if isinstance(cap_val, np.generic):
+            cap_val = cap_val.item()
         time_steps = []
+        last_valid_soc = None
         for i in range(num_steps):
-            step_data = {"time_step": i, "battery": {}}
+            step_data = {"time_step": int(i), "battery": {}}
 
-            # Add battery data for this time step.
-            soc_value = self.battery.soc[i]
-            if isinstance(soc_value, np.generic):
-                soc_value = soc_value.item()
+            # Add battery data for this time step; carry forward last initialized SOC on terminal unadvanced step.
+            if (
+                soc_init is not None
+                and i < len(soc_init)
+                and not bool(soc_init[i])
+                and last_valid_soc is not None
+            ):
+                soc_value = last_valid_soc
+            else:
+                soc_value = self.battery.soc[i]
+                if isinstance(soc_value, np.generic):
+                    soc_value = soc_value.item()
+                if soc_init is None or (i < len(soc_init) and bool(soc_init[i])):
+                    last_valid_soc = soc_value
             step_data["battery"] = {
                 "soc": soc_value,
-                "capacity": self.battery.capacity  # capacity is assumed constant over time.
+                "capacity": cap_val,
             }
 
             time_steps.append(step_data)

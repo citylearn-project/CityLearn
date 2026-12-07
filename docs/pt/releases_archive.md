@@ -3,6 +3,7 @@
 Notas históricas, com a validação e os limites registados em cada versão.
 Os comandos e os datasets mencionados referem-se à versão descrita.
 Consultar as [versões atuais](releases.md) antes de executar os exemplos.
+Para as notas legadas das versões 3.0.0 e 3.0.1 e para as notas históricas suplementares (1.7.0 a 3.0.2), consultar o [arquivo em inglês](../releases_archive.md).
 
 ## v3.0.2 - 2026-09-09
 

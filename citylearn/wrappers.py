@@ -1,9 +1,61 @@
 import itertools
 from collections.abc import Sequence
 from typing import Any, List, Mapping, Tuple
-from gymnasium import ActionWrapper, Env, ObservationWrapper, RewardWrapper, spaces, Wrapper
+from gymnasium import (
+    ActionWrapper as _GymActionWrapper,
+    Env,
+    ObservationWrapper as _GymObservationWrapper,
+    RewardWrapper as _GymRewardWrapper,
+    spaces,
+    Wrapper as _GymWrapper,
+)
 import numpy as np
 import pandas as pd
+
+
+class Wrapper(_GymWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        return self.env.step_many(
+            action,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+
+
+class ObservationWrapper(_GymObservationWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        observation, reward, terminated, truncated, info = self.env.step_many(
+            action,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+        return self.observation(observation), reward, terminated, truncated, info
+
+
+class ActionWrapper(_GymActionWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        return self.env.step_many(
+            self.action(action),
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+
+
+class RewardWrapper(_GymRewardWrapper):
+    def step_many(self, action, repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False):
+        observation, reward, terminated, truncated, info = self.env.step_many(
+            action,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+        if return_substeps and isinstance(info, Mapping) and 'substep_rewards' in info:
+            info = dict(info)
+            info['substep_rewards'] = [self.reward(r) for r in info['substep_rewards']]
+        return observation, self.reward(reward), terminated, truncated, info
 
 try:
     from ray.rllib.env import MultiAgentEnv
@@ -12,15 +64,62 @@ except (ModuleNotFoundError, ImportError):
 
 from citylearn.citylearn import CityLearnEnv
 from citylearn.building import Building
+from citylearn.internal.building_ops import BuildingOpsService
+
+_BASE_BUILDING_OBSERVATIONS = Building.observations
+_BASE_BUILDING_FLAT_OBSERVATION_ORDER = Building.flat_observation_order
+_BASE_BUILDING_OPS_OBSERVATIONS = BuildingOpsService.observations
 
 
-def _observation_space_key(env: CityLearnEnv) -> Tuple[Any, ...]:
-    """What the flat observation spaces derived by the wrappers depend on: the buildings and their active observations."""
+def _raw_observation_names(building) -> List[str]:
+    """Return a building's flat raw observation keys without recomputing values when safe."""
+
+    b_cls = type(building)
+    b_dict = getattr(building, '__dict__', None)
+    if (
+        isinstance(building, Building)
+        and b_cls.__getattribute__ is object.__getattribute__
+        and not hasattr(b_cls, '__getattr__')
+        and b_dict is not None
+        and b_cls.observations is _BASE_BUILDING_OBSERVATIONS
+        and b_cls.flat_observation_order is _BASE_BUILDING_FLAT_OBSERVATION_ORDER
+        and 'observations' not in b_dict
+        and 'flat_observation_order' not in b_dict
+    ):
+        ops = getattr(building, '_ops_service', None)
+        ops_cls = type(ops) if ops is not None else None
+        ops_dict = getattr(ops, '__dict__', None) if ops is not None else None
+        if (
+            ops is not None
+            and ops_cls is BuildingOpsService
+            and ops_cls.__getattribute__ is object.__getattribute__
+            and ops_dict is not None
+            and ops_cls.observations is _BASE_BUILDING_OPS_OBSERVATIONS
+            and 'observations' not in ops_dict
+        ):
+            return list(building.flat_observation_order)
+
+    return list(building.observations(normalize=False, periodic_normalization=False).keys())
+
+
+def _observation_space_key(env: CityLearnEnv, *, include_robustness: bool = True) -> Tuple[Any, ...]:
+    """What the flat observation spaces derived by the wrappers depend on: buildings, active observations and robustness."""
+
+    robustness_key = None
+    if include_robustness:
+        robustness = getattr(env, '_robustness_service', None)
+        if robustness is not None and robustness.enabled:
+            robustness_key = (
+                float(robustness.missing_replacement_value),
+                tuple(sorted(robustness.modules_enabled.items())),
+                tuple(robustness.events),
+            )
 
     return (
         bool(env.central_agent),
         tuple(env.shared_observations),
-        tuple((id(b), tuple(b.active_observations)) for b in env.buildings),
+        tuple((id(b), tuple(b.active_observations), id(b.periodic_normalized_observation_space_limits)) for b in env.buildings),
+        robustness_key,
     )
 
 
@@ -59,6 +158,10 @@ class DiscreteCombinations(Sequence):
         self.sizes = tuple(int(n) for n in sizes)
         self.__length = int(np.prod(self.sizes, dtype=object)) if self.sizes else 1
 
+    @property
+    def size(self) -> int:
+        return self.__length
+
     def __len__(self) -> int:
         return self.__length
 
@@ -66,15 +169,19 @@ class DiscreteCombinations(Sequence):
         position = int(position)
 
         if position < 0:
-            position += len(self)
+            position += self.__length
 
-        if not 0 <= position < len(self):
+        if not 0 <= position < self.__length:
             raise IndexError('combination index out of range')
 
         if not self.sizes:
             return ()
 
-        return tuple(int(v) for v in np.unravel_index(position, self.sizes))
+        coords = [0] * len(self.sizes)
+        remaining = position
+        for idx in range(len(self.sizes) - 1, -1, -1):
+            remaining, coords[idx] = divmod(remaining, self.sizes[idx])
+        return tuple(coords)
 
     def __iter__(self):
         return itertools.product(*[range(n) for n in self.sizes])
@@ -118,7 +225,10 @@ class DiscreteCombinations(Sequence):
         if not self.sizes:
             return 0
 
-        return int(np.ravel_multi_index(tuple(positions), self.sizes))
+        flat_index = 0
+        for pos, size in zip(positions, self.sizes):
+            flat_index = flat_index * size + pos
+        return flat_index
 
     def count(self, combination) -> int:
         return int(combination in self)
@@ -233,8 +343,8 @@ class NormalizedObservationWrapper(ObservationWrapper):
         """Returns observation space for normalized observations.
 
         The space is cached: estimating it reads every building's data window, which is too slow to repeat each
-        step. Normalized limits are always 0 and 1, so the space only changes with the building set and the active
-        observations, which form the cache key.
+        step. Nominal normalized limits are 0 and 1, widened when robustness telemetry faults are active, so the
+        space only changes with the building set, active observations and robustness configuration.
         """
 
         key = _observation_space_key(self.env.unwrapped)
@@ -246,7 +356,19 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         return list(cache[1])
 
-    def _estimate_normalized_observation_space(self) -> List[spaces.Box]:
+    def _nominal_observation_space(self) -> List[spaces.Box]:
+        """Returns finite nominal [0, 1] normalized observation spaces without robustness widening."""
+
+        key = _observation_space_key(self.env.unwrapped, include_robustness=False)
+        cache = self.__dict__.get('_nominal_normalized_observation_space_cache')
+
+        if cache is None or cache[0] != key:
+            cache = (key, self._estimate_normalized_observation_space(include_robustness=False))
+            self._nominal_normalized_observation_space_cache = cache
+
+        return list(cache[1])
+
+    def _estimate_normalized_observation_space(self, *, include_robustness: bool = True) -> List[spaces.Box]:
         low_limit = []
         high_limit = []
 
@@ -275,7 +397,12 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         else:
             observation_space = [b.estimate_observation_space(normalize=True) for b in self.env.unwrapped.buildings]
-        
+
+        if include_robustness:
+            robustness = getattr(self.env.unwrapped, '_robustness_service', None)
+            if robustness is not None and robustness.enabled:
+                observation_space = robustness.adjust_normalized_observation_space(observation_space)
+
         return observation_space
 
     def observation(self, observations: List[List[float]]) -> List[List[float]]:
@@ -287,7 +414,7 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         env = self.env.unwrapped
         buildings = env.buildings
-        raw_names = [list(b.observations(normalize=False, periodic_normalization=False).keys()) for b in buildings]
+        raw_names = [_raw_observation_names(b) for b in buildings]
 
         if env.central_agent:
             values = list(observations[0])
@@ -329,15 +456,16 @@ class NormalizedObservationWrapper(ObservationWrapper):
 
         if env.central_agent:
             norm_observations = []
-            shared_observations = []
+            wrapper_shared_observations = set(self.shared_observations)
+            seen_shared_observations = set()
 
             for i, building_values in enumerate(normalized):
                 for k, v in building_values.items():
-                    if i == 0 or k not in self.shared_observations or k not in shared_observations:
+                    if i == 0 or k not in wrapper_shared_observations or k not in seen_shared_observations:
                         norm_observations.append(v)
 
-                    if k in self.shared_observations and k not in shared_observations:
-                        shared_observations.append(k)
+                    if k in wrapper_shared_observations and k not in seen_shared_observations:
+                        seen_shared_observations.add(k)
 
             norm_observations = [norm_observations]
 
@@ -364,27 +492,23 @@ class NormalizedActionWrapper(ActionWrapper):
         
     @property
     def action_space(self) -> List[spaces.Box]:
-        """Returns action space for normalized actions."""
+        """Returns action space for normalized actions.
 
-        low_limit = []
-        high_limit = []
+        The same spaces are returned while the action sizes do not change, so seeding them lasts.
+        """
 
         if self.env.unwrapped.central_agent:
-
-            for b in self.env.unwrapped.buildings:
-                low_limit += [0.0]*b.action_space.low.size
-                high_limit += [1.0]*b.action_space.high.size
-            
-            action_space = [spaces.Box(low=np.array(low_limit), high=np.array(high_limit), dtype=np.float32)]
-
+            sizes = (sum(b.action_space.low.size for b in self.env.unwrapped.buildings),)
         else:
-            action_space = [spaces.Box(
-                low=np.array([0.0]*b.action_space.low.size), 
-                high=np.array([1.0]*b.action_space.high.size), 
-                dtype=np.float32) 
-            for b in self.env.unwrapped.buildings]
-        
-        return action_space
+            sizes = tuple(b.action_space.low.size for b in self.env.unwrapped.buildings)
+
+        cached = getattr(self, '_normalized_action_space_cache', None)
+        if cached is None or cached[0] != sizes:
+            action_space = [spaces.Box(low=np.zeros(n), high=np.ones(n), dtype=np.float32) for n in sizes]
+            cached = (sizes, action_space)
+            self._normalized_action_space_cache = cached
+
+        return cached[1]
 
     def action(self, actions: List[float]) -> List[List[float]]:
         """Returns denormalized actions."""
@@ -478,21 +602,58 @@ class DiscreteObservationWrapper(ObservationWrapper):
 
         return cache[1]
 
+    def _nominal_observation_space(self) -> List[spaces.Box]:
+        """Finite nominal observation spaces matching the wrapped env's observation layout."""
+
+        env = self.env
+
+        while isinstance(env, _GymWrapper):
+            if isinstance(env, NormalizedObservationWrapper):
+                return env._nominal_observation_space()
+
+            env = env.env
+
+        return env._get_flat_observation_space()
+
     def _bin_edges(self) -> List[List[Tuple[np.ndarray, int]]]:
         # Bin edges for every observation, rebuilt only when the wrapped limits or the bin sizes change.
         wrapped_space = self.env.observation_space
         discrete_space = self._discrete_observation_space()
+        has_nonfinite = any(
+            not (np.all(np.isfinite(cs.low)) and np.all(np.isfinite(cs.high)))
+            for cs in wrapped_space
+        )
+        nominal_space = self._nominal_observation_space() if has_nonfinite else None
         key = (
             self._discrete_observation_space_cache[0],
             tuple((cs.low.tobytes(), cs.high.tobytes()) for cs in wrapped_space),
+            None if nominal_space is None else tuple((ns.low.tobytes(), ns.high.tobytes()) for ns in nominal_space),
         )
         cache = self.__dict__.get('_bin_edges_cache')
 
         if cache is None or cache[0] != key:
-            edges = [
-                [(np.linspace(ll, hl, b.n), b.n) for ll, hl, b in zip(cs.low, cs.high, ds)]
-                for cs, ds in zip(wrapped_space, discrete_space)
-            ]
+            edges = []
+            for idx, (cs, ds) in enumerate(zip(wrapped_space, discrete_space)):
+                ns = nominal_space[idx] if nominal_space is not None else None
+                building_edges = []
+                for feat_idx, (ll, hl, b) in enumerate(zip(cs.low, cs.high, ds)):
+                    low = float(ll)
+                    high = float(hl)
+                    if not np.isfinite(low) or not np.isfinite(high):
+                        nom_low = float(ns.low[feat_idx])
+                        nom_high = float(ns.high[feat_idx])
+                        if not np.isfinite(low):
+                            low = nom_low
+                        if not np.isfinite(high):
+                            high = nom_high
+                        if low > high:
+                            low, high = nom_low, nom_high
+                    if not (np.isfinite(low) and np.isfinite(high)):
+                        raise ValueError(
+                            f'DiscreteObservationWrapper requires finite bounds for discretization, got [{low}, {high}].'
+                        )
+                    building_edges.append((np.linspace(low, high, b.n), b.n))
+                edges.append(building_edges)
             cache = (key, edges)
             self._bin_edges_cache = cache
 
@@ -550,8 +711,15 @@ class DiscreteActionWrapper(ActionWrapper):
         CityLearn environment.
     bin_sizes: List[Mapping[str, int]], optional
         Then number of bins for each active action in each building.
-    default_bin_size: int, default = 10
+    default_bin_size: int, default = 11
         The default number of bins if `bin_sizes` is unspecified for any active building action.
+
+    Notes
+    -----
+    Bin `k` of an action with bounds `[low, high]` and `n` bins maps to `np.linspace(low, high, n)[k]`. When
+    `low < 0 < high`, the grid point closest to 0 is set to exactly 0, so a discrete agent can always leave a
+    battery, a thermal storage or a V2G charger idle; with the default 11 bins on [-1, 1] the grid is
+    -1, -0.8, ..., 0, ..., 0.8, 1.
     """
 
     def __init__(self, env: CityLearnEnv, bin_sizes: List[Mapping[str, int]] = None, default_bin_size: int = None):
@@ -560,7 +728,7 @@ class DiscreteActionWrapper(ActionWrapper):
         self.env: CityLearnEnv
         assert bin_sizes is None or len(bin_sizes) == len(self.env.unwrapped.buildings), 'length of bin_size must equal number of buildings.'
         self.bin_sizes = [{} for _ in self.env.unwrapped.buildings] if bin_sizes is None else bin_sizes
-        self.default_bin_size = 10 if default_bin_size is None else default_bin_size
+        self.default_bin_size = 11 if default_bin_size is None else default_bin_size
         self.bin_sizes = [
             {a: s.get(a, self.default_bin_size) for a in b.active_actions} 
             for b, s in zip(self.env.unwrapped.buildings, self.bin_sizes)
@@ -568,21 +736,33 @@ class DiscreteActionWrapper(ActionWrapper):
         
     @property
     def action_space(self) -> List[spaces.MultiDiscrete]:
-        """Returns action space for discretized actions."""
+        """Returns action space for discretized actions.
 
-        if self.env.unwrapped.central_agent:
-            bin_sizes = []
+        The same spaces are returned while the bins do not change, so seeding them lasts.
+        """
 
-            for b in self.bin_sizes:
-                for _, v in b.items():
-                    bin_sizes.append(v)
-            
-            action_space = [spaces.MultiDiscrete(bin_sizes)]
+        central = bool(self.env.unwrapped.central_agent)
+        key = (central, tuple(tuple(b.items()) for b in self.bin_sizes))
+        cached = getattr(self, '_discrete_action_space_cache', None)
 
-        else:
-            action_space = [spaces.MultiDiscrete(list(b.values())) for b in self.bin_sizes]
+        if cached is None or cached[0] != key:
+            if central:
+                action_space = [spaces.MultiDiscrete([v for b in self.bin_sizes for v in b.values()])]
+            else:
+                action_space = [spaces.MultiDiscrete(list(b.values())) for b in self.bin_sizes]
+            cached = (key, action_space)
+            self._discrete_action_space_cache = cached
 
-        return action_space
+        return cached[1]
+
+    @staticmethod
+    def action_grid(low: float, high: float, n: int) -> np.ndarray:
+        """Action values of the `n` bins of an action with bounds `[low, high]`, with 0 included when `low < 0 < high`."""
+
+        grid = np.linspace(low, high, n)
+        if low < 0.0 < high and n > 1:
+            grid[int(np.argmin(np.abs(grid)))] = 0.0
+        return grid
 
     def action(self, actions: List[float]) -> List[List[float]]:
         """Returns undiscretized actions."""
@@ -593,7 +773,7 @@ class DiscreteActionWrapper(ActionWrapper):
             transformed_actions_ = []
             
             for j, (ll, hl, b) in enumerate(zip(cs.low, cs.high, ds)):
-                a = np.linspace(ll, hl, b.n)[actions[i][j]]
+                a = self.action_grid(ll, hl, b.n)[actions[i][j]]
                 transformed_actions_.append(a)
             
             transformed_actions.append(transformed_actions_)
@@ -615,7 +795,7 @@ class DiscreteSpaceWrapper(Wrapper):
         Then number of bins for each active action in each building.
     default_observation_bin_size: int, default = 10
         The default number of bins if `bin_sizes` is unspecified for any active building observation.
-    default_action_bin_size: int, default = 10
+    default_action_bin_size: int, default = 11
         The default number of bins if `bin_sizes` is unspecified for any active building action.
     """
 
@@ -652,9 +832,15 @@ class TabularQLearningObservationWrapper(ObservationWrapper):
         """Returns observation space for discretized observations."""
 
         observation_space = []
+        max_int64 = int(np.iinfo(np.int64).max)
 
         for c in self.combinations:
-            observation_space.append(spaces.Discrete(len(c)))
+            if c.size > max_int64:
+                raise ValueError(
+                    f"Combined discrete observation space size ({c.size}) exceeds int64 limit; "
+                    "reduce active observations or bin_sizes."
+                )
+            observation_space.append(spaces.Discrete(c.size))
         
         return observation_space
     
@@ -682,7 +868,7 @@ class TabularQLearningActionWrapper(ActionWrapper):
         CityLearn environment.
     bin_sizes: List[Mapping[str, int]], optional
         Then number of bins for each active action in each building.
-    default_bin_size: int, default = 10
+    default_bin_size: int, default = 11
         The default number of bins if `bin_sizes` is unspecified for any active building action.
     """
 
@@ -698,16 +884,31 @@ class TabularQLearningActionWrapper(ActionWrapper):
         """Returns action space for discretized actions."""
 
         action_space = []
+        max_int64 = int(np.iinfo(np.int64).max)
 
         for c in self.combinations:
-            action_space.append(spaces.Discrete(len(c)))
+            if c.size > max_int64:
+                raise ValueError(
+                    f"Combined discrete action space size ({c.size}) exceeds int64 limit; "
+                    "reduce active actions or bin_sizes."
+                )
+            action_space.append(spaces.Discrete(c.size))
         
         return action_space
     
     def action(self, actions: List[float]) -> List[List[int]]:
         """Returns discretized actions."""
 
-        return [list(c[a[0]]) for a, c in zip(actions, self.combinations)]
+        resolved = []
+        for a, c in zip(actions, self.combinations):
+            if isinstance(a, (int, np.integer)):
+                idx = int(a)
+            elif isinstance(a, np.ndarray) and a.ndim == 0:
+                idx = int(a.item())
+            else:
+                idx = int(a[0])
+            resolved.append(list(c[idx]))
+        return resolved
     
     def set_combinations(self) -> List['DiscreteCombinations']:
         """Returns all combinations of discrete actions.
@@ -732,7 +933,7 @@ class TabularQLearningWrapper(Wrapper):
         Then number of bins for each active action in each building.
     default_observation_bin_size: int, default = 10
         The default number of bins if `bin_sizes` is unspecified for any active building observation.
-    default_action_bin_size: int, default = 10
+    default_action_bin_size: int, default = 11
         The default number of bins if `bin_sizes` is unspecified for any active building action.
     """
 
@@ -769,10 +970,16 @@ class StableBaselines3ObservationWrapper(ObservationWrapper):
 
         return self.env.observation_space[0]
     
-    def observation(self, observations: List[List[float]]) -> np.ndarray:
-        """Returns observations as 1-dimensional numpy array."""
+    def observation(self, observations: List[List[float]]):
+        """Returns observations as 1-dimensional numpy array (or scalar int for Discrete spaces)."""
 
-        return np.array(observations[0], dtype='float32')
+        space = self.observation_space
+        if isinstance(space, spaces.Discrete):
+            inner = observations[0]
+            if isinstance(inner, (list, tuple, np.ndarray)):
+                return int(np.asarray(inner).reshape(-1)[0])
+            return int(inner)
+        return np.array(observations[0], dtype=getattr(space, 'dtype', None) or 'float32')
 
 class StableBaselines3ActionWrapper(ActionWrapper):
     """Action wrapper for :code:`stable-baselines3` algorithms.
@@ -880,7 +1087,7 @@ class RLlibSingleAgentWrapper(StableBaselines3Wrapper):
     """
 
     def __init__(self, env_config: Mapping[str, Any]):
-        env_kwargs = env_config['env_kwargs']
+        env_kwargs = dict(env_config['env_kwargs'])
         env_kwargs['central_agent'] = True
         assert 'schema' in env_kwargs, 'missing schema key in env_kwargs.'
         env = CityLearnEnv(**env_kwargs)
@@ -961,8 +1168,27 @@ class RLlibMultiAgentActionWrapper(ActionWrapper):
     def action(self, actions: Mapping[str, np.ndarray]) -> List[List[float]]:
         """Parses actions into data structure for :py:meth:`citylearn.citylearn.CityLearnEnv.step`."""
 
-        # Order by agent ID, not by the order of the dictionary, which RLlib does not guarantee.
-        return [list(actions[f'agent_{i}']) for i in range(len(actions))]
+        if not isinstance(actions, Mapping):
+            raise TypeError('RLlibMultiAgentActionWrapper expects a mapping of agent_id -> action.')
+        agent_spaces = list(self.env.action_space)
+        unknown = sorted(set(actions.keys()) - {f'agent_{i}' for i in range(len(agent_spaces))})
+        if unknown:
+            raise KeyError(f'Unknown agent id(s) in action mapping: {unknown}.')
+        parsed = []
+        for i, space in enumerate(agent_spaces):
+            key = f'agent_{i}'
+            if key not in actions:
+                if isinstance(space, spaces.Discrete):
+                    parsed.append([0])
+                else:
+                    parsed.append(np.zeros(space.shape, dtype=space.dtype or 'float32').reshape(-1).tolist())
+                continue
+            raw = actions[key]
+            if np.ndim(raw) == 0:
+                parsed.append([raw.item() if isinstance(raw, np.generic) else raw])
+            else:
+                parsed.append(np.asarray(raw).reshape(-1).tolist())
+        return parsed
 
 class RLlibMultiAgentRewardWrapper(RewardWrapper):
     """Action wrapper for :code:`RLlib` multi-agent algorithms.
@@ -1032,7 +1258,7 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
             pass
 
         super().__init__()
-        env_kwargs = env_config['env_kwargs']
+        env_kwargs = dict(env_config['env_kwargs'])
         env_kwargs['central_agent'] = False
         assert 'schema' in env_kwargs, 'missing schema key in env_kwargs.'
         env = CityLearnEnv(**env_kwargs)
@@ -1084,6 +1310,24 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
         truncated = {'__all__': truncated, **{a: truncated for a in self._agent_ids}}
         info = {a: info for a in self._agent_ids}
 
+        return observations, reward, terminated, truncated, info
+
+    def step_many(
+        self,
+        action_dict: Mapping[str, np.ndarray],
+        repeat_steps: int = 1,
+        stop_on_done: bool = True,
+        return_substeps: bool = False,
+    ):
+        observations, reward, terminated, truncated, info = self.env.step_many(
+            action_dict,
+            repeat_steps=repeat_steps,
+            stop_on_done=stop_on_done,
+            return_substeps=return_substeps,
+        )
+        terminated = {'__all__': terminated, **{a: terminated for a in self._agent_ids}}
+        truncated = {'__all__': truncated, **{a: truncated for a in self._agent_ids}}
+        info = {a: info for a in self._agent_ids}
         return observations, reward, terminated, truncated, info
 
     def evaluate(self, **kwargs) -> pd.DataFrame:

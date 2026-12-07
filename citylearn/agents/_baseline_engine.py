@@ -21,6 +21,13 @@ from citylearn.agents._rule_engine import ChargerInfo, RulePolicyBase, StorageIn
 # citylearn.electric_vehicle.EV_SERVICE_SOC_TOLERANCE, so their departures meet the target.
 EV_CHARGE_STOP_SOC_TOLERANCE = 0.001
 
+# In the last interval before departure the engines may draw this much more AC energy than the
+# battery-side SOC gap, to cover charger and battery losses they cannot observe. The AC-side
+# `min_required_action_normalized` (#421) covers those losses at full charger power when the
+# observation is available; the allowance stays for runs without it and for the lower efficiency
+# of a charger or battery curve at the part-load power of a last interval.
+EV_LAST_INTERVAL_LOSS_ALLOWANCE = 1.25
+
 # Fixed reference tariff: Core30 2023 OMIE terciles, rounded to 4 decimals.
 # Selection uses prices only, never controller outcomes or 2024 data.
 BASIC_PRICE_DEFAULTS = {
@@ -443,7 +450,12 @@ class _OperationalBaselinePolicy(RulePolicyBase):
     ) -> None:
         current_net = None
         if self._current_step_load_ratios:
-            current_net = self._current_step_passive_net_kw(obs, obs_map, self._current_step_load_ratios[agent_idx])
+            current_net = self._current_step_passive_net_kw(
+                obs,
+                obs_map,
+                self._current_step_load_ratios[agent_idx],
+                agent_idx=agent_idx,
+            )
         if current_net is None:
             local_surplus = self._pv_surplus_kw(obs, obs_map)
             local_import = self._get_import_power(obs, obs_map)
@@ -848,18 +860,48 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             return observed_min, observed_max
         return min_soc, max_soc
 
+    def _is_aliased_solar_generation(
+        self,
+        obs_map: Mapping[str, int],
+        agent_idx: Optional[int] = None,
+    ) -> bool:
+        aliased_by_agent = getattr(self, "_aliased_obs_names", None)
+        if aliased_by_agent:
+            if agent_idx is not None and 0 <= agent_idx < len(aliased_by_agent):
+                if "solar_generation" in aliased_by_agent[agent_idx]:
+                    return True
+            elif agent_idx is None:
+                obs_index = getattr(self, "_obs_index", None) or ()
+                for idx, candidate_map in enumerate(obs_index):
+                    if candidate_map is obs_map and idx < len(aliased_by_agent):
+                        if "solar_generation" in aliased_by_agent[idx]:
+                            return True
+                        break
+        solar_idx = obs_map.get("solar_generation")
+        if solar_idx is None:
+            return False
+        if solar_idx == obs_map.get("pv_power_kw"):
+            return True
+        flex_idx = obs_map.get("electric_vehicle_is_flexible")
+        return flex_idx is not None and solar_idx > flex_idx
+
     def _current_step_passive_net_kw(
-        self, obs: np.ndarray, obs_map: Mapping[str, int], time_step_ratio: float,
+        self,
+        obs: np.ndarray,
+        obs_map: Mapping[str, int],
+        time_step_ratio: float,
+        *,
+        agent_idx: Optional[int] = None,
     ) -> Optional[float]:
         """Use current-step load and PV only when both terms are observable."""
         load_kwh = self._get_value(obs, obs_map, "non_shiftable_load", default=float("nan"))
         if not math.isfinite(load_kwh):
             return None
 
-        # The flattener can alias missing solar_generation to settled PV in kW.
+        # The flattener aliases missing solar_generation from settled pv_power_kw scaled by step_hours.
         pv_kwh = float("nan")
         solar_idx = obs_map.get("solar_generation")
-        if solar_idx is not None and solar_idx != obs_map.get("pv_power_kw"):
+        if solar_idx is not None and not self._is_aliased_solar_generation(obs_map, agent_idx=agent_idx):
             pv_kwh = self._get_value(obs, obs_map, "solar_generation", default=float("nan"))
         if not math.isfinite(pv_kwh):
             if self._get_value(obs, obs_map, "active_pvs_count", default=float("nan")) != 0.0:
@@ -958,9 +1000,9 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             obs,
             obs_map,
             [
-                "charging_building_headroom_kw",
                 "building_import_headroom_kw",
-                "phase_headroom_kw",
+                "charging_building_headroom_kw",
+                "import_phase_headroom_kw",
                 "district__community_building_headroom_kw",
                 "district__community_phase_headroom_kw",
             ],
@@ -1539,10 +1581,15 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             float(ctx["hours_to_departure"]) - self._effective_ev_deadline_buffer_hours(),
             self.step_hours,
         )
-        required_rate = service_gap * float(ctx["capacity"]) / (hours * float(ctx["max_power"]))
+        # The engine's own rate is battery-side: the deadline buffer and the service margin cover the charger and
+        # battery losses it cannot observe. `min_required_action_normalized` is AC-side and already includes them
+        # (#421), so the margin is added to the engine's rate only.
+        required_rate = (
+            service_gap * float(ctx["capacity"]) / (hours * float(ctx["max_power"])) + max(0.0, margin_rate)
+        )
         if not math.isnan(simulator_required):
             required_rate = max(required_rate, simulator_required)
-        return float(np.clip(required_rate + max(0.0, margin_rate), 0.0, 1.0))
+        return float(np.clip(required_rate, 0.0, 1.0))
 
     def _ev_departure_is_infeasible(self, ctx: Mapping[str, float | bool | None]) -> bool:
         departure_margin = self._ctx_float(ctx, "departure_margin")
@@ -1612,9 +1659,10 @@ class _OperationalBaselinePolicy(RulePolicyBase):
         if float(ctx["soc"]) >= target_soc - tolerance:
             return 0.0
         gap_to_target = max(target_soc - float(ctx["soc"]), 0.0)
-        max_target_rate = (
+        gap_rate = (
             gap_to_target * float(ctx["capacity"]) / (self.step_hours * float(ctx["max_power"]))
         )
+        max_target_rate = gap_rate
         # A command below the charger minimum does not trickle-charge: it is
         # zero output. Allow the final viable charging interval to cross the
         # requested SOC slightly, rather than permanently stopping below it.
@@ -1627,9 +1675,10 @@ class _OperationalBaselinePolicy(RulePolicyBase):
         elif float(ctx.get("hours_to_departure", float("inf"))) <= self.step_hours + 1.0e-9:
             # In the last charging interval, the battery-side SOC gap is not
             # an AC energy cap: charger and battery losses can leave a deficit
-            # with no later interval to correct it. Honour the service request
-            # (already bounded by power/PV availability), accepting overshoot.
-            max_target_rate = 1.0
+            # with no later interval to correct it. Allow enough extra AC energy
+            # for those losses, instead of full power, which overshot the
+            # target by far more than the losses.
+            max_target_rate = max(gap_rate * EV_LAST_INTERVAL_LOSS_ALLOWANCE, minimum_rate)
         simulator_required = self._ctx_float(ctx, "min_required_action")
         if not math.isnan(simulator_required):
             max_target_rate = max(max_target_rate, simulator_required)
@@ -1889,7 +1938,9 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             if prefix is None or not self._deferrable_is_startable(obs, obs_map, prefix):
                 continue
             urgency = self._get_deferrable_value(obs, obs_map, prefix, "urgency_ratio", default=0.0)
-            slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=1.0)
+            slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=float("nan"))
+            if not math.isfinite(slack):
+                slack = 1.0 - urgency if urgency >= 0.0 else 1.0
             if (
                 self._deferrable_must_start_now(obs, obs_map, prefix)
                 or urgency >= self.deferrable_urgency_threshold
@@ -1954,10 +2005,10 @@ class NormalPolicy(_OperationalBaselinePolicy):
             # CityLearn: available_charge_power_kw is published only with the
             # entity_core_electrical bundle. Without it, estimate the power the
             # EV can accept from the observed SOC, battery capacity, charger
-            # power and charger efficiency, as the Simulator computes that
-            # observation. The estimate omits the service import limit, the
-            # efficiency curve and capacity fade, which are not observable
-            # without the bundle; the observation stops at the degraded capacity.
+            # power and charger efficiency. The estimate omits the service import
+            # limit, the EV battery's own efficiency and capacity fade, which are
+            # not observable without the bundle; the observation divides by that
+            # efficiency and stops at the degraded capacity.
             efficiency = self._get_ev_value(
                 obs,
                 obs_map,
@@ -2056,7 +2107,10 @@ class NormalTargetPolicy(NormalPolicy):
 
     The last command is bounded by the remaining stored-energy gap, without
     assuming unobserved charger/battery efficiencies. If that command is below
-    the charger minimum, stop below the target instead of overshooting it.
+    the charger minimum, the last step charges at the minimum power and crosses
+    the target slightly, as the rule-based baselines do, rather than leaving
+    the EV below it. Charging stops ``EV_CHARGE_STOP_SOC_TOLERANCE`` below the
+    target, inside the KPI service tolerance.
     """
 
     def __init__(self, config: Dict[str, Any]) -> None:
@@ -2115,15 +2169,18 @@ class NormalTargetPolicy(NormalPolicy):
             return 0.0
         # Float32 observations/actions need a tiny SOC margin at the cap.
         gap = max(0.0, float(ctx["required_soc"]) - float(ctx["soc"]) - 1.0e-6)
-        if gap <= 0.0:
+        if gap <= EV_CHARGE_STOP_SOC_TOLERANCE:
             return 0.0
         energy_cap_rate = gap * float(ctx["capacity"]) / (self.step_hours * float(ctx["max_power"]))
         rate = min(self.ev_normal_charge_rate, energy_cap_rate, 1.0)
         minimum_rate = float(ctx["min_power"]) / float(ctx["max_power"])
-        if rate <= 0.0 or rate < minimum_rate:
+        # A command below the charger minimum is zero output, so the EV would
+        # leave below its target. Charge the last step at the minimum instead.
+        rate = max(rate, minimum_rate)
+        if rate <= 0.0:
             return 0.0
         clipped = self._clip_non_v2g_charge(rate, bounds)
-        return clipped if minimum_rate <= clipped <= energy_cap_rate else 0.0
+        return clipped if clipped >= minimum_rate and clipped > 0.0 else 0.0
 
 
 class RBCBasicPolicy(_OperationalBaselinePolicy):
@@ -2229,7 +2286,9 @@ class RBCBasicPolicy(_OperationalBaselinePolicy):
             return 0.0
 
         urgency = self._get_deferrable_value(obs, obs_map, prefix, "urgency_ratio", default=0.0)
-        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=1.0)
+        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=float("nan"))
+        if not math.isfinite(slack):
+            slack = 1.0 - urgency if urgency >= 0.0 else 1.0
         price_ctx = self._get_price_context(obs, obs_map)
         if (
             self._deferrable_must_start_now(obs, obs_map, prefix)
@@ -2387,7 +2446,9 @@ class RBCSmartPolicy(RBCBasicPolicy):
             return 0.0
 
         urgency = self._get_deferrable_value(obs, obs_map, prefix, "urgency_ratio", default=0.0)
-        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=1.0)
+        slack = self._get_deferrable_value(obs, obs_map, prefix, "slack_ratio", default=float("nan"))
+        if not math.isfinite(slack):
+            slack = 1.0 - urgency if urgency >= 0.0 else 1.0
         surplus = self._budget_value(
             agent_idx, "local_surplus_kw", self._pv_surplus_kw(obs, obs_map)
         )
@@ -2607,6 +2668,25 @@ class _EconomicSmartPolicy(RBCSmartPolicy):
             return self._deferrable_start_value(bounds)
         return 0.0
 
+    def _pv_expected_without_surplus_forecast(self, obs, obs_map) -> bool:
+        """Whether PV is forecast for a building with PV while no PV-surplus forecast is observed.
+
+        The cheap-price grid charge waits while a local PV surplus is forecast. That forecast comes from
+        ``forecast_pv_surplus_mean``, ``forecast_export`` or ``forecast_net`` observations; CityLearn
+        publishes ``forecast_net_next_*_kw`` only with the ``entity_forecasts_derived`` bundle. Without
+        them the expected surplus read as zero, so the battery charged from the grid before sunrise and
+        then exported the PV it could no longer store (#400). The solar resource forecast (PV or
+        irradiance) then stands in for the missing surplus forecast.
+        """
+        if any(
+            self._forecast_values(obs, obs_map, [token], exclude_tokens=["community"])
+            for token in ("forecast_pv_surplus_mean", "forecast_export", "forecast_net")
+        ):
+            return False
+        if self._get_value(obs, obs_map, "active_pvs_count", default=1.0) <= 0.0:
+            return False
+        return self._forecast_solar_resource_expected(obs, obs_map)
+
     def _storage_demand(self, agent_idx, obs, obs_map):
         local = self._budget_value(
             agent_idx, "local_import_kw", self._get_import_power(obs, obs_map)
@@ -2660,6 +2740,7 @@ class _EconomicSmartPolicy(RBCSmartPolicy):
             bool(price["cheap"])
             and not peak
             and expected <= self.pv_surplus_threshold_kw
+            and not self._pv_expected_without_surplus_forecast(obs, obs_map)
             and soc < min(max_soc, self.storage_price_charge_soc_ceiling)
         ):
             # Reserve current connection capacity for the service actions that
@@ -2749,9 +2830,9 @@ class RBCSmartLocalPolicy(_EconomicSmartPolicy):
 
     def _get_headroom_kw(self, obs: np.ndarray, obs_map: Mapping[str, int]) -> float:
         exact_names = (
-            "charging_building_headroom_kw",
             "building_import_headroom_kw",
-            "phase_headroom_kw",
+            "charging_building_headroom_kw",
+            "import_phase_headroom_kw",
         )
         for name in exact_names:
             value = self._get_value(obs, obs_map, name, default=float("nan"))

@@ -68,6 +68,16 @@ dos seus carregadores de VE, aparelhos diferíveis e escadas rolantes, agrupadas
 (`Building.flat_observation_order`). Normalize por posição com `observation_space.low` e `high`,
 ou por nome com `observation_names`; ambos dão os mesmos limites.
 
+## Temporalidade Causal das Observações (`flat` e `entity`)
+
+Tanto a interface `flat` como a interface `entity` aplicam a mesma fronteira causal estrita em `t - 1` em cada passo de decisão `t`:
+
+- **Intervalo liquidado `t - 1` (emitindo `0.0` em `t = 0`, antes de qualquer intervalo ser executado, com `meta["endogenous_time_step"] == -1` em `t = 0`):** `non_shiftable_load`, `solar_generation`, `load_power_kw` (carga elétrica total liquidada do edifício: AVAC + AQS + não deslocável + diferíveis + escadas rolantes + carregamento positivo por carregador de VE, excluindo BESS e descarga V2G), `pv_power_kw`, `pv.generation_*`, `net_power_kw`, consumos dos equipamentos, `cooling_demand`, `heating_demand`, `dhw_demand`, meteorologia realizada (`outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`), `carbon_intensity` realizada, eficiências (COP) de bombas de calor, `entity_action_feedback` e margens do serviço elétrico (em `t = 0`, as margens partem dos limites declarados do edifício e das fases sem ler a carga nem o FV do passo `0`). As séries contrafactuais `*_without_control` são excluídas das fontes de observação e nunca são expostas aos agentes.
+- **Conhecido no instante de decisão `t`:** calendário e relógio (com feriado `day_type == 8` mapeado para o ângulo cíclico de domingo e `is_weekend = 1.0`, alinhando as fases cíclicas entre `flat` e `entity` sem desfasamento de 1 hora; em `entity_temporal_derived`, `hour_sin`/`hour_cos` usam a hora fracionária do dia `hour + minutes / 60 + seconds / 3600`, enquanto o wrapper de normalização periódica flat codifica a `hour` inteira), SOC atual da bateria e dos VE, VE atualmente ligado e pedido de sessão declarado, preços de eletricidade publicados (`electricity_pricing` e `electricity_pricing_predicted_*`), previsões meteorológicas publicadas (`*_predicted_*`), `indoor_dry_bulb_temperature` e set-points, `comfort_band`, `occupant_count`, `power_outage` ativo, pedido ativo de resposta à procura, falhas de robustez ativas (sem o `end_time_step` futuro) e ciclos diferíveis anunciados (`t >= announced_time_step`, por omissão `earliest_start_time_step`).
+- **`deferrable_appliance.can_start`:** verifica a janela de escalonamento, a falha de energia ativa (durante uma falha, verificando o FV local causal mais o apoio prospetivo de BESS/V2B) e a margem liquidada em `t - 1` (ou os limites declarados em `t = 0`), sem ler a carga nem o FV do passo `t`.
+- **Políticas nativas BAU e RBC:** `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` e `RBCCommunityPolicy` (bem como a referência BAU nativa de `evaluate_v2()`) operam exatamente sobre as mesmas observações causais em `t - 1`.
+- **Exportação FV ligada à rede e corte de produção:** o corte automático da produção fotovoltaica pelo inversor (`pv_curtailment > 0`) ocorre apenas durante cortes de energia em modo ilhado (`power_outage == 1`), enquanto a exportação fotovoltaica ligada à rede acima de `export_kw` é registada como excedência de exportação do serviço elétrico sem corte automático do inversor.
+
 ## Modo entity
 
 ```python
@@ -101,15 +111,27 @@ As observações entity têm esta estrutura:
     "building_to_deferrable_appliance": np.ndarray,
     "charger_to_ev_connected": np.ndarray,
     "charger_to_ev_connected_mask": np.ndarray,
-    "charger_to_ev_incoming": np.ndarray,
-    "charger_to_ev_incoming_mask": np.ndarray
+    "charger_to_ev_incoming": np.ndarray,          # apenas quando o dataset tem state == 2 e observações incoming ativas
+    "charger_to_ev_incoming_mask": np.ndarray      # apenas quando o dataset tem state == 2 e observações incoming ativas
   },
   "meta": {
     "time_step": int,
     "endogenous_time_step": int,
+    "seconds_per_time_step": float,
     "spec_version": "entity_v1",
+    "temporal_semantics": {
+      "decision_time_inputs": "t",
+      "realized_measurements": "t_minus_1_settled",
+      "initial_realized_value": 0.0,
+      "exogenous": "t_decision_inputs_and_t_minus_1_realized",
+      "endogenous": "t_minus_1_settled",
+      "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k"
+    },
+    "forecast_config": { ... },                    # método ativo de previsões derivadas, arranque a frio e fonte de preços
     "topology_version": int,
-    "runtime_status": {
+    "demand_response": { ... },                    # apenas quando demand_response está ativo
+    "robustness": { ... },                         # apenas quando robustness ou entity_robustness está ativo (omitido em hidden_faults)
+    "runtime_status": {                            # apenas quando robustness ou entity_robustness está ativo (omitido em hidden_faults)
       "version": "runtime_status_v1",
       "emits_health_state": false,
       "active_events": [],
@@ -158,6 +180,8 @@ from citylearn.wrappers import ClippedObservationWrapper, NormalizedObservationW
 env = NormalizedObservationWrapper(ClippedObservationWrapper(env))
 ```
 
+Nota sobre o `PassiveEnvChecker` do Gymnasium e o `check_env` do Stable Baselines3: um `CityLearnEnv(interface="flat")` direto expõe `observation_space: List[gymnasium.spaces.Box]` (um `Box` por agente, uma lista Python em vez de um único `gymnasium.Space`), pelo que correr `PassiveEnvChecker` ou `check_env` do SB3 num ambiente flat com `central_agent=True` requer envolvê-lo com `StableBaselines3Wrapper` (combinado com `ClippedObservationWrapper` quando as observações térmicas podem sair dos limites estimados). Pelo contrário, `CityLearnEnv(interface="entity")` expõe um único `gymnasium.spaces.Dict` e passa diretamente no `PassiveEnvChecker`.
+
 Onde o modelo não tem um limite rígido, os limites são estimativas que
 `Building.estimate_observation_space_limits` calcula a partir das séries do
 dataset na janela de simulação. Para as observações térmicas:
@@ -168,16 +192,25 @@ dataset na janela de simulação. Para as observações térmicas:
 | `indoor_dry_bulb_temperature_heating_delta`, `indoor_dry_bulb_temperature_cooling_delta` | Fixo em ±`maximum_temperature_delta`, [−20, 20] por omissão. |
 | Set points de aquecimento e de arrefecimento | Intervalo do horário do dataset. Nos edifícios com interação dos ocupantes, com a física da versão 2, alargado a `set_point_limits` (15–30 °C por omissão); os ocupantes nunca levam o set point para além desses limites, pelo que estes limites são exatos. |
 
+As energias dos aparelhos diferíveis são limitadas pelas definições dos ciclos
+dos aparelhos: `cycle_energy_kwh` e `remaining_energy_kwh` por [0, a maior
+energia de ciclo dos aparelhos do edifício], e `current_step_energy_kwh` por
+[0, a maior energia por passo dos seus perfis de ciclo]. Nenhum ciclo pode
+indicar mais, pelo que estes limites valem com qualquer controlador (o CityLearn
+3.6.0 usava o limite provisório [-1, 1e6]). A tabela
+entity `deferrable_appliance` limita as três por [0, a maior energia de ciclo da
+comunidade, pelo menos 1 kWh].
+
 Cada limite é depois alargado de `observation_space_limit_delta` (0 por omissão).
 
 A temperatura interior dos edifícios LSTM depende da forma como o AVAC é usado,
 pelo que ficar dentro destas estimativas depende do controlador. Nos dois bairros
-do Quebec (20 edifícios, passos 0–2159, física da versão 2):
+do Quebec (20 edifícios, passos 0–2159):
 
 | Controlador | Temperatura interior | Delta de aquecimento | Set point |
 |---|---|---|---|
-| AVAC à procura do dataset: `BusinessAsUsualAgent` com `baseline_version=2` (predefinida), `RBCBasicPolicy`, `RBCSmartPolicy`, `RBCCommunityPolicy` | dentro, 17,0–26,5 °C face a [−1,1; 42,4] | dentro | dentro |
-| AVAC sem funcionar: `BusinessAsUsualAgent` com `baseline_version=1`, as referências baseadas em regras com `hvac='off'`, `ZeroActionAgent` | abaixo de `low` em 38% dos passos-edifício, até 22,6 °C | abaixo de `low` em 89% dos passos-edifício, até 31,6 °C | dentro |
+| AVAC à procura do dataset: `BusinessAsUsualAgent` (predefinição), `RBCBasicPolicy`, `RBCSmartPolicy`, `RBCCommunityPolicy` | dentro, 17,0–26,5 °C face a [−1,1; 42,4] | dentro | dentro |
+| AVAC sem funcionar: o BAU e as referências baseadas em regras com `hvac='off'`, `ZeroActionAgent` | abaixo de `low` em 38% dos passos-edifício, até 22,6 °C | abaixo de `low` em 89% dos passos-edifício, até 31,6 °C | dentro |
 | Ações aleatórias | acima de `high` em 7% dos passos-edifício, até 20,7 °C | acima de `high` em 19% dos passos-edifício, até 27,3 °C | dentro |
 
 Sem aquecimento, a temperatura interior desce em direção à temperatura exterior,
@@ -209,11 +242,13 @@ charger_units = specs["tables"]["charger"]["units"]
 |---|---|
 | `ids` | IDs canónicos estáveis das linhas. |
 | `features` | Nomes das colunas. |
-| `units` | Unidades inferidas. |
+| `units` | Unidades físicas explícitas do mapa canónico de unidades. |
 | `feature_metadata` | Unidade, bundle e indicador legacy por feature. |
+| `sentinels` | Convenções explícitas de sentinela (`unavailable: -1.0`, `unlimited_headroom_kw: 1e6`, `masked_contract_value: -9999.0`, `zero_physical: 0.0`). |
 | `actions` | IDs, colunas e unidades das tabelas de ações. |
 | `edges` | Metadados das tabelas de origem/destino. |
 | `topology` | IDs ativos, ciclo de vida e versão da topologia. |
+| `temporal_semantics` | Contrato de entradas no instante de decisão (`t`), valores liquidados (`t - 1`) e `event_boundary`. |
 | `runtime_status_contract` | Vocabulário de estado, valores predefinidos esparsos e a fronteira explícita sem estado de saúde. |
 | `action_execution_contract` | Fases da ação: pedida, depois do canal, limitada e aplicada. |
 
@@ -221,20 +256,24 @@ charger_units = specs["tables"]["charger"]["units"]
 
 | Campo | Significado |
 |---|---|
-| Observações exógenas | Lidas no passo `t`. Exemplos: meteorologia, preços, horários. |
-| Observações endógenas | Lidas em `t-1`, já liquidado. Exemplos: consumo anterior e SOC depois da última ação. |
-| Observação terminal | A mesma regra no `t` final: features exógenas e de calendário da última linha de dados, endógenas do último intervalo executado. As séries dos edifícios continuam a conter apenas intervalos executados. Os estados dos carregadores, dos aparelhos diferíveis e das escadas rolantes não avançam e ficam no último intervalo executado. |
+| Entradas no instante de decisão | Lidas no passo `t`. Exemplos: calendário, SOC atual, preços publicados, previsões meteorológicas, cortes de energia ativos e ciclos diferíveis anunciados. |
+| Observações realizadas e endógenas | Lidas em `t - 1`, já liquidado (`0.0` em `t = 0`, com `meta["endogenous_time_step"] == -1` em `t = 0`). Exemplos: carga, FV, meteorologia, carbono, consumo e feedback de ações anteriores. |
+| Observação terminal | A mesma regra no `t` final: features de decisão e calendário da última linha de dados, realizadas e endógenas do último intervalo executado. As séries dos edifícios continuam a conter apenas intervalos executados. `DeferrableAppliance` e `Escalator` avaliam vistas terminais só de leitura de ciclo de vida/exógenas em `obs_T` (`include_all=False`) sem alterar o estado do episódio nem os KPIs, enquanto os estados dos carregadores ficam no último intervalo executado. |
 | Eventos de topologia | Os eventos em `k` são aplicados depois do intervalo `k-1` e antes da associação dos VE e da observação em `k`. |
 
 ## Bundles entity
 
 | Bundle | Predefinição | Tabelas | Finalidade |
 |---|---:|---|---|
-| `entity_base` | sempre ativo | charger, storage, deferrable | Features estáticas e de serviço essenciais. |
-| `entity_core_electrical` | desativado | building, charger, ev, storage, pv | Potência, energia por passo, eficiência, SOC derivado e FV. |
-| `entity_community_operational` | desativado | district | Agregados, margem, contagens e versão da topologia. |
+| `entity_base` | sempre ativo | charger, storage, pv, deferrable_appliance | Features estáticas, FV e de serviço essenciais. |
+| `entity_core_electrical` | desativado | building, charger, ev, storage | Potências canónicas em kW, eficiência, margens e descritores de flexibilidade. |
+| `entity_community_operational` | desativado | district | Agregados comunitários em kW, margens, contagens e versão da topologia. |
 | `entity_forecasts_existing` | desativado | district | Previsões já presentes no dataset. |
-| `entity_temporal_derived` | desativado | district, building | Desfasamentos curtos e médias móveis. |
+| `entity_forecasts_derived` | desativado | district, building | Previsões pontuais compactas de preço, carga, FV e procura líquida em horizontes `>= seconds_per_time_step` (configuradas em `derived_forecasts`: `load_pv_method` usa por omissão `"daily_persistence"` causal, enquanto `price_source` usa por omissão `"known_future_market_input"`, salvo configuração para `publication_aware_day_ahead_market_input` ou `daily_persistence`). |
+| `entity_temporal_derived` | desativado | district, building | Médias móveis de 3 passos da energia líquida (`district` e `building`) e features cíclicas de calendário (apenas em `district`; `hour_sin`/`hour_cos` usam a hora fracionária do dia `hour + minutes / 60 + seconds / 3600`, e `day_type == 8` mapeia para domingo com `is_weekend = 1.0`). |
+| `entity_action_feedback` | desativado | charger, storage, deferrable_appliance | Feedback das ações pedidas, limitadas e aplicadas, com flags do motivo do corte. |
+| `entity_demand_response` | desativado | district | Campos do pedido ativo de resposta à procura, baseline congelada (`dr_baseline_power_kw`, `0.0` quando inativo ou inválido) com flag explícita `dr_baseline_valid`, e entrega/falta do passo anterior. |
+| `entity_robustness` | desativado | district | Estado ativo de robustez e contadores de corrupção do passo anterior. |
 
 ## Ações entity
 
@@ -256,18 +295,25 @@ Também são suportadas substituições indexadas por ID:
 actions = {
     "map": {
         "building:Building_1": {"electrical_storage": 0.2},
-        "charger:Building_1:AC001": {"electric_vehicle_storage": 0.5},
-        "deferrable_appliance:Building_1:washer_1": {"start": 1.0}
+        "charger:Building_1/charger_1_1": {"electric_vehicle_storage": 0.5},
+        "deferrable_appliance:Building_1/deferrable_appliance_1": {"start": 1.0}
     }
 }
 ```
 
-Use IDs com prefixo para integrações robustas com GraphRL e Transformers.
+Cada chave tem a forma `<tipo>:<id>`. `<tipo>` é `building`, `charger` ou `deferrable_appliance`,
+e `<id>` é um dos IDs listados em `env.entity_specs["actions"][<tipo>]["ids"]`: o nome do edifício
+para edifícios, e `<edifício>/<equipamento>` para carregadores e equipamentos diferíveis (repare na
+`/`). O exemplo usa os IDs do `Building_1` em `citylearn_challenge_2022_phase_all_plus_evs`. Use estes
+IDs com prefixo para integrações robustas com GraphRL e Transformers.
 
 Depois de um passo em modo entity, `info["entity_action_execution"]` contém
-entradas por ID estável com o comando pedido, o valor depois das perturbações
-do canal, o valor limitado pelo equipamento e a potência fisicamente aplicada,
-quando observável. As quantidades indisponíveis são `None`.
+entradas por ID estável para ações de edifício, carregador, aparelho diferível e
+escadas rolantes (`escalator_actions`), registando o comando pedido, o valor
+depois das perturbações do canal, o valor limitado pelo equipamento, a potência
+fisicamente aplicada quando observável, e os `limitation_reasons` da camada de
+equipamento (incluindo `actuator_channel_modified` quando falhas no canal de
+robustez alteram o comando). As quantidades indisponíveis são `None`.
 `info["topology_events_applied"]` identifica os eventos aplicados antes da
 observação devolvida.
 
@@ -304,5 +350,8 @@ episódio começa no SOC inicial configurado, e o seu stock de abertura entra na
 contabilidade de energia quando se liga. O VE pode ligar-se a um carregador de
 cada vez. As métricas de partida começam uma ligação induzida pela topologia
 no SOC de abertura observado e contam as oportunidades de carregamento a
-partir dessa ligação. As exportações dos carregadores mostram a ligação que
+partir dessa ligação; as simulações de viabilidade de partida dos VE avaliam
+cada sessão de carregador de forma independente (simulação por carregador, sem
+viabilidade conjunta multi-VE, e bilateral para `within_tolerance`; ver
+[Auditoria das partidas dos VE](kpis_reference.md#auditoria-das-partidas-dos-ve)). As exportações dos carregadores mostram a ligação que
 efetivamente ocorreu. Um veículo a chegar aparece como incoming até se ligar.

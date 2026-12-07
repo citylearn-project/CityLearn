@@ -87,7 +87,12 @@ class LSTMDynamics(Dynamics, (torch.nn if torch is not None else _TorchNNPlaceho
     
     @input_size.setter
     def input_size(self, value: int):
-        self.__input_size = len(self.input_observation_names) if value is None else value
+        resolved = len(self.input_observation_names) if value is None else int(value)
+        if resolved <= 0 or resolved > len(self.input_observation_names):
+            raise ValueError(
+                f'input_size must be in [1, {len(self.input_observation_names)}], got {value!r}.'
+            )
+        self.__input_size = resolved
     
     def set_lstm(self) -> torch.nn.LSTM:
         """Initialize LSTM model."""

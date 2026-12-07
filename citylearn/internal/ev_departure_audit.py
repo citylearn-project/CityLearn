@@ -50,12 +50,17 @@ def arrival_soc(service, sim, battery, states, start):
     """Use a boundary value, never the post-action SOC being judged."""
     value = service._safe_sequence_value
     candidates = [value(getattr(sim, 'electric_vehicle_current_soc', None), start)]
-    estimated = getattr(sim, 'electric_vehicle_estimated_soc_arrival', None)
     # Same estimate row as the runtime arrival and the KPI reference.
-    index = ChargerSimulation.arrival_soc_index(
-        states, getattr(sim, 'electric_vehicle_id', None), estimated, start,
-        getattr(sim, 'electric_vehicle_session_id', None))
-    candidates.append(value(estimated, index))
+    allow_pre_window = not (
+        int(start) == 0
+        and service._ev_soc_carried_in()
+        and getattr(service.env, 'episode_split_boundary', 'shared') == 'shared'
+    )
+    candidates.append(
+        ChargerSimulation.resolve_estimated_arrival_soc(
+            sim, start, states=states, allow_pre_window=allow_pre_window,
+        )
+    )
     if start == 0:
         candidates.append(getattr(battery, 'initial_soc', None))
     for candidate in candidates:
@@ -72,8 +77,11 @@ def connected_start(service, charger, sim, ev, states, step):
     history = getattr(charger, 'past_connected_evs', None)
     countdown = getattr(sim, 'electric_vehicle_departure_time', None)
     sessions = getattr(sim, 'electric_vehicle_session_id', None)
+    trips = getattr(sim, 'electric_vehicle_trip_energy_kwh', None)
     for t in range(start, step):
         if value(history, t) is not ev:
+            start = t + 1
+        if trips is not None and np.isfinite(trips[t + 1]):
             start = t + 1
         previous = service._to_scalar(value(countdown, t), np.nan)
         following = service._to_scalar(value(countdown, t + 1), np.nan)
@@ -134,7 +142,10 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
         if not any(candidate is charger for candidate in active(step, building.name).values()):
             # Reinstalled assets have distinct instances with the same schedule.
             # Their inactive scheduled departures are not missing observations.
-            return
+            return None
+    if ev is None and step in (getattr(charger, '_double_booked_steps', None) or ()):
+        # A double-booked secondary port stayed idle while the primary port served and audited the EV.
+        return None
     counts['departures_count'] += 1
     battery = getattr(ev, 'battery', None)
     actual = service._to_scalar(service._safe_sequence_value(
@@ -147,12 +158,44 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
     tolerances = (service._ev_departure_target_tolerance(), service._ev_departure_service_tolerance(),
                   service._ev_departure_within_tolerance())
     feasibility = (None,) * len(THRESHOLDS)
+    within_lower = None
+    within_upper = None
+    audit_replay = None
     if reason is None:
-        feasibility = service._ev_departure_thresholds_feasible(
+        thresholds = tuple(max(target - tolerance, 0.) for tolerance in tolerances)
+        soc = service._ev_departure_max_charge_soc(
             building, charger, sim, ev, states, step,
-            tuple(max(target - tolerance, 0.) for tolerance in tolerances),
             audit_arrival_soc=initial, audit_interval_start=start, audit=True,
         )
+        upper_bound = min(target + tolerances[2], 1.0)
+        # Discharging or standby-only decay never increases SOC above initial, so skip the
+        # minimum-reachable replay whenever arrival SOC already satisfies the upper tolerance bound.
+        if initial <= upper_bound + service.EV_DEPARTURE_EPS:
+            min_soc = initial
+        else:
+            min_soc = service._ev_departure_min_discharge_soc(
+                building, charger, sim, ev, states, step,
+                audit_arrival_soc=initial, audit_interval_start=start, audit=True,
+            )
+        lower_feasibility = service._ev_evaluate_thresholds_from_soc(
+            tuple(service._normalize_soc_target(value) for value in thresholds),
+            soc,
+            audit=True,
+        )
+        within_lower = lower_feasibility[2]
+        if within_lower is True:
+            if min_soc is None:
+                within_upper = True
+            elif not np.isfinite(min_soc):
+                within_upper = None
+            else:
+                within_upper = bool(min_soc - service.EV_DEPARTURE_EPS <= upper_bound)
+            within_feasible = within_upper
+        else:
+            within_feasible = within_lower
+        feasibility = (lower_feasibility[0], lower_feasibility[1], within_feasible)
+        if not outage:
+            audit_replay = (start, initial, soc, min_soc)
     for label, tolerance, feasible in zip(THRESHOLDS, tolerances, feasibility):
         met = observed and (abs(actual - target) <= tolerance + service.EV_DEPARTURE_EPS
                            if label == 'within_tolerance'
@@ -163,10 +206,16 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
             if feasible is None:
                 unknown = 'invalid_battery_parameters'
             elif not feasible and outage:
-                # Zero outage charging is a conservative sufficient test only:
-                # runtime may use local PV/storage. A failure is not proof that
-                # the target was impossible without a joint supply replay.
-                unknown = 'outage_supply_not_replayed'
+                # Zero outage charging/discharging is a conservative sufficient test only:
+                # runtime may use local PV/storage (or V2B if bidirectional). On a unidirectional
+                # charger, an upper-bound failure cannot be resolved by an outage.
+                if label == 'within_tolerance' and within_lower is True and within_upper is False:
+                    max_dis = service._to_scalar(getattr(charger, 'max_discharging_power', 0.0), 0.0)
+                    v2b_enabled = bool(getattr(building, 'outage_vehicle_to_building', False))
+                    if v2b_enabled and np.isfinite(max_dis) and max_dis > service.EV_DEPARTURE_EPS:
+                        unknown = 'outage_supply_not_replayed'
+                else:
+                    unknown = 'outage_supply_not_replayed'
         status = 'unknown' if unknown else 'feasible' if feasible else 'infeasible'
         counts[f'{label}_{status}_count'] += 1
         if unknown:
@@ -174,3 +223,4 @@ def record_departure(service, counts, building, charger, sim, ev, states, step, 
         elif feasible and observed:
             counts[f'{label}_feasible_service_observed_count'] += 1
             counts[f'{label}_feasible_service_met_count'] += int(met)
+    return audit_replay

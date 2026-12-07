@@ -163,8 +163,12 @@ def test_bau_battery_covers_accepted_ev_energy_instead_of_exporting_nominal_requ
         assert actions[-1] == 1.0
         assert soc == pytest.approx(1.0, abs=1e-6)
         assert net >= -1.0e-5
-    # Without the bundle, the estimate leads to the decision the observation gives.
-    np.testing.assert_allclose(results[False][0], results[True][0], rtol=0.0, atol=1.0e-6)
+    # Without the bundle, the estimate leads to the EV decision the observation gives. The observation is AC-side
+    # and includes the EV battery's own efficiency (#421), which the estimate cannot observe, so the estimate
+    # reserves slightly less home-battery discharge for the EV.
+    np.testing.assert_allclose(results[False][0][1:], results[True][0][1:], rtol=0.0, atol=1.0e-6)
+    assert results[True][0][0] <= results[False][0][0] + 1.0e-9
+    assert results[True][0][0] == pytest.approx(results[False][0][0], abs=1.0e-3)
 
 
 @pytest.mark.parametrize("seconds", [900, 3600])
@@ -178,7 +182,7 @@ def test_bau_battery_does_not_discharge_for_a_faded_full_ev(tmp_path: Path, seco
     assert actions[-1] == 0.0
 
 
-def test_business_as_usual_stops_below_target_instead_of_overshooting_charger_minimum(tmp_path: Path):
+def test_business_as_usual_finishes_at_charger_minimum_instead_of_stopping_below_target(tmp_path: Path):
     dataset_dir = tmp_path / "minute_ev_demo"
     shutil.copytree(SOURCE_DATASET, dataset_dir)
     schema_path = dataset_dir / "schema.json"
@@ -190,9 +194,14 @@ def test_business_as_usual_stops_below_target_instead_of_overshooting_charger_mi
     env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         env.reset(seed=0)
-        env.buildings[0].electric_vehicle_chargers[0].connected_electric_vehicle.battery.soc[0] = 0.79
+        battery = env.buildings[0].electric_vehicle_chargers[0].connected_electric_vehicle.battery
+        # A command below the minimum is zero output: the last step charges at the minimum.
+        battery.soc[0] = 0.79
+        assert _ev_action(BusinessAsUsualAgent, env, ev_charge_target="requested") == pytest.approx(1.38 / 7.2)
+        # Within the stop tolerance of the target the EV already counts as served.
+        battery.soc[0] = 0.7995
         assert _ev_action(BusinessAsUsualAgent, env, ev_charge_target="requested") == pytest.approx(0.0)
-        env.buildings[0].electric_vehicle_chargers[0].connected_electric_vehicle.battery.soc[0] = 0.4
+        battery.soc[0] = 0.4
         assert _ev_action(BusinessAsUsualAgent, env, ev_charge_target="requested") == pytest.approx(1.0)
     finally:
         env.close()
@@ -251,6 +260,29 @@ def test_rule_based_baselines_serve_a_tight_departure(agent_class):
         assert _ev_action(agent_class, env) > 0.5
     finally:
         env.close()
+
+
+@pytest.mark.parametrize("engine_name", ["RBCBasicPolicy", "RBCSmartPolicy", "RBCCommunityPolicy"])
+def test_rule_based_baselines_cover_losses_in_the_last_interval_without_full_power(engine_name):
+    from gymnasium import spaces
+    from citylearn.agents import _baseline_engine as engines
+
+    engine = getattr(engines, engine_name)({"algorithm": {"hyperparameters": {}}})
+    engine.attach_environment(
+        observation_names=[["solar_generation"]], action_names=[["electrical_storage"]],
+        action_space=[spaces.Box(-1.0, 1.0, (1,))], observation_space=[None],
+        metadata={"seconds_per_time_step": 3600, "building_names": ["B"]},
+    )
+    # 40 kWh EV at 0.6 SOC, target 0.8, leaving within the hour, on a 22 kW charger (3.7 kW minimum).
+    ctx = {"connected": True, "soc": 0.6, "required_soc": 0.8, "capacity": 40.0, "max_power": 22.0,
+           "min_power": 3.7, "hours_to_departure": 1.0}
+    gap_rate = 0.2 * 40.0 / 22.0
+    # Full power would put 22 kWh into an 8 kWh gap; the allowance covers the losses only.
+    rate = engine._safe_ev_charge_rate(ctx, 1.0, (-1.0, 1.0))
+    assert rate == pytest.approx(gap_rate * engines.EV_LAST_INTERVAL_LOSS_ALLOWANCE)
+    # A small gap still gets the charger minimum, so the EV does not leave below its target.
+    ctx["soc"] = 0.79
+    assert engine._safe_ev_charge_rate(ctx, 1.0, (-1.0, 1.0)) == pytest.approx(3.7 / 22.0)
 
 
 @pytest.mark.parametrize(
@@ -365,21 +397,28 @@ def test_flat_baseline_robustness_view_leaves_the_env_and_its_random_streams_unc
     assert with_view["ev_drift"] == replay["ev_drift"]
 
 
-def test_native_bau_reference_input_stays_uncorrupted_under_flat_robustness(tmp_path):
-    actions = []
-    for enabled in (True, False):
+def test_predict_empty_applies_robustness_observation_view_under_flat_robustness(tmp_path):
+    schema_robust = _robust_minute_schema(tmp_path, True)
+    schema_clean = _robust_minute_schema(tmp_path, False)
+    trajectories = []
+    for schema, pass_obs in ((schema_robust, False), (schema_robust, True), (schema_clean, False)):
         env = CityLearnEnv(
-            _robust_minute_schema(tmp_path, enabled), central_agent=False, episode_time_steps=8, random_seed=0,
+            schema, central_agent=False, episode_time_steps=8, random_seed=0,
             interface="flat",
         )
         try:
-            env.reset(seed=0)
+            obs, _ = env.reset(seed=0)
             agent = BusinessAsUsualAgent(env)
-            env.step(agent.predict([]))
-            actions.append(agent.predict([]))
+            actions = []
+            while not env.terminated:
+                action = agent.predict(obs if pass_obs else [])
+                actions.append(action)
+                obs, *_ = env.step(action)
+            trajectories.append(np.asarray(actions, dtype="float64"))
         finally:
             env.close()
-    np.testing.assert_array_equal(np.asarray(actions[0]), np.asarray(actions[1]))
+    np.testing.assert_array_equal(trajectories[0], trajectories[1])
+    assert not np.array_equal(trajectories[0], trajectories[2])
 
 
 def test_baseline_comparison_identity_records_definition_and_parameters():
@@ -463,6 +502,10 @@ def test_business_as_usual_storage_action_uses_power_not_timestep_energy(seconds
 
         building.energy_simulation.non_shiftable_load[0] = 0.0
         building._Building__solar_generation[0] = -(target_surplus_kw * step_hours)
+        # Under #523 strict t - 1 causality, step 0's PV surplus settles after step 0 executes
+        # and is observed at step 1 (at t = 0 no prior interval has executed).
+        env.step([np.zeros(len(env.action_names[0]), dtype="float32")])
+        building.electric_vehicle_chargers[0].connected_electric_vehicle.battery.soc[0] = 1.0
         action = _business_action(env)
 
         assert action[storage_index] == pytest.approx(target_surplus_kw / building.electrical_storage.nominal_power)
@@ -606,7 +649,7 @@ def test_buildings_without_service_limits_publish_unlimited_headroom(tmp_path: P
         table = np.asarray(payload["tables"]["building"])
         names = [b.name for b in env.buildings]
         unlimited, limited = names.index("Building_10"), names.index("Building_15")
-        for feature in ("charging_building_headroom_kw", "charging_phase_L1_headroom_kw", "building_import_headroom_kw"):
+        for feature in ("charging_phase_L1_headroom_kw", "building_import_headroom_kw"):
             column = features.index(feature)
             # No limit is published as the space bound, never as 0 kW of headroom.
             assert table[unlimited, column] == CityLearnEntityInterfaceService.UNLIMITED_HEADROOM_KW
@@ -745,17 +788,20 @@ def test_bau_reference_cache_follows_the_selected_target():
         env.close()
 
 
-@pytest.mark.parametrize("seconds", [15, 900, 3600])
-@pytest.mark.parametrize("core_bundle", [False, True])
-@pytest.mark.parametrize("interface", ["flat", "entity"])
-def test_bau_bess_uses_current_step_load_and_pv_without_one_step_lag(
-    tmp_path: Path, seconds: int, core_bundle: bool, interface: str,
-):
-    # Issue #190, consequence 1: with settled t-1 electrical observations, the
-    # battery charged from the grid at sunset (when step 0 had PV surplus and
-    # step 1 had dark load) and discharged into export when load dropped to zero.
+def _sunset_env(
+    tmp_path: Path, seconds: int, core_bundle: bool, interface: str, expensive_after_sunset: bool = False,
+) -> CityLearnEnv:
+    """One building with a battery: 3 kW of PV and no load at step 0, 2 kW of load in the dark at step 1, then nothing.
+
+    With `expensive_after_sunset` the price is flat at step 0 and expensive against its forecast from step 1.
+    """
     dataset_dir = tmp_path / f"lag_{seconds}_{core_bundle}"
     shutil.copytree(SOURCE_DATASET, dataset_dir)
+    if expensive_after_sunset:
+        pricing = pd.read_csv(dataset_dir / "pricing.csv")
+        pricing.loc[:, :] = 0.10
+        pricing.loc[1:, "electricity_pricing"] = 0.30
+        pricing.to_csv(dataset_dir / "pricing.csv", index=False)
     load_path = dataset_dir / "Building_1.csv"
     frame = pd.read_csv(load_path)
     # Dataset rows are 900 s: 0.5 kWh per row is 2.0 kW.
@@ -791,40 +837,85 @@ def test_bau_bess_uses_current_step_load_and_pv_without_one_step_lag(
         episode_time_steps=4,
         random_seed=0,
     )
+    env.reset(seed=0)
+    return env
+
+
+@pytest.mark.parametrize("seconds", [15, 900, 3600])
+@pytest.mark.parametrize("core_bundle", [False, True])
+@pytest.mark.parametrize("interface", ["flat", "entity"])
+@pytest.mark.parametrize("agent_class", [BusinessAsUsualAgent, RBCBasicPolicy])
+def test_bau_bess_uses_causal_t_minus_1_load_and_pv(
+    tmp_path: Path, seconds: int, core_bundle: bool, interface: str, agent_class,
+):
+    # Under #523 strict t - 1 causality, BAU and RBCBasic operate on the same settled t - 1
+    # observations as RL and MPC controllers: at t = 0 no prior interval has settled (idle),
+    # at t = 1 they observe step 0's 3 kW PV surplus (charge), and at t = 2 they observe
+    # step 1's 2 kW dark load (discharge).
+    env = _sunset_env(tmp_path, seconds, core_bundle, interface)
     try:
-        env.reset(seed=0)
-        building = env.buildings[0]
-
         storage_idx = env.action_names[0].index("electrical_storage")
-        agent = BusinessAsUsualAgent(env)
+        agent = agent_class(env)
+        assert not agent._engine._current_step_load_ratios
 
-        # Step 0: PV surplus -> charge battery.
+        # Step 0: no prior settled interval -> battery stays idle.
         a0 = agent.predict([])
-        assert a0[0][storage_idx] > 0.0
+        assert a0[0][storage_idx] == pytest.approx(0.0, abs=1.0e-6)
         env.step(a0)
-        assert building.net_electricity_consumption[0] <= 1e-6
 
-        # Step 1 is dark with 2 kW of load. The battery must discharge.
+        # Step 1: settled step 0 had 3 kW PV surplus -> charge battery (SOC-capped at 3600 s).
         a1 = agent.predict([])
-        assert a1[0][storage_idx] == pytest.approx(-2.0 / building.electrical_storage.nominal_power)
+        assert a1[0][storage_idx] > 0.0
         env.step(a1)
 
-        # Step 2: 0 PV, 0 load -> must stay idle (0.0), not export stored energy.
+        # Step 2: settled step 1 had dark load -> discharge battery.
         a2 = agent.predict([])
-        assert a2[0][storage_idx] == pytest.approx(0.0, abs=1.0e-6)
+        assert a2[0][storage_idx] < 0.0
         env.step(a2)
-        assert building.net_electricity_consumption[2] == pytest.approx(0.0, abs=1.0e-5)
     finally:
         env.close()
 
 
-def test_current_step_bau_keeps_fallback_and_does_not_mix_thermal_history():
+@pytest.mark.parametrize("seconds", [900, 3600])
+@pytest.mark.parametrize("core_bundle", [False, True])
+@pytest.mark.parametrize("interface", ["flat", "entity"])
+@pytest.mark.parametrize("agent_class", [RBCSmartPolicy, RBCCommunityPolicy])
+def test_economic_rule_baselines_plan_the_battery_causally_from_t_minus_1(
+    tmp_path: Path, seconds: int, core_bundle: bool, interface: str, agent_class,
+):
+    # Under #523 strict t - 1 causality, Smart and Community use settled t - 1 load and PV
+    # (_use_current_step_load = False) rather than peeking at step t.
+    env = _sunset_env(tmp_path, seconds, core_bundle, interface, expensive_after_sunset=True)
+    try:
+        storage_idx = env.action_names[0].index("electrical_storage")
+        agent = agent_class(env)
+        assert not agent._engine._current_step_load_ratios
+
+        # Step 0: no prior settled interval -> stays idle.
+        a0 = agent.predict([])
+        assert a0[0][storage_idx] == pytest.approx(0.0, abs=1.0e-6)
+        env.step(a0)
+
+        # Step 1: settled step 0 had 3 kW PV surplus.
+        a1 = agent.predict([])
+        env.step(a1)
+
+        # Step 2: settled step 1 had dark load at expensive price -> discharge battery.
+        a2 = agent.predict([])
+        assert a2[0][storage_idx] < 0.0
+        env.step(a2)
+    finally:
+        env.close()
+
+
+def test_causal_bau_uses_settled_net_minus_bess_and_ev():
     with CityLearnEnv(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4) as env:
         engine = BusinessAsUsualAgent(env)._engine
+        assert not engine._current_step_load_ratios
         names = {
             "non_shiftable_load": 0,
             "pv_power_kw": 1,
-            "solar_generation": 1,
+            "solar_generation": 8,
             "active_pvs_count": 2,
             "net_power_kw": 3,
             "bess_power_kw": 4,
@@ -833,13 +924,9 @@ def test_current_step_bau_keeps_fallback_and_does_not_mix_thermal_history():
             "deferrable_appliance::washer::current_step_power_kw": 7,
         }
         values = np.array([0.5, 1.0, 1.0, 5.0, 1.0, 1.0, 7.0, 0.5, 0.25])
-        # With only the settled PV alias, the budget uses settled net minus BESS and EV.
+        # Under #523 the budget always uses settled net minus BESS and EV (5 - 1 - 1 = 3 kW).
         engine._init_dispatch_budget(0, values, names)
         assert engine._dispatch_budgets[0]["local_import_kw"] == pytest.approx(3.0)
-        # With current solar, the budget uses current load, current PV and the running cycle.
-        names = {**names, "solar_generation": 8}
-        engine._init_dispatch_budget(0, values, names)
-        assert engine._dispatch_budgets[0]["local_import_kw"] == pytest.approx(1.5)
 
 
 def _multi_episode_actions(env: CityLearnEnv, make_agent, episodes: int, fresh_agent_per_episode: bool):
@@ -955,27 +1042,72 @@ def test_baseline_attaches_again_when_the_topology_changes():
 
 @pytest.mark.parametrize("agent_class", [BusinessAsUsualAgent, RBCBasicPolicy])
 def test_battery_does_not_recharge_from_the_grid_after_its_own_export(agent_class):
-    # These baselines charge the battery only from PV surplus. (RBCSmartPolicy and RBCCommunityPolicy
-    # also charge it from the grid at cheap prices by design, so they are not checked here.) Without the entity_core_electrical bundle the baselines took the last interval's export as PV
-    # surplus. When a battery discharge overshot the load and was exported, the battery recharged from
-    # the grid in the next step: 22.8 kWh in 27 of the first 48 hours of this dataset with the BAU.
+    # These baselines charge the battery only from settled PV surplus. Without the
+    # entity_core_electrical bundle, a battery export in the dark must never be mistaken
+    # for fresh PV surplus on the next step.
     env = CityLearnEnv(
         "citylearn_three_phase_electrical_service_demo", central_agent=True, episode_time_steps=48,
         random_seed=0, interface="flat",
     )
     try:
-        observations, _ = env.reset(seed=0)
-        agent = agent_class(env)
-        while not env.terminated:
-            observations, *_ = env.step(agent.predict(observations))
-        steps = env.time_step
-        grid_charge = 0.0
-        for building in env.buildings:
-            battery = np.asarray(building.electrical_storage.electricity_consumption[:steps], dtype="float64")
-            net = np.asarray(building.net_electricity_consumption[:steps], dtype="float64")
-            charge = np.clip(battery, 0.0, None)
-            surplus_without_battery = np.clip(battery - net, 0.0, None)
-            grid_charge += float(np.sum(charge - np.minimum(charge, surplus_without_battery)))
-        assert grid_charge == pytest.approx(0.0, abs=1.0e-6)
+        assert _battery_dark_grid_charge_kwh(env, agent_class(env)) == pytest.approx(0.0, abs=1.0e-6)
     finally:
         env.close()
+
+
+def _battery_dark_grid_charge_kwh(env: CityLearnEnv, agent) -> float:
+    """Run an episode and return battery charge on steps whose settled previous interval had zero PV."""
+    observations, _ = env.reset(seed=0)
+    while not env.terminated:
+        observations, *_ = env.step(agent.predict(observations))
+    steps = env.time_step
+    dark_charge = 0.0
+    for building in env.buildings:
+        battery = np.asarray(building.electrical_storage.electricity_consumption[:steps], dtype="float64")
+        pv = np.abs(np.asarray(building.solar_generation[:steps], dtype="float64"))
+        for t in range(steps):
+            if t == 0 or pv[t - 1] <= 1.0e-6:
+                dark_charge += max(float(battery[t]), 0.0)
+    return dark_charge
+
+
+@pytest.mark.parametrize("agent_class", [RBCSmartPolicy, RBCCommunityPolicy])
+def test_economic_rule_baselines_do_not_grid_charge_before_forecast_pv_without_a_surplus_forecast(agent_class):
+    # Issue #400: Smart and Community charge the battery from the grid at a cheap price unless a local PV
+    # surplus is forecast. On a dataset with irradiance forecasts but no derived surplus forecast, the
+    # solar forecast stands in so batteries do not grid-charge in the dark before sunrise.
+    env = CityLearnEnv(
+        "citylearn_challenge_2022_phase_all", central_agent=True, episode_time_steps=48, random_seed=0,
+    )
+    try:
+        assert _battery_dark_grid_charge_kwh(env, agent_class(env)) == pytest.approx(0.0, abs=1.0e-6)
+    finally:
+        env.close()
+
+
+def test_solar_forecast_stands_in_for_a_missing_pv_surplus_forecast():
+    with CityLearnEnv(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4) as env:
+        engine = RBCSmartPolicy(env)._engine
+
+        def pv_expected(**observations) -> bool:
+            engine._obs_match_cache = {}
+            names = {name: index for index, name in enumerate(observations)}
+            values = np.asarray(list(observations.values()), dtype="float64")
+            return engine._pv_expected_without_surplus_forecast(values, names)
+
+        assert pv_expected(active_pvs_count=1.0, direct_solar_irradiance_predicted_2=400.0)
+        assert pv_expected(active_pvs_count=1.0, forecast_pv_next_1h_kw=2.0)
+        # No sun in the forecast, or no PV to use it.
+        assert not pv_expected(active_pvs_count=1.0, direct_solar_irradiance_predicted_2=50.0)
+        assert not pv_expected(active_pvs_count=0.0, direct_solar_irradiance_predicted_2=400.0)
+        # With a surplus forecast the rule reads the forecast surplus itself, as before.
+        assert not pv_expected(
+            active_pvs_count=1.0, direct_solar_irradiance_predicted_2=400.0, forecast_net_next_1h_kw=1.0,
+        )
+
+
+def test_rule_baseline_definition_versions():
+    # #400 changed the battery planning of all three and the grid charge of Smart and Community.
+    assert RBCBasicPolicy.DEFINITION_VERSION == "basic-v4"
+    assert RBCSmartPolicy.DEFINITION_VERSION == "smart-local-v4"
+    assert RBCCommunityPolicy.DEFINITION_VERSION == "community-v4"

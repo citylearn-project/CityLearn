@@ -41,6 +41,16 @@ while not (terminated or truncated):
 kpis_v2 = env.evaluate_v2()
 ```
 
+### How an episode ends
+
+A CityLearn episode always ends because its simulation window or episode split ends. That is a time limit: after it, the buildings, batteries and EVs would carry on, and the energy left in a battery still has value. So, as the Gymnasium API defines it, the last step returns `terminated=False, truncated=True`. A learner should stop bootstrapping only on `terminated`, and reset the environment on `terminated or truncated`:
+
+```text
+target = reward + gamma * (1 - terminated) * next_value  # not (1 - (terminated or truncated))
+```
+
+Treating the end of a window as terminal teaches the learner that whatever is stored at the end is worth nothing, which biases the values of the last steps of every episode towards draining the batteries and leaving EVs uncharged. The bundled SAC, MARLISA and Q-learning agents, Stable Baselines3 and RLlib already use the two flags this way. Simulation results and KPIs do not depend on these flags. `env.done` says whether the episode is over, and the `env.terminated` property keeps that meaning, so loops written as `while not env.terminated:` keep working.
+
 ## Entity Interface Example
 
 ```python
@@ -102,14 +112,14 @@ All communities must share `seconds_per_time_step`, effective episode length, `i
 | `schema` | `str`, `Path`, `Mapping` | required | Dataset name, schema path or preloaded dict. | Relative paths are resolved from `root_directory`. |
 | `root_directory` | path | schema | Base folder for dataset files. | Overrides schema value. |
 | `buildings` | list | schema | Subset of buildings to load. | Names or indices. |
-| `electric_vehicles` | list | schema | Subset of EVs to load. | Usually from `electric_vehicles_def`. |
+| `electric_vehicles` | list | schema | Subset of EVs to load. | Names, indices or `ElectricVehicle` instances; overrides `electric_vehicles_def.<ev>.include`. |
 | `simulation_start_time_step` | int | schema | First global timestep. | Inclusive. |
 | `simulation_end_time_step` | int | schema | Last global timestep. | Inclusive. |
 | `episode_time_steps` | int/list | schema | Episode size or explicit windows. | Can be used with rolling/random splits. |
-| `rolling_episode_split` | bool | schema | Sequential window episodes. | Useful for training. |
+| `rolling_episode_split` | bool | schema | Every row can start an episode (overlapping windows). | Useful for training. |
 | `random_episode_split` | bool | schema | Random window episodes. | Uses `random_seed`. |
 | `episode_split_boundary` | str | `shared` | How consecutive (non-rolling) splits meet. | `shared` shares the boundary row so every interval is simulated; `disjoint` restores the 3.6.0 splits. |
-| `ev_soc_carryover` | bool | `False` | Start each EV of an episode that continues the previous one in time from its SOC at the end of that episode. | Only the EV SOC is carried. Off, episodes are independent but a session across a boundary loses its charge; on, consecutive episodes depend on the previous controller. See the [KPI reference](kpis_reference.md#departures). |
+| `ev_soc_carryover` | bool | `False` | Start each EV of an episode that continues the previous one in time from its SOC (with exact gap standby decay across `disjoint` boundaries) and degraded capacity / SOH at the end of that episode. | Only EV battery state (SOC and SOH) is carried; stationary batteries, thermal storage, indoor temperatures and deferrable appliances still reset. Off, episodes are independent but a session across a boundary loses its charge; on, consecutive episodes depend on the previous controller. See the [KPI reference](kpis_reference.md#departures). |
 | `seconds_per_time_step` | float | schema | Physical duration of each step. | Examples: 15, 60, 300, 900, 3600. |
 | `time_step_ratio` | int/float | inferred | Ratio between control step and dataset spacing. | Inferred from the data; a value passed here must match it. |
 | `time_step_ratio_mode` | str | `reject` | What to do when the control step differs from the dataset step. | `reject` raises an error; `compress` keeps the 3.6.0 behaviour (one data row per step, energies scaled). |
@@ -122,12 +132,12 @@ All communities must share `seconds_per_time_step`, effective episode length, `i
 | `active_actions` | list/list[list] | schema | Enable only these actions. | Global or per-building override. |
 | `inactive_actions` | list/list[list] | schema/building | Disable actions. | Applied after active selection. |
 | `simulate_power_outage` | bool | schema/building | Enable outage simulation. | Uses data series or stochastic model. |
-| `solar_generation` | bool | schema | Compatibility switch for solar generation. | Kept for original CityLearn compatibility. |
+| `solar_generation` | bool/list | `True` | `False` (or one bool per building) removes the PV. | Constructor only; there is no schema key. |
 | `random_seed` | int | schema | Random seed. | Affects splits and stochastic attributes. |
 | `offline` | bool | `False` | Disable network fallbacks. | Requires local datasets. |
 | `interface` | `flat`/`entity` | schema/flat | Observation/action contract. | Entity returns tables and edges. |
 | `topology_mode` | `static`/`dynamic` | schema/static | Enable dynamic topology events. | Dynamic requires `interface="entity"`. |
-| `start_date` | date/string | schema/2024-01-01 | Base date for render/export timestamps. | Does not change physics. |
+| `start_date` | date/string | schema, else from `month` and `day_type` | Date of global row 0 in render/export timestamps; the time of day comes from the `hour` column (see [Exported timestamps](#exported-timestamps)). | Does not change physics. |
 | `render_mode` | `none`/`during`/`end` | `none` | CSV export policy. | `end` is preferred for performance. |
 | `render_session_name` | string | schema/None | Export session subfolder. | Must be relative. |
 | `export_kpis_on_episode_end` | bool | render flag | Export KPIs at episode end. | Can be enabled without full render. |
@@ -143,6 +153,7 @@ All communities must share `seconds_per_time_step`, effective episode length, `i
 | `check_observation_limits` | bool | schema/False | Validate observations against estimated bounds. |
 | `physics_invariant_checks` | bool | schema/False | Run physical invariant checks at runtime. |
 | `metrics_log_interval` | int | schema/0 | Runtime metric log cadence. |
+| `random_stream_namespace` | string | None | Added to the key of every random stream; `MultiCommunityEnv` sets it to the `community_id`. |
 
 ## Reward Observation Payloads
 
@@ -181,6 +192,19 @@ gamma_macro = gamma ** info["executed_steps"]
 
 When `return_substeps=True`, `info` also includes `substep_rewards`, `substep_infos` and `substep_actions_applied` for debugging. Keep it disabled in long training runs.
 
+## Reading Latest Step Values
+
+`CityLearnEnv` stores episode rewards and the three district net-consumption series in preallocated `float64` buffers. Accessing a full-history list property (`env.rewards`, `env.net_electricity_consumption`, `env.net_electricity_consumption_cost`, `env.net_electricity_consumption_emission`) lazily materializes a tracked Python `list` that extends incrementally per step and detaches before any in-place mutation, so existing `[-1]` monitoring loops remain `O(1)` per step while caller edits stay isolated.
+
+Read the latest value with `[-1]`. Each read takes constant time per step. Once read, the list is kept for the rest of the episode, so the memory saving of the buffers holds only while nothing reads these properties during the episode. In training loops, use the reward returned by `env.step()`, as the CityLearn agents do, and read the histories at the end of the episode.
+
+```python
+latest_reward_row = env.rewards[-1]
+latest_net_kwh = env.net_electricity_consumption[-1]
+latest_cost_eur = env.net_electricity_consumption_cost[-1]
+latest_emission_kgco2 = env.net_electricity_consumption_emission[-1]
+```
+
 ## CLI
 
 The CLI needs only CityLearn for its listing commands and for the default
@@ -203,8 +227,8 @@ and prints the path of each file it writes. `evaluate` and `train --evaluate`
 write two evaluation files:
 
 - `<simulation_id>-evaluation_v2.csv`: the `evaluate_v2()` table, with the
-  columns `cost_function`, `value`, `name`, `level`, `unit` and `description`,
-  one row per KPI and scope. It holds the community market rows when the
+  columns `cost_function`, `value`, `name`, `level`, `unit`, `description`,
+  `status` and `replacement`, one row per KPI and scope. It holds the community market rows when the
   scenario has a market, and the `*_business_as_usual_*` rows. This is the table
   that the [KPI reference](kpis_reference.md) and the scorecard describe; read
   it with `pandas.read_csv`.
@@ -326,13 +350,115 @@ for episode in range(episodes):
 
 | Call | Output | BAU sidecar cost |
 |---|---|---:|
-| `env.export_final_kpis(include_business_as_usual=False)` | KPI file and audit metadata | no |
+| `env.export_final_kpis(include_business_as_usual=False)` | KPI file and audit metadata | on datasets with EV chargers, a lean run for the baseline EV charging |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=False)` | KPI file with BAU rows and audit metadata | yes |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=True)` | KPI file with BAU rows and BAU time-series file | yes |
 
 Normal episode time series are controlled by `render_mode`/`render_enabled`, not by `export_final_kpis()`.
 
 For exact final-episode choices, keep `export_kpis_on_episode_end=False` and call `export_final_kpis()` yourself after the episode terminates.
+
+### Exported timestamps
+
+Every exported time series has a `timestamp` column. With a calendar file (`time_axis.calendar_file`) it is the
+calendar instant converted to `timezone`, unless `start_date` is passed to `CityLearnEnv`. Otherwise it is built
+from the calendar columns of the data, read as the evaluation window and the calendar observations read them:
+
+- The time of day of global row 0 is `hour − 1` hours (hour 1 starts at 00:00), plus `minutes` and `seconds`.
+- Its date is `start_date` (argument or schema key). Without one, the date comes from the `month` and `day_type`
+  columns: if the month changes within 32 days, the first row of the new month is on its first day, otherwise
+  the first row is on the first day of its month; the year is the latest up to 2024 in which that date falls on
+  the weekday of `day_type` (1 Monday to 7 Sunday) and the month changes of the first 400 days fall on first days
+  of the month.
+- Each later row is one `seconds_per_time_step` later. With `timezone`, steps are elapsed time and timestamps are
+  written in that zone with their UTC offset (`2023-06-27T03:00:00+01:00`), so they follow daylight-saving
+  changes. Without it they have no offset.
+
+The bundled datasets start at:
+
+| Datasets | First timestamp | Notes |
+|---|---|---|
+| `citylearn_challenge_2022_*`, `citylearn_three_phase_*` | `2022-07-31T23:00:00` | Row 0 is 23:00 on a Sunday in July (`month=7`, `hour=24`, `day_type=7`). |
+| `citylearn_challenge_2020_climate_zone_*`, `ca_alameda_county_neighborhood`, `tx_travis_county_neighborhood`, `vt_chittenden_county_neighborhood` | `2018-01-01T00:00:00` | A 365-day year that starts on a Monday. |
+| `citylearn_challenge_2021` | `2015-01-01T00:00:00` | Its four years have no 29 February, so from March 2016 the dates run one day ahead of `month` and `day_type`. |
+| `citylearn_challenge_2023_phase_1`, `citylearn_challenge_2023_phase_2_local_evaluation` | `2018-06-01T00:00:00` | |
+| `citylearn_challenge_2023_phase_2_online_evaluation_*`, `citylearn_challenge_2023_phase_3_*` | `2021-06-01T00:00:00` | |
+| `baeda_3dem` | `2020-06-01T00:00:00` | |
+| `quebec_neighborhood_*` | `2018-01-01T00:00:00` | The data repeat one January to March period three times; only the first period matches `month` and `day_type`. |
+| `pt_rec_*` | `2023-01-01T00:00:00+00:00` | Lisbon civil time with its offset. Their `day_type` is the Lisbon weekday, with 8 on holidays from Monday to Friday. |
+
+To read the local time of day, keep the first 19 characters, which are the same with and without an offset:
+`pd.to_datetime(frame["timestamp"].str[:19])`.
+
+### Comparing two exported runs
+
+`export_final_kpis()` writes `exported_kpis.manifest.json` next to the KPI file. `compare_exports(left, right)`
+reads two KPI files and their manifests; `compare_manifests(left, right)` does the same check on manifests already
+loaded as dictionaries. Both are exported from `citylearn.comparison` (and from the top-level `citylearn` package). They report whether the difference between the
+two runs can be read as a controller difference:
+
+| `status` | Meaning |
+|---|---|
+| `'paired'` | Only the controller differs. `permitted_claim` is `'controller_difference'`. |
+| `'incompatible'` | A setting that changes the results differs; it is listed in `mismatches`. |
+| `'unknown'` | Evidence is missing from a manifest; it is listed in `missing_evidence`. |
+
+The simulator cannot tell which controller chose the actions, so each run declares it with
+`env.set_experiment_identity(implementation, version, parameters, observation_access='agent_payload')`.
+**Without it, two otherwise identical runs compare as `status='unknown'` with
+`missing_evidence=['controller_identity']`.**
+
+| Argument | What it records |
+|---|---|
+| `implementation` | The controller's name, for example its import path. Required. |
+| `version` | The version of the controller code or of its trained weights. Required. |
+| `parameters` | A dictionary with the settings that define this controller. It must be JSON-serializable with finite numbers; use `{}` when there are none. |
+| `observation_access` | What the controller observes. The default `'agent_payload'` is the observations returned by `reset()` and `step()`. Two runs with different values are `incompatible` (`controller_observation_access`). |
+
+The identity is written to the manifest as `controller_identity`. It stays on the environment across `reset()`,
+so call it once after creating the environment; it must be set before `export_final_kpis()` runs, including the
+automatic export at the end of the episode when `export_kpis_on_episode_end=True`. The rule-based baselines
+declare their own identity through `agent.comparison_identity()`: pass the agent to
+`env.export_final_kpis(model=agent)` and it is recorded for you, with `observation_access='entity_observations'`.
+With `MultiCommunityEnv`, call `mc.set_experiment_identity(...)`, which sets it on every community; `compare_exports()` then pairs two portfolio exports community by community ([multi-community export](multi_community_reference.md#export)).
+`compare_exports(left, right, mode='sharing')` compares one controller with sharing on and off, and also
+requires the two identities to be equal.
+
+This example runs one simple controller with two parameter values, exports both runs and compares them:
+
+```python
+from pathlib import Path
+
+from citylearn.citylearn import CityLearnEnv
+from citylearn.comparison import compare_exports
+
+
+def run(name, battery_action):
+    env = CityLearnEnv(
+        "citylearn_challenge_2022_phase_all_plus_evs", central_agent=True, episode_time_steps=24,
+        render_directory="runs", render_session_name=name, export_kpis_on_episode_end=False,
+    )
+    env.set_experiment_identity(
+        implementation="my_project.ConstantBattery", version="1.0",
+        parameters={"battery_action": battery_action},
+    )
+    env.reset()
+    while not env.done:
+        actions = [[battery_action if n.startswith("electrical_storage") else 0.0 for n in env.action_names[0]]]
+        env.step(actions)
+    env.export_final_kpis(export_business_as_usual_timeseries=False)
+    path = Path(env.new_folder_path) / "exported_kpis.csv"
+    env.close()
+    return path
+
+
+report = compare_exports(run("idle", 0.0), run("charge", 0.2))
+print(report["status"], report["missing_evidence"], report["mismatches"])
+```
+
+```text
+paired [] []
+```
 
 ## Smoke-Test a Large Dataset
 

@@ -1,3 +1,4 @@
+from array import array
 from collections import defaultdict
 from copy import deepcopy
 from enum import Enum
@@ -39,6 +40,7 @@ from citylearn.internal.physics_invariants import CityLearnPhysicsInvariantServi
 from citylearn.internal.provenance import CityLearnProvenanceService
 from citylearn.internal.runtime import CityLearnRuntimeService
 from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
+from citylearn.internal.histories import RowHistory, ScalarHistory, default_history
 from citylearn.internal.topology import CityLearnTopologyService
 from citylearn.internal.demand_response import CityLearnDemandResponseService
 from citylearn.internal.robustness import CityLearnRobustnessService
@@ -79,6 +81,7 @@ class EvaluationCondition(Enum):
     WITHOUT_STORAGE_AND_PARTIAL_LOAD_BUT_WITH_PV = WITHOUT_STORAGE_BUT_WITH_PARTIAL_LOAD_AND_PV + _PARTIAL_LOAD_SUFFIX
     WITHOUT_STORAGE_AND_PARTIAL_LOAD_AND_PV = WITHOUT_STORAGE_AND_PARTIAL_LOAD_BUT_WITH_PV + _PV_SUFFIX
 
+
 class CityLearnEnv(Environment, Env):
     r"""CityLearn environment: a Gymnasium environment that simulates a community of buildings.
 
@@ -99,7 +102,9 @@ class CityLearnEnv(Environment, Env):
         If list of :int: is provided will include only schema :code:`buildings` whose index is contained in provided list of :code:`int`.
     electric_vehicles: Union[List[ElectricVehicle], List[str], List[int]], optional
         Electric vehicles to include, selected from the schema's :code:`electric_vehicles_def` in the same way as
-        :code:`buildings`: instances, names or indices. Defaults to every EV in the schema.
+        :code:`buildings`: instances, names or indices. Names and indices override the schema's :code:`include` flags,
+        an empty list loads no EV, and an unknown name or out-of-range index raises :code:`ValueError`.
+        Defaults to the EVs whose :code:`include` flag is true.
     simulation_start_time_step: int, optional
         Time step to start reading data files contents.
     simulation_end_time_step: int, optional
@@ -170,17 +175,22 @@ class CityLearnEnv(Environment, Env):
         Whether to simulate power outages. Can be specified for all buildings as single :code:`bool` or for  
         each building independently in a :code:`List[bool]`. Will override power outage defined in the :code:`schema`.
     solar_generation: Union[bool, List[bool]]
-        Wehther to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  
+        Whether to allow solar generation. Can be specified for all buildings as single :code:`bool` or for  
         each building independently in a :code:`List[bool]`. Will override :code:`pv` defined in the :code:`schema`.
     random_seed: int, optional
         Pseudorandom number generator seed for repeatable results.
     random_stream_version: str, optional
         Keyword argument. How the random streams for unspecified device parameters, away-from-charger EV
         state of charge, occupant set-point interactions and stochastic power outages are derived from
-        `random_seed`: ``'v2'`` (default) derives one independent stream per purpose, object and episode
-        with :class:`numpy.random.SeedSequence`; ``'v1'`` reproduces CityLearn 3.6.0 and earlier. Overrides
-        ``random_stream_version`` in the schema. Agents built on the environment use the same version for
-        their own random streams. See :py:mod:`citylearn.random_streams`.
+        `random_seed`: ``'v2'``, the only version, derives one independent stream per purpose, object and
+        episode with :class:`numpy.random.SeedSequence`. Version ``'v1'`` was removed in CityLearn 3.8.1.
+        Overrides ``random_stream_version`` in the schema. Agents built on the environment use the same
+        streams. See :py:mod:`citylearn.random_streams`.
+    random_stream_namespace: str, optional
+        Keyword argument, constructor only. Adds the namespace to the key of every random stream derived from
+        `random_seed`, so two environments with the same seed and the same building and EV names draw
+        independent values. :class:`~citylearn.multi_community.MultiCommunityEnv` sets it to each community's
+        ``community_id``. Defaults to none, which leaves the streams unchanged. It does not change the episode split.
     offline: bool, optional
         If True, disables all network fallbacks for datasets and misc sizing data. Initialization fails with a clear
         error when required files are not available locally. Defaults to the ``CITYLEARN_OFFLINE`` environment
@@ -194,8 +204,9 @@ class CityLearnEnv(Environment, Env):
         applies the schema's ``topology_events`` (members and assets joining or leaving) and requires
         ``interface='entity'``. Overrides the schema key.
     start_date: Union[str, datetime.date], optional
-        Date of the first time step in rendered and exported timestamps, e.g. ``'2024-01-01'``. Defaults to the
-        schema's ``start_date``, else 2024-01-01. It does not change the simulation.
+        Date of global row 0 in rendered and exported timestamps, e.g. ``'2024-01-01'``; the time of day comes
+        from the dataset's ``hour``, ``minutes`` and ``seconds`` columns. Defaults to the schema's ``start_date``,
+        else to the date that the ``month`` and ``day_type`` columns give. It does not change the simulation.
 
     Other Parameters
     ----------------
@@ -229,15 +240,15 @@ class CityLearnEnv(Environment, Env):
         EV charging of the native BAU reference built by ``evaluate_v2()``: ``'full'`` charges to 100%,
         ``'requested'`` to the user's requested departure SOC. Defaults to the schema value, else ``'full'``.
     physics_version: int, optional
-        Physics definitions: ``2`` (default) or ``1``, which reproduces the physics of CityLearn 3.6.0. Overrides the
-        schema key. The migration guide lists the corrections of version 2.
+        Physics definitions: ``2``, the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the
+        schema key. See the schema reference guide.
     baseline_version: int, optional
-        Definition of the default KPI baseline (the ``*_without_storage`` series) and of the native BAU HVAC: ``2``
-        (default) removes the battery, the thermal storage and the EV charging of the controlled run, and adds back the
+        Definition of the default KPI baseline (the ``*_without_storage`` series) and of the native BAU HVAC: version
+        ``2`` removes the battery, the thermal storage and the EV charging of the controlled run, and adds back the
         EV charging of the native BAU with the ``'full'`` target, so it is the same for every controller and has no V2G;
-        its native BAU also runs the HVAC so that it delivers the dataset's own heating and cooling demand. ``1`` adds
-        nothing back and its BAU sends zero to the HVAC actions, as in CityLearn 3.6.0. Overrides the schema key. See
-        :py:mod:`citylearn.internal.baseline_version`.
+        its native BAU also runs the HVAC so that it delivers the dataset's own heating and cooling demand. ``2`` is
+        the only version (version ``1`` was removed in CityLearn 3.8.1). Overrides the schema key. See the baselines
+        and KPI reference guides.
     debug_timing: bool, optional
         Log runtime timings. Defaults to the schema value, else ``False``.
     check_observation_limits: bool, optional
@@ -250,6 +261,18 @@ class CityLearnEnv(Environment, Env):
         Whether to keep the per-step electricity provenance ledger (``*_energy_provenance_*`` KPIs and
         provenance audits). Defaults to ``True``. Disabling it does not change any simulated quantity and
         makes ``step()`` substantially faster, e.g. for training runs that do not report provenance KPIs.
+    district_electrical_service: Mapping[str, Any], optional
+        Opt-in shared feeder monitoring configuration, e.g.
+        ``{"enabled": True, "limits": {"import_kw": 50.0, "export_kw": 20.0}}``. Measures and reports settled
+        district import and export exceedances without curtailing or altering device dispatch. Either ``import_kw``
+        or ``export_kw`` may be omitted or ``None`` (unmonitored in that direction), or set to a non-negative scalar
+        or dataset-step-0 anchored sequence in [kW]. Defaults to the schema value, else disabled.
+    evaluation_window: Union[bool, Mapping[str, Any]], optional
+        Opt-in recurring local evaluation window for ``evaluate_v2()`` and KPI exports. Disabled by default.
+        Pass ``True`` or ``{'enabled': True}`` to use the ``16:00:00`` to ``19:00:00`` starter window in the
+        scenario's local time, or pass ``{'enabled': True, 'start': 'HH:MM', 'end': 'HH:MM', 'timezone': ...}``
+        to override the bounds (including sub-hour boundaries and midnight wrap when ``start > end``). Overrides
+        ``evaluation_window`` in the schema.
     **kwargs : dict
         Only the options listed above are accepted; any other keyword argument raises a `TypeError` that suggests
         the closest valid name.
@@ -272,8 +295,9 @@ class CityLearnEnv(Environment, Env):
         'reward_function', 'reward_function_kwargs', 'central_agent', 'shared_observations', 'active_observations',
         'inactive_observations', 'active_actions', 'inactive_actions', 'simulate_power_outage', 'solar_generation',
         'random_seed', 'offline', 'time_step_ratio', 'interface', 'topology_mode', 'start_date',
-        'episode_split_boundary', 'time_step_ratio_mode', 'random_stream_version', 'physics_version',
-        'baseline_version', 'ev_soc_carryover',
+        'episode_split_boundary', 'time_step_ratio_mode', 'random_stream_version', 'physics_version', 'evaluation_window',
+        'district_electrical_service',
+        'baseline_version', 'ev_soc_carryover', 'random_stream_namespace',
     )
 
     def __init__(self,
@@ -312,6 +336,9 @@ class CityLearnEnv(Environment, Env):
         ev_departure_service_tolerance = kwargs.pop('ev_departure_service_tolerance', None)
         business_as_usual_ev_charge_target = kwargs.pop('business_as_usual_ev_charge_target', None)
         random_stream_version = kwargs.pop('random_stream_version', None)
+        random_stream_namespace = random_streams.parse_random_stream_namespace(kwargs.pop('random_stream_namespace', None))
+        district_electrical_service = kwargs.pop('district_electrical_service', None)
+        evaluation_window = kwargs.pop('evaluation_window', None)
         kw_render_mode = kwargs.pop('render_mode', None)
         requested_render_mode = render_mode if kw_render_mode is None else kw_render_mode
         requested_render_mode = 'none' if requested_render_mode is None else str(requested_render_mode).lower()
@@ -328,6 +355,9 @@ class CityLearnEnv(Environment, Env):
             raise TypeError(f"CityLearnEnv got unexpected keyword argument(s): {', '.join(details)}.")
         self.offline = offline
         self.schema = schema
+        self.root_directory = root_directory if root_directory is not None else (
+            self.schema.get('root_directory') if isinstance(self.schema, dict) else None
+        )
         self.time_step_ratio_mode = (
             self.schema.get('time_step_ratio_mode') if isinstance(self.schema, dict) and time_step_ratio_mode is None
             else time_step_ratio_mode
@@ -345,6 +375,23 @@ class CityLearnEnv(Environment, Env):
         self._last_community_market_settlement = []
         self._community_market_settlement_history = MarketSettlementHistory()
         self._configure_community_market()
+        from citylearn.internal.electrical_limits import (
+            parse_district_electrical_service_config,
+            serialize_district_electrical_service_config,
+            validate_district_feeder_schedule_bounds,
+        )
+        raw_district_service = (
+            self.schema.get('district_electrical_service')
+            if isinstance(self.schema, dict) and district_electrical_service is None
+            else district_electrical_service
+        )
+        self._district_electrical_service_config = deepcopy(raw_district_service) if raw_district_service is not None else None
+        self._district_electrical_service_parsed = parse_district_electrical_service_config(raw_district_service)
+        self._district_electrical_service_effective = serialize_district_electrical_service_config(self._district_electrical_service_parsed)
+        self.district_electrical_service_enabled = bool(self._district_electrical_service_parsed['enabled'])
+        self._feeder_import_exceedance_kw = None
+        self._feeder_export_exceedance_kw = None
+        self._feeder_recorded_length = 0
         schema_start_date = self.schema.get('start_date') if isinstance(self.schema, dict) else None
         schema_render_mode = self.schema.get('render_mode') if isinstance(self.schema, dict) else None
         schema_render_file_format = self.schema.get('render_file_format') if isinstance(self.schema, dict) else None
@@ -429,14 +476,25 @@ class CityLearnEnv(Environment, Env):
         self._observations_cache: List[List[float]] = None
         self._observations_cache_time_step: int = -1
         self._render_origin_overridden = start_date is not None
-        self._render_start_date = self._parse_render_start_date(start_date if start_date is not None else schema_start_date)
+        given_start_date = start_date if start_date is not None else schema_start_date
+        # None when neither the argument nor the schema gives one: the date then comes from the calendar columns.
+        self._render_start_date_given = (
+            None if given_start_date is None else self._parse_render_start_date(given_start_date)
+        )
+        self._export_origin = None
+        self._render_start_date = self._parse_render_start_date(given_start_date)
         self.previous_month = None
         self.current_day = self._render_start_date.day
         self.year = self._render_start_date.year
         self._final_kpis_exported = False
         self._final_export_episode_index = None
-        self.__rewards = None
+        self._rewards_history = None
+        self._net_electricity_consumption_history = None
+        self._net_electricity_consumption_cost_history = None
+        self._net_electricity_consumption_emission_history = None
         self.buildings = []
+        # Read by the loader, which adds it to the stream key of every building, device and EV battery.
+        self.random_stream_namespace = random_stream_namespace
         # Set before the seed and the buildings, which draw from streams of this version.
         self._set_random_stream(random_streams.parse_random_stream_version(
             self.schema.get('random_stream_version', None) if random_stream_version is None else random_stream_version,
@@ -461,6 +519,16 @@ class CityLearnEnv(Environment, Env):
             'inactive_actions': inactive_actions,
             'simulate_power_outage': simulate_power_outage,
             'solar_generation': solar_generation,
+            **(
+                {'district_electrical_service': district_electrical_service}
+                if district_electrical_service is not None
+                else {}
+            ),
+            **(
+                {'evaluation_window': evaluation_window}
+                if evaluation_window is not None
+                else {}
+            ),
         })
         self._loading_service = CityLearnLoadingService(self)
         self._runtime_service = CityLearnRuntimeService(self)
@@ -498,8 +566,54 @@ class CityLearnEnv(Environment, Env):
                 random_seed=self.random_seed,
             )
         self.root_directory = root_directory
+        resolved_district_service = (
+            district_electrical_service
+            if district_electrical_service is not None
+            else (self.schema.get('district_electrical_service') if isinstance(self.schema, dict) else None)
+        )
+        self._district_electrical_service_config = deepcopy(resolved_district_service) if resolved_district_service is not None else None
+        self._district_electrical_service_parsed = parse_district_electrical_service_config(resolved_district_service)
+        validate_district_feeder_schedule_bounds(
+            self._district_electrical_service_parsed,
+            simulation_start_time_step=episode_tracker.simulation_start_time_step,
+            simulation_end_time_step=episode_tracker.simulation_end_time_step,
+        )
+        self._district_electrical_service_effective = serialize_district_electrical_service_config(self._district_electrical_service_parsed)
+        self.district_electrical_service_enabled = bool(self._district_electrical_service_parsed['enabled'])
+        if isinstance(self.schema, dict) and resolved_district_service is not None:
+            self.schema['district_electrical_service'] = deepcopy(self._district_electrical_service_effective)
+        from citylearn.internal.evaluation_window import (
+            parse_evaluation_window_config,
+            serialize_evaluation_window_config,
+        )
+        resolved_evaluation_window = (
+            evaluation_window
+            if evaluation_window is not None
+            else (self.schema.get('evaluation_window') if isinstance(self.schema, dict) else None)
+        )
+        schema_timezone = self.schema.get('timezone') if isinstance(self.schema, dict) else None
+        self._evaluation_window_config = deepcopy(resolved_evaluation_window) if resolved_evaluation_window is not None else None
+        self._evaluation_window_parsed = parse_evaluation_window_config(
+            resolved_evaluation_window,
+            schema_timezone=schema_timezone,
+        )
+        self._evaluation_window_effective = serialize_evaluation_window_config(self._evaluation_window_parsed)
+        self.evaluation_window_enabled = bool(self._evaluation_window_parsed['enabled'])
+        if isinstance(self.schema, dict) and resolved_evaluation_window is not None:
+            self.schema['evaluation_window'] = deepcopy(self._evaluation_window_effective)
         self._all_buildings = list(buildings)
         self._all_electric_vehicles = list(electric_vehicles)
+        self._schema_trip_energy_vehicle_ids = frozenset(
+            ev_id
+            for building in self._all_buildings
+            for charger in building.electric_vehicle_chargers or []
+            for ev_id in getattr(charger.charger_simulation, 'trip_energy_vehicle_ids', ())
+        )
+        self._trip_energy_vehicle_ids = self._schema_trip_energy_vehicle_ids
+        self._apply_declared_inactive_observations(inactive_observations)
+        self._ev_departure_zero_based = self._detect_ev_departure_zero_based(self._all_buildings)
+        for building in self._all_buildings:
+            building._ev_departure_zero_based = self._ev_departure_zero_based
         if self.topology_mode == 'dynamic':
             self._topology_service.initialize(self._all_buildings, self._all_electric_vehicles)
             self.buildings = list(self._all_buildings)
@@ -614,9 +728,17 @@ class CityLearnEnv(Environment, Env):
 
     @property
     def render_start_date(self) -> datetime.date:
-        """Date used as the origin for rendered timestamps."""
+        """Date of global row 0 in rendered and exported timestamps.
 
-        return self._render_start_date
+        The `start_date` argument or schema key; without one, the date that the dataset's `month` and
+        `day_type` columns give (see the export clock in the running-simulations guide). With a calendar
+        file and no `start_date` argument, exported timestamps come from the calendar instead.
+        """
+
+        if getattr(self, '_render_start_date_given', None) is not None or not self.buildings:
+            return self._render_start_date
+
+        return self._episode_exporter.export_origin().date()
 
     @property
     def schema(self) -> Mapping[str, Any]:
@@ -662,11 +784,11 @@ class CityLearnEnv(Environment, Env):
 
     @property
     def baseline_version(self) -> int:
-        """Definition of the default KPI baseline and, from version 2, of the native BAU HVAC; see
+        """Definition of the default KPI baseline and of the native BAU HVAC; see
         :py:mod:`citylearn.internal.baseline_version`."""
 
-        from citylearn.internal.baseline_version import baseline_version_of
-        return getattr(self, '_baseline_version', None) or baseline_version_of(None)
+        from citylearn.internal.baseline_version import DEFAULT_BASELINE_VERSION
+        return getattr(self, '_baseline_version', None) or DEFAULT_BASELINE_VERSION
 
     @baseline_version.setter
     def baseline_version(self, value: Union[int, str]):
@@ -757,9 +879,14 @@ class CityLearnEnv(Environment, Env):
 
     @property
     def rewards(self) -> List[List[float]]:
-        """Reward time series"""
+        """Reward time series, one list per executed step after the leading empty list.
 
-        return self.__rewards
+        Stored in a preallocated float64 buffer; the public ``list`` view is materialized lazily and
+        extended incrementally per step while detaching before any in-place edit so caller changes never
+        alter stored history. Read the latest row with ``env.rewards[-1]``.
+        """
+
+        return None if self._rewards_history is None else self._rewards_history.to_list()
 
     @property
     def episode_rewards(self) -> List[Mapping[str, Union[float, List[float]]]]:
@@ -819,16 +946,32 @@ class CityLearnEnv(Environment, Env):
         return self._topology_service.member_lifecycle
 
     @property
-    def terminated(self) -> bool:
-        """Check if simulation has reached completion."""
+    def done(self) -> bool:
+        """Whether the episode is over: the last step of its window or split has been taken."""
 
         return self.time_step >= self.time_steps - 1
 
     @property
-    def truncated(self) -> bool:
-        """Check if episode truncates due to a time limit or a reason that is not defined as part of the task MDP."""
+    def terminated(self) -> bool:
+        """Whether the episode is over, the same as `done`, so that loops such as `while not env.terminated` work.
 
-        return False
+        The `terminated` flag that `step()` returns is always `False`: a CityLearn episode only ends at a time
+        limit, the end of its window or split, which `step()` reports as `truncated=True`. Learners should read
+        the flags of `step()`.
+        """
+
+        return self.done
+
+    @property
+    def truncated(self) -> bool:
+        """Whether the episode ended at its time limit, as `step()` reports it."""
+
+        return self.done
+
+    def _episode_end_flags(self) -> Tuple[bool, bool]:
+        """The `(terminated, truncated)` pair that `step()` returns: the episode only ends at its time limit."""
+
+        return False, self.done
 
     @property
     def observation_space(self) -> Union[List[spaces.Box], spaces.Dict]:
@@ -901,9 +1044,19 @@ class CityLearnEnv(Environment, Env):
 
     def _get_flat_action_space(self) -> List[spaces.Box]:
         if self.central_agent:
-            low_limit = [v for b in self.buildings for v in b.action_space.low]
-            high_limit = [v for b in self.buildings for v in b.action_space.high]
-            action_space = [spaces.Box(low=np.array(low_limit), high=np.array(high_limit), dtype=np.float32)]
+            low_limit = np.array([v for b in self.buildings for v in b.action_space.low])
+            high_limit = np.array([v for b in self.buildings for v in b.action_space.high])
+            # The same Box is returned while the bounds do not change, so `action_space[0].seed(s)` lasts.
+            cached = getattr(self, '_central_action_space_cache', None)
+            if (
+                cached is None
+                or cached.shape != low_limit.shape
+                or not np.array_equal(cached.low, low_limit.astype(np.float32))
+                or not np.array_equal(cached.high, high_limit.astype(np.float32))
+            ):
+                cached = spaces.Box(low=low_limit, high=high_limit, dtype=np.float32)
+                self._central_action_space_cache = cached
+            action_space = [cached]
         else:
             action_space = [b.action_space for b in self.buildings]
 
@@ -923,7 +1076,7 @@ class CityLearnEnv(Environment, Env):
             return self._robustness_service.apply_observations(self._entity_service.observation_payload())
 
         if self._observations_cache is not None and self._observations_cache_time_step == self.time_step:
-            return self._observations_cache
+            return [list(row) for row in self._observations_cache]
 
         building_observations = [
             b.observations(
@@ -951,10 +1104,11 @@ class CityLearnEnv(Environment, Env):
         else:
             observations = [list(o.values()) for o in building_observations]
 
+        observations = self._robustness_service.apply_observations(observations)
         self._observations_cache = observations
         self._observations_cache_time_step = self.time_step
 
-        return self._robustness_service.apply_observations(observations)
+        return [list(row) for row in observations]
 
     @property
     def observation_names(self) -> List[List[str]]:
@@ -1013,7 +1167,7 @@ class CityLearnEnv(Environment, Env):
     def flat_observation_space(self) -> List[spaces.Box]:
         """Flat interface observation space irrespective of `interface` mode."""
 
-        return self._get_flat_observation_space()
+        return self._robustness_service.adjust_observation_space(self._get_flat_observation_space())
 
     @property
     def flat_action_space(self) -> List[spaces.Box]:
@@ -1175,21 +1329,57 @@ class CityLearnEnv(Environment, Env):
 
     @property
     def net_electricity_consumption_emission(self) -> List[float]:
-        """Summed `Building.net_electricity_consumption_emission` time series, in [kg_co2]."""
+        """Summed `Building.net_electricity_consumption_emission` time series, in [kg_co2].
 
-        return self.__net_electricity_consumption_emission
+        Materialized lazily and extended incrementally per step while detaching on mutation; read the latest
+        value with ``env.net_electricity_consumption_emission[-1]``.
+        """
+
+        return None if self._net_electricity_consumption_emission_history is None else self._net_electricity_consumption_emission_history.to_list()
 
     @property
     def net_electricity_consumption_cost(self) -> List[float]:
-        """Summed `Building.net_electricity_consumption_cost` time series, in [$]."""
+        """Summed `Building.net_electricity_consumption_cost` time series, in [$].
 
-        return self.__net_electricity_consumption_cost
+        Materialized lazily and extended incrementally per step while detaching on mutation; read the latest
+        value with ``env.net_electricity_consumption_cost[-1]``.
+        """
+
+        return None if self._net_electricity_consumption_cost_history is None else self._net_electricity_consumption_cost_history.to_list()
 
     @property
     def net_electricity_consumption(self) -> List[float]:
-        """Summed `Building.net_electricity_consumption` time series, in [kWh]."""
+        """Summed `Building.net_electricity_consumption` time series, in [kWh].
 
-        return self.__net_electricity_consumption
+        Materialized lazily and extended incrementally per step while detaching on mutation; read the latest
+        value with ``env.net_electricity_consumption[-1]``.
+        """
+
+        return None if self._net_electricity_consumption_history is None else self._net_electricity_consumption_history.to_list()
+
+    @property
+    def feeder_import_exceedance_kw(self) -> np.ndarray:
+        """Per-step settled district import exceedance ``max(P_t - import_kw_t, 0)`` in [kW].
+
+        Empty ``[]`` right after :meth:`reset` until :meth:`step` executes, and ``0.0`` per step
+        when ``district_electrical_service`` is disabled or ``import_kw`` is unset at that step.
+        """
+        if getattr(self, 'district_electrical_service_enabled', False) and self._feeder_import_exceedance_kw is not None:
+            return self._feeder_import_exceedance_kw[:self._feeder_recorded_length].copy()
+        executed = min(len(self._net_electricity_consumption_history or ()), max(int(getattr(self, 'time_step', 0) or 0), 0))
+        return np.zeros(executed, dtype='float64')
+
+    @property
+    def feeder_export_exceedance_kw(self) -> np.ndarray:
+        """Per-step settled district export exceedance ``max(-P_t - export_kw_t, 0)`` in [kW].
+
+        Empty ``[]`` right after :meth:`reset` until :meth:`step` executes, and ``0.0`` per step
+        when ``district_electrical_service`` is disabled or ``export_kw`` is unset at that step.
+        """
+        if getattr(self, 'district_electrical_service_enabled', False) and self._feeder_export_exceedance_kw is not None:
+            return self._feeder_export_exceedance_kw[:self._feeder_recorded_length].copy()
+        executed = min(len(self._net_electricity_consumption_history or ()), max(int(getattr(self, 'time_step', 0) or 0), 0))
+        return np.zeros(executed, dtype='float64')
 
     def _sum_building_series(self, attribute: str) -> np.ndarray:
         """Sum a building series over the members of the district at each step.
@@ -1437,6 +1627,8 @@ class CityLearnEnv(Environment, Env):
     @schema.setter
     def schema(self, schema: Union[str, Path, Mapping[str, Any]]):
         dataset = DataSet(offline=self.offline)
+        # The scenario file the schema was read from, kept so the export manifest can record its bytes.
+        source_path = None
 
         if isinstance(schema, (str, Path)):
             schema_path = Path(schema).expanduser()
@@ -1447,6 +1639,7 @@ class CityLearnEnv(Environment, Env):
             if schema_path.is_file():
                 schema = FileHandler.read_json(schema_path)
                 schema['root_directory'] = str(FileHandler.resolve_schema_root(schema, schema_path))
+                source_path = schema_path
 
             elif isinstance(schema, str):
                 try:
@@ -1457,6 +1650,7 @@ class CityLearnEnv(Environment, Env):
                 if schema in dataset_names:
                     schema = dataset.get_schema(schema)
                     schema['root_directory'] = '' if schema['root_directory'] is None else schema['root_directory']
+                    source_path = Path(schema['root_directory']) / 'schema.json'
                 else:
                     if self.offline:
                         raise UnknownSchemaError(
@@ -1471,11 +1665,18 @@ class CityLearnEnv(Environment, Env):
 
         elif isinstance(schema, dict):
             schema = deepcopy(schema)
-            schema['root_directory'] = '' if schema['root_directory'] is None else schema['root_directory']
+            schema['root_directory'] = '' if schema.get('root_directory') is None else schema['root_directory']
         
         else:
             raise UnknownSchemaError()
-        
+
+        self._schema_source = None
+
+        if source_path is not None and source_path.is_file():
+            from citylearn.internal.experiment import file_sha256
+            source_path = source_path.resolve()
+            self._schema_source = dict(path=str(source_path), sha256=file_sha256(source_path))
+
         self.__schema = schema
 
     @offline.setter
@@ -1583,8 +1784,30 @@ class CityLearnEnv(Environment, Env):
     def random_seed(self, seed: int):
         Environment.random_seed.fset(self, seed)
 
-        for b in self.buildings:
-            b.random_seed = self.random_seed
+        topology = getattr(self, '_topology_service', None)
+        member_pool = getattr(topology, 'member_pool', None) or {}
+        initial_member_pool = getattr(topology, '_initial_member_pool', None) or {}
+        seen_buildings = set()
+        for b in (
+            *(getattr(self, 'buildings', None) or ()),
+            *(getattr(self, '_all_buildings', None) or ()),
+            *member_pool.values(),
+            *initial_member_pool.values(),
+        ):
+            if b is not None and id(b) not in seen_buildings:
+                seen_buildings.add(id(b))
+                b.random_seed = self.random_seed
+
+        ev_pool = getattr(topology, 'ev_pool', None) or {}
+        seen_evs = set()
+        for ev in (
+            *(getattr(self, 'electric_vehicles', None) or ()),
+            *(getattr(self, '_all_electric_vehicles', None) or ()),
+            *ev_pool.values(),
+        ):
+            if ev is not None and id(ev) not in seen_evs:
+                seen_evs.add(id(ev))
+                ev.random_seed = self.random_seed
 
     @Environment.time_step_ratio.setter
     def time_step_ratio(self, time_step_ratio: int):
@@ -1594,7 +1817,24 @@ class CityLearnEnv(Environment, Env):
             b.time_step_ratio = self.time_step_ratio        
 
     def set_experiment_identity(self, implementation, version, parameters, observation_access='agent_payload'):
-        """Declare the controller used for exported paired comparisons."""
+        """Declare the controller used for exported paired comparisons.
+
+        The identity is written to the export manifest as ``controller_identity``.
+        ``compare_exports()`` and ``compare_manifests()`` report ``status='unknown'``
+        (``missing_evidence=['controller_identity']``) for a run without one. It stays
+        on the environment across ``reset()``; set it before ``export_final_kpis()``.
+
+        Parameters
+        ----------
+        implementation: str
+            Controller name, for example its import path.
+        version: str
+            Version of the controller code or of its trained weights.
+        parameters: dict
+            Settings that define the controller; JSON-serializable with finite numbers.
+        observation_access: str, default: 'agent_payload'
+            What the controller observes. Runs with different values are incompatible.
+        """
         import json
         if not implementation or not version or not isinstance(parameters, dict):
             raise ValueError('Controller implementation, version and parameter dictionary are required')
@@ -1604,6 +1844,10 @@ class CityLearnEnv(Environment, Env):
     def get_deferrable_service_audit(self):
         """Return executed appliance service, including partial and excluded requests."""
         return self._kpi_service.deferrable_service_audit()
+
+    def get_outage_resilience_audit(self) -> Mapping[str, Any]:
+        """Return per-outage-event, per-building and district service resilience metrics."""
+        return self._kpi_service.outage_resilience_audit()
 
     def get_robustness_audit(self):
         """Return versioned fault coverage, telemetry and completed-interval counters."""
@@ -1619,6 +1863,7 @@ class CityLearnEnv(Environment, Env):
             'reward_evidence': reward_metadata(self),
             **super().get_metadata(),
             'random_stream_version': self.random_stream_version,
+            'random_stream_namespace': self.random_stream_namespace,
             'interface': self.interface,
             'topology_mode': self.topology_mode,
             'topology_version': self.topology_version,
@@ -1643,7 +1888,7 @@ class CityLearnEnv(Environment, Env):
                 'intra_community_sell_ratio': self.community_market_sell_ratio,
                 'grid_export_price': self.community_market_grid_export_price,
                 'local_trading_enabled': getattr(self, 'community_market_local_enabled', True),
-                'settlement_version': (self.schema.get('community_market') or {}).get('settlement_version', 1),
+                'settlement_version': getattr(self, 'community_market_settlement_version', 1),
                 'import_member_weights': self.community_market_import_member_weights,
                 'kpis': {
                     'community_local_traded_enabled': self.community_market_kpi_local_traded_enabled,
@@ -1653,6 +1898,8 @@ class CityLearnEnv(Environment, Env):
             },
             'demand_response': self._demand_response_service.get_metadata(),
             'robustness': self._robustness_service.get_metadata(),
+            'district_electrical_service': deepcopy(self._district_electrical_service_effective),
+            'evaluation_window': deepcopy(self._evaluation_window_effective),
             'entity_specs': self._entity_service.specs if self.interface == 'entity' else None,
             'buildings': [b.get_metadata() for b in self.buildings],
         }
@@ -1720,7 +1967,17 @@ class CityLearnEnv(Environment, Env):
         if self.time_step % interval != 0 and not self.terminated:
             return
 
-        idx = min(self.time_step - 1, len(self.__net_electricity_consumption) - 1)
+        net_series = default_history(self, 'net_electricity_consumption')
+        if net_series is None:
+            net_series = self.net_electricity_consumption or ()
+        cost_series = default_history(self, 'net_electricity_consumption_cost')
+        if cost_series is None:
+            cost_series = self.net_electricity_consumption_cost or ()
+        emission_series = default_history(self, 'net_electricity_consumption_emission')
+        if emission_series is None:
+            emission_series = self.net_electricity_consumption_emission or ()
+
+        idx = min(self.time_step - 1, len(net_series) - 1)
 
         if idx < 0:
             return
@@ -1730,9 +1987,9 @@ class CityLearnEnv(Environment, Env):
             self.episode_tracker.episode,
             self.time_step,
             self.time_steps - 1,
-            float(self.__net_electricity_consumption[idx]),
-            float(self.__net_electricity_consumption_cost[idx]),
-            float(self.__net_electricity_consumption_emission[idx]),
+            float(net_series[idx]),
+            float(cost_series[idx]),
+            float(emission_series[idx]),
         )
 
     def _parse_actions(self, actions: Any) -> List[Mapping[str, float]]:
@@ -1757,6 +2014,7 @@ class CityLearnEnv(Environment, Env):
         baseline_condition: EvaluationCondition = None,
         comfort_band: float = None,
         include_business_as_usual: bool = True,
+        include_battery_health_audit: bool = False,
         *,
         progress_callback=None,
     ) -> pd.DataFrame:
@@ -1781,6 +2039,9 @@ class CityLearnEnv(Environment, Env):
             The reference is rebuilt from the schema and the constructor arguments; a `ValueError` names the
             setting when it differs from this environment as captured at its last `reset()`. See the baselines
             guide for the settings that are compared.
+        include_battery_health_audit: bool, default: False
+            Opt-in flag to append EV battery terminal state-of-health (SOH), capacity fade (kWh and ratio), and
+            equivalent full cycles. Defaults to ``False`` so default KPI tables remain unchanged.
         progress_callback: callable, optional
             Keyword-only. Receives scalar stage events while the table is computed. A callback that raises is
             logged and disabled; the table is unaffected, and no events or timings are added to it.
@@ -1797,6 +2058,10 @@ class CityLearnEnv(Environment, Env):
             * ``name`` (str): the building name for building rows, ``'District'`` for district rows.
             * ``level`` (str): ``'building'`` or ``'district'``.
             * ``unit`` (str) and ``description`` (str): the unit and English description from the KPI catalogue.
+            * ``status`` (str): ``'canonical'`` for the row to report for its question, ``'legacy'`` for an older
+              definition kept for comparison with earlier results, ``'deprecated'`` for an alias that returns the
+              value of its canonical row, ``'current'`` otherwise.
+            * ``replacement`` (str): for ``'legacy'`` and ``'deprecated'`` rows, the name of the canonical row.
 
             Which KPIs appear depends on the scenario's assets and services. :py:meth:`scorecard` selects the
             default subset. The KPI catalogue lists every name and the KPI reference guide defines every family.
@@ -1809,6 +2074,7 @@ class CityLearnEnv(Environment, Env):
             baseline_condition=baseline_condition,
             comfort_band=comfort_band,
             include_business_as_usual=include_business_as_usual,
+            include_battery_health_audit=include_battery_health_audit,
             evaluation_condition_cls=EvaluationCondition,
             dynamics_building_cls=DynamicsBuilding,
             progress_callback=progress_callback,
@@ -1863,6 +2129,10 @@ class CityLearnEnv(Environment, Env):
         return self._kpi_service.family_audit(comfort_band=comfort_band,
             control_condition=control_condition, baseline_condition=baseline_condition)
 
+    def evaluate_outage_events(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        """Return `(events_df, summary_df)` per-outage-event resilience tables for static topology."""
+        return self._kpi_service.evaluate_outage_events()
+
     def _baseline_ev_charging(self, building: Building) -> np.ndarray:
         """EV charging that the version 2 KPI baseline keeps for `building`: its charging in the ``'full'`` BAU."""
 
@@ -1895,8 +2165,14 @@ class CityLearnEnv(Environment, Env):
         include_business_as_usual: bool = True,
         export_business_as_usual_timeseries: bool = True,
         kpi_round_decimals: int = None,
+        include_battery_health_audit: bool = False,
     ):
-        """Export episode KPIs to csv."""
+        """Export episode KPIs to csv (or parquet with `render_file_format='parquet'`) and their manifest.
+
+        `include_battery_health_audit` adds the opt-in EV battery-health rows of :py:meth:`evaluate_v2`. The
+        manifest (``exported_kpis.manifest.json``) records it with `include_business_as_usual` and
+        `kpi_round_decimals` under ``kpi_export``. Returns the manifest.
+        """
 
         return self._episode_exporter.export_final_kpis(
             model=model,
@@ -1904,6 +2180,7 @@ class CityLearnEnv(Environment, Env):
             include_business_as_usual=include_business_as_usual,
             export_business_as_usual_timeseries=export_business_as_usual_timeseries,
             kpi_round_decimals=kpi_round_decimals,
+            include_battery_health_audit=include_battery_health_audit,
         )
 
     def plan_final_episode_exports(self, episodes: int = None):
@@ -2051,8 +2328,14 @@ class CityLearnEnv(Environment, Env):
             stream_episode if stream_episode is not None else 0 if seed is not None else self.episode_tracker.episode
         )
 
+        self._trip_energy_vehicle_ids = getattr(
+            self, '_schema_trip_energy_vehicle_ids', self._trip_energy_vehicle_ids,
+        )
         if self.topology_mode == 'dynamic':
             self._topology_service.reset()
+            self._runtime_service.refresh_trip_energy_vehicles()
+            if seed is not None:
+                self.random_seed = seed
         else:
             for building in self.buildings:
                 building.reset()
@@ -2061,6 +2344,7 @@ class CityLearnEnv(Environment, Env):
                 ev.reset()
 
         self._ev_soc_carryover_reset(previous_episode_end)
+        self._runtime_service.reset_mobility_trace()
         self._demand_response_service.reset()
         self._robustness_service.reset()
         self.associate_chargers_to_electric_vehicles()
@@ -2077,33 +2361,47 @@ class CityLearnEnv(Environment, Env):
         self.reward_function.reset()
 
         # variable reset
-        self.__rewards = [[]]
-        self.__net_electricity_consumption = []
-        self.__net_electricity_consumption_cost = []
-        self.__net_electricity_consumption_emission = []
+        # Histories are preallocated for the episode; they grow by doubling if a run exceeds it.
+        self._rewards_history = RowHistory(self.time_steps + 1)
+        self._rewards_history.append([])
+        self._net_electricity_consumption_history = ScalarHistory(self.time_steps)
+        self._net_electricity_consumption_cost_history = ScalarHistory(self.time_steps)
+        self._net_electricity_consumption_emission_history = ScalarHistory(self.time_steps)
+        if getattr(self, 'district_electrical_service_enabled', False):
+            from citylearn.internal.electrical_limits import validate_district_feeder_schedule_bounds
+            validate_district_feeder_schedule_bounds(
+                self._district_electrical_service_parsed,
+                simulation_start_time_step=self.episode_tracker.simulation_start_time_step,
+                simulation_end_time_step=self.episode_tracker.simulation_end_time_step,
+                episode_start_time_step=self.episode_tracker.episode_start_time_step,
+                episode_end_time_step=self.episode_tracker.episode_end_time_step,
+            )
+            feeder_steps = max(int(self.episode_tracker.episode_time_steps), 1)
+            self._feeder_import_exceedance_kw = np.zeros(feeder_steps, dtype='float64')
+            self._feeder_export_exceedance_kw = np.zeros(feeder_steps, dtype='float64')
+            self._feeder_recorded_length = 0
+        else:
+            self._feeder_import_exceedance_kw = None
+            self._feeder_export_exceedance_kw = None
+            self._feeder_recorded_length = 0
         self._last_community_market_settlement = []
         self._community_market_settlement_history = MarketSettlementHistory()
         self._observations_cache = None
         self._observations_cache_time_step = -1
-        episode_index = int(getattr(self.episode_tracker, 'episode', 0))
         self._reset_seed_explicit = seed is not None
         self._ev_drift_generators = {}
 
-        if self.random_stream_version == random_streams.LEGACY_RANDOM_STREAM_VERSION:
-            self._ev_drift_seed = int(self.random_seed) if seed is not None else int(self.random_seed) + episode_index
-            self._ev_drift_random_state = np.random.RandomState(self._ev_drift_seed)
-        else:
-            # Each EV draws from its own stream (see `CityLearnRuntimeService.ev_drift_generator`);
-            # this identifies the episode's streams in metadata and comparisons.
-            self._ev_drift_seed = random_streams.stream_id(
-                self.random_seed, random_streams.EV_AWAY_SOC_DRIFT, self.episode_tracker.random_stream_episode,
-            )
-            self._ev_drift_random_state = None
-
-        self._ev_suspended_drift_random_state = None
+        # Each EV draws from its own stream (see `CityLearnRuntimeService.ev_drift_generator`);
+        # this identifies the episode's streams in metadata and comparisons.
+        self._ev_drift_seed = random_streams.stream_id(
+            self.random_seed, random_streams.EV_AWAY_SOC_DRIFT, self.episode_tracker.random_stream_episode,
+            *random_streams.namespace_parts(self.random_stream_namespace),
+        )
         self._render_buffer.clear()
         self._refresh_action_cache()
         self.update_variables()
+        if hasattr(self, '_physics_invariant_service') and self._physics_invariant_service is not None:
+            self._physics_invariant_service.reset()
         if bool(getattr(self, 'physics_invariant_checks', False)):
             self._physics_invariant_service.assert_step_invariants(int(self.time_step))
         self._entity_service.reset()
@@ -2111,6 +2409,77 @@ class CityLearnEnv(Environment, Env):
         self.reward_function.env_metadata = self.get_metadata()
 
         return self.observations, self.get_info()
+
+    def _apply_declared_inactive_observations(self, inactive_observations):
+        """Ensure declared inactive observations also disable constraint-derived flat observations."""
+
+        buildings_schema = self.schema.get('buildings', {}) if isinstance(self.schema, Mapping) else {}
+        per_building_override = (
+            isinstance(inactive_observations, list)
+            and len(inactive_observations) > 0
+            and isinstance(inactive_observations[0], list)
+        )
+        for idx, building in enumerate(self._all_buildings):
+            if inactive_observations is not None:
+                b_inactive = inactive_observations[idx] if per_building_override else inactive_observations
+            else:
+                b_schema = buildings_schema.get(building.name, {}) if isinstance(buildings_schema, Mapping) else {}
+                b_inactive = b_schema.get('inactive_observations') if isinstance(b_schema, Mapping) else None
+            inactive_set = set(b_inactive or ())
+            building._declared_inactive_observations = inactive_set
+            if not inactive_set:
+                continue
+            changed = False
+            for key in inactive_set:
+                if key in building.observation_metadata and building.observation_metadata[key]:
+                    building.observation_metadata[key] = False
+                    changed = True
+            if changed:
+                building.observation_space = building.estimate_observation_space(include_all=False, normalize=False)
+
+    @staticmethod
+    def _classify_charger_departure_zero_based(sim) -> bool | None:
+        """Return True for 0-based, False for explicit 1-based, or None when no departure transition is observed."""
+
+        if sim is None:
+            return None
+        states = getattr(sim, '_electric_vehicle_charger_state', None)
+        departures = getattr(sim, '_electric_vehicle_departure_time', None)
+        if states is None or departures is None:
+            states = getattr(sim, 'electric_vehicle_charger_state', ())
+            departures = getattr(sim, 'electric_vehicle_departure_time', ())
+        states_arr = np.asarray(states, dtype=float)
+        dep_arr = np.asarray(departures, dtype=float)
+        n = min(states_arr.size, dep_arr.size)
+        if n <= 0:
+            return None
+        states_arr = states_arr[:n]
+        dep_arr = dep_arr[:n]
+        valid = (states_arr == 1.0) & np.isfinite(dep_arr) & (dep_arr >= 0.0)
+        if not np.any(valid):
+            return None
+        if bool(np.any(dep_arr[valid] <= 1.0e-9)):
+            return True
+        if n >= 2:
+            transitions = (
+                (states_arr[:-1] == 1.0)
+                & (states_arr[1:] != 1.0)
+                & np.isfinite(dep_arr[:-1])
+                & (dep_arr[:-1] >= 0.0)
+            )
+            if bool(np.any(transitions)):
+                return False
+        return None
+
+    @classmethod
+    def _detect_ev_departure_zero_based(cls, buildings) -> bool:
+        """Detect env-level 0-based EV departure countdown convention across all chargers."""
+
+        for building in buildings or ():
+            for charger in getattr(building, 'electric_vehicle_chargers', None) or ():
+                if cls._classify_charger_departure_zero_based(getattr(charger, 'charger_simulation', None)) is True:
+                    return True
+        return False
 
     def _ev_soc_carryover_end_state(self) -> Union[Mapping[str, Any], None]:
         """The window and the EV SOC at the last row of the current episode, if it ran to that row."""
@@ -2122,12 +2491,37 @@ class CityLearnEnv(Environment, Env):
 
         # Devices stop at the last control step: its SOC is the one reached at the episode's last row.
         soc = {}
+        degraded_capacity = {}
+        last_step = {}
+        started_ev_ids = (
+            set(getattr(self._topology_service, '_started_ev_ids', ()) or ())
+            if getattr(self, 'topology_mode', 'static') == 'dynamic'
+            else None
+        )
         for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or []):
+            if started_ev_ids is not None and ev.name not in started_ev_ids:
+                continue
             index = int(ev.battery.time_step)
             if index < len(ev.battery.soc) and np.isfinite(ev.battery.soc[index]):
                 soc[ev.name] = float(ev.battery.soc[index])
+                last_step[ev.name] = int(start) + index
+            deg = getattr(ev.battery, 'degraded_capacity', None)
+            if deg is not None and np.isfinite(float(deg)):
+                degraded_capacity[ev.name] = float(deg)
 
-        return dict(start=int(start), end=int(end), soc=soc)
+        carryover_ctx = getattr(self, '_ev_soc_carryover_context', None) or {}
+        chain_start = int(
+            carryover_ctx.get('chain_start', start)
+            if carryover_ctx.get('carried_in', False)
+            else start
+        )
+        return dict(
+            start=int(start), end=int(end), soc=soc, degraded_capacity=degraded_capacity, last_step=last_step,
+            chain_start=chain_start,
+            trace_visits=sorted(self._runtime_service._trace_visits),
+            terminal_trips=self._runtime_service.terminal_trips.copy(),
+            terminal_trip_references=self._runtime_service.terminal_trip_references.copy(),
+        )
 
     def _ev_soc_carryover_applies(self) -> bool:
         """Whether the split mode can carry EV SOC: sequential and explicit-list splits, not random or rolling ones."""
@@ -2144,6 +2538,9 @@ class CityLearnEnv(Environment, Env):
 
     def _ev_soc_carryover_next_start(self) -> Union[int, None]:
         """First row of the episode that follows the current one when episodes are taken in order, else `None`."""
+
+        if hasattr(self, '_inherited_next_episode_start'):
+            return self._inherited_next_episode_start
 
         tracker = self.episode_tracker
         start = tracker.episode_start_time_step
@@ -2203,25 +2600,88 @@ class CityLearnEnv(Environment, Env):
             continuing = []
             if carried:
                 kpi = self._kpi_service
-                for building in getattr(self, '_all_buildings', None) or self.buildings:
+                for building in self.buildings:
                     for charger in building.electric_vehicle_chargers or []:
                         sim = charger.charger_simulation
                         if kpi._ev_session_connected_before_window(sim):
-                            continuing.append(str(sim.electric_vehicle_id[0]))
+                            continuing.append(str(sim.electric_vehicle_id[0]).strip())
+            carried_soc = {}
+            carried_degraded_capacity = {}
+            boundary_unserved_trip_kwh = 0.0
+            boundary_depleted_trips = 0
+            chain_start = int(previous_episode_end.get('chain_start', previous_episode_end['start'])) if carried else int(start)
+            chain_trace_visits = set(previous_episode_end.get('trace_visits') or ()) if carried else set()
+            if carried:
+                raw_soc = previous_episode_end['soc']
+                raw_last = previous_episode_end.get('last_step') or {}
+                terminal_trips = previous_episode_end.get('terminal_trips') or {}
+                terminal_trip_references = previous_episode_end.get('terminal_trip_references') or {}
+                previous_capacity = previous_episode_end.get('degraded_capacity') or {}
+                default_last = int(previous_episode_end['end']) - 1
+                # Apply the exact number of standby-loss steps between the last executed control step
+                # and the next episode start (1 step for shared splits, 2 steps for disjoint splits).
+                ev_by_name = {
+                    ev.name: ev
+                    for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or [])
+                }
+                for ev_name, soc_val in raw_soc.items():
+                    ev = ev_by_name.get(ev_name)
+                    loss = float(ev.battery.step_loss_fraction) if ev is not None else 0.0
+                    ev_last = int(raw_last.get(ev_name, default_last))
+                    gap_steps = max(start - ev_last, 0)
+                    if ev is not None and ev_name in terminal_trips and start > int(previous_episode_end['end']):
+                        # The terminal row lies outside both disjoint control windows. Apply
+                        # its trip at that row, between the surrounding standby losses.
+                        until_trip = max(int(previous_episode_end['end']) - ev_last, 0)
+                        before_trip = float(np.float32(min(max(float(soc_val) * (1.0 - loss) ** until_trip, 0.0), 1.0)))
+                        boundary_restart = chain_start > 0 and ev_name not in chain_trace_visits
+                        if boundary_restart and ev_name in terminal_trip_references:
+                            deg_cap = float(previous_capacity.get(ev_name, ev.battery.degraded_capacity))
+                            cap = float(ev.battery.capacity)
+                            ceiling = min(float(getattr(ev.battery, 'max_soc', 1.0)), deg_cap / cap) if cap > 0.0 else 1.0
+                            soc_val = float(min(max(float(terminal_trip_references[ev_name]), 0.0), ceiling))
+                        else:
+                            soc_val, unserved_kwh, depleted_count = self._runtime_service.evaluate_trip_arrival(
+                                ev.battery, before_trip, terminal_trips[ev_name], degraded_capacity=previous_capacity.get(ev_name),
+                            )
+                            boundary_unserved_trip_kwh += float(unserved_kwh)
+                            boundary_depleted_trips += int(depleted_count)
+                        chain_trace_visits.add(ev_name)
+                        gap_steps -= until_trip
+                    carried_soc[ev_name] = float(min(max(float(soc_val) * ((1.0 - loss) ** gap_steps), 0.0), 1.0))
+                carried_degraded_capacity = {
+                    ev_name: float(deg_val)
+                    for ev_name, deg_val in previous_capacity.items()
+                }
             next_start = self._ev_soc_carryover_next_start()
             context = dict(
                 carried_in=bool(carried),
-                soc=dict(previous_episode_end['soc']) if carried else {},
+                soc=carried_soc,
+                degraded_capacity=carried_degraded_capacity,
                 continuing=sorted(continuing),
+                chain_start=int(chain_start),
+                trace_visits=sorted(chain_trace_visits),
+                boundary_unserved_trip_kwh=float(boundary_unserved_trip_kwh),
+                boundary_depleted_trips=int(boundary_depleted_trips),
                 # A session still connected on the next episode's first row is scored there, with the
                 # carried SOC, so the last step only counts those that leave before that row.
                 last_step_countdown=(
-                    0.0 if next_start == end and self._ev_soc_carryover_start_after(end) == end else 1.0
+                    0.0
+                    if next_start is not None and next_start == self._ev_soc_carryover_start_after(end)
+                    else 1.0
                 ),
             )
 
         self._ev_soc_carryover_context = context
+        carried_deg = context.get('degraded_capacity') or {}
         for ev in list(getattr(self, '_all_electric_vehicles', None) or self.electric_vehicles or []):
+            if ev.name in carried_deg and hasattr(ev.battery, '_capacity_history'):
+                deg_val = float(carried_deg[ev.name])
+                if np.isfinite(deg_val) and deg_val >= 0.0:
+                    ev.battery._capacity_history = array('d', [min(deg_val, float(ev.battery.capacity))])
+                    cbs = getattr(ev.battery, 'capacity_before_step', None)
+                    if cbs is not None and len(cbs) > 0:
+                        cbs[0] = float(ev.battery.degraded_capacity)
             if ev.name in context['soc']:
                 ev.battery.force_set_soc(context['soc'][ev.name])
 
@@ -2241,6 +2701,7 @@ class CityLearnEnv(Environment, Env):
         )
         self.community_market_sell_ratio = parsed['local_price_ratio_to_grid_import']
         self.community_market_grid_export_price = parsed['grid_export_price']
+        self.community_market_settlement_version = parsed['settlement_version']
         from citylearn.community_dataset import configure_tariffs
         configure_tariffs(self, config)
         self.community_market_import_member_weights = parsed['import_member_weights']
@@ -2397,10 +2858,20 @@ class CityLearnEnv(Environment, Env):
         dict
             Dictionary with energy and environmental metrics for the current step.
         """
-        if len(self.net_electricity_consumption) == 0:
+        net_series = default_history(self, 'net_electricity_consumption')
+        if net_series is None:
+            net_series = self.net_electricity_consumption or ()
+        emission_series = default_history(self, 'net_electricity_consumption_emission')
+        if emission_series is None:
+            emission_series = self.net_electricity_consumption_emission or ()
+        cost_series = default_history(self, 'net_electricity_consumption_cost')
+        if cost_series is None:
+            cost_series = self.net_electricity_consumption_cost or ()
+
+        if len(net_series) == 0:
             idx = 0
         else:
-            idx = max(0, min(self.time_step, len(self.net_electricity_consumption) - 1))
+            idx = max(0, min(self.time_step, len(net_series) - 1))
 
         def _safe_value(series, index: int) -> float:
             return float(series[index]) if 0 <= index < len(series) else 0.0
@@ -2420,12 +2891,12 @@ class CityLearnEnv(Environment, Env):
             total_solar_generation += _safe_value(building.solar_generation, idx)
 
         return {
-            "Net Electricity Consumption-kWh": _safe_value(self.net_electricity_consumption, idx),
+            "Net Electricity Consumption-kWh": _safe_value(net_series, idx),
             "Self Consumption-kWh": self_consumption,
             "Stored energy by community- kWh": stored_energy,
             "Total Solar Generation-kWh": total_solar_generation,
-            "CO2-kg_co2": _safe_value(self.net_electricity_consumption_emission, idx),
-            "Price-$": _safe_value(self.net_electricity_consumption_cost, idx),
+            "CO2-kg_co2": _safe_value(emission_series, idx),
+            "Price-$": _safe_value(cost_series, idx),
         }
 def _unknown_dataset_message(name: str, dataset_names: List[str]) -> str:
     """Name the closest dataset names for a schema string that is neither a dataset name nor a file."""

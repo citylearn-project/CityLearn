@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, 
 import numpy as np
 import pandas as pd
 
+from citylearn.internal.histories import default_history
 from citylearn.utilities import parse_bool
 
 if TYPE_CHECKING:
@@ -131,12 +132,22 @@ class CityLearnDemandResponseService:
     def observation_values(self) -> Mapping[str, float]:
         """Return current active DR fields for entity district observations."""
 
-        request = self._active_request_for_current_time()
-        if request is None:
+        if not self.enabled:
             return self._zero_observation_values()
 
-        baseline = self._ensure_baseline(request)
         previous = self._previous_settlement()
+        prev_delivered = float(previous.get("delivered_power_kw", 0.0)) if previous else 0.0
+        prev_shortfall = float(previous.get("shortfall_power_kw", 0.0)) if previous else 0.0
+
+        request = self._active_request_for_current_time()
+        if request is None:
+            values = dict(self._zero_observation_values())
+            values["dr_previous_delivered_power_kw"] = prev_delivered
+            values["dr_previous_shortfall_power_kw"] = prev_shortfall
+            return values
+
+        baseline = self._ensure_baseline(request)
+        baseline_valid = bool(baseline.get("valid"))
         step_hours = self._step_hours()
         global_time_step = self._global_time_step()
         time_remaining_hours = max(request.end_time_step - global_time_step + 1, 0) * step_hours
@@ -146,12 +157,17 @@ class CityLearnDemandResponseService:
             "dr_issuer_code": float(self.ISSUER_CODES.get(request.issuer, 0.0)),
             "dr_direction": float(self.DIRECTION_CODES.get(request.direction, 0.0)),
             "dr_target_power_kw": float(request.target_power_kw),
-            "dr_baseline_power_kw": float(baseline.get("baseline_power_kw", 0.0)) if baseline.get("valid") else 0.0,
+            "dr_baseline_power_kw": (
+                float(baseline.get("baseline_power_kw", 0.0))
+                if baseline_valid
+                else 0.0
+            ),
+            "dr_baseline_valid": 1.0 if baseline_valid else 0.0,
             "dr_time_remaining_hours": float(time_remaining_hours),
             "dr_activation_price_eur_per_kwh": float(request.activation_price_eur_per_kwh),
             "dr_shortfall_penalty_eur_per_kwh": float(request.shortfall_penalty_eur_per_kwh),
-            "dr_previous_delivered_power_kw": float(previous.get("delivered_power_kw", 0.0)) if previous else 0.0,
-            "dr_previous_shortfall_power_kw": float(previous.get("shortfall_power_kw", 0.0)) if previous else 0.0,
+            "dr_previous_delivered_power_kw": prev_delivered,
+            "dr_previous_shortfall_power_kw": prev_shortfall,
         }
 
     def observation_meta(self) -> Mapping[str, Any]:
@@ -245,6 +261,8 @@ class CityLearnDemandResponseService:
             default=self.DEFAULT_BASELINE_WINDOW_SECONDS,
             path="demand_response.baseline_window_seconds",
         )
+        if self.baseline_window_seconds <= 0.0:
+            raise ValueError("demand_response.baseline_window_seconds must be greater than zero.")
         self.allow_overlapping_requests = parse_bool(
             config.get("allow_overlapping_requests", False),
             default=False,
@@ -595,7 +613,9 @@ class CityLearnDemandResponseService:
 
     def _current_district_power_kw(self, time_step: int) -> float:
         try:
-            energy = float(self.env.net_electricity_consumption[time_step])
+            # The history indexes the buffer; fall back to the public getter when overridden.
+            series = default_history(self.env, 'net_electricity_consumption')
+            energy = float((self.env.net_electricity_consumption if series is None else series)[time_step])
         except Exception:
             energy = 0.0
         return energy / self._step_hours()
@@ -616,6 +636,7 @@ class CityLearnDemandResponseService:
             "dr_direction": 0.0,
             "dr_target_power_kw": 0.0,
             "dr_baseline_power_kw": 0.0,
+            "dr_baseline_valid": 0.0,
             "dr_time_remaining_hours": 0.0,
             "dr_activation_price_eur_per_kwh": 0.0,
             "dr_shortfall_penalty_eur_per_kwh": 0.0,
@@ -686,9 +707,15 @@ class CityLearnDemandResponseService:
     def _accumulate_summary(target: Dict[str, float], row: Mapping[str, Any]):
         target["demand_response_active_time_step_count"] += 1.0
         target["demand_response_requested_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("requested_kwh"), 0.0)
-        target["demand_response_valid_requested_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("valid_requested_kwh"), 0.0)
+        valid_req = CityLearnDemandResponseService._to_float(row.get("valid_requested_kwh"), 0.0)
+        credited_step = CityLearnDemandResponseService._to_float(row.get("credited_kwh"), 0.0)
+        target["demand_response_valid_requested_total_kwh"] += valid_req
         target["demand_response_delivered_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("delivered_kwh"), 0.0)
-        target["demand_response_credited_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("credited_kwh"), 0.0)
+        target["demand_response_credited_total_kwh"] += credited_step
+        target["_compliance_credited_kwh"] = (
+            CityLearnDemandResponseService._to_float(target.get("_compliance_credited_kwh"), 0.0)
+            + min(max(credited_step, 0.0), max(valid_req, 0.0))
+        )
         target["demand_response_shortfall_total_kwh"] += CityLearnDemandResponseService._to_float(row.get("shortfall_kwh"), 0.0)
         target["demand_response_revenue_total_eur"] += CityLearnDemandResponseService._to_float(row.get("revenue_eur"), 0.0)
         target["demand_response_penalty_total_eur"] += CityLearnDemandResponseService._to_float(row.get("penalty_eur"), 0.0)
@@ -702,6 +729,7 @@ class CityLearnDemandResponseService:
 
     @staticmethod
     def _finalize_summary(summary: Dict[str, float]):
+        capped_credited = summary.pop("_compliance_credited_kwh", None)
         valid_requested = CityLearnDemandResponseService._to_float(
             summary.get("demand_response_valid_requested_total_kwh"),
             0.0,
@@ -709,7 +737,11 @@ class CityLearnDemandResponseService:
         if valid_requested <= 1.0e-12:
             summary["demand_response_compliance_ratio"] = None
         else:
-            credited = CityLearnDemandResponseService._to_float(summary.get("demand_response_credited_total_kwh"), 0.0)
+            credited = (
+                CityLearnDemandResponseService._to_float(capped_credited, 0.0)
+                if capped_credited is not None
+                else CityLearnDemandResponseService._to_float(summary.get("demand_response_credited_total_kwh"), 0.0)
+            )
             summary["demand_response_compliance_ratio"] = float(np.clip(credited / valid_requested, 0.0, 1.0))
 
     @staticmethod
@@ -734,8 +766,14 @@ class CityLearnDemandResponseService:
 
     @staticmethod
     def _int_value(value, *, path: str) -> int:
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{path} must be an integer.")
+        if isinstance(value, (int, np.integer)):
+            return int(value)
         try:
-            scalar = int(value)
+            as_float = float(value)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{path} must be an integer.") from exc
-        return scalar
+        if not np.isfinite(as_float) or not as_float.is_integer():
+            raise ValueError(f"{path} must be an integer.")
+        return int(as_float)

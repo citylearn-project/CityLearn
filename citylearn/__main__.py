@@ -16,6 +16,7 @@ from typing import Any, List, Mapping, Tuple, Union
 import uuid
 from citylearn.agents.base import Agent as CityLearnAgent
 from citylearn.citylearn import CityLearnEnv
+from citylearn.internal.histories import default_history
 from citylearn.data import DataSet, get_settings
 from citylearn.__init__ import __version__
 from citylearn.utilities import FileHandler
@@ -202,15 +203,15 @@ class Simulator:
 
     @env_kwargs.setter
     def env_kwargs(self, value: Mapping[str, Any]):
-        self.__env_kwargs = {} if value is None else value
+        self.__env_kwargs = {} if value is None else dict(value)
 
     @agent_kwargs.setter
     def agent_kwargs(self, value: Mapping[str, Any]):
-        self.__agent_kwargs = {} if value is None else value
+        self.__agent_kwargs = {} if value is None else dict(value)
 
     @wrappers.setter
     def wrappers(self, value:List[str]):
-        self.__wrappers = [] if value is None else value
+        self.__wrappers = [] if value is None else list(value)
 
     @time_series_variables.setter
     def time_series_variables(self, value: List[str]):
@@ -274,17 +275,32 @@ class Simulator:
     def overwrite(self, value: bool):
         self.__overwrite = True if value is None else value
 
-    def __get_evaluation_summary(self):        
+    def __get_evaluation_summary(self, *, stream_rewards: bool = False):
+        unwrapped = self.env.unwrapped
+        rewards_history = default_history(unwrapped, 'rewards')
+        episode_rewards = (
+            rewards_history.rows()
+            if stream_rewards and rewards_history is not None
+            else unwrapped.rewards
+        )
+
+        eval_df = unwrapped.evaluate()
+        evaluation_dict = (
+            {}
+            if eval_df.empty
+            else eval_df.pivot(index='name', columns='cost_function', values='value').to_dict('index')
+        )
+
         return {
             'evaluation_episode_time_steps': [
-                self.env.unwrapped.episode_tracker.episode_start_time_step, 
-                self.env.unwrapped.episode_tracker.episode_end_time_step
+                unwrapped.episode_tracker.episode_start_time_step, 
+                unwrapped.episode_tracker.episode_end_time_step
             ],
             'evaluation_start_timestamp': self.__evaluation_start_timestamp,
             'evaluation_end_timestamp': self.__evaluation_end_timestamp,
-            'evaluation': self.env.unwrapped.evaluate().pivot(index='name', columns='cost_function', values='value').to_dict('index'),
-            'episode_reward_summary': self.env.unwrapped.episode_rewards[-1],
-            'episode_rewards': self.env.unwrapped.rewards,
+            'evaluation': evaluation_dict,
+            'episode_reward_summary': unwrapped.episode_rewards[-1],
+            'episode_rewards': episode_rewards,
             'time_series': self.__get_time_series().to_dict('list'),
             'actions': self.__actions_list,
         }
@@ -292,7 +308,11 @@ class Simulator:
     def __write_evaluation(self):
         # The JSON keeps its format, with the legacy evaluate() table under 'evaluation', for existing parsers.
         filepath = os.path.join(self.output_directory, f'{self.simulation_id}-evaluation.json')
-        FileHandler.write_json(filepath, self.__get_evaluation_summary())
+        FileHandler.write_json(
+            filepath,
+            self.__get_evaluation_summary(stream_rewards=True),
+            iterable_as_array=True,
+        )
         print(f'Wrote the evaluation to {filepath}')
 
         # The evaluate_v2() table, the one the KPI reference and the scorecard use: one row per KPI and scope,
@@ -315,8 +335,15 @@ class Simulator:
 
     def __get_time_series(self) -> pd.DataFrame:
         data_list = []
+        unwrapped = self.env.unwrapped
+        kpi_svc = getattr(unwrapped, '_kpi_service', None)
+        buildings = (
+            kpi_svc._get_kpi_buildings()
+            if kpi_svc is not None and hasattr(kpi_svc, '_get_kpi_buildings')
+            else list(unwrapped.buildings)
+        )
 
-        for b in self.env.unwrapped.buildings:
+        for b in buildings:
             # Building results hold one value per executed time step. Data and storage SOC series also
             # hold the terminal time step, which is observed but not executed.
             time_steps = len(b.net_electricity_consumption)
@@ -337,6 +364,10 @@ class Simulator:
             data.insert(0, 'time_step', data.index)
             data.insert(1, 'building_name', b.name)
             data_list.append(data)
+
+        if not data_list:
+            cols = ['time_step', 'building_name', *[v.replace('.', '_') for v in self.time_series_variables]]
+            return pd.DataFrame(columns=cols)
 
         return pd.concat(data_list, ignore_index=True)
 
@@ -366,16 +397,17 @@ class Simulator:
         while not self.env.unwrapped.terminated:
             if isinstance(self.agent, CityLearnAgent):
                 actions = self.agent.predict(observations, deterministic=True)
-                actions_list.append(self.env.unwrapped._parse_actions(actions))
-            
+
             elif isinstance(self.agent, StableBaselines3Agent):
                 actions, _ = self.agent.predict(observations, deterministic=True)
-                actions_list.append(self.env.unwrapped._parse_actions([actions]))
 
             else:
                 raise Exception(f'Unknown agent type: {type(self.agent)}')
 
             observations, _, _, _, _ = self.env.step(actions)
+            # Record the actions the environment applied, after the action wrappers of `-w`, not the agent's raw
+            # output (bin indices or normalised values with a discrete or normalised action wrapper).
+            actions_list.append([dict(a) for a in self.env.unwrapped._last_parsed_actions])
 
         self.__evaluation_end_timestamp = datetime.datetime.now(datetime.timezone.utc)
         self.__actions_list = actions_list
@@ -395,7 +427,8 @@ class Simulator:
                 self.agent.learn(**kwargs)
 
             else:
-                kwargs = {**kwargs, 'total_timesteps': episodes*self.env.unwrapped.time_steps}
+                # An episode of `time_steps` rows has `time_steps - 1` control steps.
+                kwargs = {**kwargs, 'total_timesteps': episodes*(self.env.unwrapped.time_steps - 1)}
                 self.agent = self.agent.learn(**kwargs)
         finally:
             if hasattr(env, 'plan_final_episode_exports'):

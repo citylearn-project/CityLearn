@@ -111,8 +111,16 @@ Benchmark do tempo de execução:
 Verificação rápida de desempenho do CI:
 
 ```console
-.venv/bin/python scripts/ci/perf_smoke.py --episode-steps 600 --seconds 60 --baseline-file scripts/ci/perf_baseline.json
+.venv/bin/python scripts/ci/perf_smoke.py --require-baseline
 ```
+
+Mede o conjunto de dados `plus_evs` de 2022 (flat, flat com renderização no fim e entity, passo de 60 s sobre
+dados horários), o `pt_rec_4` no seu passo nativo com `time_step_ratio_mode='reject'` e as verificações de
+invariantes físicos ativas, e a construção do conjunto de dados completo de serviço elétrico em Parquet a 15 s. Os
+limites são largos; ficam nos valores por omissão do script e o `scripts/ci/perf_baseline.json` guarda apenas
+medições. O CI escreve no resumo do job a razão de cada métrica face à referência. Gravar de novo a referência uma
+vez por versão com `--write-baseline`; `--cases` limita uma execução (ou uma nova gravação) a alguns casos. A
+construção do conjunto de dados a 15 s precisa de cerca de 6 GB de memória.
 
 Profiling por passo e por componente:
 
@@ -229,8 +237,12 @@ exportação de KPIs, reconciliação e exportação de evidência.
 `kpi_evaluation_seconds` exclui a exportação e a reconciliação;
 `final_kpi_and_export_seconds` mantém o seu significado combinado atual. O
 progresso é reportado nas fronteiras entre etapas, pelo que uma família
-individual longa pode ficar ativa durante algum tempo. O reporte de KPIs não
-instala nenhuma thread em segundo plano nem nenhum callback por passo.
+individual longa pode ficar ativa durante algum tempo. A exceção é o sidecar do
+BAU (etapa `business_as_usual_sidecar`, com `sidecar_purpose` `'ev_charging'`
+para o carregamento dos VE da baseline ou `'reference'` para as linhas do BAU),
+que reporta também cerca de vinte eventos `running` com o seu `time_step` e
+`target_time_step`. O reporte de KPIs não instala nenhuma thread em segundo
+plano nem nenhum callback por passo.
 
 ### Histórico de liquidação do mercado
 

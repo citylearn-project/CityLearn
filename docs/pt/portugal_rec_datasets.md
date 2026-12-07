@@ -12,9 +12,13 @@ prestar os serviços pedidos, com entradas idênticas e reprodutíveis.
 
 São a edição v3.4 de *Synthetic electricity demand and flexibility datasets for
 Portuguese energy communities* (Fonseca et al.), distribuída com o CityLearn a
-partir da 3.5.0. As séries temporais são ficheiros Parquet, pelo que o CityLearn
-deve ser instalado com o extra `parquet`, `pip install "citylearn[parquet]"`, que
-junta o pyarrow.
+partir da 3.5.0. O campo `dataset_contract_version` nos schemas dos cenários
+mantém `"portugal-native-2023-2024-v3.3"` porque identifica o contrato do
+schema e dos dados, que não mudou entre as edições v3.3 e v3.4 do dataset nem
+com a atualização da coluna `day_type` para os dias úteis de Lisboa introduzida
+no CityLearn 3.8.1. As séries temporais são ficheiros Parquet, pelo que o
+CityLearn deve ser instalado com o extra `parquet`,
+`pip install "citylearn[parquet]"`, que junta o pyarrow.
 
 Versão inglesa: [../portugal_rec_datasets.md](../portugal_rec_datasets.md).
 
@@ -101,14 +105,25 @@ env = CityLearnEnv(str(root/'evaluation'/'rec_30_combined.json'), episode_time_s
 
 Todos os cenários usam a interface de entidades e têm o mercado comunitário ativo.
 Comece com uma janela curta: as corridas completas de dois anos sem referência BAU
-demoraram de 6 a 127 minutos, do REC-4 ao REC-100, no CityLearn 3.3.0. Uma janela com
+demoraram de 6 a 127 minutos, do REC-4 ao REC-100, nas medições feitas no CityLearn 3.3.0. Uma janela com
 *n* estados guardados permite *n* - 1 transições.
+
+### Notas de schema
+
+- **Diagnósticos de robustez (`rec_30_robustness.json`, `rec_30_combined.json`, `rec_100_allin.json`):** estes schemas definem `robustness.enabled: true` com `observation_bundles.entity_robustness: false`, pelo que `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` são emitidos (em `known_faults`), enquanto as colunas `robustness_*` da tabela `district` são omitidas salvo se o utilizador ativar `entity_robustness`.
+- **Forma uniforme das tabelas DR:** todos os schemas de `pt_rec_30` (incluindo `rec_30_normal.json` e `rec_30_robustness.json`), bem como `rec_100_normal.json` e `rec_100_allin_no_dr.json`, mantêm `observation_bundles.entity_demand_response: true` mesmo quando `demand_response.enabled` é `false`. Isto emite intencionalmente colunas `dr_*` a zero na tabela `district` para manter formas de tabela uniformes entre os cenários REC-30 e REC-100, enquanto `observations["meta"]["demand_response"]` é omitido quando a resposta à procura está desativada.
+- **Verificações de invariantes físicos e chaves de previsão legadas:** os 19 schemas `pt_rec_*` definem `physics_invariant_checks: true` (acrescentando cerca de 0,12 a 0,50 ms/passo; passe `physics_invariant_checks=False` a `CityLearnEnv` durante treino RL quando não estiver a auditar). Mantêm também o valor legado `derived_forecasts.cold_start: "current_step"` (mapeado silenciosamente em execução para o causal `"previous_step"`) e chaves de metadados de gerador não lidas (`price_publication_time_local`, `price_unpublished_fallback`).
 
 ## Convenções
 
 - **Calendário:** 70 176 instantes de início de intervalo, de 1 de janeiro de 2023 às
   00:00 UTC a 31 de dezembro de 2024 às 23:45 UTC. Os dias civis de Lisboa têm 92 ou
   100 intervalos nas mudanças de hora.
+  As colunas `month`, `hour` e `minutes` estão em hora civil de Lisboa, tal como os
+  instantes exportados, que levam o seu desvio UTC (`2023-06-27T03:00:00+01:00`). A
+  coluna `day_type` é o dia da semana em Lisboa, 1 segunda-feira a 7 domingo, e 8 nos
+  feriados que calham de segunda a sexta-feira: os feriados nacionais e o 13 de junho,
+  feriado municipal de Lisboa. Um feriado ao sábado ou ao domingo mantém 6 ou 7.
 - **Unidades:** consumo, FV e perfis de programas em kWh por intervalo (multiplicar por
   quatro para kW médio); capacidade das baterias em kWh; limites de potência em kW;
   preços em EUR/kWh; intensidade carbónica em kg CO2e/kWh; SOC como fração.

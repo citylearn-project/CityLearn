@@ -11,10 +11,10 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple, Optional
 import numpy as np
 import pandas as pd
 
-from citylearn import random_streams
 from citylearn.base import EpisodeTracker
 from citylearn.building import Building
 from citylearn.data import (
+    ChargerTripEnergySource,
     DataSet,
     EnergySimulation,
     DeferrableApplianceSimulation,
@@ -23,12 +23,13 @@ from citylearn.data import (
 from citylearn.electric_vehicle import ElectricVehicle
 from citylearn.energy_model import Battery, DeferrableAppliance, Escalator
 from citylearn.reward_function import MultiBuildingRewardFunction, RewardFunction
+from citylearn.random_streams import namespaced_key
 from citylearn.utilities import parse_bool
 from citylearn.internal import grid_availability, loading_inputs, loading_components
-from citylearn.internal.physics_version import resolve_physics_version
 from citylearn.internal.baseline import BaselineEVChargingSource
 
 LOGGER = logging.getLogger(__name__)
+TRIP_ENERGY_COLUMN = 'electric_vehicle_trip_energy_kwh'
 
 if TYPE_CHECKING:
     from citylearn.citylearn import CityLearnEnv
@@ -137,6 +138,8 @@ class CityLearnLoadingService:
             schema['random_seed'] = self.env.random_seed
         # Resolved by the environment from its constructor argument or the schema.
         schema['random_stream_version'] = self.env.random_stream_version
+        # The constructor option `random_stream_namespace` (not a schema key) extends every stream key below.
+        schema['random_stream_namespace'] = getattr(self.env, 'random_stream_namespace', None)
         from citylearn.internal.temporal import TimeAxis, snapshot_inputs
         self.env._initialization_seed = schema['random_seed']
         self.env._input_snapshot = snapshot_inputs(schema)
@@ -158,7 +161,7 @@ class CityLearnLoadingService:
 
         schema['deferrable_appliance_observations_helper'] = {
             key: value for key, value in schema["observations"].items()
-            if key.startswith("deferrable_appliance_")
+            if key.startswith("deferrable_appliance_") and key != "deferrable_appliance_electricity_consumption"
         }
         schema['deferrable_appliance_actions_helper'] = {
             key: value for key, value in schema["actions"].items()
@@ -199,7 +202,7 @@ class CityLearnLoadingService:
                 k
                 for k, v in schema['observations'].items()
                 if not k.startswith("electric_vehicle_")
-                and not k.startswith("deferrable_appliance_")
+                and (not k.startswith("deferrable_appliance_") or k == "deferrable_appliance_electricity_consumption")
                 and not k.startswith("escalator_")
                 and parse_bool(v.get('shared_in_central_agent', False), default=False, path=f'observations.{k}.shared_in_central_agent')
             ]
@@ -236,6 +239,7 @@ class CityLearnLoadingService:
         self._shared_timeseries_cache = {}
 
         if dynamic_mode:
+            self._validate_dynamic_simulation_window(schema)
             self._dynamic_member_windows = self._build_dynamic_member_windows(schema, self._dynamic_expected_rows)
             self._dynamic_charger_windows = self._build_dynamic_charger_windows(
                 schema,
@@ -256,6 +260,12 @@ class CityLearnLoadingService:
                 buildings_to_include = []
 
             elif isinstance(kwargs['buildings'][0], str):
+                unknown = [b for b in kwargs['buildings'] if b not in schema['buildings']]
+                if unknown:
+                    raise ValueError(
+                        f"Unknown building name(s) in buildings={kwargs['buildings']!r}: {unknown}. "
+                        f"Available schema buildings: {list(schema['buildings'].keys())}."
+                    )
                 buildings_to_include = [b for b in buildings_to_include if b in kwargs['buildings']]
 
             elif isinstance(kwargs['buildings'][0], int):
@@ -325,26 +335,52 @@ class CityLearnLoadingService:
         for i, building_name in enumerate(buildings_to_include):
             buildings.append(self.load_building(i, building_name, schema, episode_tracker, pv_sizing_data, battery_sizing_data, **kwargs))
 
+        self._validate_unique_charger_ids(buildings)
+        # A calendar that is too short or describes another clock than the calendar columns fails here (#464).
+        self.env._time_axis.validate(schema, buildings[0] if buildings else None)
+
         if not dynamic_mode:
             self._validate_static_action_asset_consistency(buildings)
 
         electric_vehicles: List[ElectricVehicle] = []
-        if kwargs.get('electric_vehicles_def') is not None and len(kwargs['electric_vehicles_def']) > 0:
-            electric_vehicle_schemas = kwargs['electric_vehicles_def']
-        else:
-            electric_vehicle_schemas = schema.get('electric_vehicles_def', {})
+        electric_vehicle_schemas = schema.get('electric_vehicles_def', None) or {}
+        selection = self._select_electric_vehicles(kwargs.get('electric_vehicles'), electric_vehicle_schemas)
+
+        if isinstance(selection, list):
+            # Instances are used as given, as for `buildings`.
+            electric_vehicles = selection
+
+            for electric_vehicle in electric_vehicles:
+                electric_vehicle.episode_tracker = episode_tracker
+                electric_vehicle.battery.episode_tracker = episode_tracker
+
+            electric_vehicle_schemas = {}
 
         for electric_vehicle_name, electric_vehicle_schema in electric_vehicle_schemas.items():
-            include_ev = True if dynamic_mode else parse_bool(
-                electric_vehicle_schema.get('include', True),
-                default=True,
-                path=f'electric_vehicles_def.{electric_vehicle_name}.include',
-            )
+            if selection is not None:
+                # An explicit selection overrides the schema's `include` flags, as for `buildings`.
+                include_ev = electric_vehicle_name in selection
+            else:
+                include_ev = True if dynamic_mode else parse_bool(
+                    electric_vehicle_schema.get('include', True),
+                    default=True,
+                    path=f'electric_vehicles_def.{electric_vehicle_name}.include',
+                )
             if include_ev:
                 time_step_ratio = buildings[0].time_step_ratio if len(buildings) > 0 else 1.0
                 electric_vehicles.append(
                     self.load_electric_vehicle(electric_vehicle_name, schema, electric_vehicle_schema, episode_tracker, time_step_ratio)
                 )
+
+        max_ev_capacity = max(
+            (float(getattr(getattr(ev, 'battery', None), 'capacity', 0.0) or 0.0) for ev in electric_vehicles),
+            default=0.0,
+        )
+        if max_ev_capacity > 0.0:
+            for building in buildings:
+                building._ev_fleet_max_capacity_kwh = max_ev_capacity
+                if max_ev_capacity > 100.0 and getattr(building, 'electric_vehicle_chargers', None):
+                    building.observation_space = building.estimate_observation_space(include_all=False, normalize=False)
 
         reward_schema = schema['reward_function']
         reward_type = reward_schema['type']
@@ -383,7 +419,18 @@ class CityLearnLoadingService:
                 constructor = getattr(module, class_name)
                 reward_functions[name] = constructor(None, **r_attr)
 
-            reward_function = MultiBuildingRewardFunction(None, reward_functions)
+            configured_specs = {
+                key: (r_type, dict(reward_attrs.get(key, default_attrs) or {}))
+                for key, r_type in reward_type.items()
+                if key != 'default' and r_type is not None
+            }
+            default_spec = (default_type, dict(default_attrs or {})) if default_type is not None else None
+            reward_function = MultiBuildingRewardFunction(
+                None,
+                reward_functions,
+                configured_specs=configured_specs,
+                default_spec=default_spec,
+            )
 
         else:
             reward_function_attributes = reward_attrs if reward_override_kwargs is None else reward_override_kwargs
@@ -526,11 +573,12 @@ class CityLearnLoadingService:
             observation_metadata=observation_metadata, action_metadata=action_metadata,
             carbon_intensity=inputs.carbon_intensity, pricing=inputs.pricing, name=building_name,
             seconds_per_time_step=schema['seconds_per_time_step'], random_seed=schema['random_seed'],
-            random_stream_version=schema['random_stream_version'], random_stream_key=('building', building_name),
+            random_stream_version=schema['random_stream_version'],
+            random_stream_key=namespaced_key(('building', building_name), schema.get('random_stream_namespace')),
             episode_tracker=episode_tracker, **outage, **options,
         )
+        building.random_stream_namespace = schema.get('random_stream_namespace')
         building._declared_inactive_actions = set(inactive_actions)
-        # Before the devices are configured: autosizing depends on the physics version.
         building.physics_version = getattr(self.env, 'physics_version', schema.get('physics_version'))
         building.baseline_version = getattr(self.env, 'baseline_version', schema.get('baseline_version'))
         building._baseline_ev_charging_source = BaselineEVChargingSource(self.env)
@@ -716,6 +764,8 @@ class CityLearnLoadingService:
         initial_soc = attrs.get('initial_soc')
         if initial_soc is None:
             seed_source = f"{schema['random_seed']}:{electric_vehicle_name}:initial_soc"
+            if schema.get('random_stream_namespace') is not None:
+                seed_source += f":{schema['random_stream_namespace']}"
             deterministic_seed = int(hashlib.md5(seed_source.encode('utf-8')).hexdigest()[:8], 16)
             # Draw within the declared SOC limits; InventoryBattery rejects an initial SOC outside them.
             initial_soc = float(np.random.RandomState(deterministic_seed).uniform(
@@ -734,10 +784,7 @@ class CityLearnLoadingService:
         # Each EV draws its unspecified battery parameters (efficiency, curves, capacity fade) from
         # its own seed, as `initial_soc` above does; a shared seed gave every EV identical values.
         battery_random_seed = attrs.get('random_seed')
-        if battery_random_seed is None and schema['random_stream_version'] == random_streams.LEGACY_RANDOM_STREAM_VERSION:
-            seed_source = f"{schema['random_seed']}:{electric_vehicle_name}:battery"
-            battery_random_seed = int(hashlib.md5(seed_source.encode('utf-8')).hexdigest()[:8], 16)
-        elif battery_random_seed is None:
+        if battery_random_seed is None:
             # The stream key below separates the EVs; the seed stays the environment seed.
             battery_random_seed = schema['random_seed']
 
@@ -749,7 +796,9 @@ class CityLearnLoadingService:
             'time_step_ratio': time_step_ratio,
             'random_seed': battery_random_seed,
             'random_stream_version': schema['random_stream_version'],
-            'random_stream_key': () if attrs.get('random_seed') is not None else ('electric_vehicle', electric_vehicle_name, 'battery'),
+            'random_stream_key': () if attrs.get('random_seed') is not None else namespaced_key(
+                ('electric_vehicle', electric_vehicle_name, 'battery'), schema.get('random_stream_namespace'),
+            ),
             'episode_tracker': episode_tracker,
             'depth_of_discharge': depth_of_discharge,
         }
@@ -774,10 +823,8 @@ class CityLearnLoadingService:
         if 'nominal_power' in attrs or not issubclass(battery_constructor, InventoryBattery):
             battery_kwargs['nominal_power'] = attrs['nominal_power']
 
-        battery = battery_constructor(**battery_kwargs)
-        # Physics version 1 limits battery discharge with the charging curve (#227).
-        battery.legacy_discharge_power_limit = resolve_physics_version(
-            getattr(self.env, 'physics_version', schema.get('physics_version'))) < 2
+        with loading_components.curve_path(f'electric_vehicles_def.{electric_vehicle_name}.battery.attributes'):
+            battery = battery_constructor(**battery_kwargs)
 
         electric_vehicle_type = 'citylearn.citylearn.ElectricVehicle' if electric_vehicle_schema.get('type', None) is None else electric_vehicle_schema['type']
         electric_vehicle_type_module = '.'.join(electric_vehicle_type.split('.')[0:-1])
@@ -826,7 +873,9 @@ class CityLearnLoadingService:
         appliance_class = getattr(importlib.import_module(appliance_module), appliance_class_name)
         attributes = dict(appliance_schema.get('attributes', {}) or {})
         attributes.setdefault('random_stream_version', schema['random_stream_version'])
-        attributes.setdefault('random_stream_key', ('building', building_name, 'deferrable_appliance', appliance_name))
+        attributes.setdefault('random_stream_key', namespaced_key(
+            ('building', building_name, 'deferrable_appliance', appliance_name), schema.get('random_stream_namespace'),
+        ))
 
         appliance = appliance_class(
             deferrable_appliance_simulation=simulation,
@@ -874,7 +923,9 @@ class CityLearnLoadingService:
         constructor = getattr(importlib.import_module(module_name), class_name)
         attributes = dict(escalator_schema.get('attributes', {}) or {})
         attributes.setdefault('random_stream_version', schema['random_stream_version'])
-        attributes.setdefault('random_stream_key', ('building', building_name, 'escalator', escalator_name))
+        attributes.setdefault('random_stream_key', namespaced_key(
+            ('building', building_name, 'escalator', escalator_name), schema.get('random_stream_namespace'),
+        ))
         return constructor(
             escalator_simulation=simulation,
             episode_tracker=episode_tracker,
@@ -911,20 +962,37 @@ class CityLearnLoadingService:
         filepath: Union[str, os.PathLike],
         *,
         csv_dtypes: Optional[Mapping[str, Any]] = None,
+        require_window: bool = True,
+        charger_source: bool = False,
     ) -> pd.DataFrame:
-        """Read only the configured simulation window from a CSV or Parquet time series file."""
+        """Read only the configured simulation window from a CSV or Parquet time series file.
 
+        With `require_window`, a file that ends before `simulation_end_time_step` raises a
+        `ValueError` that names the last valid end step, instead of failing with an `IndexError`
+        at the last step of the run. Dynamic topology passes `False` for member files, which may
+        end early when the member leaves or is never active.
+        """
+
+        padding = parse_bool(
+            schema.get('terminal_observation_padding', False),
+            default=False,
+            path='terminal_observation_padding',
+        )
         dataframe = self._read_timeseries_dataframe(
             filepath,
             start_time_step=int(schema['simulation_start_time_step']),
             end_time_step=int(schema['simulation_end_time_step']),
             csv_dtypes=csv_dtypes,
+            charger_source=charger_source,
         )
-        if not parse_bool(
-            schema.get('terminal_observation_padding', False),
-            default=False,
-            path='terminal_observation_padding',
-        ):
+        if require_window:
+            window_rows = int(schema['simulation_end_time_step']) - int(schema['simulation_start_time_step']) + 1
+            if dataframe.empty or len(dataframe) < (window_rows - 1 if padding else window_rows):
+                raise self._window_past_data_error(
+                    schema, self._timeseries_row_count(filepath), f'{filepath}', padding=bool(padding),
+                )
+
+        if not padding:
             return dataframe
 
         expected_rows = (
@@ -942,19 +1010,17 @@ class CityLearnLoadingService:
             )
 
         terminal = dataframe.iloc[-1].copy()
+        cleared_columns = set()
+        if TRIP_ENERGY_COLUMN in dataframe:
+            terminal[TRIP_ENERGY_COLUMN] = np.nan
+            cleared_columns.add(TRIP_ENERGY_COLUMN)
         # The padded row is a terminal observation, not an additional physical
-        # interval. Calendar fields describe the next quarter-hour boundary.
-        if {'month', 'hour', 'minutes', 'day_type'}.issubset(dataframe.columns):
-            minutes = int(terminal['minutes']) + int(
-                round(float(schema.get('seconds_per_time_step', 3600)) / 60.0)
-            )
-            hour_increment, terminal['minutes'] = divmod(minutes, 60)
-            hour = int(terminal['hour']) + hour_increment
-            day_increment, terminal['hour'] = divmod(hour, 24)
-            if day_increment:
-                terminal['day_type'] = (int(terminal['day_type']) % 7) + 1
-                if int(terminal['month']) == 12:
-                    terminal['month'] = 1
+        # interval. Its calendar fields describe the next step boundary.
+        if {'month', 'hour', 'day_type'}.issubset(dataframe.columns):
+            for column, value in self._terminal_calendar(
+                dataframe, float(schema.get('seconds_per_time_step', 3600)), schema.get('start_date'),
+            ).items():
+                terminal[column] = value
 
         # A vehicle whose countdown reaches one leaves at the boundary after
         # the final controlled interval. Make that transition observable to the
@@ -981,17 +1047,121 @@ class CityLearnLoadingService:
                 ):
                     if column in dataframe.columns:
                         terminal[column] = np.nan
+                        cleared_columns.add(column)
 
         terminal_frame = pd.DataFrame(
             {
-                column: pd.Series([terminal[column]], dtype=dtype)
+                column: (
+                    dataframe[column].iloc[:0].reindex([0])
+                    if column in cleared_columns
+                    else pd.Series([terminal[column]], dtype=dtype)
+                )
                 for column, dtype in dataframe.dtypes.items()
             }
         )
-        return pd.concat(
+        result = pd.concat(
             [dataframe, terminal_frame],
             ignore_index=True,
         )
+        result.attrs.update(dataframe.attrs)
+        return result
+
+    @staticmethod
+    def _window_past_data_error(schema: Mapping[str, Any], rows: int, source: str, *, padding: bool) -> ValueError:
+        """`ValueError` for a simulation window that ends after the last row of `source`."""
+
+        start = int(schema['simulation_start_time_step'])
+        end = int(schema['simulation_end_time_step'])
+        rows = int(rows)
+        last_end = rows if padding else rows - 1
+        padding_note = (
+            ' with terminal_observation_padding, which may add exactly one terminal state after the available data'
+            if padding else ''
+        )
+        data = f'{source} has {rows} rows (dataset time steps 0 to {rows - 1})'
+
+        if start > rows - 1:
+            return ValueError(
+                f'simulation_start_time_step={start} is past the end of the data: {data}, so the last valid '
+                f'simulation_start_time_step is {max(rows - 1, 0)} and the last valid simulation_end_time_step '
+                f'is {last_end}{padding_note}.'
+            )
+
+        return ValueError(
+            f'simulation_end_time_step={end} is past the end of the data: {data}, so the last valid '
+            f'simulation_end_time_step is {last_end}{padding_note}. The terminal observation of an episode '
+            'reads the row at its end time step.'
+        )
+
+    @staticmethod
+    def _terminal_calendar(dataframe: pd.DataFrame, seconds_per_time_step: float, start_date=None) -> Mapping[str, int]:
+        """Calendar fields of the row after the last one, following the file's own conventions.
+
+        The time of day is copied from the row one day earlier, so a file that writes hours 1-24 or 0-23 keeps
+        its convention. The weekday is taken from the row one week earlier when it is not a holiday (`day_type`
+        8), otherwise it follows the last row. The month advances only when the next row starts a new day and
+        the data show the current month has reached its last day.
+        """
+
+        import calendar as _calendar
+
+        rows_per_day = max(int(round(86400.0 / max(float(seconds_per_time_step), 1.0))), 1)
+        n = len(dataframe)
+        last = dataframe.iloc[-1]
+        has_minutes = 'minutes' in dataframe.columns
+        out = {}
+
+        def clock(row):
+            return (int(row['hour']), int(row['minutes']) if has_minutes else 0)
+
+        if n >= rows_per_day:
+            same_time = dataframe.iloc[n - rows_per_day]
+            out['hour'] = int(same_time['hour'])
+            if has_minutes:
+                out['minutes'] = int(same_time['minutes'])
+        else:
+            hours = dataframe['hour'].astype(int)
+            first_hour = 1 if int(hours.min()) >= 1 and int(hours.max()) == 24 else 0
+            step_minutes = int(round(float(seconds_per_time_step) / 60.0))
+            minutes = (int(last['minutes']) if has_minutes else 0) + step_minutes
+            hour_increment, minute = divmod(minutes, 60)
+            hour = (int(last['hour']) - first_hour + hour_increment) % 24 + first_hour
+            out['hour'] = hour
+            if has_minutes:
+                out['minutes'] = minute
+
+        new_day = (out['hour'], out.get('minutes', 0)) < clock(last)
+        weekday = int(last['day_type'])
+
+        if not new_day:
+            out['day_type'] = weekday
+            out['month'] = int(last['month'])
+            return out
+
+        week_earlier = n - 7 * rows_per_day
+        if week_earlier >= 0 and 1 <= int(dataframe.iloc[week_earlier]['day_type']) <= 7:
+            out['day_type'] = int(dataframe.iloc[week_earlier]['day_type'])
+        elif 1 <= weekday <= 7:
+            out['day_type'] = weekday % 7 + 1
+        else:
+            out['day_type'] = weekday
+
+        month = int(last['month'])
+        months = dataframe['month'].astype(int).to_numpy()
+        run = int(np.argmax(months[::-1] != month)) if np.any(months != month) else None
+        out['month'] = month
+        if run is not None:
+            # The current month started inside the data, so its day count is known.
+            days = int(np.ceil(run / rows_per_day))
+            year = None
+            try:
+                year = pd.Timestamp(start_date).year if start_date is not None else None
+            except (TypeError, ValueError):
+                year = None
+            length = _calendar.monthrange(year if year is not None else 2023, month)[1]
+            if days >= length:
+                out['month'] = month % 12 + 1
+        return out
 
     def _read_timeseries_dataframe(
         self,
@@ -1000,6 +1170,7 @@ class CityLearnLoadingService:
         start_time_step: Optional[int] = None,
         end_time_step: Optional[int] = None,
         csv_dtypes: Optional[Mapping[str, Any]] = None,
+        charger_source: bool = False,
     ) -> pd.DataFrame:
         if start_time_step is not None and end_time_step is not None and end_time_step < start_time_step:
             raise ValueError(
@@ -1007,19 +1178,43 @@ class CityLearnLoadingService:
                 f'for source={filepath}.'
             )
 
+        start = max(0, int(start_time_step or 0))
         if self._file_format(filepath) == 'parquet':
-            return self._read_parquet_timeseries_dataframe(
+            dataframe = self._read_parquet_timeseries_dataframe(
                 filepath,
                 start_time_step=start_time_step,
                 end_time_step=end_time_step,
             )
+        else:
+            nrows = None if end_time_step is None else int(end_time_step) - int(start_time_step or 0) + 1
+            if start > 0:
+                dataframe = pd.read_csv(filepath, skiprows=range(1, start + 1), nrows=nrows, dtype=csv_dtypes)
+            else:
+                dataframe = pd.read_csv(filepath, nrows=nrows, dtype=csv_dtypes)
 
-        nrows = None if end_time_step is None else int(end_time_step) - int(start_time_step or 0) + 1
+        if charger_source and TRIP_ENERGY_COLUMN in dataframe and not dataframe.empty:
+            first_trip = dataframe[TRIP_ENERGY_COLUMN].iloc[0]
+            previous = None
+            if start > 0 and pd.notna(first_trip) and (not isinstance(first_trip, str) or first_trip.strip()):
+                prior_rows = self._read_timeseries_dataframe(
+                    filepath, start_time_step=start - 1, end_time_step=start - 1, csv_dtypes=csv_dtypes,
+                )
+                if not prior_rows.empty:
+                    previous = self._charger_row_values(prior_rows.iloc[0])
+            dataframe.attrs['trip_energy_source'] = ChargerTripEnergySource(str(filepath), start, 0, previous)
 
-        if start_time_step is None or int(start_time_step) <= 0:
-            return pd.read_csv(filepath, nrows=nrows, dtype=csv_dtypes)
+        return dataframe
 
-        return pd.read_csv(filepath, skiprows=range(1, int(start_time_step) + 1), nrows=nrows, dtype=csv_dtypes)
+    @staticmethod
+    def _charger_row_values(row: pd.Series) -> tuple:
+        raw_state = pd.to_numeric(row.get('electric_vehicle_charger_state'), errors='coerce')
+        state = raw_state if np.isfinite(raw_state) and raw_state >= 0 and raw_state == np.floor(raw_state) else np.nan
+        return (
+            state,
+            row.get('electric_vehicle_id'),
+            row.get('electric_vehicle_session_id'),
+            np.trunc(pd.to_numeric(row.get('electric_vehicle_departure_time'), errors='coerce')),
+        )
 
     @staticmethod
     def _read_parquet_timeseries_dataframe(
@@ -1076,7 +1271,8 @@ class CityLearnLoadingService:
 
     @staticmethod
     def _noise_seed(schema, label):
-        payload = f"{schema.get('random_seed',0)}:{label}".encode()
+        namespace = schema.get('random_stream_namespace')
+        payload = (f"{schema.get('random_seed',0)}:{label}" + ('' if namespace is None else f":{namespace}")).encode()
         return int.from_bytes(hashlib.sha256(payload).digest()[:4], 'big')
 
     def _read_dataframe(self, filepath: Union[str, os.PathLike]) -> pd.DataFrame:
@@ -1190,6 +1386,80 @@ class CityLearnLoadingService:
         schema = self.env.schema if isinstance(getattr(self.env, 'schema', None), Mapping) else {}
         building_schema = (schema.get('buildings', {}) or {}).get(getattr(building, 'name', ''), {})
         return set(self._normalize_action_tokens((building_schema or {}).get('inactive_actions')))
+
+    @staticmethod
+    def _select_electric_vehicles(
+        selection: Optional[List[Union[ElectricVehicle, str, int]]], electric_vehicle_schemas: Mapping[str, Any],
+    ) -> Optional[Union[Set[str], List[ElectricVehicle]]]:
+        """Resolve the `electric_vehicles` argument of :py:class:`citylearn.citylearn.CityLearnEnv`.
+
+        Returns ``None`` to keep the schema's `include` flags, a set of schema EV names for names or indices
+        (an empty set for an empty list) or the list of :py:class:`ElectricVehicle` instances to use as given.
+        """
+
+        if selection is None:
+            return None
+
+        selection = list(selection)
+        names = list(electric_vehicle_schemas.keys())
+
+        if len(selection) == 0:
+            return set()
+
+        if all(isinstance(ev, ElectricVehicle) for ev in selection):
+            return selection
+
+        if all(isinstance(ev, str) for ev in selection):
+            unknown = [ev for ev in selection if ev not in electric_vehicle_schemas]
+
+            if unknown:
+                raise ValueError(f'electric_vehicles names not in the schema electric_vehicles_def: {unknown}.')
+
+            return set(selection)
+
+        if all(isinstance(ev, (int, np.integer)) and not isinstance(ev, bool) for ev in selection):
+            invalid = [ev for ev in selection if not -len(names) <= int(ev) < len(names)]
+
+            if invalid:
+                raise ValueError(
+                    f'electric_vehicles indices out of range for {len(names)} schema electric vehicles: {invalid}.'
+                )
+
+            return {names[int(ev)] for ev in selection}
+
+        raise ValueError(
+            'Unknown electric_vehicles type. Allowed types are citylearn.electric_vehicle.ElectricVehicle, int and str, '
+            'not mixed.'
+        )
+
+    @staticmethod
+    def _validate_unique_charger_ids(buildings: List[Building]) -> None:
+        """Reject a charger id that two buildings declare (#402).
+
+        A charger id names the charger's observations and actions, the EV sessions it holds, its
+        export files and its raw entity-map key, so it must be unique across the schema. Chargers
+        cloned by topology events get their own ids (#394). Deferrable appliance names are scoped
+        to their building (entity id ``Building/appliance``) and may repeat; EV names are the keys
+        of ``electric_vehicles_def`` and are unique by construction.
+        """
+
+        owners: Dict[str, str] = {}
+
+        for building in buildings:
+            for charger in getattr(building, 'electric_vehicle_chargers', None) or []:
+                charger_id = str(charger.charger_id)
+
+                if charger_id in owners:
+                    owner = owners[charger_id]
+                    where = f'twice by {owner}' if owner == building.name else f'by both {owner} and {building.name}'
+                    raise ValueError(
+                        f"Charger id '{charger_id}' is declared {where}. "
+                        'Charger ids must be unique across the schema: they name the charger observations, '
+                        'actions, EV sessions and export files. Rename one of them, e.g. '
+                        f"'{charger_id}' -> '{charger_id}_{building.name}'."
+                    )
+
+                owners[charger_id] = building.name
 
     def _validate_static_action_asset_consistency(self, buildings: List[Building]) -> None:
         inconsistent: List[str] = []
@@ -1320,6 +1590,7 @@ class CityLearnLoadingService:
         window: Optional[MemberWindow],
         source_label: str,
         csv_dtypes: Optional[Mapping[str, Any]] = None,
+        charger_source: bool = False,
     ) -> pd.DataFrame:
         """Read a member time series and align it with the simulation window.
 
@@ -1339,7 +1610,12 @@ class CityLearnLoadingService:
         """
 
         if not self._dynamic_mode or window is None:
-            return self._read_simulation_dataframe(schema, filepath, csv_dtypes=csv_dtypes)
+            # In dynamic topology a member that is never active, such as a template for add_asset or
+            # add_member events, may have a shorter file; load() checks the window against the dataset.
+            return self._read_simulation_dataframe(
+                schema, filepath, csv_dtypes=csv_dtypes, require_window=not self._dynamic_mode,
+                charger_source=charger_source,
+            )
 
         expected_rows = int(expected_rows)
         simulation_start = int(schema['simulation_start_time_step'])
@@ -1347,7 +1623,11 @@ class CityLearnLoadingService:
         join, end = int(join), int(end)
 
         if not self._is_member_window_file(schema, filepath, window):
-            dataframe = self._read_simulation_dataframe(schema, filepath, csv_dtypes=csv_dtypes)
+            # A member that leaves may have a file that ends early; the dataset length is checked in load().
+            dataframe = self._read_simulation_dataframe(
+                schema, filepath, csv_dtypes=csv_dtypes, require_window=False,
+                charger_source=charger_source,
+            )
 
             if len(dataframe) >= expected_rows:
                 dataframe = dataframe.iloc[:expected_rows]
@@ -1390,6 +1670,8 @@ class CityLearnLoadingService:
             if len(dataframe) == 0:
                 raise ValueError(f'{source_label} has 0 rows in dynamic mode.')
 
+            if charger_source and TRIP_ENERGY_COLUMN in dataframe:
+                dataframe[TRIP_ENERGY_COLUMN] = np.nan
             return self._place_member_rows(dataframe, expected_rows=expected_rows, local_start=0)
 
         file_start = first - join
@@ -1399,6 +1681,7 @@ class CityLearnLoadingService:
             start_time_step=file_start,
             end_time_step=file_start + rows - 1,
             csv_dtypes=csv_dtypes,
+            charger_source=charger_source,
         )
 
         if len(dataframe) == 0:
@@ -1447,8 +1730,20 @@ class CityLearnLoadingService:
         aligned = pd.DataFrame(index=np.arange(expected_rows), columns=dataframe.columns)
         aligned.iloc[local_start:local_start + rows, :] = dataframe.iloc[:rows].to_numpy()
         for column in aligned.columns:
-            with pd.option_context('future.no_silent_downcasting', True):
-                aligned[column] = aligned[column].ffill().bfill()
+            if column == TRIP_ENERGY_COLUMN:
+                recorded = dataframe[column].iloc[:rows].reset_index(drop=True)
+                recorded.index += local_start
+                aligned[column] = recorded.reindex(aligned.index)
+            else:
+                with pd.option_context('future.no_silent_downcasting', True):
+                    aligned[column] = aligned[column].ffill().bfill()
+        source = dataframe.attrs.get('trip_energy_source')
+        if source is not None:
+            # Validate the original states and IDs beside trip records, before topology alignment fills blanks.
+            trip_rows = np.flatnonzero(dataframe[TRIP_ENERGY_COLUMN].iloc[:rows].notna().to_numpy())
+            context_rows = np.unique(np.concatenate((trip_rows, trip_rows[trip_rows > 0] - 1)))
+            original = {int(row): CityLearnLoadingService._charger_row_values(dataframe.iloc[row]) for row in context_rows}
+            aligned.attrs['trip_energy_source'] = source._replace(first_row=local_start, source_rows=original)
         return aligned.reset_index(drop=True)
 
     def _charger_soc_units(self, filepath: Union[str, os.PathLike]) -> Dict[str, str]:
@@ -1522,6 +1817,27 @@ class CityLearnLoadingService:
             self._timeseries_row_counts[key] = count
 
         return self._timeseries_row_counts[key]
+
+    def _validate_dynamic_simulation_window(self, schema: Mapping[str, Any]):
+        """Reject a dynamic-topology simulation window that ends after the dataset.
+
+        Member files may end early in dynamic topology, so the window is checked against the
+        dataset length (the longest building energy simulation file) instead of each file.
+        """
+
+        padding = bool(parse_bool(
+            schema.get('terminal_observation_padding', False),
+            default=False,
+            path='terminal_observation_padding',
+        ))
+        rows = self._dataset_row_count(schema)
+        start = int(schema['simulation_start_time_step'])
+        end = int(schema['simulation_end_time_step'])
+
+        if start > rows - 1 or end > (rows if padding else rows - 1):
+            raise self._window_past_data_error(
+                schema, rows, 'the dataset (longest building energy_simulation file)', padding=padding,
+            )
 
     def _dataset_row_count(self, schema: Mapping[str, Any]) -> int:
         """Number of dataset time steps: the longest building energy simulation file of the schema."""

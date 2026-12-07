@@ -26,7 +26,6 @@ def _make_battery(
     seconds_per_time_step: int = 3600,
     time_step_ratio: float = 1.0,
     episode_time_steps: int = 4,
-    legacy_discharge_power_limit: bool = False,
 ) -> Battery:
     tracker = EpisodeTracker(0, episode_time_steps - 1)
     tracker.next_episode(episode_time_steps, rolling_episode_split=False, random_episode_split=False, random_seed=0)
@@ -46,12 +45,10 @@ def _make_battery(
         episode_tracker=tracker,
         random_seed=0,
     )
-    battery.legacy_discharge_power_limit = legacy_discharge_power_limit
     battery.reset()
     return battery
 
 
-@pytest.mark.parametrize("legacy_discharge_power_limit", [False, True])
 @pytest.mark.parametrize(
     ("first_kwh", "second_kwh"),
     [
@@ -60,11 +57,10 @@ def _make_battery(
     ],
 )
 def test_two_same_direction_transfers_in_one_step(
-    legacy_discharge_power_limit: bool,
     first_kwh: float,
     second_kwh: float,
 ):
-    battery = _make_battery(legacy_discharge_power_limit=legacy_discharge_power_limit)
+    battery = _make_battery()
     one_way = battery.efficiency**0.5
     c0 = float(battery.capacity)
     e0 = float(battery.soc[0]) * c0
@@ -96,7 +92,6 @@ def test_two_same_direction_transfers_in_one_step(
         assert battery.gross_energy_discharge[0] == pytest.approx(-net_terminal, rel=1e-6)
 
 
-@pytest.mark.parametrize("legacy_discharge_power_limit", [False, True])
 @pytest.mark.parametrize(
     ("first_kwh", "second_kwh"),
     [
@@ -106,11 +101,10 @@ def test_two_same_direction_transfers_in_one_step(
     ],
 )
 def test_two_opposite_direction_transfers_in_one_step(
-    legacy_discharge_power_limit: bool,
     first_kwh: float,
     second_kwh: float,
 ):
-    battery = _make_battery(legacy_discharge_power_limit=legacy_discharge_power_limit)
+    battery = _make_battery()
     one_way = battery.efficiency**0.5
     c0 = float(battery.capacity)
     e0 = float(battery.soc[0]) * c0
@@ -202,14 +196,12 @@ def test_subhourly_time_step_ratio_and_storage_tank_and_inventory_battery():
     assert tank.energy_balance[0] == pytest.approx(2.0, rel=1e-6)
 
 
-@pytest.mark.parametrize("physics_version", [1, 2])
-def test_environment_physics_invariants_and_single_transfer_parity_v1_and_v2(physics_version: int):
-    # 1. Calling Battery.charge() twice inside a simulated step satisfies physics_invariant_checks under both v1 and v2.
+def test_environment_physics_invariants_and_single_transfer_parity():
+    # 1. Calling Battery.charge() twice inside a simulated step satisfies physics_invariant_checks.
     env = CityLearnEnv(
         str(MINUTE_EV_SCHEMA),
         central_agent=True,
         episode_time_steps=4,
-        physics_version=physics_version,
         physics_invariant_checks=True,
         random_seed=0,
     )
@@ -242,7 +234,7 @@ def test_environment_physics_invariants_and_single_transfer_parity_v1_and_v2(phy
     env.close()
 
     # 2. Normal single-transfer-per-step dispatch produces bit-identical single-call accounting to the direct formula.
-    b_single = _make_battery(legacy_discharge_power_limit=(physics_version == 1))
+    b_single = _make_battery()
     b_single.charge(4.5)
     one_way = b_single.efficiency**0.5
     raw_delta = (50.0 + 4.5 * one_way) - 50.0
@@ -253,14 +245,11 @@ def test_environment_physics_invariants_and_single_transfer_parity_v1_and_v2(phy
     assert b_single.degraded_capacity == expected_cap
 
 
-@pytest.mark.parametrize("legacy_discharge_power_limit", [False, True])
-def test_repeated_transfers_share_one_power_budget_per_step(legacy_discharge_power_limit: bool):
+def test_repeated_transfers_share_one_power_budget_per_step():
     # Issue #363: each call used to receive the full nominal_power x step budget, so three 5 kWh charges
     # moved 13.38 kWh through a 5 kW battery in one hour.
-    battery = _make_battery(nominal_power=5.0, capacity_loss_coefficient=0.0,
-                            legacy_discharge_power_limit=legacy_discharge_power_limit)
+    battery = _make_battery(nominal_power=5.0, capacity_loss_coefficient=0.0)
     input_budget = battery.get_max_input_power()
-    output_budget = battery.get_max_output_power()
     assert input_budget == pytest.approx(4.5)
 
     for _ in range(3):
@@ -271,12 +260,12 @@ def test_repeated_transfers_share_one_power_budget_per_step(legacy_discharge_pow
     assert battery.gross_energy_charge[0] == pytest.approx(input_budget, rel=1e-6)
     assert battery.preview_charge(1.0) == pytest.approx(0.0, abs=1e-6)
 
-    # The discharge budget is separate and read at the energy before the step's first transfer.
+    # The charges used the whole step, so nothing is left to discharge in it either.
     for _ in range(3):
         battery.charge(-5.0)
 
-    assert battery.gross_energy_discharge[0] == pytest.approx(output_budget, rel=1e-6)
-    assert battery.energy_balance[0] == pytest.approx(input_budget - output_budget, rel=1e-6)
+    assert battery.gross_energy_discharge[0] == pytest.approx(0.0, abs=1e-6)
+    assert battery.energy_balance[0] == pytest.approx(input_budget, rel=1e-6)
     assert battery.preview_charge(-1.0) == pytest.approx(0.0, abs=1e-6)
 
     # The next step starts with a full budget.
@@ -330,10 +319,10 @@ def test_storage_tank_repeated_transfers_share_one_power_budget_per_step():
         tank.charge(5.0)
     assert tank.energy_balance[0] == pytest.approx(5.0, rel=1e-6)
 
-    # The discharge budget (4 kW) is separate from the charge budget.
+    # The charges used the whole step, so nothing is left to discharge in it either.
     for _ in range(3):
         tank.charge(-5.0)
-    assert tank.energy_balance[0] == pytest.approx(1.0, rel=1e-6)
+    assert tank.energy_balance[0] == pytest.approx(5.0, rel=1e-6)
 
     # A split transfer moves the same energy as one transfer, and the next step starts with a full budget.
     tank.next_time_step()
@@ -353,3 +342,60 @@ def test_storage_tank_subhourly_repeated_transfers_share_the_control_step_budget
     for _ in range(3):
         tank.charge(4.0)
     assert tank.energy_balance[0] == pytest.approx(1.25, rel=1e-6)
+
+
+@pytest.mark.parametrize(("first_share", "first_sign"), [(1.0, 1.0), (0.5, 1.0), (1.0, -1.0), (0.25, -1.0)])
+def test_opposite_transfers_in_one_step_share_the_step(first_share, first_sign):
+    # A charge and a discharge in the same step each used to get a full budget: +5 then -5 kWh moved 9.5 kWh
+    # through a 5 kW battery in one hour. A transfer takes its share of the step, |E|/(P*dt), and the shares
+    # of the step's transfers add up to at most one.
+    battery = _make_battery(nominal_power=5.0, capacity_loss_coefficient=0.0)
+    input_budget, output_budget = battery.get_max_input_power(), battery.get_max_output_power()
+    first_budget, second_budget = (input_budget, output_budget) if first_sign > 0 else (output_budget, input_budget)
+
+    battery.charge(first_sign*first_share*first_budget)
+    assert battery.preview_charge(-first_sign*10.0) == pytest.approx(-first_sign*(1.0 - first_share)*second_budget,
+                                                                     abs=1e-6)
+    for _ in range(2):
+        battery.charge(-first_sign*10.0)
+        battery.charge(first_sign*10.0)
+
+    used = battery.gross_energy_charge[0]/input_budget + battery.gross_energy_discharge[0]/output_budget
+    assert used == pytest.approx(1.0, abs=1e-6)
+    second_moved = battery.gross_energy_discharge[0] if first_sign > 0 else battery.gross_energy_charge[0]
+    assert second_moved == pytest.approx((1.0 - first_share)*second_budget, abs=1e-6)
+
+    # The next step has the whole step again.
+    battery.next_time_step()
+    battery.charge(-10.0)
+    assert battery.gross_energy_discharge[1] == pytest.approx(
+        battery.get_max_output_power(energy_init=battery.soc[0]*100.0), rel=1e-6
+    )
+
+
+def test_storage_tank_opposite_transfers_in_one_step_share_the_step():
+    tank = _make_tank()  # 5 kW in, 4 kW out
+    tank.charge(2.5)
+    tank.charge(-10.0)
+    tank.charge(10.0)
+    assert tank.energy_balance[0] == pytest.approx(2.5 - 2.0, rel=1e-6)
+
+    subhourly = _make_tank(seconds_per_time_step=900, time_step_ratio=0.25)
+    subhourly.charge(-2.0)  # 0.5 kWh of control-step energy, half of 4 kW x 0.25 h
+    subhourly.charge(10.0)
+    assert subhourly.energy_balance[0] == pytest.approx(-0.5 + 0.625, rel=1e-6)
+
+
+def test_inventory_battery_shares_the_step_by_power_not_by_soc_headroom():
+    tracker = EpisodeTracker(0, 3)
+    tracker.next_episode(4, rolling_episode_split=False, random_episode_split=False, random_seed=0)
+    battery = InventoryBattery(
+        capacity=50.0, max_charge_kw=20.0, max_discharge_kw=20.0, min_soc=0.1, max_soc=0.9, initial_soc=0.88,
+        charging_efficiency=1.0, discharging_efficiency=1.0, capacity_loss_coefficient=0.0,
+        seconds_per_time_step=3600, episode_tracker=tracker, random_seed=0,
+    )
+    battery.reset()
+    battery.charge(10.0)  # 1 kWh of SOC headroom: 1/20 of the step at 20 kW
+    assert battery.gross_energy_charge[0] == pytest.approx(1.0, rel=1e-6)
+    battery.charge(-30.0)
+    assert battery.gross_energy_discharge[0] == pytest.approx(19.0, rel=1e-6)

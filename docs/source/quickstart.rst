@@ -39,7 +39,8 @@ What happens in this example?
 4. ``step`` returns observations, rewards, termination, truncation and information,
    in that order. The loop stops when either termination flag is true.
 5. ``evaluate_v2()`` returns the KPI table with ``cost_function``, ``value``,
-   ``name``, ``level``, ``unit`` and ``description``. The example prints four
+   ``name``, ``level``, ``unit``, ``description``, ``status`` and
+   ``replacement``. The example prints four
    district indicators covering cost, imported energy, feasible EV minimum
    service and residual phase-limit violation energy.
 
@@ -69,7 +70,7 @@ Expected output:
 ``evaluate_v2()``, which ``scorecard()`` calls, runs the BAU on the same day and
 reports it next to the controller: ``*_control_*`` rows are this run,
 ``*_business_as_usual_*`` rows the BAU and ``*_delta_to_business_as_usual_*`` rows
-their difference. Here the controller imports less energy and costs about 25%
+their difference. Here the controller imports less energy and costs about 26%
 less than the BAU, while every EV still leaves with its minimum acceptable charge.
 
 ``env.scorecard()`` returns the default selection of the KPI table

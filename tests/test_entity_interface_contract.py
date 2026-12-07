@@ -69,11 +69,9 @@ def test_entity_interface_shapes_and_specs_are_consistent():
         assert specs["runtime_status_contract"]["version"] == "runtime_status_v1"
         assert specs["runtime_status_contract"]["emits_health_state"] is False
         assert specs["action_execution_contract"]["version"] == "entity_action_execution_v1"
-        runtime_status = observations["meta"]["runtime_status"]
-        assert runtime_status["version"] == "runtime_status_v1"
-        assert runtime_status["emits_health_state"] is False
-        assert len(runtime_status["asset_connections"]) == len(specs["tables"]["charger"]["ids"])
-        assert all("health" not in record for record in runtime_status["asset_connections"])
+        assert "runtime_status" not in observations["meta"]
+        assert "robustness" not in observations["meta"]
+        assert "demand_response" not in observations["meta"]
     finally:
         env.close()
 

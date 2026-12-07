@@ -24,7 +24,9 @@ class CustomReward(RewardFunction):
     env_metadata: Mapping[str, Any]:
         General static information about the environment.
     """
-    
+
+    required_observation_names = ('net_electricity_consumption_emission',)
+
     def __init__(self, env_metadata: Mapping[str, Any]):
         super().__init__(env_metadata)
  

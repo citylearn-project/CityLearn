@@ -41,6 +41,16 @@ while not (terminated or truncated):
 kpis_v2 = env.evaluate_v2()
 ```
 
+### Como acaba um episódio
+
+Um episódio do CityLearn acaba sempre porque a sua janela de simulação ou a sua divisão em episódios acaba. É um limite de tempo: depois dele, os edifícios, as baterias e os VE continuariam, e a energia que fica numa bateria ainda tem valor. Por isso, como a API do Gymnasium o define, o último passo devolve `terminated=False, truncated=True`. Um algoritmo de aprendizagem só deve deixar de estimar o valor futuro com `terminated`, e reiniciar o ambiente com `terminated or truncated`:
+
+```text
+target = reward + gamma * (1 - terminated) * next_value  # e não (1 - (terminated or truncated))
+```
+
+Tratar o fim de uma janela como terminal ensina ao algoritmo que o que fica guardado no fim não vale nada, o que enviesa os valores dos últimos passos de cada episódio no sentido de esvaziar as baterias e deixar os VE por carregar. Os agentes SAC, MARLISA e Q-learning incluídos, o Stable Baselines3 e o RLlib já usam as duas indicações desta forma. Os resultados da simulação e os KPIs não dependem destas indicações. `env.done` diz se o episódio acabou, e a propriedade `env.terminated` mantém esse significado, pelo que ciclos escritos como `while not env.terminated:` continuam a funcionar.
+
 ## Exemplo da interface entity
 
 ```python
@@ -102,14 +112,14 @@ Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efet
 | `schema` | `str`, `Path`, `Mapping` | obrigatório | Nome do dataset, caminho do schema ou dict já carregado. | Os caminhos relativos são resolvidos a partir de `root_directory`. |
 | `root_directory` | caminho | schema | Pasta base dos ficheiros do dataset. | Substitui o valor do schema. |
 | `buildings` | lista | schema | Subconjunto de edifícios a carregar. | Nomes ou índices. |
-| `electric_vehicles` | lista | schema | Subconjunto de VE a carregar. | Normalmente a partir de `electric_vehicles_def`. |
+| `electric_vehicles` | lista | schema | Subconjunto de VE a carregar. | Nomes, índices ou instâncias de `ElectricVehicle`; substitui `electric_vehicles_def.<ev>.include`. |
 | `simulation_start_time_step` | int | schema | Primeiro passo de tempo global. | Inclusivo. |
 | `simulation_end_time_step` | int | schema | Último passo de tempo global. | Inclusivo. |
 | `episode_time_steps` | int/lista | schema | Tamanho do episódio ou janelas explícitas. | Pode ser usado com divisões sequenciais (rolling) ou aleatórias. |
-| `rolling_episode_split` | bool | schema | Episódios em janelas sequenciais. | Útil para treino. |
+| `rolling_episode_split` | bool | schema | Qualquer linha pode iniciar um episódio (janelas sobrepostas). | Útil para treino. |
 | `random_episode_split` | bool | schema | Episódios em janelas aleatórias. | Usa `random_seed`. |
 | `episode_split_boundary` | str | `shared` | Como se ligam divisões consecutivas (não rolling). | `shared` partilha a linha de fronteira, pelo que todos os intervalos são simulados; `disjoint` repõe as divisões da 3.6.0. |
-| `ev_soc_carryover` | bool | `False` | Começa cada VE de um episódio que continua o anterior no tempo com o SOC que tinha no fim desse episódio. | Só o SOC dos VE é transportado. Desligado, os episódios são independentes mas uma sessão através de uma fronteira perde a carga; ligado, episódios consecutivos dependem do controlador anterior. Ver [Partidas](kpis_reference.md#partidas). |
+| `ev_soc_carryover` | bool | `False` | Começa cada VE de um episódio que continua o anterior no tempo com o SOC (com decaimento exato em espera nas fronteiras `disjoint`) e a capacidade degradada / SOH que tinha no fim desse episódio. | Só o estado da bateria dos VE (SOC e SOH) é transportado; baterias estacionárias, armazenamento térmico, temperaturas interiores e aparelhos diferíveis continuam a reiniciar. Desligado, os episódios são independentes mas uma sessão através de uma fronteira perde a carga; ligado, episódios consecutivos dependem do controlador anterior. Ver [Partidas](kpis_reference.md#partidas). |
 | `seconds_per_time_step` | float | schema | Duração física de cada passo. | Exemplos: 15, 60, 300, 900, 3600. |
 | `time_step_ratio` | int/float | inferido | Razão entre o passo de controlo e o espaçamento do dataset. | Inferido a partir dos dados; um valor passado aqui tem de coincidir com ele. |
 | `time_step_ratio_mode` | str | `reject` | O que fazer quando o passo de controlo difere do passo do dataset. | `reject` gera um erro; `compress` mantém o comportamento da 3.6.0 (uma linha de dados por passo, energias escaladas). |
@@ -122,12 +132,12 @@ Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efet
 | `active_actions` | list/list[list] | schema | Ativa apenas estas ações. | Substituição global ou por edifício. |
 | `inactive_actions` | list/list[list] | schema/building | Desativa ações. | Aplicado depois da seleção das ativas. |
 | `simulate_power_outage` | bool | schema/building | Ativa a simulação de cortes de energia. | Usa séries de dados ou um modelo estocástico. |
-| `solar_generation` | bool | schema | Interruptor de compatibilidade para a produção solar. | Mantido para compatibilidade com o CityLearn original. |
+| `solar_generation` | bool/lista | `True` | `False` (ou um bool por edifício) retira a FV. | Só no construtor; não há chave no schema. |
 | `random_seed` | int | schema | Semente aleatória. | Afeta as divisões e os atributos estocásticos. |
 | `offline` | bool | `False` | Desativa os recursos de rede alternativos. | Requer datasets locais. |
 | `interface` | `flat`/`entity` | schema/flat | Contrato de observações/ações. | Entity devolve tabelas e arestas. |
 | `topology_mode` | `static`/`dynamic` | schema/static | Ativa os eventos de topologia dinâmica. | Dynamic requer `interface="entity"`. |
-| `start_date` | data/string | schema/2024-01-01 | Data base dos timestamps de render/exportação. | Não altera a física. |
+| `start_date` | data/string | schema, senão de `month` e `day_type` | Data da linha global 0 nos timestamps de render/exportação; a hora do dia vem da coluna `hour` (ver [Instantes exportados](#instantes-exportados)). | Não altera a física. |
 | `render_mode` | `none`/`during`/`end` | `none` | Política de exportação CSV. | `end` é preferível para o desempenho. |
 | `render_session_name` | string | schema/None | Subpasta da sessão de exportação. | Tem de ser relativa. |
 | `export_kpis_on_episode_end` | bool | flag de render | Exporta os KPIs no fim do episódio. | Pode ser ativado sem render completo. |
@@ -143,6 +153,7 @@ Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efet
 | `check_observation_limits` | bool | schema/False | Valida as observações face aos limites estimados. |
 | `physics_invariant_checks` | bool | schema/False | Executa verificações de invariantes físicos durante a execução. |
 | `metrics_log_interval` | int | schema/0 | Cadência dos registos de métricas de execução. |
+| `random_stream_namespace` | string | None | Acrescentado à chave de todos os fluxos aleatórios; `MultiCommunityEnv` define-o como o `community_id`. |
 
 ## Payloads de observações para a recompensa
 
@@ -181,6 +192,19 @@ gamma_macro = gamma ** info["executed_steps"]
 
 Quando `return_substeps=True`, `info` inclui também `substep_rewards`, `substep_infos` e `substep_actions_applied` para depuração. Mantenha esta opção desativada em treinos longos.
 
+## Leitura dos Últimos Valores por Passo
+
+O `CityLearnEnv` guarda os rewards do episódio e as três séries agregadas do distrito em buffers `float64` pré-alocados. O acesso às propriedades de lista completa (`env.rewards`, `env.net_electricity_consumption`, `env.net_electricity_consumption_cost`, `env.net_electricity_consumption_emission`) materializa uma `list` Python na primeira leitura, acrescenta apenas os novos passos em `O(1)` por passo e desliga a cache antes de qualquer edição in-place, para que ciclos existentes com `[-1]` continuem lineares e isolados.
+
+Leia o último valor com `[-1]`. Cada leitura demora tempo constante por passo. Depois de lida, a lista mantém-se até ao fim do episódio, pelo que a poupança de memória dos buffers só se mantém enquanto nada ler estas propriedades durante o episódio. Nos ciclos de treino, use a recompensa devolvida por `env.step()`, como fazem os agentes do CityLearn, e leia os históricos no fim do episódio.
+
+```python
+latest_reward_row = env.rewards[-1]
+latest_net_kwh = env.net_electricity_consumption[-1]
+latest_cost_eur = env.net_electricity_consumption_cost[-1]
+latest_emission_kgco2 = env.net_electricity_consumption_emission[-1]
+```
+
 ## CLI
 
 A CLI precisa apenas do CityLearn para os comandos de listagem e para o agente
@@ -203,8 +227,8 @@ o agente, e mostra o caminho de cada ficheiro que escreve. O `evaluate` e o
 `train --evaluate` escrevem dois ficheiros de avaliação:
 
 - `<simulation_id>-evaluation_v2.csv`: a tabela do `evaluate_v2()`, com as
-  colunas `cost_function`, `value`, `name`, `level`, `unit` e `description`, uma
-  linha por KPI e âmbito. Inclui as linhas do mercado comunitário quando o
+  colunas `cost_function`, `value`, `name`, `level`, `unit`, `description`,
+  `status` e `replacement`, uma linha por KPI e âmbito. Inclui as linhas do mercado comunitário quando o
   cenário tem mercado e as linhas `*_business_as_usual_*`. É a tabela que a
   [referência dos KPIs](kpis_reference.md) e o scorecard descrevem; leia-a com
   `pandas.read_csv`.
@@ -328,13 +352,117 @@ for episode in range(episodes):
 
 | Chamada | Output | Custo do sidecar BAU |
 |---|---|---:|
-| `env.export_final_kpis(include_business_as_usual=False)` | Ficheiro de KPIs e metadados de auditoria | não |
+| `env.export_final_kpis(include_business_as_usual=False)` | Ficheiro de KPIs e metadados de auditoria | nos datasets com carregadores de VE, uma execução leve para o carregamento dos VE da baseline |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=False)` | Ficheiro de KPIs com linhas BAU e metadados de auditoria | sim |
 | `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=True)` | Ficheiro de KPIs com linhas BAU e ficheiro de séries temporais BAU | sim |
 
 As séries temporais normais do episódio são controladas por `render_mode`/`render_enabled`, não por `export_final_kpis()`.
 
 Para escolhas exatas no episódio final, mantenha `export_kpis_on_episode_end=False` e chame `export_final_kpis()` depois de o episódio terminar.
+
+### Instantes exportados
+
+Todas as séries temporais exportadas têm uma coluna `timestamp`. Com um ficheiro de calendário
+(`time_axis.calendar_file`), é o instante do calendário convertido para `timezone`, salvo se `start_date` for
+passado a `CityLearnEnv`. Caso contrário, é construído a partir das colunas de calendário dos dados, lidas como as
+leem a janela de avaliação e as observações de calendário:
+
+- A hora do dia da linha global 0 é `hour − 1` horas (a hora 1 começa às 00:00), mais `minutes` e `seconds`.
+- A sua data é `start_date` (argumento ou chave do schema). Sem ela, a data vem das colunas `month` e `day_type`:
+  se o mês muda nos primeiros 32 dias, a primeira linha do novo mês está no seu primeiro dia; caso contrário, a
+  primeira linha está no primeiro dia do seu mês; o ano é o mais recente até 2024 em que essa data cai no dia da
+  semana de `day_type` (1 segunda-feira a 7 domingo) e em que as mudanças de mês dos primeiros 400 dias caem no
+  primeiro dia do mês.
+- Cada linha seguinte está um `seconds_per_time_step` depois. Com `timezone`, os passos são tempo decorrido e os
+  instantes são escritos nessa zona com o seu desvio UTC (`2023-06-27T03:00:00+01:00`), pelo que seguem as
+  mudanças da hora de verão. Sem ela, não têm desvio.
+
+Os datasets incluídos começam em:
+
+| Datasets | Primeiro instante | Notas |
+|---|---|---|
+| `citylearn_challenge_2022_*`, `citylearn_three_phase_*` | `2022-07-31T23:00:00` | A linha 0 é às 23:00 de um domingo de julho (`month=7`, `hour=24`, `day_type=7`). |
+| `citylearn_challenge_2020_climate_zone_*`, `ca_alameda_county_neighborhood`, `tx_travis_county_neighborhood`, `vt_chittenden_county_neighborhood` | `2018-01-01T00:00:00` | Um ano de 365 dias que começa numa segunda-feira. |
+| `citylearn_challenge_2021` | `2015-01-01T00:00:00` | Os seus quatro anos não têm 29 de fevereiro, pelo que a partir de março de 2016 as datas vão um dia à frente de `month` e `day_type`. |
+| `citylearn_challenge_2023_phase_1`, `citylearn_challenge_2023_phase_2_local_evaluation` | `2018-06-01T00:00:00` | |
+| `citylearn_challenge_2023_phase_2_online_evaluation_*`, `citylearn_challenge_2023_phase_3_*` | `2021-06-01T00:00:00` | |
+| `baeda_3dem` | `2020-06-01T00:00:00` | |
+| `quebec_neighborhood_*` | `2018-01-01T00:00:00` | Os dados repetem três vezes um mesmo período de janeiro a março; só o primeiro período coincide com `month` e `day_type`. |
+| `pt_rec_*` | `2023-01-01T00:00:00+00:00` | Hora civil de Lisboa com o seu desvio. O seu `day_type` é o dia da semana em Lisboa, com 8 nos feriados de segunda a sexta-feira. |
+
+Para ler a hora local do dia, guarde os primeiros 19 caracteres, que são iguais com e sem desvio:
+`pd.to_datetime(frame["timestamp"].str[:19])`.
+
+### Comparar duas execuções exportadas
+
+`export_final_kpis()` escreve `exported_kpis.manifest.json` ao lado do ficheiro de KPIs. `compare_exports(left, right)`
+lê dois ficheiros de KPIs e os respetivos manifestos; `compare_manifests(left, right)` faz a mesma verificação
+sobre manifestos já carregados como dicionários. Ambos são exportados por `citylearn.comparison` (e pelo pacote de topo `citylearn`). Indicam se a
+diferença entre as duas execuções pode ser lida como uma diferença de controlador:
+
+| `status` | Significado |
+|---|---|
+| `'paired'` | Só o controlador difere. `permitted_claim` é `'controller_difference'`. |
+| `'incompatible'` | Difere uma definição que muda os resultados; fica listada em `mismatches`. |
+| `'unknown'` | Falta evidência num manifesto; fica listada em `missing_evidence`. |
+
+O simulador não sabe que controlador escolheu as ações, pelo que cada execução o declara com
+`env.set_experiment_identity(implementation, version, parameters, observation_access='agent_payload')`.
+**Sem isso, duas execuções iguais em tudo o resto comparam-se como `status='unknown'` com
+`missing_evidence=['controller_identity']`.**
+
+| Argumento | O que regista |
+|---|---|
+| `implementation` | O nome do controlador, por exemplo o caminho de importação. Obrigatório. |
+| `version` | A versão do código do controlador ou dos pesos treinados. Obrigatório. |
+| `parameters` | Um dicionário com as definições que identificam este controlador. Tem de ser serializável em JSON, com números finitos; use `{}` quando não houver nenhuma. |
+| `observation_access` | O que o controlador observa. A predefinição `'agent_payload'` são as observações devolvidas por `reset()` e `step()`. Duas execuções com valores diferentes são `incompatible` (`controller_observation_access`). |
+
+A identidade fica no manifesto como `controller_identity`. Mantém-se no ambiente entre chamadas a `reset()`,
+pelo que basta chamá-la uma vez depois de criar o ambiente; tem de estar definida antes de `export_final_kpis()`
+correr, incluindo a exportação automática no fim do episódio quando `export_kpis_on_episode_end=True`. As
+referências baseadas em regras declaram a sua própria identidade através de `agent.comparison_identity()`:
+passe o agente a `env.export_final_kpis(model=agent)` e ela fica registada, com
+`observation_access='entity_observations'`. Com `MultiCommunityEnv`, chame `mc.set_experiment_identity(...)`,
+que a define em todas as comunidades; `compare_exports()` emparelha então duas exportações de portefólio comunidade
+a comunidade ([exportação multicomunidade](multi_community_reference.md#exportação)). `compare_exports(left, right, mode='sharing')` compara o mesmo
+controlador com a partilha ativa e desativa, e exige também que as duas identidades sejam iguais.
+
+Este exemplo corre um controlador simples com dois valores de parâmetro, exporta as duas execuções e compara-as:
+
+```python
+from pathlib import Path
+
+from citylearn.citylearn import CityLearnEnv
+from citylearn.comparison import compare_exports
+
+
+def run(name, battery_action):
+    env = CityLearnEnv(
+        "citylearn_challenge_2022_phase_all_plus_evs", central_agent=True, episode_time_steps=24,
+        render_directory="runs", render_session_name=name, export_kpis_on_episode_end=False,
+    )
+    env.set_experiment_identity(
+        implementation="my_project.ConstantBattery", version="1.0",
+        parameters={"battery_action": battery_action},
+    )
+    env.reset()
+    while not env.done:
+        actions = [[battery_action if n.startswith("electrical_storage") else 0.0 for n in env.action_names[0]]]
+        env.step(actions)
+    env.export_final_kpis(export_business_as_usual_timeseries=False)
+    path = Path(env.new_folder_path) / "exported_kpis.csv"
+    env.close()
+    return path
+
+
+report = compare_exports(run("idle", 0.0), run("charge", 0.2))
+print(report["status"], report["missing_evidence"], report["mismatches"])
+```
+
+```text
+paired [] []
+```
 
 ## Teste rápido de um dataset grande
 

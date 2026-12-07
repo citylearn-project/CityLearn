@@ -54,10 +54,9 @@ def _step_with_unchecked_net_balance(env, action):
     return str(error.value)
 
 
-@pytest.mark.parametrize('physics_version', [1, 2])
 @pytest.mark.parametrize('schema,window', [(MINUTE_EV_DEMO, dict(episode_time_steps=8)), (CHALLENGE_2021, SUMMER)])
-def test_identities_hold_in_normal_rollouts(schema, window, physics_version):
-    env = _env(schema, first_step=False, physics_version=physics_version, **window)
+def test_identities_hold_in_normal_rollouts(schema, window):
+    env = _env(schema, first_step=False, **window)
     try:
         spaces = env.action_space
         for space in spaces:
@@ -185,5 +184,52 @@ def test_battery_discharge_must_stop_at_the_depth_of_discharge_reserve():
         message = _step_with_unchecked_net_balance(env, [action])
         assert 'below its depth-of-discharge reserve' in message
         assert battery.soc[t] < reserve_soc
+    finally:
+        env.close()
+
+
+def test_battery_must_not_store_more_than_its_degraded_capacity():
+    # #487: a model that charges up to the nominal capacity instead of the degraded one. The stored
+    # energy follows the terminal energy, so the transfer and terminal checks hold.
+    env = _env(MINUTE_EV_DEMO, central_agent=False, episode_time_steps=4)
+    building = env.buildings[0]
+    battery = building.electrical_storage
+    t = int(battery.time_step)
+    degraded = 0.5*float(battery.capacity)
+    battery._capacity_history[-1] = degraded
+    battery.capacity_before_step[t] = degraded
+    battery._StorageDevice__soc[t] = 0.45
+    battery._limit_charge_energy = lambda energy, energy_init, degraded_capacity: (energy, battery.efficiency)
+    names = env.action_names[0]
+    action = [0.0]*len(names)
+    # 0.5 of the 5 kW nominal power over 15 minutes: 0.625 kWh at the terminals, past the 2.5 kWh limit.
+    action[names.index('electrical_storage')] = 0.5
+    try:
+        message = _step_with_unchecked_net_balance(env, [action])
+        assert 'exceeds its degraded capacity' in message
+        assert float(battery.soc[t])*float(battery.capacity) > degraded + 0.01
+    finally:
+        env.close()
+
+
+def test_battery_check_reads_only_the_last_efficiency_entries():
+    # The battery history gets one efficiency entry per step. The check copied all of it at every step, so
+    # its cost grew with the episode; it needs only the entries of the step's operations.
+    from array import array
+
+    class History(array):
+        def __iter__(self):
+            raise AssertionError('the whole efficiency history was copied')
+
+    env = _env(MINUTE_EV_DEMO, central_agent=False, episode_time_steps=8)
+    battery = env.buildings[0].electrical_storage
+    battery._efficiency_history = History('d', battery._efficiency_history)
+    names = env.action_names[0]
+    try:
+        for value in (0.5, -0.5, 0.5):
+            action = [0.0]*len(names)
+            action[names.index('electrical_storage')] = value
+            env.step([action])
+        assert isinstance(battery.efficiency_history, History) and len(battery.efficiency_history) > 3
     finally:
         env.close()

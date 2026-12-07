@@ -14,8 +14,8 @@ Agent                                       Behaviour
                                             departure SOC (``ev_charge_target='requested'``);
                                             starts appliances at the first admissible step; the
                                             home battery stores PV surplus and serves local import.
-                                            With ``hvac='dataset_demand'`` (default under
-                                            ``baseline_version=2``) the HVAC delivers the dataset's
+                                            With ``hvac='dataset_demand'`` (default on datasets
+                                            with HVAC actions) the HVAC delivers the dataset's
                                             heating and cooling demand.
 :class:`RBCBasicPolicy`                     Current price and service urgency for EVs and
                                             appliances; battery self-consumption.
@@ -31,8 +31,8 @@ Agent                                       Behaviour
 
 The three RBCs also run the HVAC (``heating_device``, ``cooling_device``,
 ``cooling_or_heating_device``) at the dataset's heating and cooling demand, as the
-BAU does under the default ``baseline_version=2`` (``hvac='dataset_demand'``, the default; pass
-``hvac='off'`` for the zero HVAC of earlier releases). They do not optimise the HVAC.
+BAU does (``hvac='dataset_demand'``, the default; pass ``hvac='off'`` for zero HVAC actions).
+They do not optimise the HVAC.
 On datasets without HVAC actions this changes nothing.
 
 The policies are ported from the Soft-CPS Algorithms baselines and keep their
@@ -63,6 +63,10 @@ class _RuleBaselineAgent(Agent):
     _HVAC_ACTIONS: ClassVar[Tuple[str, ...]] = ('heating_device', 'cooling_device', 'cooling_or_heating_device')
     #: HVAC behaviour; subclasses set it before the base constructor runs.
     hvac: str = 'off'
+    #: Groups of entity observations (:py:attr:`citylearn.internal.entity_interface.CityLearnEntityInterfaceService.
+    #: OPTIONAL_OBSERVATION_GROUPS`) whose features the engine never reads. The payload the agent builds itself leaves
+    #: them out; the layout, and with it the observation names the engine sees, does not change.
+    UNREAD_OBSERVATION_GROUPS: ClassVar[Tuple[str, ...]] = ()
     _use_current_step_load = False
     # Values the Algorithms configuration layer resolves for every rule policy;
     # without them the engines fall back to the BAU self-consumption threshold.
@@ -71,7 +75,10 @@ class _RuleBaselineAgent(Agent):
         'storage_discharge_import_threshold_kw': 0.25,
     }
 
-    def __init__(self, env: CityLearnEnv, **hyperparameters: Any):
+    def __init__(self, env: CityLearnEnv, *, random_seed: Optional[int] = None, **hyperparameters: Any):
+        # Like every CityLearn agent, the rule agents take their seed from the environment, and they draw no
+        # random numbers. `random_seed` is accepted for the same keywords as the other agents (the CLI's
+        # -rs passes it) and is not an engine hyperparameter.
         self._hyperparameters: Dict[str, Any] = dict(hyperparameters)
         self._engine = None
         self._flattener: Optional[EntityObservationFlattener] = None
@@ -169,13 +176,29 @@ class _RuleBaselineAgent(Agent):
         if isinstance(observations, Mapping) and 'tables' in observations:
             return observations
         env = self.env.unwrapped
-        payload = env._entity_service.observation_payload()
-        if observations is not None and len(observations) > 0:
-            # Flat interface: the env corrupts only the flat vectors, so apply
-            # this step's robustness observation events as the entity interface
-            # does. predict([]), used by the native BAU reference, stays uncorrupted.
+        # None is used only by _attach(None) during initialization to discover the layout.
+        # Under robustness, predict() applies the environment's observation view (both for flat
+        # observations and for predict([])), keeping all BAU and rule baselines aligned with an
+        # external rollout; when robustness is disabled, unread groups stay skipped (#498).
+        robust = observations is not None and bool(getattr(getattr(env, '_robustness_service', None), 'enabled', False))
+        skip = () if robust else self._unread_observation_groups(env)
+        payload = env._entity_service.observation_payload(skip=skip)
+        if robust:
             payload = env._robustness_service.entity_observation_view(payload)
         return payload
+
+    def _unread_observation_groups(self, env) -> Tuple[str, ...]:
+        """:py:attr:`UNREAD_OBSERVATION_GROUPS` that `env`'s observation names keep apart from the ones the engine reads."""
+
+        groups = self.UNREAD_OBSERVATION_GROUPS
+        if 'charger_action_feedback' in groups and any(
+            str(charger.charger_id).endswith('electrical_storage')
+            for building in env.buildings for charger in building.electric_vehicle_chargers or []
+        ):
+            # The engines read the storage action feedback by names that end in 'electrical_storage::<feature>',
+            # which the action feedback of a charger with such an id also ends in.
+            groups = tuple(group for group in groups if group != 'charger_action_feedback')
+        return groups
 
     def predict(self, observations: Any, deterministic: bool = None) -> List[List[float]]:
         env = self.env.unwrapped
@@ -271,9 +294,26 @@ class _RuleBaselineAgent(Agent):
         heating, cooling = fraction(True), fraction(False)
         return heating if heating >= cooling else -cooling
 
+    @classmethod
+    def _env_has_hvac_actions_for(cls, env: Any) -> bool:
+        env = getattr(env, 'unwrapped', env)
+        topology = getattr(env, '_topology_service', None)
+        pool = getattr(topology, 'member_pool', None) or {}
+        seen = set()
+        for building in (
+            *(getattr(env, 'buildings', None) or ()),
+            *(getattr(env, '_all_buildings', None) or ()),
+            *pool.values(),
+        ):
+            if building is None or id(building) in seen:
+                continue
+            seen.add(id(building))
+            if any(name in cls._HVAC_ACTIONS for name in (getattr(building, 'active_actions', None) or ())):
+                return True
+        return False
+
     def _env_has_hvac_actions(self) -> bool:
-        return any(name in self._HVAC_ACTIONS for building in self.env.unwrapped.buildings
-                   for name in building.active_actions)
+        return self._env_has_hvac_actions_for(self.env)
 
     def _identity_hvac(self) -> Optional[str]:
         """HVAC value recorded in :meth:`comparison_identity`, or None to leave it out."""
@@ -324,23 +364,22 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
     to 100%, as the BAU of CityLearn 3.1–3.3 did. With
     ``ev_charge_target='requested'`` (``immediate-user-target-v3``) it stops at the
     user's requested departure SOC: the last command is limited to the remaining
-    energy gap, and when that command is below the charger minimum the EV stops
-    slightly below the target instead of overshooting it. Appliances start at the first admissible
-    step and the home battery uses observed current-step demand and PV when
+    energy gap, and when that command is below the charger minimum the last step
+    charges at the minimum and crosses the target slightly. Appliances start at the first admissible
+    step and the home battery uses settled previous-step demand and PV when
     estimating local surplus or import.
 
     The HVAC follows `hvac`. With ``'off'`` the ``heating_device``, ``cooling_device`` and
-    ``cooling_or_heating_device`` actions are zero, as in CityLearn 3.6.0 and under ``baseline_version=1``,
-    so on datasets with HVAC actions the BAU buildings are neither heated nor cooled (#362). With
+    ``cooling_or_heating_device`` actions are zero, as in CityLearn 3.6.0, so on datasets with HVAC actions
+    the BAU buildings are neither heated nor cooled (#362). With
     ``'dataset_demand'`` each step the HVAC action is the fraction of the device's nominal power that
     delivers the dataset's own heating or cooling demand (``heating_demand_without_control`` and
     ``cooling_demand_without_control`` of the energy simulation, the as-simulated demand of the building
     file), clipped to the action bounds; the device limits (nominal power, outage supply) cap it as for any
     action. That is a thermostat that meets the
     load without optimisation. The demand is used only in the steps whose ``hvac_mode`` allows that service.
-    The default, ``None``, is ``'dataset_demand'`` when the environment's ``baseline_version`` is 2 (the
-    default) and it has HVAC actions, and ``'off'`` under version 1 or without HVAC actions, which keeps the
-    definition and identity of earlier releases there.
+    The default, ``None``, is ``'dataset_demand'`` when the environment has HVAC actions, and ``'off'``
+    without HVAC actions, which keeps the definition and identity of earlier releases there.
 
     Choose the BAU that ``evaluate_v2()`` uses with the environment's
     ``business_as_usual_ev_charge_target`` and ``baseline_version``.
@@ -355,7 +394,13 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
     }
     ENGINE_CLASS = engines.NormalPolicy
     DEFINITION_VERSION = 'immediate-full-charge-v4'
-    _use_current_step_load = True
+    _use_current_step_load = False
+    # NormalPolicy and NormalTargetPolicy read no derived forecast, temporal or flexible-capacity feature and no action
+    # feedback of the chargers and appliances: building these features was the largest part of the BAU sidecar's
+    # observation time (#498). They read the storage action feedback, which stays.
+    UNREAD_OBSERVATION_GROUPS = (
+        'derived_forecasts', 'temporal', 'flexible_capacity', 'charger_action_feedback', 'deferrable_action_feedback',
+    )
 
     def __init__(self, env: CityLearnEnv, ev_charge_target: str = 'full', hvac: Optional[str] = None,
                  **hyperparameters: Any):
@@ -382,33 +427,29 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
 
     @classmethod
     def hvac_mode_for(cls, env: Any) -> str:
-        """HVAC behaviour of the BAU under the environment's ``baseline_version``.
+        """Default HVAC behaviour of the BAU on `env`.
 
-        ``'dataset_demand'`` from version 2 on an environment with HVAC actions, ``'off'`` otherwise: where no
-        building has an HVAC action both run the same, and ``'off'`` keeps the BAU definition and identity of
-        earlier releases.
+        ``'dataset_demand'`` on an environment with HVAC actions, ``'off'`` otherwise: where no building has an
+        HVAC action both run the same, and ``'off'`` keeps the BAU definition and identity of earlier releases.
         """
 
-        from citylearn.internal.baseline_version import BUSINESS_AS_USUAL_HVAC_BASELINE_VERSION, baseline_version_of
-
-        env = getattr(env, 'unwrapped', env)
-        has_hvac = any(name in cls._HVAC_ACTIONS for building in (getattr(env, 'buildings', None) or [])
-                       for name in getattr(building, 'active_actions', []))
-        version = baseline_version_of(env)
-        return 'dataset_demand' if has_hvac and version >= BUSINESS_AS_USUAL_HVAC_BASELINE_VERSION else 'off'
+        return 'dataset_demand' if cls._env_has_hvac_actions_for(env) else 'off'
 
 
 class _RuleBasedPolicy(_RuleBaselineAgent):
     """Rule-based controller: the engine dispatches storage, EVs and appliances, the HVAC meets the dataset demand.
 
     With ``hvac='dataset_demand'`` (default) the HVAC actions deliver the dataset's own heating and cooling
-    demand at each step, as the BAU does under the default ``baseline_version=2``: a thermostat that meets the load,
+    demand at each step, as the BAU does: a thermostat that meets the load,
     without optimisation. ``hvac='off'`` sends zero, as these controllers did before. On datasets without
     HVAC actions both give the same results.
     """
 
     #: Suffix of the definition identifier when the HVAC delivers the dataset demand on a dataset with HVAC.
     HVAC_DEFINITION_SUFFIX: ClassVar[str] = '+hvac-dataset-demand-v1'
+    # Plan the battery, EV and appliance budget from settled previous-step load and PV,
+    # matching the causal RL/MPC observation boundary (#523).
+    _use_current_step_load = False
 
     def __init__(self, env: CityLearnEnv, hvac: str = 'dataset_demand', **hyperparameters: Any):
         self.hvac = self._validate_hvac(hvac)
@@ -438,7 +479,7 @@ class RBCBasicPolicy(_RuleBasedPolicy):
     """
 
     ENGINE_CLASS = engines.RBCBasicPolicy
-    DEFINITION_VERSION = 'basic-v3'
+    DEFINITION_VERSION = 'basic-v4'
 
 
 class RBCSmartPolicy(_RuleBasedPolicy):
@@ -450,7 +491,7 @@ class RBCSmartPolicy(_RuleBasedPolicy):
     """
 
     ENGINE_CLASS = engines.RBCSmartLocalPolicy
-    DEFINITION_VERSION = 'smart-local-v3'
+    DEFINITION_VERSION = 'smart-local-v4'
 
 
 class RBCCommunityPolicy(_RuleBasedPolicy):
@@ -465,15 +506,14 @@ class RBCCommunityPolicy(_RuleBasedPolicy):
     """
 
     ENGINE_CLASS = engines.RBCCommunityPolicy
-    DEFINITION_VERSION = 'community-v3'
+    DEFINITION_VERSION = 'community-v4'
 
 
 class ZeroActionAgent(Agent):
     """Agent that requests zero for every action dimension.
 
-    Up to CityLearn 3.6.0 this class was called ``ZeroActionBaselineAgent``. That name is a deprecated alias that
-    will be removed in a later release: in CityLearn, "baseline" names the KPI counterfactual, while this agent
-    requests zero actions.
+    Up to CityLearn 3.6.0 this class was called ``ZeroActionBaselineAgent``; that alias was removed in CityLearn
+    3.8.1. In CityLearn, "baseline" names the KPI counterfactual, while this agent requests zero actions.
 
     Under the entity interface it returns flat-like zero vectors in
     ``env.action_names`` order, which the entity interface accepts.
@@ -496,13 +536,3 @@ __all__ = [
     'RBCCommunityPolicy',
     'ZeroActionAgent',
 ]
-
-
-def __getattr__(name: str):
-    # Deprecated names of renamed classes resolve to the same class, also for unpickling and import paths.
-    if name == 'ZeroActionBaselineAgent':
-        from citylearn.agents._renamed import renamed
-
-        return renamed(__name__, 'ZeroActionBaselineAgent', 'ZeroActionAgent', ZeroActionAgent)
-
-    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')

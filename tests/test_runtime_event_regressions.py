@@ -83,7 +83,8 @@ def test_outage_chargers_and_appliance_do_not_reuse_supply(tmp_path, already_run
         env.reset(seed=0)
         env.step(charging_actions(env, charge=0.0 if already_running else 1.0, wash=1.0))
         b = env.buildings[0]
-        assert b.deferrable_appliances_electricity_consumption[0] == pytest.approx(0.1 if already_running else 0.0)
+        assert b.deferrable_appliances_electricity_consumption[0] == pytest.approx(0.1)
+        assert b.chargers_electricity_consumption[0] == pytest.approx(0.0 if already_running else 0.4, abs=1e-5)
         env.step(charging_actions(env))
         for t in [0, 1]:
             load = (b.non_shiftable_load_device.electricity_consumption[t]

@@ -1,3 +1,4 @@
+from copy import deepcopy
 import importlib
 from typing import Any, Iterable, List, Mapping, Optional, Set, Tuple, Union
 import numpy as np
@@ -5,9 +6,30 @@ from citylearn.building import Building as Building
 from citylearn.data import ZERO_DIVISION_PLACEHOLDER
 from citylearn.internal.scalars import numpy1_scalar
 import logging
-import warnings
 
 LOGGER = logging.getLogger(__name__)
+
+def _unknown_reward_arguments(cls, kwargs: Mapping[str, Any]) -> str:
+    """Error message for keyword arguments a built-in reward does not use, with the closest valid name."""
+
+    import difflib
+    import inspect
+
+    valid = set()
+    for klass in cls.__mro__:
+        init = klass.__dict__.get('__init__')
+        if init is not None:
+            valid |= {
+                name for name, parameter in inspect.signature(init).parameters.items()
+                if name not in ('self', 'env_metadata', 'env') and parameter.kind is not parameter.VAR_KEYWORD
+            }
+    valid.add('charging_constraint_penalty_coefficient')
+    parts = []
+    for key in sorted(kwargs):
+        close = difflib.get_close_matches(key, sorted(valid), n=1)
+        parts.append(f"{key!r}" + (f" (did you mean {close[0]!r}?)" if close else ''))
+    return f"{cls.__name__} got unexpected keyword argument(s) {', '.join(parts)}; valid: {sorted(valid)}."
+
 class RewardFunction:
     r"""Base and default reward function class.
 
@@ -18,11 +40,15 @@ class RewardFunction:
     env_metadata: Mapping[str, Any]:
         General static information about the environment.
     **kwargs : dict
-        Other keyword arguments for custom reward calculation.
+        Other keyword arguments for custom reward calculation. The rewards of this module reject keys they do not
+        use with a `TypeError`, so a misspelt schema attribute is not ignored; subclasses defined elsewhere still
+        receive them.
     """
     
     def __init__(self, env_metadata: Mapping[str, Any], exponent: float = None, **kwargs):
         penalty_coefficient = kwargs.pop('charging_constraint_penalty_coefficient', None)
+        if kwargs and type(self).__module__ == __name__:
+            raise TypeError(_unknown_reward_arguments(type(self), kwargs))
         self.env_metadata = env_metadata
         self.exponent = exponent
         self.charging_constraint_penalty_coefficient = penalty_coefficient
@@ -68,23 +94,13 @@ class RewardFunction:
     @staticmethod
     def _parse_version(
         version: Optional[int], supported: Tuple[int, ...], owner: str, default: int = None,
-        deprecated: Tuple[int, ...] = (),
+        removed: Tuple[int, ...] = (),
     ) -> int:
-        version = (supported[-1] if default is None else default) if version is None else version
+        """Reward `version`, parsed by :py:func:`citylearn.internal.versions.parse_version`."""
 
-        if isinstance(version, bool) or not isinstance(version, (int, np.integer)) or int(version) not in supported:
-            raise ValueError(f'{owner} version must be one of {list(supported)}, got {version!r}.')
+        from citylearn.internal.versions import parse_version
 
-        if int(version) in deprecated:
-            warnings.warn(
-                f'{owner} version {int(version)} is deprecated and will be removed in a later release. It exists only '
-                'to reproduce runs made with CityLearn 3.6.0 or earlier, whose reward had known defects; use version '
-                f'{supported[-1]}, the default.',
-                DeprecationWarning,
-                stacklevel=3,
-            )
-
-        return int(version)
+        return parse_version(version, supported, f'{owner} version', default=default, removed=removed)
 
     def get_required_observation_names(self) -> Optional[Iterable[str]]:
         """Declare inputs of the built-in calculation; custom rewards remain unrestricted."""
@@ -142,10 +158,60 @@ class MultiBuildingRewardFunction(RewardFunction):
         Reward function of each building, keyed by building name.
     """
 
-    def __init__(self, env, reward_functions: dict[str, RewardFunction]):
+    def __init__(
+        self,
+        env,
+        reward_functions: dict[str, RewardFunction],
+        *,
+        configured_specs: Optional[Mapping[str, Tuple[str, Mapping[str, Any]]]] = None,
+        default_spec: Optional[Tuple[str, Mapping[str, Any]]] = None,
+    ):
         self.env = env
         self.reward_functions = reward_functions
+        self._configured_specs: Mapping[str, Tuple[str, Mapping[str, Any]]] = dict(configured_specs or {})
+        self._default_spec: Optional[Tuple[str, Mapping[str, Any]]] = default_spec
+        self._dynamic_buildings: set[str] = set()
         super().__init__(env)
+
+    @staticmethod
+    def _instantiate_spec(spec: Tuple[str, Mapping[str, Any]]) -> RewardFunction:
+        r_type, r_attr = spec
+        module_name = '.'.join(r_type.split('.')[:-1])
+        class_name = r_type.split('.')[-1]
+        module = importlib.import_module(module_name)
+        constructor = getattr(module, class_name)
+        return constructor(None, **dict(r_attr or {}))
+
+    def ensure_building(self, name: str, source_name: Optional[str] = None) -> RewardFunction:
+        """Ensure ``name`` has a reward function, instantiating or cloning on dynamic member addition."""
+
+        existing = self.reward_functions.get(name)
+        if existing is not None:
+            return existing
+
+        if name in self._configured_specs:
+            rf = self._instantiate_spec(self._configured_specs[name])
+        elif source_name is not None and source_name in self.reward_functions:
+            rf = deepcopy(self.reward_functions[source_name])
+            rf.reset()
+        elif self._default_spec is not None:
+            rf = self._instantiate_spec(self._default_spec)
+        elif self.reward_functions:
+            rf = deepcopy(next(iter(self.reward_functions.values())))
+            rf.reset()
+        else:
+            raise ValueError(f"No reward function for building '{name}'")
+
+        self.reward_functions[name] = rf
+        self._dynamic_buildings.add(name)
+        return rf
+
+    def prune_dynamic_buildings(self) -> None:
+        """Remove reward functions dynamically added during an earlier episode."""
+
+        for name in self._dynamic_buildings:
+            self.reward_functions.pop(name, None)
+        self._dynamic_buildings.clear()
 
     def _paired_reward_functions(self, count: int) -> List[Tuple[str, RewardFunction]]:
         names = self._building_names()
@@ -291,6 +357,10 @@ class SolarPenaltyReward(RewardFunction):
     during net export to the grid. Whereas, when the energy storage systems are charged to capacity and there is net import from the 
     grid the penalty is maximized.
 
+    The reward has one term per storage type with a positive capacity (cooling, heating, DHW and electrical storage). A
+    building without storage therefore always gets 0, and a building with several storage types counts its grid import
+    once per storage type.
+
     Parameters
     ----------
     env_metadata: Mapping[str, Any]:
@@ -358,32 +428,22 @@ class ComfortReward(RewardFunction):
         Penalty exponent for when in cooling mode but temperature is below setpoint lower
         boundary or heating mode but temperature is above setpoint upper boundary.
     version: int, default: 2
-        Reward definition version.
-
-        * ``2`` (default): follows the HVAC mode as described above. In heating mode at 21.5 C with a 20 C set
-          point the reward is -1.5 whether the heater runs or not.
-        * ``1`` (deprecated): the reward of CityLearn 3.6.0 and earlier, kept only to reproduce earlier runs and to
-          be removed in a later release; selecting it raises a ``DeprecationWarning``. In cooling (``hvac_mode`` 1)
-          and heating (``hvac_mode`` 2) mode, the side of the set point penalised within the comfort band, and the exponent
-          above the upper boundary, follow whether the heating demand exceeds the cooling demand at the time step,
-          not the mode. In heating mode at 21.5 C with a 20 C set point, the reward is 0 while the heater is off
-          and -1.5 while it runs; passive overheating within the band is not penalised.
-
-        In off (``hvac_mode`` 0) and automatic (``hvac_mode`` 3) mode, which do not identify a single service,
-        both versions use the demands to choose the exponent outside the band.
+        Reward definition version. ``2`` is the only version: it follows the HVAC mode as described above. In
+        heating mode at 21.5 C with a 20 C set point the reward is -1.5 whether the heater runs or not. In off
+        (``hvac_mode`` 0) and automatic (``hvac_mode`` 3) mode, which do not identify a single service, the
+        demands choose the exponent outside the band. Version 1, the reward of CityLearn 3.6.0, was removed in
+        CityLearn 3.8.1.
     """
 
-    VERSIONS: Tuple[int, ...] = (1, 2)
-    # Instances pickled before the version attribute existed (CityLearn 3.6.0 and earlier) keep the reward they were
-    # trained with. New instances default to version 2.
-    version: int = 1
+    VERSIONS: Tuple[int, ...] = (2,)
+    version: int = 2
     
     def __init__(self, env_metadata: Mapping[str, Any], band: float = None, lower_exponent: float = None, higher_exponent: float = None, version: int = None):
         super().__init__(env_metadata)
         self.band = band
         self.lower_exponent = lower_exponent
         self.higher_exponent = higher_exponent
-        self.version = self._parse_version(version, self.VERSIONS, type(self).__name__, default=2, deprecated=(1,))
+        self.version = self._parse_version(version, self.VERSIONS, type(self).__name__, default=2, removed=(1,))
 
     @property
     def band(self) -> float:
@@ -418,7 +478,7 @@ class ComfortReward(RewardFunction):
             heating = heating_demand > cooling_demand
             hvac_mode = o['hvac_mode']
 
-            if self.version >= 2 and hvac_mode in [1, 2]:
+            if hvac_mode in [1, 2]:
                 heating = hvac_mode == 2
             indoor_dry_bulb_temperature = o['indoor_dry_bulb_temperature']
 
@@ -462,7 +522,7 @@ class ComfortReward(RewardFunction):
                 elif heating_set_point <= indoor_dry_bulb_temperature <= cooling_set_point:
                     reward = 0.0
 
-                elif cooling_set_point < indoor_dry_bulb_temperature < upper_bound_comfortable_indoor_dry_bulb_temperature:
+                elif cooling_set_point < indoor_dry_bulb_temperature <= upper_bound_comfortable_indoor_dry_bulb_temperature:
                     reward = -(abs(cooling_delta))
 
                 else:
@@ -503,14 +563,13 @@ class SolarPenaltyAndComfortReward(RewardFunction):
     lower_exponent: float, default = 2.0
         Penalty exponent for when in cooling mode but temperature is above setpoint upper
         boundary or heating mode but temperature is below setpoint lower boundary.
-    higher_exponent: float, default = 3.0
+    higher_exponent: float, default = 2.0
         Penalty exponent for when in cooling mode but temperature is below setpoint lower
         boundary or heating mode but temperature is above setpoint upper boundary.
     coefficients: Tuple, default = (1.0, 1.0)
         Coefficents for `citylearn.reward_function.SolarPenaltyReward` and :py:class:`citylearn.reward_function.ComfortReward` values respectively.
     version: int, default: 2
         Version of the :py:class:`citylearn.reward_function.ComfortReward` term; see its `version` parameter.
-        Version 1 is deprecated.
     """
     
     def __init__(self, env_metadata: Mapping[str, Any], band: float = None, lower_exponent: float = None, higher_exponent: float = None, coefficients: Tuple = None, version: int = None):
@@ -540,7 +599,7 @@ class SolarPenaltyAndComfortReward(RewardFunction):
         self.__coefficients = coefficients
 
     def calculate(self, observations: List[Mapping[str, Union[int, float]]]) -> List[float]:
-        reward = np.array([f.calculate(observations) for f in self.__functions], dtype='float32')
+        reward = np.array([f.calculate(observations) for f in self.__functions], dtype='float64')
         reward = reward*np.reshape(self.coefficients, (len(self.coefficients), 1))
         reward = reward.sum(axis=0).tolist()
 
@@ -574,28 +633,23 @@ class Electric_Vehicles_Reward_Function(MARL):
         Signed weights of the EV terms: `no_car_charging`, `battery_limits`, `soc_impossible`, `soc_under`,
         `close_soc`, `self_ev_consumption` and `extra_self_production`. Penalties are negative.
     version: int, default: 2
-        Reward definition version.
-
-        * ``2`` (default): every building gets its base reward plus its EV terms; a building without chargers gets
-          its base reward. The scale uses the building's own base reward, with or without a central agent. A
-          deficit of 0.25 or more adds ``min(2 * w, -(w ** 2))`` with ``w = weights['soc_under']`` (-25 with the
-          default weights), never less than the moderate deficit term.
-        * ``1`` (deprecated): the reward of CityLearn 3.6.0 and earlier, kept only to reproduce earlier runs and to
-          be removed in a later release; selecting it raises a ``DeprecationWarning``. A building with chargers gets
-          only its EV terms; the base reward scales them but is not added. A building without chargers gets 0.
-          With a central agent, the scale uses the district total of the base reward. Leaving with a state of
-          charge 0.25 or more below the required departure SOC adds ``weights['soc_under'] ** 2`` (+25 with the default weights), which exceeds
-          the moderate deficit term ``2 * weights['soc_under']`` (-10): severe under-charging is rewarded.
+        Reward definition version. ``2`` is the only version: every building gets its base reward plus its EV
+        terms; a building without chargers gets its base reward. The scale uses the building's own base reward,
+        with or without a central agent. A deficit of 0.25 or more adds ``min(2 * w, -(w ** 2))`` with
+        ``w = weights['soc_under']`` (-25 with the default weights), never less than the moderate deficit term.
+        Version 1, the reward of CityLearn 3.6.0, was removed in CityLearn 3.8.1.
     """
 
-    VERSIONS: Tuple[int, ...] = (1, 2)
-    # Instances pickled before the version attribute existed (CityLearn 3.6.0 and earlier) keep the reward they were
-    # trained with. New instances default to version 2.
-    version: int = 1
+    VERSIONS: Tuple[int, ...] = (2,)
+    version: int = 2
 
-    def __init__(self, env_metadata: Mapping[str, Any], weights: Mapping[str, float] = None, version: int = None):
+    def __init__(
+        self, env_metadata: Mapping[str, Any], weights: Mapping[str, float] = None, version: int = None,
+        charging_constraint_penalty_coefficient: float = None,
+    ):
         super().__init__(env_metadata)
-        self.version = self._parse_version(version, self.VERSIONS, type(self).__name__, default=2, deprecated=(1,))
+        self.charging_constraint_penalty_coefficient = charging_constraint_penalty_coefficient
+        self.version = self._parse_version(version, self.VERSIONS, type(self).__name__, default=2, removed=(1,))
 
         # Default tunable weights for EV-related reward components
         self.weights = weights or {
@@ -619,17 +673,28 @@ class Electric_Vehicles_Reward_Function(MARL):
         return violation * self.charging_constraint_penalty_coefficient if violation > 0.0 else 0.0
 
     def calculate(self, observations: List[Mapping[str, Union[int, float, dict]]]) -> List[float]:
-        if self.version == 1:
-            return self._calculate_version_1(observations)
-
         base_rewards = [float(v) for v in self._building_rewards(observations)]
         ev_terms = []
         penalty_values = []
         reward_list = []
 
-        for o, base_reward in zip(observations, base_rewards):
+        env_buildings = getattr(getattr(self, 'env', None), 'buildings', None)
+        for idx, (o, base_reward) in enumerate(zip(observations, base_rewards)):
             ev_term = self.calculate_ev_penalty(o, base_reward) if o.get("electric_vehicles_chargers_dict", {}) else 0.0
-            penalty = self._charging_constraint_penalty(o)
+            penalty_obs = o
+            if (
+                "charging_constraint_violation_kwh" not in o
+                and env_buildings is not None
+                and idx < len(env_buildings)
+                and getattr(env_buildings[idx], "_charging_constraints_enabled", False)
+            ):
+                penalty_obs = {
+                    **o,
+                    "charging_constraint_violation_kwh": getattr(
+                        env_buildings[idx], "_charging_constraint_last_penalty_kwh", 0.0
+                    ),
+                }
+            penalty = self._charging_constraint_penalty(penalty_obs)
             ev_terms.append(ev_term)
             penalty_values.append(penalty)
             reward_list.append(base_reward + ev_term - penalty)
@@ -644,41 +709,6 @@ class Electric_Vehicles_Reward_Function(MARL):
         LOGGER.debug(f"Calculated EV reward: {total_reward}")
         return total_reward
 
-    def _calculate_version_1(self, observations: List[Mapping[str, Union[int, float, dict]]]) -> List[float]:
-        # In version 1 the "base rewards" diagnostics hold the EV terms, which are the whole reward before the
-        # charging constraint penalty.
-        current_reward = super().calculate(observations)
-        reward_list = []
-        base_rewards = []
-        penalty_values = []
-
-        for i, o in enumerate(observations):
-            ev_info = o.get("electric_vehicles_chargers_dict", {})
-            if not ev_info:
-                reward = 0
-            else:
-                if self.central_agent:
-                    reward_value = current_reward[0] if isinstance(current_reward, list) else current_reward
-                    reward = self.calculate_ev_penalty(o, reward_value)
-                else:
-                    reward = self.calculate_ev_penalty(o, current_reward[i])
-
-            base_rewards.append(reward)
-            violation = float(o.get("charging_constraint_violation_kwh", 0.0) or 0.0)
-            penalty = violation * self.charging_constraint_penalty_coefficient if violation > 0.0 else 0.0
-            penalty_values.append(penalty)
-            reward -= penalty
-
-            reward_list.append(reward)
-
-        self._last_base_rewards_per_building = base_rewards
-        self._last_penalties_per_building = penalty_values
-        total_reward = [sum(reward_list, numpy1_scalar(0))] if self.central_agent else reward_list
-        self._last_base_reward_total = sum(base_rewards) if self.central_agent else base_rewards
-        self._last_penalty_total = sum(penalty_values) if self.central_agent else penalty_values
-        LOGGER.debug(f"Calculated EV reward: {total_reward}")
-        return total_reward
-
     def get_required_observation_names(self) -> Optional[Iterable[str]]:
         return (
             'net_electricity_consumption',
@@ -690,7 +720,12 @@ class Electric_Vehicles_Reward_Function(MARL):
 
         penalty_total = 0.0
         ev_chargers: dict = o.get("electric_vehicles_chargers_dict", {})
-        net_energy_before = o.get("net_electricity_consumption", 0)
+        charger_ac_total = sum(
+            float(numpy1_scalar(d.get("charger_electricity_consumption_kwh", 0.0) or 0.0))
+            for d in ev_chargers.values()
+            if isinstance(d, Mapping)
+        )
+        net_energy_before = float(numpy1_scalar(o.get("net_electricity_consumption", 0))) - charger_ac_total
 
         # Bounding the multiplier to avoid extreme scaling
         penalty_multiplier = 1.0 / (1.0 + abs(current_reward))
@@ -721,22 +756,45 @@ class Electric_Vehicles_Reward_Function(MARL):
 
             if soc_prev is None or soc_now is None or capacity is None:
                 raise ValueError("Something went wrong, this values should not be none")
-                continue
-            # Battery limits
-            current_energy = soc_prev * numpy1_scalar(capacity) + last_charged_kwh
-            if current_energy > capacity or current_energy < min_capacity:
+            # Battery limits (evaluated in DC stored energy against degraded/min capacity)
+            cap_scalar = float(numpy1_scalar(capacity))
+            min_cap_scalar = float(numpy1_scalar(min_capacity)) if min_capacity is not None else 0.0
+            upper_capacity = data.get("degraded_battery_capacity")
+            upper_capacity = cap_scalar if upper_capacity is None else float(numpy1_scalar(upper_capacity))
+            base_dc_kwh = data.get("energy_init_dc_kwh")
+            if base_dc_kwh is None:
+                base_dc_kwh = float(numpy1_scalar(soc_prev)) * cap_scalar
+            else:
+                base_dc_kwh = float(numpy1_scalar(base_dc_kwh))
+            last_dc_kwh = data.get("last_charged_dc_kwh")
+            if last_dc_kwh is None:
+                last_dc_kwh = float(numpy1_scalar(last_charged_kwh))
+            else:
+                last_dc_kwh = float(numpy1_scalar(last_dc_kwh))
+            limit_eps = 1.0e-5 * max(cap_scalar, 1.0)
+            current_energy = base_dc_kwh + last_dc_kwh
+            if current_energy > upper_capacity + limit_eps or current_energy < min_cap_scalar - limit_eps:
                 contributions["battery_limits"] += self.weights["battery_limits"] * penalty_multiplier
 
             # SoC penalties/rewards
             if required_soc is not None and hours_until_departure >= 0:
-                soc_diff = soc_now - required_soc
-                soc_diff_kWh = soc_diff * numpy1_scalar(capacity)
+                soc_now_f = float(numpy1_scalar(soc_now))
+                req_soc_f = float(numpy1_scalar(required_soc))
+                hours_f = float(numpy1_scalar(hours_until_departure))
+                max_chg_f = float(numpy1_scalar(max_charging_power))
+                max_dis_f = float(numpy1_scalar(max_discharging_power))
+                soc_diff = soc_now_f - req_soc_f
+                soc_diff_kWh = soc_diff * cap_scalar
+                soc_eps_kwh = 1.0e-5 * max(cap_scalar, 1.0)
 
-                max_possible_charge = max(max_charging_power, 0.0) * max(hours_until_departure, 0.0)
-                max_possible_discharge = max(max_discharging_power, 0.0) * max(hours_until_departure, 0.0)
+                max_possible_charge = max(max_chg_f, 0.0) * max(hours_f, 0.0)
+                max_possible_discharge = max(max_dis_f, 0.0) * max(hours_f, 0.0)
 
-                soc_deficit_kwh = max(required_soc - soc_now, 0.0) * numpy1_scalar(capacity)
-                if soc_deficit_kwh > max_possible_charge:
+                soc_deficit_kwh = max(req_soc_f - soc_now_f, 0.0) * cap_scalar
+                if hours_until_departure == 0:
+                    if soc_diff <= -0.10:
+                        contributions["soc_impossible"] += self.weights["soc_impossible"] * penalty_multiplier
+                elif soc_deficit_kwh > max_possible_charge + soc_eps_kwh:
                     contributions["soc_impossible"] += self.weights["soc_impossible"] * penalty_multiplier
 
                 if hours_until_departure == 0:
@@ -744,14 +802,17 @@ class Electric_Vehicles_Reward_Function(MARL):
                         contributions["soc_under"] += 2 * self.weights["soc_under"] * penalty_multiplier
                     elif soc_diff <= -0.25:
                         weight = self.weights["soc_under"]
-                        # Version 1 squares the signed weight, which turns the penalty into a bonus.
-                        severe = (weight ** 2) if self.version == 1 else min(2.0 * weight, -(weight ** 2))
+                        severe = min(2.0 * weight, -(weight ** 2))
                         contributions["soc_under"] += severe * penalty_multiplier
                     elif -0.10 < soc_diff <= 0.10:
                         contributions["close_soc"] += self.weights["close_soc"] * penalty_multiplier
-
-                if abs(soc_diff_kWh) <= max(max_possible_charge, max_possible_discharge):
-                    reward_multiplier = 1.0 / (hours_until_departure + 0.1)
+                        proximity = max(0.0, 1.0 - abs(soc_diff) / 0.10)
+                        reward_multiplier = 1.0 / 0.1
+                        contributions["close_soc"] += (
+                            proximity * self.weights["close_soc"] * penalty_multiplier * reward_multiplier
+                        )
+                elif abs(soc_diff_kWh) <= max(max_possible_charge, max_possible_discharge) + soc_eps_kwh:
+                    reward_multiplier = 1.0 / (hours_f + 0.1)
                     contributions["close_soc"] += self.weights["close_soc"] * penalty_multiplier * reward_multiplier
 
             # Self-production reward
@@ -803,16 +864,23 @@ class OutageUnservedEnergyReward(RewardFunction):
         self, env_metadata: Mapping[str, Any], coefficient: float = None,
         base_reward: Union[RewardFunction, str, Mapping[str, Any]] = None, **kwargs
     ):
-        self.base_reward = self._build_base_reward(base_reward, env_metadata)
+        self.base_reward = self._build_base_reward(base_reward, env_metadata, kwargs)
         self.coefficient = 1.0 if coefficient is None else float(coefficient)
-        super().__init__(env_metadata, **kwargs)
+        super().__init__(env_metadata)
 
     @staticmethod
-    def _build_base_reward(base_reward, env_metadata) -> RewardFunction:
+    def _build_base_reward(base_reward, env_metadata, extra: Mapping[str, Any] = None) -> RewardFunction:
+        # Keys other than `coefficient` and `base_reward` are attributes of the base reward.
+        extra = dict(extra or {})
         if base_reward is None:
-            return RewardFunction(env_metadata)
+            return RewardFunction(env_metadata, **extra)
 
         if isinstance(base_reward, RewardFunction):
+            if extra:
+                raise TypeError(
+                    f"OutageUnservedEnergyReward got {sorted(extra)} for a base reward that is already built; "
+                    "set them on that instance instead."
+                )
             return base_reward
 
         if isinstance(base_reward, str):
@@ -821,7 +889,7 @@ class OutageUnservedEnergyReward(RewardFunction):
         if isinstance(base_reward, Mapping) and isinstance(base_reward.get('type'), str):
             module_name, _, class_name = base_reward['type'].rpartition('.')
             constructor = getattr(importlib.import_module(module_name), class_name)
-            return constructor(env_metadata, **(base_reward.get('attributes') or {}))
+            return constructor(env_metadata, **{**(base_reward.get('attributes') or {}), **extra})
 
         raise TypeError(
             'base_reward must be a RewardFunction, an import path or a mapping with a "type" import path, '

@@ -594,7 +594,17 @@ def test_action_channel_noise_stuck_and_delay(tmp_path: Path):
     stuck_schema = _copy_schema(tmp_path, name="action_stuck")
     _write_events(
         stuck_schema,
-        [_event(module="action", target_type="storage", target_id="*", target_feature="electrical_storage", mode="stuck", end=1)],
+        [
+            _event(
+                module="action",
+                target_type="storage",
+                target_id="*",
+                target_feature="electrical_storage",
+                start=1,
+                end=2,
+                mode="stuck",
+            )
+        ],
     )
     stuck_env = CityLearnEnv(_clean_schema(stuck_schema), central_agent=True, episode_time_steps=4, random_seed=0)
 
@@ -625,8 +635,10 @@ def test_action_channel_noise_stuck_and_delay(tmp_path: Path):
 
         stuck_env.reset(seed=0)
         stuck_env.step(_storage_action(stuck_env, 0.5))
+        stuck_env.step(_storage_action(stuck_env, -0.5))
         stuck_env.step(_storage_action(stuck_env, 0.0))
         assert stuck_env.buildings[0].electrical_storage_electricity_consumption[1] > 0.0
+        assert stuck_env.buildings[0].electrical_storage_electricity_consumption[2] > 0.0
 
         delay_env.reset(seed=0)
         delay_env.step(_storage_action(delay_env, 0.7))

@@ -16,6 +16,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 
+_ZERO_BASED_EV_DEPARTURE_CACHE: Dict[Tuple[str, Tuple[Tuple[str, int, int], ...]], bool] = {}
+
+
 
 @dataclass
 class ChargerInfo:
@@ -101,6 +104,7 @@ class RulePolicyBase:
         )
 
         self._obs_index: List[Dict[str, int]] = []
+        self._aliased_obs_names: List[frozenset[str]] = []
         self._action_labels: List[List[str]] = []
         self._action_bounds: List[Dict[str, List[float]]] = []
         self._agent_buildings: Dict[int, str] = {}
@@ -124,7 +128,12 @@ class RulePolicyBase:
         self._obs_index = [
             {name: idx for idx, name in enumerate(names)} for names in observation_names
         ]
+        self._aliased_obs_names = [
+            frozenset(getattr(names, "aliased_features", ())) for names in observation_names
+        ]
         self._storage_suffix_cache = {}
+        self._deferrable_prefix_cache = {}
+        self._ev_name_cache = {}
         self._action_labels = [list(names) for names in action_names]
 
         self._action_bounds = []
@@ -410,17 +419,15 @@ class RulePolicyBase:
         return min_soc, max_soc
 
     def _local_pv_surplus_kw(self, obs: np.ndarray, obs_map: Dict[str, int]) -> float:
-        pv_power = self._first_available_observation_value(
-            obs,
-            obs_map,
-            ("pv_power_kw", "solar_generation"),
-            suffixes=("::generation_power_kw",),
-        )
-        load_power = self._first_available_observation_value(
-            obs,
-            obs_map,
-            ("load_power_kw", "non_shiftable_load"),
-        )
+        pv_power = self._pv_generation_power_kw(obs, obs_map)
+        load_power = self._get_value(obs, obs_map, "load_power_kw", default=float("nan"))
+        if not math.isfinite(load_power):
+            load_energy = self._get_value(obs, obs_map, "non_shiftable_load", default=float("nan"))
+            load_power = (
+                float(load_energy) / max(float(self.step_hours), 1.0e-6)
+                if math.isfinite(load_energy)
+                else 0.0
+            )
         return max(0.0, pv_power - load_power)
 
     def _first_available_observation_value(
@@ -459,6 +466,12 @@ class RulePolicyBase:
         building_name = (
             "charging_building_export_headroom_kw" if export else "charging_building_headroom_kw"
         )
+        if building_name not in obs_map:
+            canonical_name = (
+                "building_export_headroom_kw" if export else "building_import_headroom_kw"
+            )
+            if canonical_name in obs_map:
+                building_name = canonical_name
         building_headroom = self._residual_headroom_value(
             residual_headroom,
             agent_idx,
@@ -641,10 +654,6 @@ class RulePolicyBase:
         return float("nan")
 
     def _pv_generation_power_kw(self, obs: np.ndarray, obs_map: Dict[str, int]) -> float:
-        pv_energy = self._get_value(obs, obs_map, "solar_generation", default=float("nan"))
-        if math.isfinite(pv_energy):
-            return max(0.0, float(pv_energy) / max(float(self.step_hours), 1.0e-6))
-
         pv_power = self._first_available_observation_value(
             obs,
             obs_map,
@@ -654,6 +663,10 @@ class RulePolicyBase:
         )
         if math.isfinite(pv_power):
             return max(0.0, float(pv_power))
+
+        pv_energy = self._get_value(obs, obs_map, "solar_generation", default=float("nan"))
+        if math.isfinite(pv_energy):
+            return max(0.0, float(pv_energy) / max(float(self.step_hours), 1.0e-6))
 
         return 0.0
 
@@ -691,6 +704,12 @@ class RulePolicyBase:
         building_name = (
             "charging_building_export_headroom_kw" if export else "charging_building_headroom_kw"
         )
+        if building_name not in obs_map:
+            canonical_name = (
+                "building_export_headroom_kw" if export else "building_import_headroom_kw"
+            )
+            if canonical_name in obs_map:
+                building_name = canonical_name
         building_key = (agent_idx, "building", export)
         building_value = self._residual_headroom_value(
             residual_headroom,
@@ -911,6 +930,50 @@ class RulePolicyBase:
         generic_names: Sequence[str],
         default: float = 0.0,
     ) -> float:
+        name = self._ev_observation_name(obs_map, charger_id, building_name, feature, generic_names)
+        if name is None:
+            return default
+        return self._get_value(obs, obs_map, name, default=default)
+
+    def _ev_observation_name(
+        self,
+        obs_map: Dict[str, int],
+        charger_id: Optional[str],
+        building_name: Optional[str],
+        feature: str,
+        generic_names: Sequence[str],
+    ) -> Optional[str]:
+        """The first name of :py:meth:`_ev_observation_candidates` in `obs_map`, or None.
+
+        CityLearn: resolved once per observation layout, since the names do not change between steps; building the
+        candidate names at every call was a large part of the BAU engine's time (#498). The entry keeps `obs_map`
+        alive, so its id is not reused while the entry exists.
+        """
+
+        cache = self.__dict__.setdefault("_ev_name_cache", {})
+        entry = cache.get(id(obs_map))
+        if entry is None or entry[0] is not obs_map or entry[1] != len(obs_map):
+            entry = (obs_map, len(obs_map), {})
+            cache[id(obs_map)] = entry
+        key = (charger_id, building_name, feature, tuple(generic_names))
+        names = entry[2]
+        if key not in names:
+            names[key] = next(
+                (name for name in self._ev_observation_candidates(charger_id, building_name, feature, generic_names)
+                 if name in obs_map),
+                None,
+            )
+        return names[key]
+
+    @staticmethod
+    def _ev_observation_candidates(
+        charger_id: Optional[str],
+        building_name: Optional[str],
+        feature: str,
+        generic_names: Sequence[str],
+    ) -> List[str]:
+        """Observation names of an EV `feature` at a charger, in the order :py:meth:`_get_ev_value` tries them."""
+
         candidates: List[str] = []
         if charger_id and building_name:
             entity_prefix = f"charger::{building_name}/{charger_id}::"
@@ -944,11 +1007,15 @@ class RulePolicyBase:
                 candidates.append(f"connected_electric_vehicle_at_charger_{charger_id}_{feature}")
                 candidates.append(f"incoming_electric_vehicle_at_charger_{charger_id}_{feature}")
         candidates.extend(generic_names)
+        return candidates
 
-        for name in candidates:
-            if name in obs_map:
-                return self._get_value(obs, obs_map, name, default=default)
-        return default
+    def _ev_departure_step_offset(self, raw_steps: float) -> float:
+        if raw_steps <= 1.0e-9:
+            return 1.0
+        dataset_info = getattr(self, "_dataset_info", None)
+        if isinstance(dataset_info, dict) and dataset_info.get("ev_departure_zero_based"):
+            return 1.0
+        return 0.0
 
     def _get_ev_departure_hours(
         self,
@@ -971,7 +1038,7 @@ class RulePolicyBase:
             if steps_name in obs_map:
                 value = self._get_value(obs, obs_map, steps_name, default=float("nan"))
                 if not math.isnan(value) and value >= 0.0:
-                    return value * self.step_hours
+                    return (value + self._ev_departure_step_offset(value)) * self.step_hours
 
         if charger_id:
             value = self._get_ev_value(
@@ -984,7 +1051,9 @@ class RulePolicyBase:
                 default=float("nan"),
             )
             if not math.isnan(value):
-                return max(value, 0.0) * self.step_hours
+                if value < 0.0:
+                    return 0.0
+                return (value + self._ev_departure_step_offset(value)) * self.step_hours
 
         hour = self._get_value(obs, obs_map, "hour", default=0.0)
         minute = self._get_value(obs, obs_map, "minute", default=0.0)
@@ -1017,9 +1086,21 @@ class RulePolicyBase:
         name = str(action_name or "")
         if name.startswith("deferrable_appliance") or name.endswith("::start"):
             return True
-        if name == "start" and self._deferrable_observation_prefixes(obs_map):
+        if name == "start" and self._layout_deferrable_observation_prefixes(obs_map):
             return True
         return False
+
+    def _layout_deferrable_observation_prefixes(self, obs_map: Dict[str, int]) -> List[str]:
+        """:py:meth:`_deferrable_observation_prefixes` of `obs_map`, parsed once per observation layout."""
+
+        # CityLearn: the layout's names do not change between steps; parsing them every step dominated the BAU
+        # sidecar. The entry keeps `obs_map` alive, so its id is not reused while the entry exists.
+        cache = self.__dict__.setdefault("_deferrable_prefix_cache", {})
+        entry = cache.get(id(obs_map))
+        if entry is None or entry[0] is not obs_map or entry[1] != len(obs_map):
+            entry = (obs_map, len(obs_map), tuple(self._deferrable_observation_prefixes(obs_map)))
+            cache[id(obs_map)] = entry
+        return list(entry[2])
 
     @staticmethod
     def _deferrable_observation_prefixes(obs_map: Dict[str, int]) -> List[str]:
@@ -1052,7 +1133,7 @@ class RulePolicyBase:
         action_name: str,
         obs_map: Dict[str, int],
     ) -> Optional[str]:
-        prefixes = self._deferrable_observation_prefixes(obs_map)
+        prefixes = self._layout_deferrable_observation_prefixes(obs_map)
         if not prefixes:
             return None
         if len(prefixes) == 1:
@@ -1169,19 +1250,23 @@ class RulePolicyBase:
                 phase_import_kw: Dict[str, float] = {}
                 phase_export_kw: Dict[str, float] = {}
 
+                def _opt_float(mapping: Dict[str, Any], key: str, default: float) -> float:
+                    raw = mapping.get(key, default)
+                    return float(default if raw is None else raw)
+
                 for phase_name, phase_data in phase_limits.items():
                     if not isinstance(phase_data, dict):
                         continue
                     phase_key = str(phase_name).upper()
-                    phase_import_kw[phase_key] = float(phase_data.get("import_kw", float("nan")))
-                    phase_export_kw[phase_key] = float(phase_data.get("export_kw", float("nan")))
+                    phase_import_kw[phase_key] = _opt_float(phase_data, "import_kw", float("nan"))
+                    phase_export_kw[phase_key] = _opt_float(phase_data, "export_kw", float("nan"))
 
                 electrical_service_info[building_name] = ElectricalServiceInfo(
-                    total_import_kw=float(total_limits.get("import_kw", float("nan"))),
-                    total_export_kw=float(total_limits.get("export_kw", float("nan"))),
+                    total_import_kw=_opt_float(total_limits, "import_kw", float("nan")),
+                    total_export_kw=_opt_float(total_limits, "export_kw", float("nan")),
                     phase_import_kw=phase_import_kw,
                     phase_export_kw=phase_export_kw,
-                    default_split=str(electrical_service.get("default_split", "balanced")),
+                    default_split=str(electrical_service.get("default_split") or "balanced"),
                 )
 
             storage_data = data.get("electrical_storage") or {}
@@ -1220,9 +1305,10 @@ class RulePolicyBase:
                 charger_to_building[charger_id] = building_name
 
         root_dir = Path(root_directory) if root_directory else None
-        for ev_name, ev_def in schema.get("electric_vehicles_def", {}).items():
-            battery_attrs = (ev_def.get("battery", {}) or {}).get("attributes", {})
-            capacity = float(battery_attrs.get("capacity", self.default_capacity))
+        for ev_name, ev_def in (schema.get("electric_vehicles_def") or {}).items():
+            battery_attrs = ((ev_def or {}).get("battery") or {}).get("attributes") or {}
+            raw_cap = battery_attrs.get("capacity", self.default_capacity)
+            capacity = float(self.default_capacity if raw_cap is None else raw_cap)
             csv_file = ev_def.get("energy_simulation")
             charger_id: Optional[str] = None
             if csv_file and root_dir is not None and str(csv_file).endswith(".csv"):
@@ -1247,10 +1333,90 @@ class RulePolicyBase:
         for building, chargers in charger_info.items():
             charger_info[building] = sorted(chargers, key=lambda info: info.charger_id)
 
+        ev_departure_zero_based = self._detect_zero_based_ev_departure(schema, root_dir)
+
         return {
             "building_order": building_order,
             "community_market": schema.get("community_market") or {},
             "charger_info": charger_info,
             "storage_info": storage_info,
             "electrical_service_info": electrical_service_info,
+            "ev_departure_zero_based": ev_departure_zero_based,
         }
+
+    @staticmethod
+    def _detect_zero_based_ev_departure(
+        schema: Dict[str, Any],
+        root_dir: Optional[Path],
+    ) -> bool:
+        if root_dir is None:
+            return False
+        sim_paths: List[Path] = []
+        cache_entries: List[Tuple[str, int, int]] = []
+        for building_data in (schema.get("buildings") or {}).values():
+            if not isinstance(building_data, dict):
+                continue
+            for charger_data in (building_data.get("chargers") or {}).values():
+                if not isinstance(charger_data, dict):
+                    continue
+                sim_file = charger_data.get("charger_simulation")
+                if not sim_file:
+                    continue
+                sim_path = Path(sim_file)
+                if not sim_path.is_absolute():
+                    sim_path = root_dir / sim_path
+                try:
+                    stat = sim_path.stat()
+                except OSError:
+                    continue
+                sim_paths.append(sim_path)
+                cache_entries.append((str(sim_path), stat.st_mtime_ns, stat.st_size))
+        if not sim_paths:
+            return False
+        cache_key = (str(root_dir), tuple(cache_entries))
+        cached = _ZERO_BASED_EV_DEPARTURE_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+
+        result = False
+        for sim_path in sim_paths:
+            suffix = sim_path.suffix.lower()
+            if suffix == ".csv":
+                try:
+                    with sim_path.open("r", encoding="utf-8") as handle:
+                        reader = csv.DictReader(handle)
+                        for row in reader:
+                            state_raw = row.get("electric_vehicle_charger_state")
+                            dep_raw = row.get("electric_vehicle_departure_time")
+                            if state_raw is None or dep_raw is None:
+                                break
+                            try:
+                                state_val = float(state_raw)
+                                dep_val = float(dep_raw)
+                            except (TypeError, ValueError):
+                                continue
+                            if state_val == 1.0 and math.isfinite(dep_val) and 0.0 <= dep_val <= 1.0e-9:
+                                result = True
+                                break
+                except (OSError, UnicodeDecodeError):
+                    continue
+            elif suffix == ".parquet":
+                try:
+                    import pandas as pd
+
+                    frame = pd.read_parquet(
+                        sim_path,
+                        columns=["electric_vehicle_charger_state", "electric_vehicle_departure_time"],
+                    )
+                    states = pd.to_numeric(frame["electric_vehicle_charger_state"], errors="coerce").to_numpy(dtype=float)
+                    deps = pd.to_numeric(frame["electric_vehicle_departure_time"], errors="coerce").to_numpy(dtype=float)
+                    valid = (states == 1.0) & np.isfinite(deps) & (deps >= 0.0)
+                    if bool(np.any(valid) and np.any(deps[valid] <= 1.0e-9)):
+                        result = True
+                except Exception:
+                    continue
+            if result:
+                break
+
+        _ZERO_BASED_EV_DEPARTURE_CACHE[cache_key] = result
+        return result

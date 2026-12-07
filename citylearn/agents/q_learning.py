@@ -1,6 +1,7 @@
 import math
 from typing import Any, List, Tuple
 import numpy as np
+from gymnasium import spaces
 from citylearn import random_streams
 from citylearn.agents.base import Agent, require_flat_interface
 from citylearn.citylearn import CityLearnEnv
@@ -100,13 +101,8 @@ class TabularQLearning(Agent):
     def __exploration_draw(self) -> float:
         """Uniform draw that decides between exploration and exploitation at this time step.
 
-        With ``random_stream_version='v1'`` it is the first value of ``RandomState(random_seed + time_step)``, as in
-        CityLearn 3.6.0, so seed ``s`` at time step ``t + 1`` repeats seed ``s + 1`` at time step ``t``. With ``'v2'``
-        it is the next value of one generator per episode, derived from :py:attr:`random_seed` and the episode.
+        It is the next value of one generator per episode, derived from :py:attr:`random_seed` and the episode.
         """
-
-        if self.random_stream_version == random_streams.LEGACY_RANDOM_STREAM_VERSION:
-            return np.random.RandomState(self.random_seed + self.time_step).random()
 
         return self.episode_random_generator(random_streams.AGENT_EXPLORATION).random()
 
@@ -178,6 +174,11 @@ class TabularQLearning(Agent):
         q_exploitation = [None for _ in self.observation_space]
 
         for i, (od, ad) in enumerate(zip(self.observation_space, self.action_space)):
+            if not isinstance(od, spaces.Discrete) or not isinstance(ad, spaces.Discrete):
+                raise ValueError(
+                    "TabularQLearning requires Discrete observation_space and action_space; "
+                    "wrap the environment with TabularQLearningWrapper first."
+                )
             shape = (od.n, ad.n)
             q[i] = np.ones(shape=shape)*self.q_init_value
             q_exploration[i] = np.zeros(shape=shape)

@@ -24,7 +24,7 @@
         "Building_17"
       ],
       "units": [
-        "scalar"
+        "action_normalized"
       ]
     },
     "charger": {
@@ -42,7 +42,7 @@
         "Building_15/charger_15_2"
       ],
       "units": [
-        "scalar"
+        "action_normalized"
       ]
     },
     "deferrable_appliance": {
@@ -53,7 +53,7 @@
         "Building_1/deferrable_appliance_1"
       ],
       "units": [
-        "scalar"
+        "flag"
       ]
     }
   },
@@ -134,14 +134,15 @@
       "active": true
     }
   },
+  "sentinels": {
+    "masked_contract_value": -9999.0,
+    "unavailable": -1.0,
+    "unlimited_headroom_kw": 1000000.0,
+    "zero_physical": 0.0
+  },
   "tables": {
     "building": {
       "feature_metadata": {
-        "bess_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "bess_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -155,16 +156,6 @@
         "building_import_headroom_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
-          "unit": "kw"
-        },
-        "charging_building_export_headroom_kw": {
-          "bundle": "legacy",
-          "legacy": true,
-          "unit": "kw"
-        },
-        "charging_building_headroom_kw": {
-          "bundle": "legacy",
-          "legacy": true,
           "unit": "kw"
         },
         "charging_constraint_violation_kwh": {
@@ -222,45 +213,15 @@
           "legacy": false,
           "unit": "kw"
         },
-        "day_type_cos": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
-        "day_type_sin": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
         "electrical_storage_soc": {
           "bundle": "legacy",
           "legacy": true,
           "unit": "ratio"
         },
-        "electrical_storage_soc_ratio": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "ratio"
-        },
-        "ev_charging_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "ev_charging_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "kw"
-        },
-        "export_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
-        "export_energy_prev_1_kwh_step": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "kwh_step"
         },
         "export_phase_headroom_kw": {
           "bundle": "entity_core_electrical",
@@ -272,20 +233,10 @@
           "legacy": false,
           "unit": "kw"
         },
-        "flexible_charge_energy_capacity_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "flexible_charge_power_capacity_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "kw"
-        },
-        "flexible_discharge_energy_capacity_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
         },
         "flexible_discharge_power_capacity_kw": {
           "bundle": "entity_core_electrical",
@@ -302,26 +253,6 @@
           "legacy": false,
           "unit": "kwh"
         },
-        "hour_cos": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
-        "hour_sin": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
-        "import_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
-        "import_energy_prev_1_kwh_step": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "import_phase_headroom_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -332,45 +263,15 @@
           "legacy": false,
           "unit": "kw"
         },
-        "is_weekend": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "flag"
-        },
-        "load_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "load_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "kw"
         },
-        "month_cos": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
-        "month_sin": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
         "net_electricity_consumption": {
           "bundle": "legacy",
           "legacy": true,
           "unit": "kwh"
-        },
-        "net_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
-        "net_energy_prev_1_kwh_step": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "kwh_step"
         },
         "net_energy_prev_3_mean_kwh_step": {
           "bundle": "entity_temporal_derived",
@@ -385,37 +286,17 @@
         "non_shiftable_load": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
-        },
-        "pv_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
+          "unit": "kwh"
         },
         "pv_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "kw"
         },
-        "pv_surplus_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "pv_surplus_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "kw"
-        },
-        "seconds_of_day_cos": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
-        "seconds_of_day_sin": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
         },
         "solar_generation": {
           "bundle": "legacy",
@@ -428,32 +309,21 @@
         "solar_generation",
         "electrical_storage_soc",
         "net_electricity_consumption",
-        "charging_building_headroom_kw",
         "charging_phase_L1_headroom_kw",
         "charging_phase_L2_headroom_kw",
         "charging_phase_L3_headroom_kw",
-        "charging_building_export_headroom_kw",
         "charging_phase_L1_export_headroom_kw",
         "charging_phase_L2_export_headroom_kw",
         "charging_phase_L3_export_headroom_kw",
         "charging_constraint_violation_kwh",
         "net_power_kw",
-        "net_energy_kwh_step",
         "import_power_kw",
-        "import_energy_kwh_step",
         "export_power_kw",
-        "export_energy_kwh_step",
         "load_power_kw",
-        "load_energy_kwh_step",
         "pv_power_kw",
-        "pv_energy_kwh_step",
         "pv_surplus_power_kw",
-        "pv_surplus_energy_kwh_step",
         "bess_power_kw",
-        "bess_energy_kwh_step",
         "ev_charging_power_kw",
-        "ev_charging_energy_kwh_step",
-        "electrical_storage_soc_ratio",
         "charging_total_service_power_kw",
         "building_import_headroom_kw",
         "building_export_headroom_kw",
@@ -461,26 +331,12 @@
         "export_phase_headroom_kw",
         "flexible_charge_power_capacity_kw",
         "flexible_discharge_power_capacity_kw",
-        "flexible_charge_energy_capacity_kwh_step",
-        "flexible_discharge_energy_capacity_kwh_step",
         "flexible_energy_to_full_kwh",
         "flexible_energy_available_kwh",
         "charging_phase_L1_power_kw",
         "charging_phase_L2_power_kw",
         "charging_phase_L3_power_kw",
-        "net_energy_prev_1_kwh_step",
-        "net_energy_prev_3_mean_kwh_step",
-        "import_energy_prev_1_kwh_step",
-        "export_energy_prev_1_kwh_step",
-        "hour_sin",
-        "hour_cos",
-        "day_type_sin",
-        "day_type_cos",
-        "month_sin",
-        "month_cos",
-        "seconds_of_day_sin",
-        "seconds_of_day_cos",
-        "is_weekend"
+        "net_energy_prev_3_mean_kwh_step"
       ],
       "ids": [
         "Building_1",
@@ -502,7 +358,7 @@
         "Building_17"
       ],
       "units": [
-        "scalar",
+        "kwh",
         "kwh",
         "ratio",
         "kwh",
@@ -512,26 +368,8 @@
         "kw",
         "kw",
         "kw",
-        "kw",
-        "kw",
         "kwh",
         "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "ratio",
         "kw",
         "kw",
         "kw",
@@ -539,35 +377,23 @@
         "kw",
         "kw",
         "kw",
-        "kwh_step",
-        "kwh_step",
+        "kw",
+        "kw",
+        "kw",
+        "kw",
+        "kw",
+        "kw",
+        "kw",
         "kwh",
         "kwh",
         "kw",
         "kw",
         "kw",
-        "kwh_step",
-        "kwh_step",
-        "kwh_step",
-        "kwh_step",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "flag"
+        "kwh_step"
       ]
     },
     "charger": {
       "feature_metadata": {
-        "applied_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "applied_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -589,11 +415,6 @@
           "unit": "ratio"
         },
         "available_discharge_power_kw": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kw"
-        },
-        "avg_power_to_departure_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "kw"
@@ -643,20 +464,10 @@
           "legacy": true,
           "unit": "time_step"
         },
-        "connected_ev_energy_available_kwh": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh"
-        },
-        "connected_ev_energy_to_full_kwh": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh"
-        },
         "connected_ev_required_soc_departure": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "ratio"
         },
         "connected_ev_soc": {
           "bundle": "legacy",
@@ -671,7 +482,7 @@
         "connected_state": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "departure_energy_margin_kwh": {
           "bundle": "entity_core_electrical",
@@ -708,20 +519,15 @@
           "legacy": true,
           "unit": "time_step"
         },
-        "incoming_ev_estimated_soc_arrival": {
-          "bundle": "legacy",
-          "legacy": true,
-          "unit": "scalar"
-        },
         "incoming_ev_hours_until_departure": {
           "bundle": "entity_core_electrical",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "h"
         },
         "incoming_ev_required_soc_departure": {
           "bundle": "entity_core_electrical",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "ratio"
         },
         "incoming_ev_time_until_departure_ratio": {
           "bundle": "entity_core_electrical",
@@ -731,12 +537,7 @@
         "incoming_state": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
-        },
-        "last_charged_kwh": {
-          "bundle": "legacy",
-          "legacy": true,
-          "unit": "kwh"
+          "unit": "flag"
         },
         "max_charging_power_kw": {
           "bundle": "legacy",
@@ -771,17 +572,17 @@
         "phase_connection_L1": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "phase_connection_L2": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "phase_connection_L3": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "required_average_power_kw": {
           "bundle": "entity_core_electrical",
@@ -801,9 +602,7 @@
         "connected_ev_required_soc_departure",
         "connected_ev_battery_capacity_kwh",
         "connected_ev_departure_time_step",
-        "incoming_ev_estimated_soc_arrival",
         "incoming_ev_estimated_arrival_time_step",
-        "last_charged_kwh",
         "max_charging_power_kw",
         "max_discharging_power_kw",
         "min_charging_power_kw",
@@ -811,17 +610,13 @@
         "charger_efficiency_ratio",
         "commanded_power_kw",
         "applied_power_kw",
-        "applied_energy_kwh_step",
         "hours_until_departure",
         "time_until_departure_ratio",
         "energy_to_required_soc_kwh",
         "required_average_power_kw",
-        "avg_power_to_departure_kw",
         "charging_slack_kw",
         "charging_priority_ratio",
         "connected_ev_soc_min_ratio",
-        "connected_ev_energy_available_kwh",
-        "connected_ev_energy_to_full_kwh",
         "can_charge",
         "can_discharge",
         "available_charge_power_kw",
@@ -853,15 +648,13 @@
         "Building_15/charger_15_2"
       ],
       "units": [
-        "scalar",
-        "scalar",
+        "flag",
+        "flag",
         "ratio",
-        "scalar",
+        "ratio",
         "kwh",
         "time_step",
-        "scalar",
         "time_step",
-        "kwh",
         "kw",
         "kw",
         "kw",
@@ -869,17 +662,13 @@
         "ratio",
         "kw",
         "kw",
-        "kwh_step",
         "h",
         "ratio",
         "kwh",
         "kw",
         "kw",
-        "kw",
         "ratio",
         "ratio",
-        "kwh",
-        "kwh",
         "flag",
         "flag",
         "kw",
@@ -892,13 +681,13 @@
         "ratio",
         "ratio",
         "ratio",
-        "scalar",
+        "ratio",
         "time_step",
-        "scalar",
+        "h",
         "ratio",
-        "scalar",
-        "scalar",
-        "scalar"
+        "flag",
+        "flag",
+        "flag"
       ]
     },
     "deferrable_appliance": {
@@ -906,12 +695,7 @@
         "can_start": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
-        },
-        "current_step_energy_kwh": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "kwh"
+          "unit": "flag"
         },
         "current_step_power_kw": {
           "bundle": "entity_base",
@@ -926,47 +710,22 @@
         "cycle_duration_steps": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "time_step"
         },
         "cycle_energy_kwh": {
           "bundle": "entity_base",
           "legacy": false,
           "unit": "kwh"
         },
-        "cycle_load_factor_ratio": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
-        },
         "cycle_peak_power_kw": {
           "bundle": "entity_base",
           "legacy": false,
           "unit": "kw"
         },
-        "cycle_peak_step_offset_ratio": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
-        },
-        "cycle_remaining_fraction_ratio": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
-        },
         "deadline_missed": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
-        },
-        "deadline_time_step": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "time_step"
-        },
-        "earliest_start_time_step": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "time_step"
+          "unit": "flag"
         },
         "hours_until_deadline": {
           "bundle": "entity_base",
@@ -983,15 +742,10 @@
           "legacy": false,
           "unit": "h"
         },
-        "latest_start_time_step": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "time_step"
-        },
         "must_run": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "must_start_now": {
           "bundle": "entity_base",
@@ -1001,27 +755,17 @@
         "pending": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "priority": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
-        },
-        "remaining_average_power_kw": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "kw"
-        },
-        "remaining_duration_hours": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "h"
+          "unit": "ratio"
         },
         "remaining_duration_steps": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "time_step"
         },
         "remaining_energy_kwh": {
           "bundle": "entity_base",
@@ -1031,22 +775,12 @@
         "running": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
-        },
-        "slack_ratio": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
+          "unit": "flag"
         },
         "slack_steps": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
-        },
-        "start_energy_kwh_step": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "kwh_step"
+          "unit": "time_step"
         },
         "start_power_kw": {
           "bundle": "entity_base",
@@ -1069,71 +803,49 @@
         "running",
         "can_start",
         "deadline_missed",
-        "earliest_start_time_step",
-        "latest_start_time_step",
-        "deadline_time_step",
+        "hours_until_earliest_start",
         "hours_until_latest_start",
         "hours_until_deadline",
+        "start_window_width_hours",
         "slack_steps",
-        "slack_ratio",
         "urgency_ratio",
         "cycle_duration_steps",
+        "remaining_duration_steps",
         "cycle_energy_kwh",
         "remaining_energy_kwh",
-        "current_step_energy_kwh",
-        "priority",
-        "must_run",
+        "current_step_power_kw",
+        "start_power_kw",
         "cycle_average_power_kw",
         "cycle_peak_power_kw",
-        "cycle_load_factor_ratio",
-        "cycle_peak_step_offset_ratio",
-        "remaining_duration_steps",
-        "remaining_duration_hours",
-        "cycle_remaining_fraction_ratio",
-        "hours_until_earliest_start",
-        "start_window_width_hours",
-        "start_energy_kwh_step",
-        "start_power_kw",
-        "must_start_now",
-        "remaining_average_power_kw",
-        "current_step_power_kw"
+        "priority",
+        "must_run",
+        "must_start_now"
       ],
       "ids": [
         "Building_1/deferrable_appliance_1"
       ],
       "units": [
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "time_step",
-        "time_step",
-        "time_step",
-        "h",
-        "h",
-        "scalar",
-        "ratio",
-        "ratio",
-        "scalar",
-        "kwh",
-        "kwh",
-        "kwh",
-        "scalar",
-        "scalar",
-        "kw",
-        "kw",
-        "ratio",
-        "ratio",
-        "scalar",
-        "h",
-        "ratio",
-        "h",
-        "h",
-        "kwh_step",
-        "kw",
         "flag",
+        "flag",
+        "flag",
+        "flag",
+        "h",
+        "h",
+        "h",
+        "h",
+        "time_step",
+        "ratio",
+        "time_step",
+        "time_step",
+        "kwh",
+        "kwh",
         "kw",
-        "kw"
+        "kw",
+        "kw",
+        "kw",
+        "ratio",
+        "flag",
+        "flag"
       ]
     },
     "district": {
@@ -1156,12 +868,7 @@
         "carbon_intensity": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
-        },
-        "community_bess_energy_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
+          "unit": "kgco2_per_kwh"
         },
         "community_bess_power_kw": {
           "bundle": "entity_community_operational",
@@ -1178,40 +885,20 @@
           "legacy": false,
           "unit": "kw"
         },
-        "community_ev_energy_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "community_ev_power_kw": {
           "bundle": "entity_community_operational",
           "legacy": false,
           "unit": "kw"
-        },
-        "community_export_energy_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
         },
         "community_export_power_kw": {
           "bundle": "entity_community_operational",
           "legacy": false,
           "unit": "kw"
         },
-        "community_flexible_charge_energy_capacity_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "community_flexible_charge_power_capacity_kw": {
           "bundle": "entity_community_operational",
           "legacy": false,
           "unit": "kw"
-        },
-        "community_flexible_discharge_energy_capacity_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
         },
         "community_flexible_discharge_power_capacity_kw": {
           "bundle": "entity_community_operational",
@@ -1228,30 +915,15 @@
           "legacy": false,
           "unit": "kwh"
         },
-        "community_import_energy_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "community_import_power_kw": {
           "bundle": "entity_community_operational",
           "legacy": false,
           "unit": "kw"
         },
-        "community_net_energy_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "community_net_power_kw": {
           "bundle": "entity_community_operational",
           "legacy": false,
           "unit": "kw"
-        },
-        "community_net_prev_1_kwh_step": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "kwh_step"
         },
         "community_net_prev_3_mean_kwh_step": {
           "bundle": "entity_temporal_derived",
@@ -1268,11 +940,6 @@
           "legacy": false,
           "unit": "kw"
         },
-        "community_pv_energy_kwh_step": {
-          "bundle": "entity_community_operational",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "community_pv_power_kw": {
           "bundle": "entity_community_operational",
           "legacy": false,
@@ -1286,72 +953,72 @@
         "day_type_cos": {
           "bundle": "entity_temporal_derived",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "unitless"
         },
         "day_type_sin": {
           "bundle": "entity_temporal_derived",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "unitless"
         },
         "diffuse_solar_irradiance": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "diffuse_solar_irradiance_predicted_1": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "diffuse_solar_irradiance_predicted_2": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "diffuse_solar_irradiance_predicted_3": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "direct_solar_irradiance": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "direct_solar_irradiance_predicted_1": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "direct_solar_irradiance_predicted_2": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "direct_solar_irradiance_predicted_3": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "w_per_m2"
         },
         "electricity_pricing": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "currency_per_kwh"
         },
         "electricity_pricing_predicted_1": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "currency_per_kwh"
         },
         "electricity_pricing_predicted_2": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "currency_per_kwh"
         },
         "electricity_pricing_predicted_3": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "currency_per_kwh"
         },
         "hour": {
           "bundle": "legacy",
@@ -1361,12 +1028,12 @@
         "hour_cos": {
           "bundle": "entity_temporal_derived",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "unitless"
         },
         "hour_sin": {
           "bundle": "entity_temporal_derived",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "unitless"
         },
         "is_weekend": {
           "bundle": "entity_temporal_derived",
@@ -1381,67 +1048,57 @@
         "month_cos": {
           "bundle": "entity_temporal_derived",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "unitless"
         },
         "month_sin": {
           "bundle": "entity_temporal_derived",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "unitless"
         },
         "outdoor_dry_bulb_temperature": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "deg_c"
         },
         "outdoor_dry_bulb_temperature_predicted_1": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "deg_c"
         },
         "outdoor_dry_bulb_temperature_predicted_2": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "deg_c"
         },
         "outdoor_dry_bulb_temperature_predicted_3": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "deg_c"
         },
         "outdoor_relative_humidity": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "percent"
         },
         "outdoor_relative_humidity_predicted_1": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "percent"
         },
         "outdoor_relative_humidity_predicted_2": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "percent"
         },
         "outdoor_relative_humidity_predicted_3": {
           "bundle": "entity_forecasts_existing",
           "legacy": true,
-          "unit": "scalar"
-        },
-        "seconds_of_day_cos": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
-        },
-        "seconds_of_day_sin": {
-          "bundle": "entity_temporal_derived",
-          "legacy": false,
-          "unit": "scalar"
+          "unit": "percent"
         },
         "topology_version": {
           "bundle": "entity_community_operational",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "index"
         }
       },
       "features": [
@@ -1470,32 +1127,23 @@
         "electricity_pricing_predicted_2",
         "electricity_pricing_predicted_3",
         "community_net_power_kw",
-        "community_net_energy_kwh_step",
         "community_import_power_kw",
-        "community_import_energy_kwh_step",
         "community_export_power_kw",
-        "community_export_energy_kwh_step",
         "community_pv_power_kw",
-        "community_pv_energy_kwh_step",
         "community_bess_power_kw",
-        "community_bess_energy_kwh_step",
         "community_ev_power_kw",
-        "community_ev_energy_kwh_step",
         "community_building_headroom_kw",
         "community_building_export_headroom_kw",
         "community_phase_headroom_kw",
         "community_phase_export_headroom_kw",
         "community_flexible_charge_power_capacity_kw",
         "community_flexible_discharge_power_capacity_kw",
-        "community_flexible_charge_energy_capacity_kwh_step",
-        "community_flexible_discharge_energy_capacity_kwh_step",
         "community_flexible_energy_to_full_kwh",
         "community_flexible_energy_available_kwh",
         "active_buildings_count",
         "active_chargers_count",
         "active_evs_count",
         "topology_version",
-        "community_net_prev_1_kwh_step",
         "community_net_prev_3_mean_kwh_step",
         "hour_sin",
         "hour_cos",
@@ -1503,8 +1151,6 @@
         "day_type_cos",
         "month_sin",
         "month_cos",
-        "seconds_of_day_sin",
-        "seconds_of_day_cos",
         "is_weekend"
       ],
       "ids": [
@@ -1514,63 +1160,52 @@
         "index",
         "index",
         "index",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
-        "kw",
-        "kwh_step",
+        "deg_c",
+        "deg_c",
+        "deg_c",
+        "deg_c",
+        "percent",
+        "percent",
+        "percent",
+        "percent",
+        "w_per_m2",
+        "w_per_m2",
+        "w_per_m2",
+        "w_per_m2",
+        "w_per_m2",
+        "w_per_m2",
+        "w_per_m2",
+        "w_per_m2",
+        "kgco2_per_kwh",
+        "currency_per_kwh",
+        "currency_per_kwh",
+        "currency_per_kwh",
+        "currency_per_kwh",
         "kw",
         "kw",
         "kw",
         "kw",
         "kw",
         "kw",
-        "kwh_step",
-        "kwh_step",
+        "kw",
+        "kw",
+        "kw",
+        "kw",
+        "kw",
+        "kw",
         "kwh",
         "kwh",
         "count",
         "count",
         "count",
-        "scalar",
+        "index",
         "kwh_step",
-        "kwh_step",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
-        "scalar",
+        "unitless",
+        "unitless",
+        "unitless",
+        "unitless",
+        "unitless",
+        "unitless",
         "flag"
       ]
     },
@@ -1599,7 +1234,7 @@
         "soc": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "ratio"
         },
         "soc_max_ratio": {
           "bundle": "entity_core_electrical",
@@ -1610,18 +1245,12 @@
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "ratio"
-        },
-        "soc_ratio": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "ratio"
         }
       },
       "features": [
         "soc",
         "battery_capacity_kwh",
         "depth_of_discharge_ratio",
-        "soc_ratio",
         "soc_min_ratio",
         "soc_max_ratio",
         "energy_available_kwh",
@@ -1638,9 +1267,8 @@
         "Electric_Vehicle_8"
       ],
       "units": [
-        "scalar",
-        "kwh",
         "ratio",
+        "kwh",
         "ratio",
         "ratio",
         "ratio",
@@ -1651,29 +1279,23 @@
     "pv": {
       "feature_metadata": {
         "generation_capacity_factor_ratio": {
-          "bundle": "entity_core_electrical",
+          "bundle": "entity_base",
           "legacy": false,
           "unit": "ratio"
         },
-        "generation_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "generation_power_kw": {
-          "bundle": "entity_core_electrical",
+          "bundle": "entity_base",
           "legacy": false,
           "unit": "kw"
         },
         "installed_power_kw": {
-          "bundle": "entity_core_electrical",
+          "bundle": "entity_base",
           "legacy": false,
           "unit": "kw"
         }
       },
       "features": [
         "generation_power_kw",
-        "generation_energy_kwh_step",
         "installed_power_kw",
         "generation_capacity_factor_ratio"
       ],
@@ -1697,7 +1319,6 @@
       ],
       "units": [
         "kw",
-        "kwh_step",
         "kw",
         "ratio"
       ]
@@ -1709,11 +1330,6 @@
           "legacy": false,
           "unit": "ratio"
         },
-        "available_charge_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "available_charge_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -1723,11 +1339,6 @@
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "ratio"
-        },
-        "available_discharge_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
         },
         "available_discharge_power_kw": {
           "bundle": "entity_core_electrical",
@@ -1754,16 +1365,6 @@
           "legacy": false,
           "unit": "ratio"
         },
-        "current_efficiency_ratio": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "ratio"
-        },
-        "degraded_capacity_kwh": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh"
-        },
         "discharge_available_ratio": {
           "bundle": "entity_core_electrical",
           "legacy": false,
@@ -1771,11 +1372,6 @@
         },
         "efficiency_ratio": {
           "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
-        },
-        "electrical_storage_soc_ratio": {
-          "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "ratio"
         },
@@ -1794,33 +1390,13 @@
           "legacy": false,
           "unit": "kwh"
         },
-        "max_charge_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "max_charge_power_kw": {
           "bundle": "entity_core_electrical",
           "legacy": false,
           "unit": "kw"
         },
-        "max_discharge_energy_kwh_step": {
-          "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kwh_step"
-        },
         "max_discharge_power_kw": {
           "bundle": "entity_core_electrical",
-          "legacy": false,
-          "unit": "kw"
-        },
-        "min_charge_power_kw": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "kw"
-        },
-        "min_discharge_power_kw": {
-          "bundle": "entity_base",
           "legacy": false,
           "unit": "kw"
         },
@@ -1832,27 +1408,22 @@
         "phase_connection_L1": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "phase_connection_L2": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
+          "unit": "flag"
         },
         "phase_connection_L3": {
           "bundle": "entity_base",
           "legacy": false,
-          "unit": "scalar"
-        },
-        "round_trip_efficiency_ratio": {
-          "bundle": "entity_base",
-          "legacy": false,
-          "unit": "ratio"
+          "unit": "flag"
         },
         "soc": {
           "bundle": "legacy",
           "legacy": true,
-          "unit": "scalar"
+          "unit": "ratio"
         },
         "soc_min_ratio": {
           "bundle": "entity_core_electrical",
@@ -1870,11 +1441,7 @@
         "capacity_kwh",
         "nominal_power_kw",
         "electricity_consumption_kwh",
-        "min_charge_power_kw",
-        "min_discharge_power_kw",
         "efficiency_ratio",
-        "round_trip_efficiency_ratio",
-        "electrical_storage_soc_ratio",
         "max_charge_power_kw",
         "max_discharge_power_kw",
         "energy_to_full_kwh",
@@ -1885,15 +1452,9 @@
         "available_discharge_power_kw",
         "available_charge_action_normalized",
         "available_discharge_action_normalized",
-        "available_charge_energy_kwh_step",
-        "available_discharge_energy_kwh_step",
-        "max_charge_energy_kwh_step",
-        "max_discharge_energy_kwh_step",
         "charge_headroom_ratio",
         "discharge_available_ratio",
         "usable_soc_ratio",
-        "current_efficiency_ratio",
-        "degraded_capacity_kwh",
         "soc_min_ratio",
         "phase_connection_L1",
         "phase_connection_L2",
@@ -1918,14 +1479,10 @@
         "Building_17/electrical_storage"
       ],
       "units": [
-        "scalar",
+        "ratio",
         "kwh",
         "kw",
         "kwh",
-        "kw",
-        "kw",
-        "ratio",
-        "ratio",
         "ratio",
         "kw",
         "kw",
@@ -1937,26 +1494,23 @@
         "kw",
         "ratio",
         "ratio",
-        "kwh_step",
-        "kwh_step",
-        "kwh_step",
-        "kwh_step",
         "ratio",
         "ratio",
         "ratio",
         "ratio",
-        "kwh",
-        "ratio",
-        "scalar",
-        "scalar",
-        "scalar"
+        "flag",
+        "flag",
+        "flag"
       ]
     }
   },
   "temporal_semantics": {
+    "decision_time_inputs": "t",
     "endogenous": "t_minus_1_settled",
     "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k",
-    "exogenous": "t"
+    "exogenous": "t_decision_inputs_and_t_minus_1_realized",
+    "initial_realized_value": 0.0,
+    "realized_measurements": "t_minus_1_settled"
   },
   "topology": {
     "active_ids": {

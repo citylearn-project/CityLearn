@@ -16,12 +16,29 @@ class ScanAppliance(DeferrableAppliance):
         return next((c for c in self.deferrable_appliance_simulation.flexibility_schedule
                      if self.cycle_state.get(c['cycle_id']) == 'pending'), None)
 
+    def _just_missed_cycle(self, current_global):
+        states = self.cycle_state
+        obs_steps = self._DeferrableAppliance__cycle_missed_observation_steps
+        for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
+            cycle_id = cycle['cycle_id']
+            if states.get(cycle_id) == 'missed' and obs_steps.get(cycle_id) == current_global:
+                return cycle
+        return None
+
     def _current_or_next_cycle(self):
         states = self.cycle_state
+        current = self._current_global_time_step()
+        obs_steps = self._DeferrableAppliance__cycle_missed_observation_steps
         for state in ('running', 'pending', 'missed'):
             for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
-                if states.get(cycle['cycle_id']) == state:
-                    return cycle
+                cycle_id = cycle['cycle_id']
+                if states.get(cycle_id) != state:
+                    continue
+                if state == 'pending' and current < self._cycle_announced_time_step(cycle):
+                    continue
+                if state == 'missed' and obs_steps.get(cycle_id) != current:
+                    continue
+                return cycle
         return None
 
     def _update_cycle_states(self):
@@ -35,18 +52,12 @@ class ScanAppliance(DeferrableAppliance):
                 if start is not None and current > start + int(cycle['duration_steps']) - 1:
                     states[key] = 'completed'
                     self._DeferrableAppliance__cycle_completion_time_steps[key] = current - 1
-            elif states.get(key) == 'pending' and current > int(cycle['latest_start_time_step']):
+            elif (
+                states.get(key) == 'pending'
+                and self._cycle_in_episode_horizon(cycle)
+                and current > self._effective_latest_start_time_step(cycle)
+            ):
                 self._mark_missed(cycle, current)
-
-    def _finalize_running_cycles_at_current_step(self):
-        current = self._current_global_time_step()
-        states = self._DeferrableAppliance__cycle_state
-        for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
-            key = cycle['cycle_id']
-            start = self._DeferrableAppliance__cycle_start_time_steps.get(key)
-            if states.get(key) == 'running' and start is not None and current >= start + int(cycle['duration_steps']) - 1:
-                states[key] = 'completed'
-                self._DeferrableAppliance__cycle_completion_time_steps[key] = start + int(cycle['duration_steps']) - 1
 
 
 def make(cls=DeferrableAppliance, *, count=8, seconds=900, offset=0):
@@ -116,10 +127,20 @@ def test_time_jump_keeps_missed_timestamp_and_completion_rules():
 def test_terminal_finalize_is_distinct_from_next_step_completion():
     a, b = make(), make(ScanAppliance)
     a.start_cycle(1.); b.start_cycle(1.)
+    a.record_service_interval(); b.record_service_interval()
     a.next_time_step(); b.next_time_step()
     assert a.cycle_state['c0'] == 'running'
+    # Before step 1 is executed, service_summary() is read-only and does not mark c0 completed.
     assert a.service_summary() == b.service_summary()
-    assert a.cycle_state['c0'] == 'completed'
+    assert a.service_summary()['completed_cycles'] == 0.0
+    assert a.cycle_state['c0'] == 'running'
+    same(a, b)
+    # After step 1 executes (e.g. terminal transition without next_time_step), service_summary()
+    # reports completion via the service ledger while still keeping cycle_state read-only.
+    a.record_service_interval(); b.record_service_interval()
+    assert a.service_summary() == b.service_summary()
+    assert a.service_summary()['completed_cycles'] == 1.0
+    assert a.cycle_state['c0'] == 'running'
     same(a, b)
 
 
@@ -173,6 +194,20 @@ def test_repeated_reads_do_not_walk_a_two_year_calendar():
     for _ in range(100):
         a.observations(); a.preview_start_profile_kwh(1.)
     assert calendar.traversals == 0
+    # After a cycle misses its start window, repeated reads on the missed step and later
+    # steps must still resolve in O(1) without walking the calendar.
+    a.time_step = 3
+    missed_obs = a.observations()
+    assert missed_obs['deadline_missed'] == 1.0
+    for _ in range(50):
+        a.observations()
+    a.time_step = 4
+    later_obs = a.observations()
+    assert later_obs['deadline_missed'] == 0.0
+    for _ in range(50):
+        a.observations()
+    assert calendar.traversals == 0
+    a.time_step = 6
     a.start_cycle(1.)
     assert a.observations()['running'] == 1.
     a.cancel_pending_and_running()
@@ -199,8 +234,12 @@ def test_permissive_direct_constructor_nonmonotonic_latest_bounds_keeps_scan_sem
         x.reset()
         x.time_step = 16
     same(a, b)
-    assert a.cycle_state['c0'] == 'pending'
+    assert a._get_cycle_index().ordered_latest is False
+    # Under M5 valid_last = min(latest, deadline - duration + 1, terminal_step - duration),
+    # c0 (deadline=3, dur=2 -> valid_last=2) and c1 (valid_last=8) are both missed at t=16, while c3 stays pending.
+    assert a.cycle_state['c0'] == 'missed'
     assert a.cycle_state['c1'] == 'missed'
+    assert a.cycle_state['c3'] == 'pending'
 
 
 def test_snapshot_without_a_cycle_index_rebuilds_it_lazily():
@@ -211,3 +250,43 @@ def test_snapshot_without_a_cycle_index_rebuilds_it_lazily():
     assert restored.observations() == appliance.observations()
     restored.next_time_step(); appliance.next_time_step()
     same(restored, appliance)
+
+
+def test_nonmonotonic_announced_time_step_matches_scan_parity():
+    """Later cycle announced earlier than an earlier cycle stays visible and matches full-scan parity."""
+    profile = np.array([0.001, 0.002], dtype='float32')
+    cycles = [
+        dict(cycle_id='c0', announced_time_step=10, earliest_start_time_step=10,
+             latest_start_time_step=12, deadline_time_step=13,
+             duration_steps=2, total_energy_kwh=float(profile.sum()),
+             load_profile=profile.copy(), priority=.5, must_run=True),
+        dict(cycle_id='c1', announced_time_step=3, earliest_start_time_step=20,
+             latest_start_time_step=22, deadline_time_step=23,
+             duration_steps=2, total_energy_kwh=float(profile.sum()),
+             load_profile=profile.copy(), priority=.8, must_run=True),
+    ]
+    tracker_a = EpisodeTracker(0, 30)
+    tracker_a.next_episode(31, rolling_episode_split=False, random_episode_split=False, random_seed=0)
+    tracker_b = EpisodeTracker(0, 30)
+    tracker_b.next_episode(31, rolling_episode_split=False, random_episode_split=False, random_seed=0)
+    a = DeferrableAppliance(
+        deferrable_appliance_simulation=DeferrableApplianceSimulation(cycle_profiles={}, flexibility_schedule=copy.deepcopy(cycles)),
+        name='washer', episode_tracker=tracker_a, seconds_per_time_step=900, nominal_power=5., random_seed=0,
+    )
+    b = ScanAppliance(
+        deferrable_appliance_simulation=DeferrableApplianceSimulation(cycle_profiles={}, flexibility_schedule=copy.deepcopy(cycles)),
+        name='washer', episode_tracker=tracker_b, seconds_per_time_step=900, nominal_power=5., random_seed=0,
+    )
+    a.reset(); b.reset()
+    for step in range(26):
+        same(a, b)
+        if step < 3:
+            assert a.observations()['pending'] == 0.0
+        elif step < 10:
+            # c1 is announced at step 3 while c0 is not announced until step 10.
+            assert a.observations()['pending'] == 1.0
+            assert a.observations()['earliest_start_time_step'] == 20.0
+        elif step <= 12:
+            # Once c0 is announced at step 10, schedule-order pending cycle c0 takes precedence.
+            assert a.observations()['earliest_start_time_step'] == 10.0
+        a.next_time_step(); b.next_time_step()

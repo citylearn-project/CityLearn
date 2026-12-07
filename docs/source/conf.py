@@ -20,7 +20,7 @@ from citylearn.__init__ import __version__
 # -- Project information -----------------------------------------------------
 
 project = 'CityLearn'
-copyright = '2023, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
+copyright = '2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
 author = 'Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
 
 # The full version, including alpha/beta/rc tags
@@ -99,3 +99,25 @@ linkcheck_timeout = 30
 linkcheck_retries = 2
 # GitHub renders heading anchors with JavaScript, so they cannot be checked.
 linkcheck_anchors_ignore_for_url = [r'https://github\.com/.*']
+
+
+_REEXPORT_PACKAGE_DOCS = {
+    'api/citylearn': 'citylearn',
+    'api/citylearn.agents': 'citylearn.agents',
+}
+
+
+def _skip_package_reexports(app, what, name, obj, skip, options):
+    # Top-level package __init__ modules lazily re-export public symbols from their canonical
+    # submodules. Skipping those re-exports on the package index pages keeps each symbol's
+    # canonical module page unambiguous for cross-references and viewcode backlinks.
+    package = _REEXPORT_PACKAGE_DOCS.get(getattr(getattr(app, 'env', None), 'docname', None))
+    if package is not None:
+        obj_module = getattr(obj, '__module__', None)
+        if obj_module is not None and obj_module != package:
+            return True
+    return skip
+
+
+def setup(app):
+    app.connect('autodoc-skip-member', _skip_package_reexports)

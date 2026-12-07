@@ -452,8 +452,11 @@ def test_storage_loss_coefficient_compounds_with_physical_step_hours():
         )
 
         expected_step_loss = 1.0 - (1.0 - hourly_loss)**(seconds_per_time_step / 3600.0)
-        assert battery.loss_coefficient == pytest.approx(expected_step_loss)
-        assert tank.loss_coefficient == pytest.approx(expected_step_loss)
+        assert battery.step_loss_fraction == pytest.approx(expected_step_loss)
+        assert tank.step_loss_fraction == pytest.approx(expected_step_loss)
+        # The getter returns the configured hourly value (#426).
+        assert battery.loss_coefficient == pytest.approx(hourly_loss)
+        assert tank.loss_coefficient == pytest.approx(hourly_loss)
 
 
 def test_storage_tank_constructor_preserves_time_step_ratio():
@@ -568,10 +571,11 @@ def test_subhour_ev_charger_reward_observation_uses_physical_hours():
 
     try:
         env.reset(seed=0)
+        # Post-step reward observations (include_all=True) report remaining hours after step t executes;
+        # on 1-based schedules (4 steps at t=0 -> 3 steps left after step 0), subtract 1 step.
         observations = env.buildings[0].observations(include_all=True, normalize=False)
         charger = observations['electric_vehicles_chargers_dict']['charger_1_1']
-
-        assert charger['hours_until_departure'] == pytest.approx(4 * 900 / 3600)
+        assert charger['hours_until_departure'] == pytest.approx(3 * 900 / 3600)
     finally:
         env.close()
 
@@ -646,6 +650,7 @@ def test_ev_loader_defaults_missing_loss_coefficient_to_zero_for_subhour(tmp_pat
         assert env.time_step_ratio == pytest.approx(1.0)
         assert env.electric_vehicles[0].battery.time_step_ratio == pytest.approx(1.0)
         assert env.electric_vehicles[0].battery.loss_coefficient == pytest.approx(0.0)
+        assert env.electric_vehicles[0].battery.step_loss_fraction == pytest.approx(0.0)
     finally:
         env.close()
 
@@ -659,7 +664,8 @@ def test_ev_loader_scales_explicit_hourly_loss_for_native_15_second_schema(tmp_p
         expected_step_loss = 1.0 - (1.0 - hourly_loss)**(15 / 3600.0)
 
         assert env.time_step_ratio == pytest.approx(1.0)
-        assert env.electric_vehicles[0].battery.loss_coefficient == pytest.approx(expected_step_loss)
+        assert env.electric_vehicles[0].battery.step_loss_fraction == pytest.approx(expected_step_loss)
+        assert env.electric_vehicles[0].battery.loss_coefficient == pytest.approx(hourly_loss)
     finally:
         env.close()
 

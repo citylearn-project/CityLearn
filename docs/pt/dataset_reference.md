@@ -15,7 +15,7 @@ CSV e Parquet são intercambiáveis quando o caminho no schema é atualizado e a
 
 ## Datasets públicos e dados locais
 
-Obtenha os nomes disponíveis com `DataSet().get_dataset_names()` ou use a CLI depois
+Obtenha a lista completa dos 36 datasets públicos incluídos com `DataSet().get_dataset_names()` (catálogo autoritativo dos datasets de desafios, bairros, trifásicos, DR, robustez e REC de Portugal) ou use a CLI depois
 de instalar as suas dependências. Passe um nome de dataset ao `CityLearnEnv` para
 descarga e cache automáticas, ou passe o caminho do seu próprio `schema.json` local. Use
 `offline=True` com ficheiros disponíveis localmente para desativar os recursos à rede.
@@ -70,8 +70,8 @@ Para 15 segundos:
 | Coluna | Obrigatória | Unidade | Significado |
 |---|---:|---:|---|
 | `month` | sim | 1-12 | Mês. |
-| `hour` | sim | 1-24 | Hora. |
-| `day_type` | sim | 1-8 | Dia da semana ou dia especial. |
+| `hour` | sim | 1-24 | Hora; a hora 1 começa às 00:00 e a hora 24 às 23:00. Os instantes exportados, a janela de avaliação e as observações de calendário leem-na assim ([Instantes exportados](running_simulations.md#instantes-exportados)). |
+| `day_type` | sim | 1-8 | Dia da semana, 1 segunda-feira a 7 domingo, ou 8 para um feriado ou dia especial. |
 | `minutes` | recomendada abaixo da hora | 0-59 | Minuto. |
 | `seconds` | recomendada abaixo do minuto | 0-59 | Segundo. |
 | `indoor_dry_bulb_temperature` | sim | C | Temperatura interior. |
@@ -110,10 +110,17 @@ A procura de arrefecimento e a de aquecimento não podem ser ambas positivas no 
 | `electric_vehicle_departure_time` | passos | Passos até à partida. Valor interno predefinido `-1`. |
 | `electric_vehicle_required_soc_departure` | percentagem ou rácio | SOC requerido à partida. Convertido para rácio. |
 | `electric_vehicle_estimated_arrival_time` | passos | Passos até à chegada. Valor interno predefinido `-1`. |
-| `electric_vehicle_estimated_soc_arrival` | percentagem ou rácio | SOC estimado à chegada nas linhas a chegar (estado 2). Convertido para rácio. Na ligação, o VE parte da estimativa mais recente na linha imediatamente anterior e nas linhas a chegar contíguas do mesmo VE e da mesma sessão antes dessa linha, normalmente a última linha a chegar. A procura não atravessa uma linha ausente (estado 3), outro VE nem uma mudança de `electric_vehicle_session_id`. Sem essa estimativa, o VE parte da estimativa na sua linha de ligação, se existir, e caso contrário mantém o SOC simulado. As referências de chegada do KPI e da auditoria de partidas usam o mesmo valor. |
+| `electric_vehicle_estimated_soc_arrival` | percentagem ou rácio | SOC estimado à chegada nas linhas a chegar (estado 2). Convertido para rácio. Na ligação, o VE parte da estimativa mais recente na linha imediatamente anterior e nas linhas a chegar contíguas do mesmo VE e da mesma sessão antes dessa linha, normalmente a última linha a chegar. A procura não atravessa uma linha ausente (estado 3), outro VE nem uma mudança de `electric_vehicle_session_id`. Sem essa estimativa, o VE parte da estimativa na sua linha de ligação, se existir, e caso contrário mantém o SOC simulado. As referências de chegada do KPI e da auditoria de partidas usam o mesmo valor. O SOC é uma fração da capacidade nominal; após a degradação, o VE armazena no máximo a sua capacidade degradada. |
 | `electric_vehicle_current_soc` | percentagem ou rácio | Telemetria opcional do SOC atual. Na suite REC anual é uma referência neutra de inicialização de fronteira a taxa constante, usada apenas quando um episódio começa dentro de uma sessão ocupada; não substitui o SOC durante uma execução ininterrupta. |
+| `electric_vehicle_trip_energy_kwh` | kWh com sinal | Energia líquida opcional da bateria usada antes de uma sessão. Registe o valor na primeira linha ligada da sessão. Valores positivos consomem energia da bateria e valores negativos acrescentam energia. As células vazias usam os campos habituais de SOC à chegada. |
 
 Em datasets abaixo da hora, os campos de contagem decrescente têm de ser expressos em passos de tempo da resolução do dataset. Exemplo: 1 hora a 15s são 240 passos.
+
+### Reprodução de trajetos fixos
+
+A reprodução de trajetos fixos carrega um horário pré-gerado de veículos e carregadores através do ficheiro habitual `charger_simulation` em passos inteiros do CityLearn, colocando cada valor finito de `electric_vehicle_trip_energy_kwh` na primeira linha ligada da respetiva sessão. Na ligação, o CityLearn deduz essa energia de viagem com sinal à carga simulada na bateria do VE dentro de `[0, min(max_soc, degraded_capacity / capacity)]`, limitando o SOC à chegada a `0.0` em chegadas esgotadas e reportando `district_ev_energy_accounting_unserved_trip_energy_kwh` e `district_ev_energy_accounting_depleted_trips_count`. Um episódio independente que começa depois do passo zero do dataset inicializa a primeira visita de cada VE rastreado a partir de `electric_vehicle_current_soc` ou `electric_vehicle_estimated_soc_arrival`, incluindo linhas contíguas a chegar (estado `2`) dentro da simulação carregada antes da fatia do episódio. Quando nenhuma dessas referências está registada para essa primeira visita, o CityLearn deduz a energia de viagem ao SOC inicial configurado, e as visitas seguintes usam a carga simulada. Os VE rastreados ignoram o desvio aleatório de SOC enquanto estão ausentes, continuando sujeitos às perdas em espera, e episódios consecutivos com `ev_soc_carryover=True` transportam a carga simulada na bateria contabilizando cada viagem registada uma única vez.
+
+A reprodução de trajetos fixos mantém os percursos e as visitas de estacionamento constantes entre políticas de carregamento para que alterações no SOC à partida se propaguem para as visitas seguintes. As observações de veículos a chegar (estado `2`) apresentam a estimativa do CSV quando presente, enquanto o SOC efetivo à chegada é calculado no momento da ligação (consulte os [modos de mobilidade dos VE](mobility_modes.md) para o fluxo de trabalho com o SUMO).
 
 ### Unidade do SOC
 
@@ -127,14 +134,13 @@ rácio e as metas em percentagem. Uma coluna com todos os valores entre 0 e 1 é
 `"soc_unit": "percent"` no carregador do esquema se esse ficheiro estiver em percentagem (a unidade
 declarada aplica-se a todas as suas colunas de SOC). Uma coluna lida em percentagem que também
 tem valores entre 0 e 1 dá um aviso, porque um valor perdido acima de 1 numa coluna em rácio
-transformaria 0,3 em 0,3 %. A versão de física 1 mantém a regra
-do CityLearn 3.6.0, valor a valor: um valor em [0, 1] é um rácio e um valor acima de 1 uma
-percentagem, pelo que 1 (1 %) num ficheiro em percentagem era lido como 100 %, exceto se o carregador declarar `soc_unit`
-([#368](https://github.com/citylearn-project/CityLearn/issues/368)).
+transformaria 0,3 em 0,3 %. O CityLearn 3.6.0 decidia a unidade valor a valor: um valor em [0, 1]
+era um rácio e um valor acima de 1 uma percentagem, pelo que 1 (1 %) num ficheiro em percentagem
+era lido como 100 % ([#368](https://github.com/citylearn-project/CityLearn/issues/368)).
 
 ## Bundles de observação de entidades nos datasets incluídos
 
-Os datasets de entidades a 15 segundos incluídos e `citylearn_challenge_2022_phase_all_plus_evs` ativam todos os bundles de observação de entidades:
+As demos de entidades a 15 segundos incluídas e `citylearn_challenge_2022_phase_all_plus_evs` ativam os seis bundles principais de operação, previsões, características temporais e retorno de ações (`entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived` e `entity_action_feedback`). Os bundles opcionais de serviço são ativados apenas nos cenários correspondentes (`entity_demand_response` em `*_demand_response` e `pt_rec_{30,100}`; `entity_robustness` em `*_robustness`; `citylearn_three_phase_electrical_service_demo` não declara `observation_bundles`):
 
 | Bundle | Finalidade |
 |---|---|
@@ -142,9 +148,9 @@ Os datasets de entidades a 15 segundos incluídos e `citylearn_challenge_2022_ph
 | `entity_community_operational` | Agregados de potência, margem e capacidade flexível da comunidade. |
 | `entity_forecasts_existing` | Observações `*_predicted_*` existentes no dataset. |
 | `entity_forecasts_derived` | Previsões pontuais compactas; a suite REC anual usa persistência diária causal para carga/FV e preços OMIE que respeitam a hora de publicação. |
-| `entity_temporal_derived` | Variáveis de calendário robustas e desfasamentos curtos. |
+| `entity_temporal_derived` | Médias móveis de 3 passos da energia líquida (`district` e `building`) e características cíclicas de calendário (apenas em `district`). |
 | `entity_action_feedback` | Retorno da ação pedida, limitada e aplicada, com os motivos de corte. |
-| `entity_demand_response` | Pedido atual de resposta à procura do distrito, referência e entrega/défice do passo anterior. |
+| `entity_demand_response` | Pedido atual de resposta à procura do distrito, referência (`dr_baseline_power_kw` com `dr_baseline_valid`) e entrega/défice do passo anterior. |
 | `entity_robustness` | Estado de robustez ativo e contadores de corrupção do passo anterior. |
 
 Os outros schemas mantêm o comportamento compatível com a predefinição, salvo se declararem `observation_bundles`.
@@ -209,11 +215,12 @@ Validação:
 |---|---:|---|
 | `cycle_id` | string | ID único do pedido/ciclo. |
 | `profile_id` | string | Referência ao catálogo de perfis. |
+| `announced_time_step` | passo de tempo global | Opcional. Passo em que o pedido se torna visível nas observações (por omissão `earliest_start_time_step`; tem de satisfazer `0 <= announced_time_step <= earliest_start_time_step`). |
 | `earliest_start_time_step` | passo de tempo global | Primeiro início permitido. |
 | `latest_start_time_step` | passo de tempo global | Último início permitido. |
 | `deadline_time_step` | passo de tempo global | Prazo de conclusão. |
-| `priority` | rácio | Prioridade 0-1, limitada a esse intervalo. |
-| `must_run` | bool | Indicador de pedido obrigatório. |
+| `priority` | rácio | Prioridade 0-1, limitada a esse intervalo (apenas observacional; não imposto pelo simulador). |
+| `must_run` | bool | Indicador de pedido obrigatório (apenas observacional; não imposto pelo simulador). |
 
 Validação:
 

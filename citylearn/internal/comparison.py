@@ -162,6 +162,8 @@ def source_sha256(source_root):
 
 def context(env, data_files):
     from citylearn import __version__
+    from citylearn.internal.electrical_limits import serialize_district_electrical_service_config
+    from citylearn.internal.evaluation_window import serialize_evaluation_window_config
     from citylearn.internal.observation_contract import configuration
     schema = deepcopy(env.schema)
     root = str(Path(schema.get('root_directory') or '.').resolve())
@@ -169,10 +171,16 @@ def context(env, data_files):
                'observations', 'actions', 'observation_bundles', 'community_market', 'random_seed', 'random_stream_version',
                'render', 'render_mode', 'render_directory', 'render_file_format', 'debug_timing',
                'metrics_log_interval', 'check_observation_limits', 'physics_invariant_checks',
-               'export_kpis_on_episode_end', 'chargers_observations_helper', 'chargers_actions_helper',
+               'export_kpis_on_episode_end', 'evaluation_window', 'district_electrical_service',
+               'chargers_observations_helper', 'chargers_actions_helper',
                'chargers_shared_observations_helper', 'deferrable_appliance_observations_helper',
                'deferrable_appliance_actions_helper', 'escalator_observations_helper', 'escalator_actions_helper'}
+    # The feeder setting only monitors (nothing simulated changes), so, like the evaluation window,
+    # it is compared on its own in compare_manifests() and kept out of the physical hash.
     physical = {k: v for k, v in schema.items() if k not in ignored and not k.startswith('_')}
+    effective_feeder = serialize_district_electrical_service_config(
+        getattr(env, '_district_electrical_service_parsed', None)
+    )
     if isinstance(physical.get('robustness'), dict):
         physical['robustness'].pop('agent_observation_contract', None)
     observation = {k: schema.get(k) for k in ('observations', 'observation_bundles', 'derived_forecasts')}
@@ -196,11 +204,14 @@ def context(env, data_files):
                 completed_intervals=env._provenance_service.steps,
                 seconds_per_time_step=env.seconds_per_time_step, time_step_ratio=env.time_step_ratio,
                 random_seed=env.random_seed, ev_drift_seed=getattr(env, '_ev_drift_seed', None),
+                random_stream_namespace=getattr(env, 'random_stream_namespace', None),
                 initial_inventory=getattr(env, '_comparison_initial_inventory', None),
                 service_tolerances=dict(ev_within=env.ev_departure_within_tolerance,
                                         ev_service=env.ev_departure_service_tolerance),
                 observation=canonical(observation, root, files),
-                market=env.get_metadata()['community_market'])
+                market=env.get_metadata()['community_market'],
+                district_electrical_service=effective_feeder,
+                evaluation_window=serialize_evaluation_window_config(getattr(env, '_evaluation_window_parsed', None)))
 
 
 def native_reference(env):
@@ -217,6 +228,12 @@ def native_reference(env):
             and cached.hvac == BusinessAsUsualAgent.hvac_mode_for(env)):
         result.update(getattr(cached.env, '_native_reference_metadata', {}))
         result['evaluated'] = True
+    elif getattr(env, 'business_as_usual_ev_charge_target', 'full') == 'full':
+        # The env's own BAU, run lean for the baseline EV charging and released (CityLearn #489).
+        lean = getattr(env, '_business_as_usual_ev_charging_cache', {}).get(key)
+        if lean is not None and lean[0] == BusinessAsUsualAgent.hvac_mode_for(env):
+            result.update(lean[2])
+            result['evaluated'] = True
     return result
 
 
@@ -236,11 +253,92 @@ def load_kpis(path):
             for r in frame.to_dict('records')}
 
 
+def _is_evaluation_window_kpi(kpi_name):
+    text = str(kpi_name or '')
+    return '_energy_grid_window_average_power_' in text or '_ev_window_net_exchange_' in text
+
+
+def _is_feeder_kpi(kpi_name):
+    return '_energy_grid_feeder_limit_' in str(kpi_name or '')
+
+
+def _monitor_status(left, right):
+    """'disabled', 'paired', 'one_sided' or 'incompatible' for two post-processing settings."""
+    left_enabled, right_enabled = bool(left.get('enabled')), bool(right.get('enabled'))
+    if not left_enabled and not right_enabled:
+        return 'disabled'
+    if left_enabled and right_enabled:
+        return 'paired' if left == right else 'incompatible'
+    return 'one_sided'
+
+
+# The manifest entries that compare_manifests() reads; a portfolio manifest keeps them for each community.
+MANIFEST_EVIDENCE_KEYS = (
+    'comparison_context', 'evaluation_window', 'district_electrical_service', 'controller_identity',
+    'input_file_changes', 'unresolved_file_references', 'data_files_sha256', 'final_inventory',
+    'business_as_usual_reference', 'energy_accounting', 'deferrable_service_audit', 'kpi_export',
+)
+MULTI_COMMUNITY_KIND = 'multi_community'
+
+
+def manifest_evidence(manifest):
+    """The part of an export manifest that :func:`compare_manifests` reads."""
+    return {key: deepcopy(manifest.get(key)) for key in MANIFEST_EVIDENCE_KEYS if key in manifest}
+
+
+def _compare_portfolio_manifests(left, right, mode):
+    """Compare two `MultiCommunityEnv` export manifests community by community.
+
+    The portfolios pair when they have the same communities, weights and portfolio rules and every community
+    pairs with its namesake. A community's mismatches and missing evidence are listed as
+    ``<community_id>:<item>``.
+    """
+    kinds = [manifest.get('kind') for manifest in (left, right)]
+    mismatches, missing, declared, communities = [], [], [], {}
+    if kinds[0] != kinds[1]:
+        mismatches.append('export_kind')
+    else:
+        for key in ('community_ids', 'weights', 'portfolio_aggregation'):
+            if left.get(key) is None or right.get(key) is None:
+                missing.append(key)
+            elif left[key] != right[key]:
+                mismatches.append(key)
+        a, b = (manifest.get('communities') or {} for manifest in (left, right))
+        for community_id in sorted(set(a) & set(b)):
+            report = compare_manifests((a[community_id] or {}).get('comparison_evidence') or {},
+                                       (b[community_id] or {}).get('comparison_evidence') or {}, mode=mode)
+            communities[community_id] = report
+            mismatches.extend(f'{community_id}:{item}' for item in report['mismatches'])
+            missing.extend(f'{community_id}:{item}' for item in report['missing_evidence'])
+            declared.extend(f'{community_id}:{item}' for item in report['declared_differences'])
+    status = 'incompatible' if mismatches else ('unknown' if missing else 'paired')
+    first = next(iter(communities.values()), {})
+    default = dict(status='disabled', comparable=False, left=None, right=None)
+    return dict(definition_version=DEFINITION_VERSION, mode=mode, status=status, kind=MULTI_COMMUNITY_KIND,
+                permitted_claim=('controller_difference' if mode == 'controller' else 'sharing_difference')
+                if status == 'paired' else None,
+                mismatches=sorted(set(mismatches)), missing_evidence=sorted(set(missing)),
+                declared_differences=declared, communities=communities,
+                evaluation_window=first.get('evaluation_window', default),
+                district_electrical_service=first.get('district_electrical_service', default),
+                left_controller=left.get('controller_identity'), right_controller=right.get('controller_identity'))
+
+
 def compare_manifests(left, right, mode='controller'):
     if mode not in ('controller', 'sharing'):
         raise ValueError('Comparison mode must be controller or sharing')
+    if MULTI_COMMUNITY_KIND in (left.get('kind'), right.get('kind')):
+        return _compare_portfolio_manifests(left, right, mode)
     a, b = left.get('comparison_context'), right.get('comparison_context')
     missing, mismatches, declared = [], [], []
+    default_window = {'enabled': False, 'start': None, 'end': None, 'timezone': None}
+    win_a = (a or {}).get('evaluation_window') or left.get('evaluation_window') or default_window
+    win_b = (b or {}).get('evaluation_window') or right.get('evaluation_window') or default_window
+    window_status = _monitor_status(win_a, win_b)
+    default_feeder = {'enabled': False, 'limits': {'import_kw': None, 'export_kw': None}}
+    feeder_a = (a or {}).get('district_electrical_service') or left.get('district_electrical_service') or default_feeder
+    feeder_b = (b or {}).get('district_electrical_service') or right.get('district_electrical_service') or default_feeder
+    feeder_status = _monitor_status(feeder_a, feeder_b)
     if not a or not b or a.get('definition_version') != DEFINITION_VERSION or b.get('definition_version') != DEFINITION_VERSION:
         missing.append('versioned_comparison_context')
     else:
@@ -264,9 +362,24 @@ def compare_manifests(left, right, mode='controller'):
                     declared.append('sharing_enabled_flags')
             elif a[key] != b[key]:
                 mismatches.append(key)
+        # The feeder monitor changes no simulated quantity: a run with it and the same run without it
+        # differ only in the feeder rows, as for a one-sided evaluation window.
+        if feeder_status == 'incompatible':
+            mismatches.append('district_electrical_service')
+        elif feeder_status == 'one_sided':
+            declared.append('district_electrical_service_one_sided')
+        if window_status == 'incompatible':
+            mismatches.append('evaluation_window')
+        elif window_status == 'one_sided':
+            declared.append('evaluation_window_one_sided')
+
         # Exports from before the setting existed ran without it.
         if bool(a.get('ev_soc_carryover', False)) != bool(b.get('ev_soc_carryover', False)):
             mismatches.append('ev_soc_carryover')
+        # Two stream namespaces draw different random values from the same seed; exports from before
+        # the option existed had none.
+        if a.get('random_stream_namespace') != b.get('random_stream_namespace'):
+            mismatches.append('random_stream_namespace')
     for manifest in (left, right):
         identity = manifest.get('controller_identity') or {}
         if not identity.get('implementation') or not identity.get('version') or identity.get('parameters') is None or not identity.get('observation_access'):
@@ -289,10 +402,17 @@ def compare_manifests(left, right, mode='controller'):
             missing.append(key)
         elif left[key] != right[key]:
             mismatches.append(key)
+    # Rounding changes the exported values; exports from before kpi_export was recorded are not checked.
+    exports = [manifest.get('kpi_export') for manifest in (left, right)]
+    if all(exports) and exports[0].get('kpi_round_decimals') != exports[1].get('kpi_round_decimals'):
+        mismatches.append('kpi_round_decimals')
     status = 'incompatible' if mismatches else ('unknown' if missing else 'paired')
     return dict(definition_version=DEFINITION_VERSION, mode=mode, status=status,
                 permitted_claim=('controller_difference' if mode == 'controller' else 'sharing_difference') if status == 'paired' else None,
                 mismatches=sorted(set(mismatches)), missing_evidence=sorted(set(missing)), declared_differences=declared,
+                evaluation_window=dict(status=window_status, comparable=(window_status == 'paired'), left=win_a, right=win_b),
+                district_electrical_service=dict(status=feeder_status, comparable=(feeder_status == 'paired'),
+                                                 left=feeder_a, right=feeder_b),
                 left_controller=left.get('controller_identity'), right_controller=right.get('controller_identity'),
                 baseline_reference=left.get('business_as_usual_reference'),
                 final_inventory=dict(left=left.get('final_inventory'), right=right.get('final_inventory')),
@@ -311,14 +431,27 @@ def compare_exports(left_path, right_path, mode='controller'):
         manifest_path = p.with_suffix('.manifest.json')
         manifests.append(json.loads(manifest_path.read_text()) if manifest_path.exists() else {})
     report = compare_manifests(*manifests, mode=mode)
+    window_status = (report.get('evaluation_window') or {}).get('status')
+    feeder_status = (report.get('district_electrical_service') or {}).get('status')
     values = [load_kpis(p) for p in paths]
     rows = []
+    unpaired_window_kpis = set()
+    unpaired_feeder_kpis = set()
     for name, key in sorted(set(values[0]) | set(values[1])):
         a, b = (v.get((name, key)) for v in values)
-        rows.append(dict(name=name, kpi=key, left=a, right=b,
-                         delta_right_minus_left=b-a if a is not None and b is not None else None))
+        row = dict(name=name, kpi=key, left=a, right=b,
+                   delta_right_minus_left=b-a if a is not None and b is not None else None)
+        if _is_evaluation_window_kpi(key) and window_status in ('one_sided', 'incompatible'):
+            row['window_status'] = window_status
+            unpaired_window_kpis.add(key)
+        if _is_feeder_kpi(key) and feeder_status in ('one_sided', 'incompatible'):
+            row['feeder_status'] = feeder_status
+            unpaired_feeder_kpis.add(key)
+        rows.append(row)
     report['kpis'] = rows
-    report['outcome_summary'] = [r for r in rows if r['name'].rsplit(':', 1)[-1]=='District' and any(
+    report['unpaired_window_kpis'] = sorted(unpaired_window_kpis)
+    report['unpaired_feeder_kpis'] = sorted(unpaired_feeder_kpis)
+    report['outcome_summary'] = [r for r in rows if r['name'].rsplit(':', 1)[-1] in ('District', 'Portfolio') and any(
         text in r['kpi'] for text in ('cost_total_control', 'departure_audit_', 'deferrable_appliance_audit_',
                                      'provenance_pv_useful_', 'provenance_external_purchase_emissions'))]
     report['observed_differences'] = [r['kpi'] for r in report['outcome_summary']

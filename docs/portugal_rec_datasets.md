@@ -13,8 +13,12 @@ and reproducible inputs.
 
 The datasets are edition v3.4 of *Synthetic electricity demand and flexibility
 datasets for Portuguese energy communities* (Fonseca et al.), distributed with
-CityLearn from 3.5.0. Their time series are Parquet files, so install CityLearn
-with the `parquet` extra, `pip install "citylearn[parquet]"`, which adds pyarrow.
+CityLearn from 3.5.0. The `dataset_contract_version` field in each scenario
+schema remains `"portugal-native-2023-2024-v3.3"` because it identifies the
+schema and data contract, which did not change between dataset editions v3.3
+and v3.4 or with the Lisbon-weekday `day_type` update shipped in CityLearn
+3.8.1. Their time series are Parquet files, so install CityLearn with the
+`parquet` extra, `pip install "citylearn[parquet]"`, which adds pyarrow.
 
 Portuguese version: [pt/portugal_rec_datasets.md](pt/portugal_rec_datasets.md).
 
@@ -101,13 +105,24 @@ env = CityLearnEnv(str(root/'evaluation'/'rec_30_combined.json'), episode_time_s
 
 All scenarios use the entity interface, and the community market is enabled.
 Begin with a short window: full two-year runs without the BAU reference took
-6 to 127 minutes, from REC-4 to REC-100, on CityLearn 3.3.0. A window with *n* stored states supports *n* - 1 transitions.
+6 to 127 minutes, from REC-4 to REC-100, when benchmarked on CityLearn 3.3.0. A window with *n* stored states supports *n* - 1 transitions.
+
+### Schema notes
+
+- **Robustness diagnostics (`rec_30_robustness.json`, `rec_30_combined.json`, `rec_100_allin.json`):** these schemas set `robustness.enabled: true` with `observation_bundles.entity_robustness: false`, so `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` are emitted (under `known_faults`), while `robustness_*` district table columns are omitted unless the caller enables `entity_robustness`.
+- **Uniform DR table shapes:** all `pt_rec_30` schemas (including `rec_30_normal.json` and `rec_30_robustness.json`) as well as `rec_100_normal.json` and `rec_100_allin_no_dr.json` keep `observation_bundles.entity_demand_response: true` even when `demand_response.enabled` is `false`. This intentionally emits zeroed `dr_*` district columns so table shapes remain uniform across REC-30 and REC-100 scenarios, while `observations["meta"]["demand_response"]` is omitted when demand response is disabled.
+- **Physics invariant checks and legacy forecast keys:** all 19 `pt_rec_*` schemas set `physics_invariant_checks: true` (adding roughly 0.12 to 0.50 ms/step overhead; pass `physics_invariant_checks=False` to `CityLearnEnv` during RL training when not auditing). They also retain legacy `derived_forecasts.cold_start: "current_step"` (silently mapped at runtime to causal `"previous_step"`) and unread generator metadata keys (`price_publication_time_local`, `price_unpublished_fallback`).
 
 ## Conventions
 
 - **Calendar:** 70,176 interval-start timestamps from 1 January 2023 00:00 UTC to
   31 December 2024 23:45 UTC. Lisbon civil days have 92 or 100 intervals at
   daylight-saving transitions.
+  The `month`, `hour` and `minutes` columns are Lisbon civil time, and exported
+  timestamps are too, with their UTC offset (`2023-06-27T03:00:00+01:00`). The
+  `day_type` column is the Lisbon weekday, 1 Monday to 7 Sunday, and 8 on the
+  public holidays that fall from Monday to Friday: the national holidays and 13 June,
+  the Lisbon municipal holiday. A holiday on a Saturday or Sunday keeps 6 or 7.
 - **Units:** demand, PV and programme profiles in kWh per interval (multiply by four
   for average kW); battery capacity in kWh; power limits in kW; prices in EUR/kWh;
   carbon intensity in kg CO2e/kWh; SOC as a fraction. Missing observations use -9999.

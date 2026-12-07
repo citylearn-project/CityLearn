@@ -24,7 +24,8 @@ def test_agent_observations_use_lagged_endogenous_values():
         net_ix = names.index("net_electricity_consumption")
         soc_ix = names.index("electrical_storage_soc")
 
-        assert observations[0][net_ix] == pytest.approx(float(env.buildings[0].net_electricity_consumption[0]))
+        # At t = 0 no prior interval has executed, so realized net consumption emits 0.0; SOC is initial SOC.
+        assert observations[0][net_ix] == pytest.approx(0.0)
         assert observations[0][soc_ix] == pytest.approx(float(env.buildings[0].electrical_storage.soc[0]))
 
         next_observations, _, _, _, _ = env.step(_zero_actions(env))
@@ -79,11 +80,11 @@ def test_flat_terminal_observation_reads_terminal_row_and_last_interval():
         t = env.time_step
 
         assert building.time_step == t - 1, 'building series keep only executed intervals'
-        # Exogenous and calendar features at the terminal row t ...
+        # Calendar/decision-time features at the terminal row t ...
         assert observations['hour'] == building.energy_simulation.hour[t] != building.energy_simulation.hour[t - 1]
-        assert observations['outdoor_dry_bulb_temperature'] == building.weather.outdoor_dry_bulb_temperature[t]
-        assert observations['non_shiftable_load'] == building.energy_simulation.non_shiftable_load[t]
-        # ... endogenous features settled by the last action, at t - 1.
+        # ... realized measurements and endogenous features settled by the last action, at t - 1 (#523).
+        assert observations['outdoor_dry_bulb_temperature'] == building.weather.outdoor_dry_bulb_temperature[t - 1]
+        assert observations['non_shiftable_load'] == building.energy_simulation.non_shiftable_load[t - 1]
         assert observations['net_electricity_consumption'] == building.net_electricity_consumption[t - 1]
         assert observations['electrical_storage_soc'] == building.electrical_storage.soc[t - 1]
     finally:
@@ -105,10 +106,11 @@ def test_entity_terminal_observation_does_not_mix_rows():
 
         assert observations['meta']['time_step'] == t and observations['meta']['endogenous_time_step'] == t - 1
         assert district['hour'] == hour
-        assert district['hour_sin'] == pytest.approx(np.sin(2.0 * np.pi * ((hour - 1.0) % 24.0) / 24.0), abs=1e-6)
-        assert district['outdoor_dry_bulb_temperature'] == building.weather.outdoor_dry_bulb_temperature[t]
-        assert member['net_electricity_consumption'] == pytest.approx(member['net_energy_kwh_step'], abs=1e-6)
-        assert member['net_energy_kwh_step'] == pytest.approx(float(building.net_electricity_consumption[t - 1]), abs=1e-6)
+        assert district['hour_sin'] == pytest.approx(np.sin(2.0 * np.pi * (hour % 24.0) / 24.0), abs=1e-6)
+        assert district['outdoor_dry_bulb_temperature'] == building.weather.outdoor_dry_bulb_temperature[t - 1]
+        step_hours = env.seconds_per_time_step / 3600.0
+        assert member['net_electricity_consumption'] == pytest.approx(member['net_power_kw'] * step_hours, abs=1e-6)
+        assert member['net_electricity_consumption'] == pytest.approx(float(building.net_electricity_consumption[t - 1]), abs=1e-6)
     finally:
         env.close()
 
@@ -119,8 +121,9 @@ def test_step_after_terminal_raises_runtime_error():
     try:
         env.reset()
         _, _, terminated, truncated, _ = env.step(_zero_actions(env))
-        assert terminated
-        assert not truncated
+        assert not terminated
+        assert truncated
+        assert env.done
 
         with pytest.raises(RuntimeError, match="reset"):
             env.step(_zero_actions(env))

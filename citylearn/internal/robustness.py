@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from citylearn.utilities import parse_bool
+from citylearn.internal.actions import zero_building_action_kwargs
 from citylearn.internal.robustness_history import RobustnessHistory
 
 if TYPE_CHECKING:
@@ -56,6 +57,58 @@ class CityLearnRobustnessService:
     """Dataset-driven robustness perturbations for observations, actions and asset availability."""
 
     DEFAULT_MISSING_REPLACEMENT_VALUE = -9999.0
+    UNAVAILABLE_SENTINEL = -1.0
+    _SENTINEL_TOLERANCE = 1.0e-6
+    _SENTINEL_PRESERVING_MODES = frozenset({"noise", "bias", "clip"})
+    _ENTITY_SENTINEL_OBSERVATIONS = {
+        "ev": frozenset({"soc"}),
+        "charger": frozenset({
+            "connected_ev_soc",
+            "connected_ev_required_soc_departure",
+            "connected_ev_battery_capacity_kwh",
+            "connected_ev_departure_time_step",
+            "connected_ev_soc_min_ratio",
+            "hours_until_departure",
+            "time_until_departure_ratio",
+            "departure_feasibility_ratio",
+            "incoming_ev_estimated_soc_arrival",
+            "incoming_ev_estimated_arrival_time_step",
+            "incoming_ev_required_soc_departure",
+            "incoming_ev_departure_time_step",
+            "incoming_ev_hours_until_departure",
+            "incoming_ev_time_until_departure_ratio",
+            "time_since_last_nonzero_action_hours",
+        }),
+        "storage": frozenset({"time_since_last_nonzero_action_hours"}),
+        "deferrable_appliance": frozenset({
+            "hours_until_earliest_start",
+            "hours_until_latest_start",
+            "hours_until_deadline",
+            "slack_steps",
+            "slack_ratio",
+            "urgency_ratio",
+            "earliest_start_time_step",
+            "latest_start_time_step",
+            "deadline_time_step",
+            "cycle_peak_step_offset_ratio",
+        }),
+    }
+    _FLAT_EV_SENTINEL_PREFIXES = (
+        "connected_electric_vehicle_at_charger_",
+        "incoming_electric_vehicle_at_charger_",
+    )
+    _FLAT_DEFERRABLE_SENTINEL_SUFFIXES = (
+        "_earliest_start_time_step",
+        "_latest_start_time_step",
+        "_deadline_time_step",
+        "_hours_until_earliest_start",
+        "_hours_until_latest_start",
+        "_hours_until_deadline",
+        "_slack_steps",
+        "_slack_ratio",
+        "_urgency_ratio",
+        "_cycle_peak_step_offset_ratio",
+    )
     MODULE_ALIASES = {
         "observation": "observations",
         "forecast": "forecasts",
@@ -119,9 +172,11 @@ class CityLearnRobustnessService:
         # Stuck values of entity_observation_view(), kept apart from the env's own.
         self._view_stuck_values: Dict[Tuple[str, str], float] = {}
         self._action_history: Dict[str, List[Tuple[int, float]]] = {}
+        self._applied_action_history: Dict[str, List[Tuple[int, float]]] = {}
         self._flat_layout_cache = None
         self._validated_layout_signature = None
         self._declared_target_validator = None
+        self._observation_contract_cache = None
         self._observed_steps = set()
         self._max_delay_steps = 1
         self._configure()
@@ -146,6 +201,11 @@ class CityLearnRobustnessService:
 
     def initialize(self):
         """Load event definitions after `env.root_directory` is available."""
+        from citylearn.internal.observation_contract import configuration
+        configuration(self.env)
+        top_contract = self.env.schema.get("agent_observation_contract") if isinstance(self.env.schema, Mapping) else None
+        if top_contract is not None and not isinstance(top_contract, Mapping):
+            raise ValueError("agent_observation_contract must be a mapping.")
 
         if not self.enabled:
             self._events = []
@@ -186,9 +246,11 @@ class CityLearnRobustnessService:
         self._stuck_values = {}
         self._view_stuck_values = {}
         self._action_history = {}
+        self._applied_action_history = {}
         self._flat_layout_cache = None
         self._validated_layout_signature = None
         self._declared_target_validator = None
+        self._observation_contract_cache = None
         self._observed_steps = set()
 
     def get_metadata(self) -> Mapping[str, Any]:
@@ -372,37 +434,62 @@ class CityLearnRobustnessService:
                 or (event.module == "asset" and event.target_feature in self.CONTROL_FEATURES)
             )
         ]
-        delay_events = [
-            event for event in self._events
-            if event.module == "action"
-            and event.mode == "delay"
-            and self._module_enabled(event.module)
-        ]
+        actions_module_enabled = self._module_enabled("action")
+        delay_events = (
+            [
+                event for event in self._events
+                if event.module == "action" and event.mode == "delay"
+            ]
+            if actions_module_enabled
+            else []
+        )
+        hold_events = (
+            [
+                event for event in self._events
+                if event.module == "action" and event.mode in {"dropout", "stuck"}
+            ]
+            if actions_module_enabled
+            else []
+        )
 
-        if not active and not delay_events:
+        if not active and not delay_events and not hold_events:
+            return parsed_actions
+
+        if not active:
+            descriptors = self._action_descriptors(parsed_actions)
+            for descriptor in descriptors:
+                if delay_events and any(self._action_event_matches(event, descriptor) for event in delay_events):
+                    self._append_action_history(descriptor["target_key"], step, descriptor["get"]())
+                if hold_events and any(self._action_event_matches(event, descriptor) for event in hold_events):
+                    self._record_applied_action(
+                        descriptor["target_key"],
+                        step,
+                        self._clip_descriptor_action(descriptor, descriptor["get"]()),
+                    )
             return parsed_actions
 
         actions = deepcopy(parsed_actions)
         descriptors = self._action_descriptors(actions)
 
-        for descriptor in descriptors:
-            if any(self._action_event_matches(event, descriptor) for event in delay_events):
-                self._append_action_history(descriptor["target_key"], step, descriptor["get"]())
-
-        if not active:
-            return actions
+        if delay_events:
+            for descriptor in descriptors:
+                if any(self._action_event_matches(event, descriptor) for event in delay_events):
+                    self._append_action_history(descriptor["target_key"], step, descriptor["get"]())
 
         # Channel transforms keep file order (e.g. bias then clip). Asset
         # availability is a final control constraint, never a transform that
         # a later channel event can undo.
         channel_events = [event for event in active if event.module == "action"]
         availability_events = [event for event in active if event.module == "asset"]
+        dropped_targets = set()
+        unavailable_targets = set()
         for event in channel_events + availability_events:
             for descriptor in descriptors:
                 if event.module == "asset":
                     if not self._asset_control_event_matches(event, descriptor):
                         continue
                     descriptor["set"](0.0)
+                    unavailable_targets.add(descriptor["target_key"])
                     self._record_application(event, "action", descriptor, mode="dropout")
                     self._record_application(event, "asset", descriptor, mode="unavailable")
                     continue
@@ -413,6 +500,8 @@ class CityLearnRobustnessService:
                 original = descriptor["get"]()
                 updated = self._apply_action_value(event, original, descriptor["target_key"], step)
                 descriptor["set"](updated)
+                if event.mode == "dropout":
+                    dropped_targets.add(descriptor["target_key"])
                 mode = "dropout" if event.mode == "dropout" else event.mode
                 self._record_application(event, "action", descriptor, mode=mode)
 
@@ -422,6 +511,19 @@ class CityLearnRobustnessService:
             for building, descriptor in self._pv_outage_targets(event):
                 building._set_pv_out_of_service(building.time_step)
                 self._record_application(event, "asset", descriptor, mode="unavailable")
+
+        if hold_events:
+            for descriptor in descriptors:
+                target_key = descriptor["target_key"]
+                if (
+                    (target_key not in dropped_targets or target_key in unavailable_targets)
+                    and any(self._action_event_matches(event, descriptor) for event in hold_events)
+                ):
+                    self._record_applied_action(
+                        target_key,
+                        step,
+                        self._clip_descriptor_action(descriptor, descriptor["get"]()),
+                    )
 
         return actions
 
@@ -436,6 +538,14 @@ class CityLearnRobustnessService:
             return observation_space
         from citylearn.internal.robustness_spaces import adjusted_space
         return adjusted_space(self, observation_space)
+
+    def adjust_normalized_observation_space(self, observation_space: Any) -> Any:
+        """Describe configured telemetry corruptions in normalized flat observation coordinates."""
+
+        if not self.enabled:
+            return observation_space
+        from citylearn.internal.robustness_spaces import adjusted_normalized_space
+        return adjusted_normalized_space(self, observation_space)
 
     def audit_summary(self):
         from citylearn.internal.robustness_audit import summary
@@ -668,7 +778,6 @@ class CityLearnRobustnessService:
             "target_id": event.target_id,
             "target_feature": event.target_feature,
             "start_time_step": int(event.start_time_step),
-            "end_time_step": int(event.end_time_step),
             "active_duration_steps": max(int(step) - int(event.start_time_step) + 1, 0),
         }
 
@@ -748,7 +857,11 @@ class CityLearnRobustnessService:
     def _runtime_quality_fields(event: RobustnessEvent, step: int) -> Mapping[str, Any]:
         unavailable = event.mode in {"missing", "dropout", "unavailable"}
         if event.mode == "stuck":
-            last_fresh = int(event.start_time_step)
+            last_fresh = (
+                max(int(event.start_time_step) - 1, 0)
+                if event.module == "action"
+                else int(event.start_time_step)
+            )
         elif event.mode == "delay":
             last_fresh = max(int(step) - max(int(event.delay_steps), 1), 0)
         elif unavailable or event.mode in {"noise", "bias", "clip"}:
@@ -798,6 +911,7 @@ class CityLearnRobustnessService:
         if not isinstance(observations, list):
             return
 
+        pre_event_originals: Dict[Tuple[int, int], float] = {}
         for event in events:
             for agent_index, agent_observations in enumerate(observations):
                 if agent_index >= len(layout):
@@ -810,13 +924,50 @@ class CityLearnRobustnessService:
                     if not self._observation_event_matches(event, descriptor):
                         continue
                     original = float(agent_observations[feature_index])
-                    updated = self._apply_observation_value(event, original, descriptor["target_key"], step)
+                    pre_original = pre_event_originals.setdefault((agent_index, feature_index), original)
+                    updated = self._apply_observation_value(
+                        event,
+                        original,
+                        descriptor["target_key"],
+                        step,
+                        target_type=descriptor["target_type"],
+                        feature=descriptor["target_feature"],
+                        pre_original=pre_original,
+                    )
                     agent_observations[feature_index] = updated
                     kind = "forecast" if event.module == "forecast" else "observation"
                     if event.module == "asset":
                         kind = "observation"
                         self._record_application(event, "asset", descriptor, mode="unavailable")
                     self._record_application(event, kind, descriptor, mode=event.mode)
+
+    _CHARGER_EV_TELEMETRY_FEATURES = frozenset({
+        "connected_state",
+        "incoming_state",
+        "connected_ev_soc",
+        "connected_ev_battery_capacity_kwh",
+        "connected_ev_required_soc_departure",
+        "connected_ev_hours_until_departure",
+        "incoming_ev_estimated_soc_arrival",
+        "incoming_ev_hours_until_arrival",
+        "incoming_ev_required_soc_departure",
+        "incoming_ev_hours_until_departure",
+        "energy_to_required_soc_kwh",
+        "energy_to_full_kwh",
+        "energy_available_kwh",
+        "required_average_power_kw",
+        "flexibility_margin_kw",
+        "urgency_ratio",
+        "connected_ev_soc_min_ratio",
+        "connected_ev_soc_max_ratio",
+        "feasible_charge_headroom_kw",
+        "feasible_discharge_headroom_kw",
+    })
+    _EV_DYNAMIC_TELEMETRY_FEATURES = frozenset({
+        "soc",
+        "energy_available_kwh",
+        "energy_to_full_kwh",
+    })
 
     def _apply_entity_observation_events(
         self, payload: Mapping[str, Any], events: Sequence[RobustnessEvent], step: int, *, record: bool = True,
@@ -827,16 +978,64 @@ class CityLearnRobustnessService:
             return
 
         specs = self.env.entity_specs
+        spec_tables = specs.get("tables", {})
+        edges = payload.get("edges") if isinstance(payload, Mapping) else None
+        pre_event_originals: Dict[Tuple[str, int, int], float] = {}
+
+        def _apply_table_cells(
+            event: RobustnessEvent,
+            target_table: str,
+            rows: Sequence[int],
+            feat_indices: Sequence[int],
+            *,
+            record_primary_asset: bool,
+        ):
+            tbl = tables.get(target_table)
+            if not isinstance(tbl, np.ndarray) or tbl.ndim != 2 or not rows or not feat_indices:
+                return
+            t_spec = spec_tables.get(target_table, {})
+            t_features = list(t_spec.get("features", []))
+            t_ids = list(t_spec.get("ids", []))
+            for r_idx in rows:
+                for f_idx in feat_indices:
+                    if r_idx >= tbl.shape[0] or f_idx >= tbl.shape[1]:
+                        continue
+                    feature = t_features[f_idx]
+                    descriptor = self._entity_observation_descriptor(target_table, t_ids, r_idx, feature)
+                    if event.module in {"observation", "forecast"} and not self._observation_feature_allowed(event, feature):
+                        continue
+                    original = float(tbl[r_idx, f_idx])
+                    pre_original = pre_event_originals.setdefault((target_table, r_idx, f_idx), original)
+                    updated = self._apply_observation_value(
+                        event,
+                        original,
+                        descriptor["target_key"],
+                        step,
+                        stuck_values=stuck_values,
+                        target_type=target_table,
+                        feature=feature,
+                        pre_original=pre_original,
+                    )
+                    tbl[r_idx, f_idx] = updated
+                    if not record:
+                        continue
+                    kind = "forecast" if event.module == "forecast" else "observation"
+                    if event.module == "asset":
+                        kind = "observation"
+                        if record_primary_asset:
+                            self._record_application(event, "asset", descriptor, mode="unavailable")
+                    self._record_application(event, kind, descriptor, mode=event.mode)
+
         for event in events:
             table_name = event.target_type
-            if table_name not in tables or table_name not in specs.get("tables", {}):
+            if table_name not in tables or table_name not in spec_tables:
                 continue
 
             table = tables[table_name]
             if not isinstance(table, np.ndarray) or table.ndim != 2:
                 continue
 
-            table_spec = specs["tables"][table_name]
+            table_spec = spec_tables[table_name]
             features = list(table_spec.get("features", []))
             ids = list(table_spec.get("ids", []))
             row_indices = self._matching_entity_rows(event, table_name, ids)
@@ -847,36 +1046,159 @@ class CityLearnRobustnessService:
                 feature_indices = list(range(len(features)))
             else:
                 feature_indices = self._matching_feature_indices(event, features)
-            if not feature_indices:
-                continue
 
-            for row_index in row_indices:
-                for feature_index in feature_indices:
-                    if row_index >= table.shape[0] or feature_index >= table.shape[1]:
-                        continue
-                    feature = features[feature_index]
-                    descriptor = self._entity_observation_descriptor(table_name, ids, row_index, feature)
-                    if event.module in {"observation", "forecast"} and not self._observation_feature_allowed(event, feature):
-                        continue
-                    original = float(table[row_index, feature_index])
-                    updated = self._apply_observation_value(
-                        event, original, descriptor["target_key"], step, stuck_values=stuck_values
-                    )
-                    table[row_index, feature_index] = updated
-                    if not record:
-                        continue
-                    kind = "forecast" if event.module == "forecast" else "observation"
-                    if event.module == "asset":
-                        kind = "observation"
-                        self._record_application(event, "asset", descriptor, mode="unavailable")
-                    self._record_application(event, kind, descriptor, mode=event.mode)
+            linked_targets: List[Tuple[str, List[int], List[int]]] = []
+            if event.module == "asset" and event.target_feature in self.TELEMETRY_FEATURES:
+                row_set = {int(r) for r in row_indices}
+                if table_name == "building":
+                    matched_buildings = {str(ids[r]) for r in row_indices if 0 <= r < len(ids)}
+                    child_charger_rows: set = set()
+                    for child_table in ("storage", "charger", "pv", "deferrable_appliance"):
+                        c_spec = spec_tables.get(child_table)
+                        if not c_spec or child_table not in tables:
+                            continue
+                        c_ids = list(c_spec.get("ids", []))
+                        c_feats = list(c_spec.get("features", []))
+                        c_rows = [
+                            idx for idx, cid in enumerate(c_ids)
+                            if self._building_for_entity(child_table, cid) in matched_buildings
+                        ]
+                        if c_rows and c_feats:
+                            linked_targets.append((child_table, c_rows, list(range(len(c_feats)))))
+                            if child_table == "charger":
+                                child_charger_rows.update(c_rows)
+                    if child_charger_rows and isinstance(edges, Mapping) and "ev" in spec_tables:
+                        conn_pairs = edges.get("charger_to_ev_connected")
+                        if isinstance(conn_pairs, np.ndarray) and conn_pairs.ndim == 2 and conn_pairs.shape[1] >= 2:
+                            ev_rows = sorted({
+                                int(conn_pairs[c_idx, 1])
+                                for c_idx in child_charger_rows
+                                if 0 <= c_idx < conn_pairs.shape[0] and int(conn_pairs[c_idx, 1]) >= 0
+                            })
+                            ev_feats = list(spec_tables["ev"].get("features", []))
+                            ev_cols = [idx for idx, fn in enumerate(ev_feats) if fn in self._EV_DYNAMIC_TELEMETRY_FEATURES]
+                            if ev_rows and ev_cols:
+                                linked_targets.append(("ev", ev_rows, ev_cols))
+                elif table_name == "charger" and isinstance(edges, Mapping) and "ev" in spec_tables:
+                    conn_pairs = edges.get("charger_to_ev_connected")
+                    if isinstance(conn_pairs, np.ndarray) and conn_pairs.ndim == 2 and conn_pairs.shape[1] >= 2:
+                        ev_rows = sorted({
+                            int(conn_pairs[c_idx, 1])
+                            for c_idx in row_set
+                            if 0 <= c_idx < conn_pairs.shape[0] and int(conn_pairs[c_idx, 1]) >= 0
+                        })
+                        ev_feats = list(spec_tables["ev"].get("features", []))
+                        ev_cols = [idx for idx, fn in enumerate(ev_feats) if fn in self._EV_DYNAMIC_TELEMETRY_FEATURES]
+                        if ev_rows and ev_cols:
+                            linked_targets.append(("ev", ev_rows, ev_cols))
+                elif table_name == "ev" and isinstance(edges, Mapping) and "charger" in spec_tables:
+                    affected_chargers: set = set()
+                    for pair_key in ("charger_to_ev_connected", "charger_to_ev_incoming"):
+                        pairs = edges.get(pair_key)
+                        if isinstance(pairs, np.ndarray) and pairs.ndim == 2 and pairs.shape[1] >= 2:
+                            for c_idx in range(pairs.shape[0]):
+                                if int(pairs[c_idx, 1]) in row_set:
+                                    affected_chargers.add(c_idx)
+                    if affected_chargers:
+                        c_feats = list(spec_tables["charger"].get("features", []))
+                        c_cols = [idx for idx, fn in enumerate(c_feats) if fn in self._CHARGER_EV_TELEMETRY_FEATURES]
+                        if c_cols:
+                            linked_targets.append(("charger", sorted(affected_chargers), c_cols))
+
+                self._mask_entity_edges_for_unavailable_asset(payload, table_name, row_indices)
+
+            if feature_indices:
+                _apply_table_cells(event, table_name, row_indices, feature_indices, record_primary_asset=True)
+            for l_table, l_rows, l_cols in linked_targets:
+                _apply_table_cells(event, l_table, l_rows, l_cols, record_primary_asset=False)
+
+    @staticmethod
+    def _mask_entity_edges_for_unavailable_asset(
+        payload: Mapping[str, Any], table_name: str, row_indices: Sequence[int]
+    ) -> None:
+        """Clear dynamic charger-to-EV edges when an asset's telemetry is unavailable."""
+        edges = payload.get("edges") if isinstance(payload, Mapping) else None
+        if not isinstance(edges, Mapping) or not row_indices:
+            return
+        row_set = {int(r) for r in row_indices}
+
+        def _clear_charger_rows(charger_rows):
+            for pair_key, mask_key in (
+                ("charger_to_ev_connected", "charger_to_ev_connected_mask"),
+                ("charger_to_ev_incoming", "charger_to_ev_incoming_mask"),
+            ):
+                pairs = edges.get(pair_key)
+                mask = edges.get(mask_key)
+                if isinstance(pairs, np.ndarray) and pairs.ndim == 2:
+                    for row in charger_rows:
+                        if 0 <= row < pairs.shape[0]:
+                            pairs[row, :] = -1
+                if isinstance(mask, np.ndarray) and mask.ndim == 1:
+                    for row in charger_rows:
+                        if 0 <= row < mask.shape[0]:
+                            mask[row] = 0.0
+
+        if table_name == "charger":
+            _clear_charger_rows(row_set)
+        elif table_name == "ev":
+            for pair_key, mask_key in (
+                ("charger_to_ev_connected", "charger_to_ev_connected_mask"),
+                ("charger_to_ev_incoming", "charger_to_ev_incoming_mask"),
+            ):
+                pairs = edges.get(pair_key)
+                mask = edges.get(mask_key)
+                if isinstance(pairs, np.ndarray) and pairs.ndim == 2 and pairs.shape[1] >= 2:
+                    for idx in range(pairs.shape[0]):
+                        if int(pairs[idx, 1]) in row_set:
+                            pairs[idx, :] = -1
+                            if isinstance(mask, np.ndarray) and mask.ndim == 1 and idx < mask.shape[0]:
+                                mask[idx] = 0.0
+        elif table_name == "building":
+            b2c = edges.get("building_to_charger")
+            if isinstance(b2c, np.ndarray) and b2c.ndim == 2 and b2c.shape[1] >= 2:
+                charger_rows = {int(b2c[i, 1]) for i in range(b2c.shape[0]) if int(b2c[i, 0]) in row_set}
+                if charger_rows:
+                    _clear_charger_rows(charger_rows)
+
+    @classmethod
+    def _is_sentinel_bearing_observation(cls, target_type: str, feature: str) -> bool:
+        target_type = str(target_type).lower()
+        feature = str(feature)
+        if feature in cls._ENTITY_SENTINEL_OBSERVATIONS.get(target_type, ()):
+            return True
+        if target_type in {"building", "district"}:
+            if feature.startswith(cls._FLAT_EV_SENTINEL_PREFIXES):
+                return True
+            if feature.startswith("deferrable_appliance_") and feature.endswith(cls._FLAT_DEFERRABLE_SENTINEL_SUFFIXES):
+                return True
+        return False
 
     def _apply_observation_value(
-        self, event: RobustnessEvent, original: float, target_key: str, step: int,
+        self,
+        event: RobustnessEvent,
+        original: float,
+        target_key: str,
+        step: int,
         stuck_values: Optional[Dict[Tuple[str, str], float]] = None,
+        *,
+        target_type: Optional[str] = None,
+        feature: Optional[str] = None,
+        pre_original: Optional[float] = None,
     ) -> float:
         if event.module == "asset":
             return self._event_replacement_value(event)
+
+        baseline_value = original if pre_original is None else pre_original
+        if (
+            event.module == "observation"
+            and event.mode in self._SENTINEL_PRESERVING_MODES
+            and target_type is not None
+            and feature is not None
+            and self._is_sentinel_bearing_observation(target_type, feature)
+            and abs(float(original) - self.UNAVAILABLE_SENTINEL) <= self._SENTINEL_TOLERANCE
+            and abs(float(baseline_value) - self.UNAVAILABLE_SENTINEL) <= self._SENTINEL_TOLERANCE
+        ):
+            return float(self.UNAVAILABLE_SENTINEL)
 
         if event.mode == "missing":
             return self._event_replacement_value(event)
@@ -900,7 +1222,7 @@ class CityLearnRobustnessService:
 
     def _apply_action_value(self, event: RobustnessEvent, original: float, target_key: str, step: int) -> float:
         if event.mode == "dropout":
-            return 0.0
+            return self._last_applied_action_before(target_key, step)
         if event.mode == "noise":
             std = 0.0 if event.std is None else float(event.std)
             return float(original) + float(self._noise(event, target_key, step, std))
@@ -909,7 +1231,7 @@ class CityLearnRobustnessService:
         if event.mode == "stuck":
             key = (event.event_id, target_key)
             if key not in self._stuck_values:
-                self._stuck_values[key] = float(original)
+                self._stuck_values[key] = self._last_applied_action_before(target_key, step)
             return self._stuck_values[key]
         if event.mode == "delay":
             history = self._action_history.get(target_key, [])
@@ -922,6 +1244,69 @@ class CityLearnRobustnessService:
             return float(np.clip(original, low, high))
 
         return float(original)
+
+    def _flat_feature_descriptor(
+        self,
+        building,
+        feature: str,
+        *,
+        is_shared: bool,
+        central_agent: bool,
+    ) -> Mapping[str, Any]:
+        target_type = "district" if is_shared else "building"
+        target_id = "District" if is_shared else building.name
+        building_name = None if (is_shared and central_agent) else building.name
+        descriptor = dict(
+            self._observation_descriptor(
+                target_type,
+                target_id,
+                feature,
+                building_name=building_name,
+            )
+        )
+        if is_shared and not central_agent:
+            descriptor["target_key"] = f"district:{building.name}:{feature}"
+
+        feat = str(feature)
+        b_name = building.name
+        if feat in {"electrical_storage_soc", "electrical_storage_electricity_consumption"}:
+            descriptor["asset_type"] = "storage"
+            descriptor["asset_raw_id"] = "electrical_storage"
+            descriptor["asset_global_id"] = f"{b_name}/electrical_storage"
+        elif feat == "solar_generation":
+            descriptor["asset_type"] = "pv"
+            descriptor["asset_raw_id"] = "pv"
+            descriptor["asset_global_id"] = f"{b_name}/pv"
+        elif feat.startswith("deferrable_appliance_") and feat != "deferrable_appliance_electricity_consumption":
+            for appliance in getattr(building, "deferrable_appliances", None) or ():
+                aid = str(getattr(appliance, "name", ""))
+                if aid and feat.startswith(f"deferrable_appliance_{aid}_"):
+                    descriptor["asset_type"] = "deferrable_appliance"
+                    descriptor["asset_raw_id"] = aid
+                    descriptor["asset_global_id"] = f"{b_name}/{aid}"
+                    break
+        else:
+            for charger in getattr(building, "electric_vehicle_chargers", None) or ():
+                cid = str(getattr(charger, "charger_id", ""))
+                if not cid:
+                    continue
+                if any(
+                    feat.startswith(f"{prefix}{cid}_")
+                    for prefix in (
+                        "electric_vehicle_charger_",
+                        "connected_electric_vehicle_at_charger_",
+                        "incoming_electric_vehicle_at_charger_",
+                        "charger_",
+                        "charging_phase_one_hot_",
+                    )
+                ):
+                    descriptor["asset_type"] = "charger"
+                    descriptor["asset_raw_id"] = cid
+                    descriptor["asset_global_id"] = f"{b_name}/{cid}"
+                    descriptor["charger_obj"] = charger
+                    break
+
+        return descriptor
 
     def _flat_observation_layout(self) -> List[List[Mapping[str, Any]]]:
         signature = self._layout_signature()
@@ -940,30 +1325,34 @@ class CityLearnRobustnessService:
                     if feature in shared and feature in seen_shared:
                         continue
                     is_shared = feature in shared
-                    target_type = "district" if is_shared else "building"
-                    target_id = "District" if is_shared else building.name
-                    building_name = None if is_shared else building.name
                     agent_layout.append(
-                        self._observation_descriptor(target_type, target_id, feature, building_name=building_name)
+                        self._flat_feature_descriptor(
+                            building, feature, is_shared=is_shared, central_agent=True
+                        )
                     )
                     if is_shared:
                         seen_shared.add(feature)
             layout.append(agent_layout)
         else:
             for building in env.buildings:
-                agent_layout = []
-                for feature in building.flat_observation_order:
-                    is_shared = feature in shared
-                    target_type = "district" if is_shared else "building"
-                    target_id = "District" if is_shared else building.name
-                    building_name = None if is_shared else building.name
-                    agent_layout.append(
-                        self._observation_descriptor(target_type, target_id, feature, building_name=building_name)
+                agent_layout = [
+                    self._flat_feature_descriptor(
+                        building, feature, is_shared=(feature in shared), central_agent=False
                     )
+                    for feature in building.flat_observation_order
+                ]
                 layout.append(agent_layout)
 
         self._flat_layout_cache = (signature, layout)
         return layout
+
+    @staticmethod
+    def _clip_descriptor_action(descriptor: Mapping[str, Any], value: float) -> float:
+        bounds = descriptor.get("bounds")
+        if bounds is not None:
+            low, high = bounds
+            return float(np.clip(float(value), float(low), float(high)))
+        return float(np.clip(float(value), -1.0, 1.0))
 
     def _action_descriptors(self, actions: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
         descriptors: List[Mapping[str, Any]] = []
@@ -974,6 +1363,12 @@ class CityLearnRobustnessService:
 
             building = self.env.buildings[building_index]
             mutable = action_dict
+            bounds_by_action: Dict[str, Tuple[float, float]] = {}
+            action_space = getattr(building, "action_space", None)
+            active_actions = getattr(building, "active_actions", None) or ()
+            if action_space is not None and hasattr(action_space, "low") and hasattr(action_space, "high"):
+                for name, low, high in zip(active_actions, action_space.low.tolist(), action_space.high.tolist()):
+                    bounds_by_action[str(name)] = (float(low), float(high))
 
             for key, value in list(mutable.items()):
                 if not key.endswith("_action"):
@@ -997,6 +1392,7 @@ class CityLearnRobustnessService:
                         "raw_id": feature,
                         "global_id": f"{building.name}/{feature}" if target_type == "storage" else building.name,
                         "target_key": f"{target_type}:{target_id}:{feature}",
+                        "bounds": bounds_by_action.get(feature),
                         "get": getter,
                         "set": setter,
                     }
@@ -1020,6 +1416,34 @@ class CityLearnRobustnessService:
                             "raw_id": str(charger_id),
                             "global_id": f"{building.name}/{charger_id}",
                             "target_key": f"charger:{building.name}:{charger_id}:electric_vehicle_storage",
+                            "bounds": bounds_by_action.get(f"electric_vehicle_storage_{charger_id}"),
+                            "get": getter,
+                            "set": setter,
+                        }
+                    )
+
+            # Escalator actions stay building-level targets named by their action (`escalator_<id>`).
+            escalator_actions = mutable.get("escalator_actions", {})
+            if isinstance(escalator_actions, Mapping):
+                for action_name in list(escalator_actions.keys()):
+                    feature = str(action_name)
+
+                    def getter(container=escalator_actions, action_key=action_name):
+                        return float(container.get(action_key, 0.0))
+
+                    def setter(updated, container=escalator_actions, action_key=action_name):
+                        container[action_key] = float(updated)
+
+                    descriptors.append(
+                        {
+                            "target_type": "building",
+                            "target_id": building.name,
+                            "target_feature": feature,
+                            "building": building.name,
+                            "raw_id": feature,
+                            "global_id": building.name,
+                            "target_key": f"building:{building.name}:{feature}",
+                            "bounds": bounds_by_action.get(feature),
                             "get": getter,
                             "set": setter,
                         }
@@ -1028,7 +1452,13 @@ class CityLearnRobustnessService:
             deferrable_actions = mutable.get("deferrable_appliance_actions", {})
             if isinstance(deferrable_actions, Mapping):
                 for action_name in list(deferrable_actions.keys()):
-                    appliance_id = str(action_name).replace("deferrable_appliance_", "")
+                    feature = str(action_name)
+                    prefix = "deferrable_appliance_"
+                    appliance_id = (
+                        feature[len(prefix):]
+                        if feature.startswith(prefix)
+                        else feature
+                    )
 
                     def getter(container=deferrable_actions, action_key=action_name):
                         return float(container.get(action_key, 0.0))
@@ -1045,6 +1475,7 @@ class CityLearnRobustnessService:
                             "raw_id": appliance_id,
                             "global_id": f"{building.name}/{appliance_id}",
                             "target_key": f"deferrable_appliance:{building.name}:{appliance_id}:start",
+                            "bounds": bounds_by_action.get(str(action_name)),
                             "get": getter,
                             "set": setter,
                         }
@@ -1077,11 +1508,10 @@ class CityLearnRobustnessService:
                 if not table_spec:
                     return False
                 return bool(self._matching_entity_rows(event, event.target_type, list(table_spec.get("ids", []))))
-            if event.target_type in {"building", "district"}:
-                return any(
-                    self._observation_event_matches(event, descriptor)
-                    for agent in self._flat_observation_layout() for descriptor in agent
-                )
+            return any(
+                self._observation_event_matches(event, descriptor)
+                for agent in self._flat_observation_layout() for descriptor in agent
+            )
 
         if event.module == "action":
             descriptors = self._validation_action_descriptors()
@@ -1123,23 +1553,8 @@ class CityLearnRobustnessService:
         return targets
 
     def _validation_action_descriptors(self) -> List[Mapping[str, Any]]:
-        zero_actions = []
-        for building in self.env.buildings:
-            action_dict = {}
-            ev_actions = {}
-            deferrable_actions = {}
-            for action_name in building.active_actions:
-                if action_name.startswith("electric_vehicle_storage_"):
-                    ev_actions[action_name.replace("electric_vehicle_storage_", "")] = 0.0
-                elif action_name.startswith("deferrable_appliance_"):
-                    deferrable_actions[action_name] = 0.0
-                else:
-                    action_dict[f"{action_name}_action"] = 0.0
-            if ev_actions:
-                action_dict["electric_vehicle_storage_actions"] = ev_actions
-            if deferrable_actions:
-                action_dict["deferrable_appliance_actions"] = deferrable_actions
-            zero_actions.append(action_dict)
+        # The same routing as the parsers, so validation sees exactly the targets the runtime exposes.
+        zero_actions = [dict(zero_building_action_kwargs(building.active_actions)) for building in self.env.buildings]
         return self._action_descriptors(zero_actions)
 
     def _observation_event_matches(self, event: RobustnessEvent, descriptor: Mapping[str, Any]) -> bool:
@@ -1167,8 +1582,32 @@ class CityLearnRobustnessService:
     def _target_matches(self, event: RobustnessEvent, descriptor: Mapping[str, Any]) -> bool:
         descriptor_type = str(descriptor.get("target_type", "")).lower()
         if event.target_type != descriptor_type:
-            if event.target_type == "building" and descriptor.get("building") == event.target_id:
-                return True
+            if event.target_type == "building" and descriptor.get("building") is not None:
+                if event.target_id == "*" or descriptor.get("building") == event.target_id:
+                    return True
+            asset_type = str(descriptor.get("asset_type", "")).lower()
+            if asset_type and event.target_type == asset_type:
+                if event.target_id == "*":
+                    return True
+                asset_candidates = {
+                    str(descriptor.get("building", "")),
+                    str(descriptor.get("asset_raw_id", "")),
+                    str(descriptor.get("asset_global_id", "")),
+                }
+                return event.target_id in asset_candidates
+            if asset_type == "charger" and event.target_type == "ev":
+                charger_obj = descriptor.get("charger_obj")
+                if charger_obj is not None:
+                    ev_ids = {
+                        str(getattr(ev_obj, "name", ""))
+                        for ev_obj in (
+                            getattr(charger_obj, "connected_electric_vehicle", None),
+                            getattr(charger_obj, "incoming_electric_vehicle", None),
+                        )
+                        if ev_obj is not None
+                    }
+                    if ev_ids and (event.target_id == "*" or event.target_id in ev_ids):
+                        return True
             return False
 
         if event.target_id == "*":
@@ -1189,8 +1628,8 @@ class CityLearnRobustnessService:
     def _feature_matches(event_feature: str, candidate: str) -> bool:
         if event_feature in {"", "*"}:
             return True
-        event_feature = str(event_feature).replace("_action", "")
-        candidate = str(candidate).replace("_action", "")
+        event_feature = str(event_feature).lower().replace("_action", "")
+        candidate = str(candidate).lower().replace("_action", "")
         return event_feature == candidate
 
     def _observation_feature_allowed(self, event: RobustnessEvent, feature: str) -> bool:
@@ -1276,7 +1715,9 @@ class CityLearnRobustnessService:
             # remain separate observation/action corruption records, but the
             # asset-time KPI must count the physical entity once per step.
             asset_identity = str(
-                descriptor.get("global_id")
+                descriptor.get("asset_global_id")
+                or descriptor.get("global_id")
+                or descriptor.get("asset_raw_id")
                 or descriptor.get("raw_id")
                 or descriptor.get("target_id")
                 or target_key
@@ -1375,10 +1816,31 @@ class CityLearnRobustnessService:
         if len(history) > max_len:
             del history[:-max_len]
 
+    def _record_applied_action(self, target_key: str, step: int, value: float):
+        step_int = int(step)
+        val = float(value)
+        history = self._applied_action_history.setdefault(target_key, [])
+        if history and history[-1][0] == step_int:
+            history[-1] = (step_int, val)
+        else:
+            history.append((step_int, val))
+        if len(history) > 2:
+            del history[:-2]
+
+    def _last_applied_action_before(self, target_key: str, step: int) -> float:
+        step_int = int(step)
+        history = self._applied_action_history.get(target_key, ())
+        for recorded_step, value in reversed(history):
+            if recorded_step < step_int:
+                return float(value)
+        return 0.0
+
     def _noise(self, event: RobustnessEvent, target_key: str, step: int, std: float) -> float:
         if std == 0.0:
             return 0.0
-        payload = f"{self.random_seed}:{event.event_id}:{step}:{target_key}".encode("utf-8")
+        payload = f"{self.random_seed}:{event.event_id}:{step}:{target_key}"
+        namespace = getattr(self.env, "random_stream_namespace", None)
+        payload = (payload if namespace is None else f"{payload}:{namespace}").encode("utf-8")
         seed = int.from_bytes(hashlib.sha256(payload).digest()[:4], "little")
         return float(np.random.RandomState(seed).normal(0.0, std))
 

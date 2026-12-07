@@ -39,6 +39,12 @@ class MARLISA(SAC):
         self.pca_compression = pca_compression
 
         super().__init__(*args, **kwargs)
+        if getattr(self.env.unwrapped, 'central_agent', False):
+            raise ValueError('MARLISA requires central_agent=False (multi-agent decentralized control).')
+        if any('net_electricity_consumption' not in names for names in self.observation_names):
+            raise ValueError(
+                "MARLISA requires 'net_electricity_consumption' to be active in observation_names for every building."
+            )
 
         self.regression_buffer_capacity = regression_buffer_capacity
         self.start_regression_time_step = start_regression_time_step
@@ -179,7 +185,8 @@ class MARLISA(SAC):
 
                     if terminated or truncated:
                         # No action, hence no coordination variables, is computed for the episode's final observation,
-                        # so c stands in for them (as before); they do not enter the TD target when terminated.
+                        # so c stands in for them (as before). They do not enter the TD target when terminated; at a
+                        # truncation, the default end of a CityLearn episode, the target bootstraps with them.
                         self.__push_transition(i, o, a, r, np.hstack(np.concatenate((n, c), dtype=float)), terminated)
 
                     else:
@@ -394,15 +401,10 @@ class MARLISA(SAC):
     def shuffle_coordination_order(self, action_order: List[int]):
         """Shuffle, in place, the order in which buildings act during exploration with information sharing.
 
-        With ``random_stream_version='v1'`` the order is shuffled by ``RandomState(random_seed + time_step)``, as in
-        CityLearn 3.6.0, so seed ``s`` at time step ``t + 1`` repeats seed ``s + 1`` at time step ``t``. With ``'v2'``
-        it is shuffled by one generator per episode, derived from :py:attr:`random_seed` and the episode.
+        It is shuffled by one generator per episode, derived from :py:attr:`random_seed` and the episode.
         """
 
-        if self.random_stream_version == random_streams.LEGACY_RANDOM_STREAM_VERSION:
-            np.random.RandomState(int(self.random_seed + self.time_step)).shuffle(action_order)
-        else:
-            self.episode_random_generator(random_streams.AGENT_COORDINATION_ORDER).shuffle(action_order)
+        self.episode_random_generator(random_streams.AGENT_COORDINATION_ORDER).shuffle(action_order)
 
     def get_exploration_prediction_without_information_sharing(self, observations: List[List[float]]) -> Tuple[List[List[float]], List[List[float]]]:
         actions = super().get_exploration_prediction(observations)
@@ -457,7 +459,12 @@ class MARLISA(SAC):
             self.energy_size_coefficient.append(coef)
             self.total_coefficient += coef
 
-        self.energy_size_coefficient = [c/self.total_coefficient for c in self.energy_size_coefficient]
+        if self.total_coefficient <= 0.0:
+            count = max(len(self.energy_size_coefficient), 1)
+            self.energy_size_coefficient = [1.0 / count for _ in self.energy_size_coefficient]
+            self.total_coefficient = 1.0
+        else:
+            self.energy_size_coefficient = [c/self.total_coefficient for c in self.energy_size_coefficient]
 
     def set_regression_encoders(self) -> List[List[Encoder]]:
         r"""Get observation value transformers/encoders for use in MARLISA agent internal regression model.

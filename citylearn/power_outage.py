@@ -15,8 +15,8 @@ class PowerOutage:
     random_seed: int, optional
         Pseudorandom number generator seed for repeatable results.
     random_stream_version: str, optional
-        Derivation of the outage stream, ``'v2'`` (default) or ``'v1'`` (CityLearn 3.6.0 and earlier); see
-        :py:mod:`citylearn.random_streams`. A building that owns the model sets it to its own version at reset.
+        Derivation of the outage stream, ``'v2'``, the only version; see :py:mod:`citylearn.random_streams`.
+        A building that owns the model sets it to its own version at reset.
     """
 
     def __init__(self, random_seed: int = None, random_stream_version: Union[str, int] = None):
@@ -50,9 +50,8 @@ class PowerOutage:
     ) -> None:
         """Give the model a stable stream for this building and episode, shared by the controller and BAU.
 
-        With ``'v1'`` only an unseeded model uses it: a seeded model draws ``RandomState(random_seed)``
-        in every building and episode. With ``'v2'`` the stream is derived from the model's seed, or
-        the environment seed when the model has none, the building, the episode key and the window.
+        The stream is derived from the model's seed, or the environment seed when the model has none, the
+        building, the episode key and the window.
         """
 
         if random_stream_version is not None:
@@ -63,11 +62,8 @@ class PowerOutage:
         self._episode_root_seed = seed
         self._episode_stream_key = (building_name, random_stream_episode, int(start), int(end))
 
-    def _signal_random_state(self) -> Union[np.random.RandomState, np.random.Generator]:
+    def _signal_random_state(self) -> np.random.Generator:
         """Random stream for one call of :py:meth:`get_signals`."""
-
-        if self.random_stream_version == random_streams.LEGACY_RANDOM_STREAM_VERSION:
-            return np.random.RandomState(self.random_seed)
 
         explicit_seed = self.__random_seed
         key = getattr(self, '_episode_stream_key', None)
@@ -162,15 +158,45 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
     
     @saifi.setter
     def saifi(self, value: float):
-        self.__saifi = 1.436 if value is None else value
+        if value is None:
+            self.__saifi = 1.436
+            return
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError('saifi must be a finite number in [0, 365].')
+        scalar = float(value)
+        if not np.isfinite(scalar) or scalar < 0.0 or scalar > 365.0:
+            raise ValueError('saifi must be a finite number in [0, 365].')
+        self.__saifi = scalar
 
     @caidi.setter
     def caidi(self, value: float):
-        self.__caidi = 331.2 if value is None else value
+        if value is None:
+            self.__caidi = 331.2
+            return
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError('caidi must be a non-negative finite number.')
+        scalar = float(value)
+        if not np.isfinite(scalar) or scalar < 0.0:
+            raise ValueError('caidi must be a non-negative finite number.')
+        self.__caidi = scalar
 
     @start_time_steps.setter
     def start_time_steps(self, value: List[float]):
-        self.__start_time_steps = value
+        if value is None:
+            self.__start_time_steps = None
+            return
+        items = list(value)
+        if len(items) == 0:
+            raise ValueError('start_time_steps must not be empty when provided.')
+        validated = []
+        for idx, item in enumerate(items):
+            if isinstance(item, (bool, np.bool_)):
+                raise ValueError(f'start_time_steps[{idx}] must be a non-negative finite number.')
+            scalar = float(item)
+            if not np.isfinite(scalar) or scalar < 0.0:
+                raise ValueError(f'start_time_steps[{idx}] must be a non-negative finite number.')
+            validated.append(scalar)
+        self.__start_time_steps = validated
 
     def get_signals(self, time_steps: int, seconds_per_time_step: float, **kwargs) -> np.ndarray:
         """Returns power outage signal time series.
@@ -198,7 +224,6 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         """
 
         nprs = self._signal_random_state()
-        legacy = self.random_stream_version == random_streams.LEGACY_RANDOM_STREAM_VERSION
         days_per_year = 365.0
         seconds_per_day = 86400.0
         seconds_per_minute = 60.0
@@ -209,36 +234,21 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         start_time_steps = list(range(int(time_steps_per_day))) if self.start_time_steps is None else self.start_time_steps
         signals = np.zeros(time_steps, dtype=int)
 
-        if legacy:
-            # CityLearn 3.6.0: drops day 0 and the partial last day, and floors durations.
-            outage_days = nprs.binomial(n=1, p=daily_outage_probability, size=int(day_count))
-            outage_day_ixs = outage_days*np.arange(outage_days.shape[0])
-            outage_day_ixs = outage_day_ixs[outage_day_ixs != 0]
-            outage_day_count = outage_days[outage_days == 1].shape[0]
-            outage_start_time_steps = nprs.choice(start_time_steps, size=outage_day_count)
-            outage_durations = nprs.exponential(scale=self.caidi, size=outage_day_count) # [mins]
-            outage_duration_time_steps = outage_durations*time_steps_per_minute
-
-            for i, j , k in zip(outage_day_ixs, outage_start_time_steps, outage_duration_time_steps):
-                start_ix = i*time_steps_per_day + j
-                end_ix = start_ix + k
-                start_ix = int(start_ix)
-                end_ix = int(end_ix)
-                signals[start_ix:end_ix] = 1
-
-            return signals
-
         # Every day can have an outage, the partial last day included; an outage that starts past
         # the end of the series is dropped and one that runs past it is truncated.
         outage_days = nprs.binomial(n=1, p=daily_outage_probability, size=int(math.ceil(day_count - 1e-9)))
         outage_day_ixs = np.flatnonzero(outage_days)
         outage_start_time_steps = nprs.choice(start_time_steps, size=outage_day_ixs.size)
-        outage_durations = nprs.exponential(scale=self.caidi, size=outage_day_ixs.size) # [mins]
+        if self.caidi > 0.0:
+            outage_durations = nprs.exponential(scale=self.caidi, size=outage_day_ixs.size) # [mins]
+        else:
+            outage_durations = np.zeros(outage_day_ixs.size, dtype=float)
         # Round to the nearest step, so durations are not biased half a step short.
         outage_duration_time_steps = np.floor(outage_durations*time_steps_per_minute + 0.5).astype(int)
 
         for i, j, k in zip(outage_day_ixs, outage_start_time_steps, outage_duration_time_steps):
             start_ix = int(math.floor(i*time_steps_per_day + j))
-            signals[start_ix:start_ix + int(k)] = 1
+            if 0 <= start_ix < time_steps and int(k) > 0:
+                signals[start_ix:min(start_ix + int(k), time_steps)] = 1
 
         return signals

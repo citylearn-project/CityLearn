@@ -110,12 +110,17 @@ def _check_entity(env, mismatches):
         )
         index = entity._safe_index
         bess = index(building.electrical_storage_electricity_consumption, endogenous_t)
+        chargers = building.electric_vehicle_chargers or ()
+        if chargers:
+            ev_charge = sum(max(index(c.electricity_consumption, endogenous_t), 0.0) for c in chargers)
+        else:
+            ev_charge = max(index(building.chargers_electricity_consumption, endogenous_t), 0.0)
         loads = [
-            index(getattr(building, f'{name}_electricity_consumption'), endogenous_t)
-            for name in ('cooling', 'heating', 'dhw', 'non_shiftable_load', 'deferrable_appliances', 'chargers')
+            index(getattr(building, f'{name}_electricity_consumption', ()), endogenous_t)
+            for name in ('cooling', 'heating', 'dhw', 'non_shiftable_load', 'deferrable_appliances', 'escalators')
         ]
-        load = max(sum(loads), 0.0)
-        for name, value in (('bess_energy_kwh_step', bess), ('load_energy_kwh_step', load)):
+        load = max(sum(loads) + ev_charge, 0.0)
+        for name, value in (('bess_power_kw', bess / step_hours), ('load_power_kw', load / step_hours)):
             if not _identical(metrics[name], value):
                 mismatches.append((building.name, f'entity:{name}', endogenous_t))
 

@@ -9,8 +9,7 @@ from platformdirs import user_cache_dir
 import shutil
 import tempfile
 from urllib.parse import quote
-from typing import Any, Callable, Dict, Iterable, Mapping, List, Optional, Union
-import warnings
+from typing import Any, Dict, Iterable, Mapping, List, NamedTuple, Optional, Union
 import numpy as np
 import pandas as pd
 import requests
@@ -50,18 +49,6 @@ def _parse_env_bool(name: str, default: bool = False) -> bool:
     return bool(parse_bool(value, default=default, path=name))
 
 
-class _DeprecatedClassAttribute:
-    """A class attribute that warns when read and computes its value from the class it is read from."""
-
-    def __init__(self, value: Callable[[type], Any], message: str):
-        self.value = value
-        self.message = message
-
-    def __get__(self, instance, owner):
-        warnings.warn(self.message, DeprecationWarning, stacklevel=2)
-
-        return self.value(owner)
-
 def get_settings():
     directory = os.path.join(os.path.join(os.path.dirname(__file__), 'misc'))
     filepath = os.path.join(directory, 'settings.yaml')
@@ -82,21 +69,6 @@ class DataSet:
     REPOSITORY_DATA_PATH = FileHandler.join_url('data')
     REPOSITORY_DATA_DATASETS_PATH = FileHandler.join_url(REPOSITORY_DATA_PATH, 'datasets')
     REPOSITORY_DATA_MISC_PATH = FileHandler.join_url(REPOSITORY_DATA_PATH, 'misc')
-    GITHUB_API_CONTENT_URL = _DeprecatedClassAttribute(
-        lambda cls: FileHandler.join_url(
-            'https://api.github.com/repos/',
-            os.getenv('CITYLEARN_DATASET_GITHUB_ACCOUNT', cls.GITHUB_ACCOUNT),
-            os.getenv('CITYLEARN_DATASET_REPOSITORY', cls.REPOSITORY_NAME),
-            'contents',
-        ),
-        'DataSet.GITHUB_API_CONTENT_URL is deprecated and unused: get_github_contents() builds the URL from the '
-        'github_account and repository of the DataSet instance.',
-    )
-    DEFAULT_CACHE_DIRECTORY = _DeprecatedClassAttribute(
-        lambda cls: os.path.join(user_cache_dir('citylearn'), os.getenv('CITYLEARN_DATASET_TAG', cls.REPOSITORY_TAG)),
-        'DataSet.DEFAULT_CACHE_DIRECTORY is deprecated and unused; it is not the folder datasets are cached in. '
-        'Use DataSet().cache_directory.',
-    )
     # Folder of `cache_directory` that holds copies of local dataset folders, one subfolder per content key.
     CONTENT_CACHE_DIRECTORY = 'datasets_by_content'
     BATTERY_CHOICES_FILENAME = 'battery_choices.yaml'
@@ -1401,6 +1373,16 @@ class CarbonIntensity(TimeSeriesData):
         super().__init__(start_time_step=start_time_step, end_time_step=end_time_step)
         self.carbon_intensity = add_robustness_noise(carbon_intensity, self.noise_std, noise_random_state, lower=0.0)
 
+class ChargerTripEnergySource(NamedTuple):
+    """Physical source context for validating trip events in a simulation window."""
+
+    filepath: str
+    source_start: int
+    first_row: int
+    previous: Optional[tuple]
+    source_rows: Optional[Mapping[int, tuple]] = None
+
+
 class ChargerSimulation(TimeSeriesData):
     """Charger-centric electric vehicle simulation data class.
 
@@ -1426,19 +1408,21 @@ class ChargerSimulation(TimeSeriesData):
     electric_vehicle_required_soc_departure : np.array
         Target SOC percentage required for the EV at departure time (only for state 1),
         normalized to the [0, 1] range and with added Gaussian noise if provided.
-        Defaults to -0.1 when not present.
+        Defaults to -1.0 when not present.
     electric_vehicle_estimated_arrival_time : np.array
         Number of time steps expected until the EV arrives at the charger (only for state 2).
         Defaults to -1 when not present.
     electric_vehicle_estimated_soc_arrival : np.array
         Estimated SOC percentage at the time of arrival to the charger (only for state 2),
         normalized to the [0, 1] range and with optional Gaussian noise.
-        Defaults to -0.1 when not present.
+        Defaults to -1.0 when not present.
+    electric_vehicle_trip_energy_kwh : np.array, optional
+        Signed net battery energy used on the trip before a connection, in kWh.
+        Values can occur only at the start of a session. Missing values use the ordinary arrival SOC rules.
     soc_unit : str or Mapping[str, str]
         Unit of the SOC columns, ``'percent'`` or ``'fraction'``, for both columns or per column
         name. ``None`` (default) infers it once per column: percent if any valid value is above 1.
-        ``'per_value'`` is the value-by-value rule of physics version 1. The schema loader infers it
-        from the whole column of the file.
+        The schema loader infers it from the whole column of the file.
     """
 
     def __init__(
@@ -1456,6 +1440,8 @@ class ChargerSimulation(TimeSeriesData):
         noise_seed=None,
         noise_start_index=0,
         soc_unit: Union[str, Mapping[str, str]] = None,
+        electric_vehicle_trip_energy_kwh: Iterable[float] = None,
+        trip_energy_source: Optional[ChargerTripEnergySource] = None,
     ):
         """Initialize ChargerSchedule from charger-centric EV CSV input."""
         super().__init__(start_time_step=start_time_step, end_time_step=end_time_step)
@@ -1465,9 +1451,9 @@ class ChargerSimulation(TimeSeriesData):
         noise_random_state = None if noise_seed is None else IndexedNoise(noise_seed, noise_start_index)
 
         default_time_value = -1
-        default_soc_value = -0.1
+        default_soc_value = -1.0
 
-        # One unit per SOC column (#368), not per value. 'per_value' is the rule of physics version 1.
+        # One unit per SOC column (#368), not per value.
         soc_columns = {
             'electric_vehicle_required_soc_departure': electric_vehicle_required_soc_departure,
             'electric_vehicle_estimated_soc_arrival': electric_vehicle_estimated_soc_arrival,
@@ -1477,7 +1463,7 @@ class ChargerSimulation(TimeSeriesData):
 
         for column, values in soc_columns.items():
             unit = declared.get(column)
-            unit = unit if unit == 'per_value' else self._resolve_soc_unit(unit, path=f'soc_unit[{column!r}]')
+            unit = self._resolve_soc_unit(unit, path=f'soc_unit[{column!r}]')
             self._soc_units[column] = (
                 self._soc_series_unit(values, default_soc_value=default_soc_value) if unit is None else unit
             )
@@ -1521,6 +1507,107 @@ class ChargerSimulation(TimeSeriesData):
             noise_std=self.noise_std,
             random_state=noise_random_state,
             unit=self._soc_units['electric_vehicle_estimated_soc_arrival'],
+        )
+
+        self._set_trip_energy(electric_vehicle_trip_energy_kwh, trip_energy_source)
+
+    @staticmethod
+    def _normal_label(value: Any) -> Optional[str]:
+        if not isinstance(value, str):
+            return None
+        stripped = value.strip()
+        return None if stripped.lower() in ('', 'nan') else stripped
+
+    def _set_trip_energy(self, values: Optional[Iterable[float]], source: Optional[ChargerTripEnergySource]) -> None:
+        self.trip_energy_vehicle_ids = frozenset()
+        self.electric_vehicle_trip_energy_kwh = None
+        if values is None:
+            return
+
+        def fail(reason: str, row: Optional[int] = None) -> None:
+            location = ''
+            if source is not None:
+                location = f' in {source.filepath!r}'
+                if row is not None:
+                    location += f' at data row {source.source_start + row - source.first_row + 1}'
+            elif row is not None:
+                location = f' at data row {row + 1}'
+            raise ValueError(f'electric_vehicle_trip_energy_kwh {reason}{location}.')
+
+        dtype = getattr(values, 'dtype', None)
+        if isinstance(dtype, np.dtype) and dtype.kind in 'iuf':
+            trips = np.asarray(values, dtype='float64')
+            recorded = ~np.isnan(trips)
+        else:
+            raw = pd.Series(values, dtype=object)
+            blank = raw.isna() | raw.map(lambda value: isinstance(value, str) and not value.strip())
+            non_real = raw.map(lambda value: isinstance(value, (bool, np.bool_, complex, np.complexfloating)))
+            trips = pd.to_numeric(raw.mask(blank | non_real), errors='coerce').to_numpy(dtype='float64')
+            recorded = ~blank.to_numpy()
+
+        states = self._electric_vehicle_charger_state
+        if trips.ndim != 1 or len(trips) != len(states):
+            fail('must contain a finite number or a blank for each row')
+
+        invalid = np.flatnonzero(recorded & ~np.isfinite(trips))
+        if invalid.size:
+            fail('must be a finite number or a blank', int(invalid[0]))
+
+        ids = self._electric_vehicle_id
+        sessions = self._electric_vehicle_session_id
+        countdowns = self._electric_vehicle_departure_time
+
+        def row_values(row: int) -> tuple:
+            if source is not None and source.source_rows is not None:
+                original = source.source_rows.get(row - source.first_row)
+                if original is not None:
+                    return original
+            return states[row], ids[row], sessions[row], countdowns[row]
+
+        normalized_ids = set()
+        for index in np.flatnonzero(recorded):
+            row = int(index)
+            current = row_values(row)
+            state, vehicle, _, _ = current
+            norm_vehicle = self._normal_label(vehicle)
+            if state != 1 or norm_vehicle is None:
+                fail('requires a connected row with a vehicle ID', row)
+            if source is not None and row == source.first_row:
+                previous = source.previous
+            else:
+                previous = row_values(row - 1) if row > 0 else None
+            if not self._trip_energy_session_start(previous, current):
+                fail('requires the first connected row of a session', row)
+            normalized_ids.add(norm_vehicle)
+
+        self.electric_vehicle_trip_energy_kwh = trips
+        self.trip_energy_vehicle_ids = frozenset(normalized_ids)
+
+    @classmethod
+    def _trip_energy_session_start(cls, previous: Optional[tuple], current: tuple) -> bool:
+        """Whether a connected row with trip energy starts a new session in the trace."""
+        if previous is None:
+            return True
+
+        previous_state, previous_vehicle, previous_session, previous_countdown = previous
+        _, vehicle, session, countdown = current
+        prev_v = cls._normal_label(previous_vehicle)
+        curr_v = cls._normal_label(vehicle)
+        if previous_state != 1 or prev_v is None or prev_v != curr_v:
+            return True
+
+        prev_s = cls._normal_label(previous_session)
+        curr_s = cls._normal_label(session)
+        if prev_s is not None and curr_s is not None:
+            return curr_s != prev_s
+
+        # Without session IDs on both rows, a new recorded trip after the last interval
+        # starts a new visit when the prior countdown reached its final step.
+        return bool(
+            np.isfinite(previous_countdown)
+            and np.isfinite(countdown)
+            and 0 <= previous_countdown <= 1
+            and countdown >= previous_countdown
         )
 
     @staticmethod
@@ -1601,6 +1688,69 @@ class ChargerSimulation(TimeSeriesData):
 
             index -= 1
 
+    @classmethod
+    def resolve_estimated_arrival_soc(
+        cls,
+        simulation: Any,
+        time_step: int,
+        states: Optional[Iterable[float]] = None,
+        *,
+        allow_pre_window: bool = True,
+    ) -> Optional[float]:
+        """Resolve estimated arrival SOC for ``time_step``, preserving pre-slice rows across episode boundaries."""
+
+        step = int(time_step)
+        sim_dict = getattr(simulation, '__dict__', None) or {}
+        start_offset = getattr(simulation, 'start_time_step', None)
+        full_states = sim_dict.get('_electric_vehicle_charger_state')
+        full_est_soc = sim_dict.get('_electric_vehicle_estimated_soc_arrival')
+
+        if (
+            allow_pre_window
+            and start_offset is not None
+            and int(start_offset) > 0
+            and full_states is not None
+            and full_est_soc is not None
+        ):
+            global_step = int(start_offset) + step
+            use_unsliced = 0 <= global_step < len(full_states)
+            if use_unsliced and states is not None:
+                try:
+                    local_state = float(states[step])
+                    global_state = float(full_states[global_step])
+                    use_unsliced = (
+                        (np.isnan(local_state) and np.isnan(global_state))
+                        or local_state == global_state
+                    )
+                except (IndexError, TypeError, ValueError):
+                    use_unsliced = False
+            if use_unsliced:
+                full_ev_ids = sim_dict.get('_electric_vehicle_id')
+                full_session_ids = sim_dict.get('_electric_vehicle_session_id')
+                idx = cls.arrival_soc_index(
+                    full_states,
+                    full_ev_ids,
+                    full_est_soc,
+                    global_step,
+                    full_session_ids,
+                )
+                if idx is not None and 0 <= idx < len(full_est_soc):
+                    return float(full_est_soc[idx])
+                return None
+
+        local_states = getattr(simulation, 'electric_vehicle_charger_state', None) if states is None else states
+        local_est_soc = getattr(simulation, 'electric_vehicle_estimated_soc_arrival', None)
+        idx = cls.arrival_soc_index(
+            local_states,
+            getattr(simulation, 'electric_vehicle_id', None),
+            local_est_soc,
+            step,
+            getattr(simulation, 'electric_vehicle_session_id', None),
+        )
+        if idx is not None and local_est_soc is not None and 0 <= idx < len(local_est_soc):
+            return float(local_est_soc[idx])
+        return None
+
     # Units of the SOC columns of a charger file, see `_soc_series_unit`.
     _SOC_UNITS = ('percent', 'fraction')
 
@@ -1616,7 +1766,7 @@ class ChargerSimulation(TimeSeriesData):
     _SOC_FRACTION_TOLERANCE = 1.0e-6
 
     @classmethod
-    def _soc_series_unit(cls, *series: Iterable[float], default_soc_value: float = -0.1) -> str:
+    def _soc_series_unit(cls, *series: Iterable[float], default_soc_value: float = -1.0) -> str:
         """Unit of SOC values: ``'percent'`` if any valid value is above 1, else ``'fraction'``.
 
         Missing values (NaN, `default_soc_value` and negative sentinels) are ignored. The unit is
@@ -1628,8 +1778,7 @@ class ChargerSimulation(TimeSeriesData):
             if values is None:
                 continue
 
-            raw = pd.to_numeric(pd.Series(np.ravel(np.asarray(values, dtype=object))), errors='coerce')
-            raw = raw.to_numpy(dtype='float64')
+            raw = cls._soc_float_values(values)
             valid = np.isfinite(raw) & (raw >= 0.0) & (raw != default_soc_value)
 
             if np.any(raw[valid] > 1.0 + cls._SOC_FRACTION_TOLERANCE):
@@ -1638,17 +1787,33 @@ class ChargerSimulation(TimeSeriesData):
         return 'fraction'
 
     @classmethod
-    def _soc_fraction_values_in_percent(cls, values: Iterable[float], default_soc_value: float = -0.1) -> np.ndarray:
+    def _soc_fraction_values_in_percent(cls, values: Iterable[float], default_soc_value: float = -1.0) -> np.ndarray:
         """Valid values strictly between 0 and 1 of a series read as percent.
 
         A percent column normally has none: 1 (1 %) is its smallest non-zero value. Values such as 0.3
         suggest a fraction column that one stray value above 1 turned into percent.
         """
 
-        raw = pd.to_numeric(pd.Series(np.ravel(np.asarray(values, dtype=object))), errors='coerce')
-        raw = raw.to_numpy(dtype='float64')
+        raw = cls._soc_float_values(values)
         valid = np.isfinite(raw) & (raw != default_soc_value)
         return raw[valid & (raw > 0.0) & (raw < 1.0)]
+
+    @staticmethod
+    def _soc_float_values(values: Iterable[float]) -> np.ndarray:
+        """SOC values as a flat float64 array; values that are not numbers become NaN.
+
+        A numeric array, such as a column of a loaded file, is converted directly. Other values (strings,
+        mixed objects, nullable columns with ``pd.NA``) go through ``pd.to_numeric``, which takes about a
+        second per million values: on the 15 s datasets it made building an environment 4 s slower.
+        """
+
+        dtype = getattr(values, 'dtype', None)
+
+        if isinstance(values, (np.ndarray, pd.Series)) and isinstance(dtype, np.dtype) and dtype.kind in 'biuf':
+            return np.ravel(np.asarray(values)).astype('float64')
+
+        raw = pd.to_numeric(pd.Series(np.ravel(np.asarray(values, dtype=object))), errors='coerce')
+        return raw.to_numpy(dtype='float64')
 
     @classmethod
     def _resolve_soc_unit(cls, value: str = None, path: str = 'soc_unit') -> Union[str, None]:
@@ -1668,7 +1833,7 @@ class ChargerSimulation(TimeSeriesData):
     def normalize_soc_series(
         cls,
         values: Iterable[float],
-        default_soc_value: float = -0.1,
+        default_soc_value: float = -1.0,
         noise_std: float = 0.0,
         random_state=None,
     ) -> np.ndarray:
@@ -1687,7 +1852,7 @@ class ChargerSimulation(TimeSeriesData):
     def _normalize_soc_series(
         cls,
         values: Iterable[float],
-        default_soc_value: float = -0.1,
+        default_soc_value: float = -1.0,
         noise_std: float = 0.0,
         random_state=None,
         unit: str = None,
@@ -1695,9 +1860,7 @@ class ChargerSimulation(TimeSeriesData):
         """:py:meth:`normalize_soc_series` with an explicit `unit`.
 
         ``'percent'`` divides every value by 100 and ``'fraction'`` keeps it. ``None`` infers the
-        unit once for the whole series with :py:meth:`_soc_series_unit`. ``'per_value'`` is the rule
-        of physics version 1: a value in [0, 1] is a fraction and a value above 1 a percentage, value
-        by value, so 1 (1 %) in a percent file is read as 100 %.
+        unit once for the whole series with :py:meth:`_soc_series_unit`.
         """
 
         raw = np.array(values, dtype='float32')
@@ -1705,14 +1868,10 @@ class ChargerSimulation(TimeSeriesData):
         normalized = np.full(raw.shape, float(default_soc_value), dtype='float32')
         valid = (raw != default_soc_value) & (raw >= 0.0)
 
-        if unit == 'per_value':
-            fraction = valid & (raw <= 1.0)
-            percent = valid & (raw > 1.0)
-        else:
-            unit = cls._soc_series_unit(values, default_soc_value=default_soc_value) \
-                if unit is None else cls._resolve_soc_unit(unit, path='unit')
-            percent = valid if unit == 'percent' else np.zeros(raw.shape, dtype=bool)
-            fraction = valid & ~percent
+        unit = cls._soc_series_unit(values, default_soc_value=default_soc_value) \
+            if unit is None else cls._resolve_soc_unit(unit, path='unit')
+        percent = valid if unit == 'percent' else np.zeros(raw.shape, dtype=bool)
+        fraction = valid & ~percent
 
         normalized[fraction] = raw[fraction]
         normalized[percent] = raw[percent] / 100.0
@@ -1762,9 +1921,23 @@ class EscalatorSimulation(TimeSeriesData):
         if frame[numeric_columns].isna().any().any() or not np.isfinite(frame[numeric_columns].to_numpy(dtype='float64')).all():
             raise ValueError(f'{source_label} contains non-finite values in required columns.')
 
-        time_steps = frame['time_step'].to_numpy(dtype='int64')
-        if not np.array_equal(time_steps, np.arange(len(frame), dtype='int64')):
-            raise ValueError(f'{source_label}.time_step must be contiguous and start at 0.')
+        raw_steps = frame['time_step'].to_numpy(dtype='float64')
+        if len(raw_steps) == 0 or not np.all(np.floor(raw_steps) == raw_steps):
+            raise ValueError(f'{source_label}.time_step must contain contiguous non-negative integers.')
+        time_steps = raw_steps.astype('int64')
+        if int(time_steps[0]) < 0:
+            raise ValueError(f'{source_label}.time_step must be non-negative.')
+        expected_contiguous = np.arange(int(time_steps[0]), int(time_steps[0]) + len(frame), dtype='int64')
+        padded_terminal = (
+            len(frame) >= 2
+            and int(time_steps[-1]) == int(time_steps[-2])
+            and np.array_equal(
+                time_steps[:-1],
+                np.arange(int(time_steps[0]), int(time_steps[0]) + len(frame) - 1, dtype='int64'),
+            )
+        )
+        if not (np.array_equal(time_steps, expected_contiguous) or padded_terminal):
+            raise ValueError(f'{source_label}.time_step must be contiguous.')
 
         non_negative = (
             'passengers_from_trains_15min', 'background_pedestrians_15min',
@@ -1833,6 +2006,7 @@ class DeferrableApplianceSimulation:
         self.source_label = source_label or 'deferrable_appliance'
         self.cycle_profiles = dict(cycle_profiles)
         self.flexibility_schedule = list(flexibility_schedule)
+        self._validate_announced_time_steps()
         self._validate_non_overlapping_schedule()
 
     @classmethod
@@ -1938,6 +2112,26 @@ class DeferrableApplianceSimulation:
                     f"started at latest_start_time_step."
                 )
 
+            raw_announced = row['announced_time_step'] if 'announced_time_step' in flexibility_schedule.columns else None
+            if raw_announced is None or pd.isna(raw_announced) or str(raw_announced).strip() == '':
+                announced = earliest
+            else:
+                try:
+                    announced = int(raw_announced)
+                except Exception as exc:
+                    raise ValueError(
+                        f"{source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be an integer."
+                    ) from exc
+                if announced < 0:
+                    raise ValueError(
+                        f"{source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be >= 0."
+                    )
+                if announced > earliest:
+                    raise ValueError(
+                        f"{source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step "
+                        f"cannot be greater than earliest_start_time_step."
+                    )
+
             try:
                 priority = float(row['priority'])
             except Exception as exc:
@@ -1948,6 +2142,7 @@ class DeferrableApplianceSimulation:
             schedule.append({
                 'cycle_id': cycle_id,
                 'profile_id': profile_id,
+                'announced_time_step': announced,
                 'earliest_start_time_step': earliest,
                 'latest_start_time_step': latest,
                 'deadline_time_step': deadline,
@@ -1994,6 +2189,29 @@ class DeferrableApplianceSimulation:
             return np.array([], dtype='float32')
 
         return values.astype('float32')
+
+    def _validate_announced_time_steps(self):
+        for cycle in self.flexibility_schedule:
+            raw_announced = cycle.get('announced_time_step')
+            if raw_announced is None:
+                continue
+            cycle_id = cycle.get('cycle_id', '?')
+            try:
+                announced = int(raw_announced)
+            except Exception as exc:
+                raise ValueError(
+                    f"{self.source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be an integer."
+                ) from exc
+            earliest = int(cycle['earliest_start_time_step'])
+            if announced < 0:
+                raise ValueError(
+                    f"{self.source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step must be >= 0."
+                )
+            if announced > earliest:
+                raise ValueError(
+                    f"{self.source_label}.flexibility_schedule cycle '{cycle_id}' announced_time_step "
+                    f"cannot be greater than earliest_start_time_step."
+                )
 
     def _validate_non_overlapping_schedule(self):
         previous = None

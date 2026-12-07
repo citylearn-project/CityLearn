@@ -12,16 +12,21 @@ rows (see [Levels](kpis_reference.md#levels)). In the tables, `{a,b}` stands for
 alternative and `{,_x}` for an optional part; the full names follow each table.
 Which rows appear depends on the scenario's assets and services.
 
+Rows marked **Legacy** keep an older definition so earlier results stay comparable, and rows marked
+**Deprecated** return the same value as another row; both name the canonical row to report instead.
+`evaluate_v2()` gives each row its `status` (`current`, `canonical`, `legacy` or `deprecated`) and
+`replacement`, and export manifests record them in `kpi_definitions`.
+
 | Family | Names |
 |---|---:|
 | [Cost](#cost) | 24 |
-| [Grid energy and load shape](#grid-energy-and-load-shape) | 112 |
+| [Grid energy and load shape](#grid-energy-and-load-shape) | 136 |
 | [Emissions](#emissions) | 28 |
 | [Solar self-consumption](#solar-self-consumption) | 38 |
 | [Community market](#community-market) | 36 |
 | [Batteries](#batteries) | 40 |
 | [Electrical service and phases](#electrical-service-and-phases) | 22 |
-| [Electric vehicles](#electric-vehicles) | 62 |
+| [Electric vehicles](#electric-vehicles) | 74 |
 | [EV departure audit](#ev-departure-audit) | 128 |
 | [Flexible appliances](#flexible-appliances) | 48 |
 | [Flexible-appliance audit](#flexible-appliance-audit) | 68 |
@@ -104,9 +109,13 @@ Equations and rules: [Grid energy and load shape](kpis_reference.md#grid-energy-
 | `energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_to_baseline_signed_net_ratio` | district | ratio | As the import ratio above, on the signed net series (3.6.0 definition). |
 | `energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average{,_signed_net}_{control,business_as_usual,delta_to_business_as_usual}_ratio` | district | ratio | Load-factor penalty of the controlled run, of the BAU run, and control minus BAU, on import power or, with `_signed_net`, on signed net power (3.6.0). |
 | `energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average{,_signed_net}_to_business_as_usual_ratio` | district | ratio | Control load-factor penalty over BAU penalty, on the same series. |
+| `energy_grid_feeder_limit_{import,export}_exceedance_energy_total_{control,business_as_usual,delta_to_business_as_usual}_kwh` | district | kWh | Energy of settled district net import or export above the declared `district_electrical_service` feeder limit (excesses up to 1e-5 kW ignored; monitored without curtailment), for the controlled run, the BAU run, and control minus BAU; emitted only when `district_electrical_service.enabled` is true and undefined for an unconfigured direction. |
+| `energy_grid_feeder_limit_{import,export}_exceedance_peak_{control,business_as_usual,delta_to_business_as_usual}_kw` | district | kW | Highest per-step settled district import or export power exceedance above the declared `district_electrical_service` feeder limit, for the controlled run, the BAU run, and control minus BAU; emitted only when `district_electrical_service.enabled` is true and undefined for an unconfigured direction. |
+| `energy_grid_feeder_limit_{import,export}_exceedance_step_{control,business_as_usual,delta_to_business_as_usual}_count` | district | count | Number of executed steps with settled district import or export exceedance above 1e-9 kWh, for the controlled run, the BAU run, and control minus BAU; emitted only when `district_electrical_service.enabled` is true and undefined for an unconfigured direction. |
+| `energy_grid_window_average_power_{control,business_as_usual,delta_to_business_as_usual}_kw` | building, district | kW | Mean signed net grid power inside the recurring local `evaluation_window` for the controlled run, the BAU run, and control minus BAU; emitted only when `evaluation_window.enabled` is true. |
 
 <details>
-<summary>All 112 names</summary>
+<summary>All 136 names</summary>
 
 ```text
 building_energy_grid_daily_average_export_baseline_kwh
@@ -145,6 +154,9 @@ building_energy_grid_total_net_exchange_business_as_usual_kwh
 building_energy_grid_total_net_exchange_control_kwh
 building_energy_grid_total_net_exchange_delta_kwh
 building_energy_grid_total_net_exchange_delta_to_business_as_usual_kwh
+building_energy_grid_window_average_power_business_as_usual_kw
+building_energy_grid_window_average_power_control_kw
+building_energy_grid_window_average_power_delta_to_business_as_usual_kw
 district_energy_grid_daily_average_export_baseline_kwh
 district_energy_grid_daily_average_export_business_as_usual_kwh
 district_energy_grid_daily_average_export_control_kwh
@@ -160,6 +172,24 @@ district_energy_grid_daily_average_net_exchange_business_as_usual_kwh
 district_energy_grid_daily_average_net_exchange_control_kwh
 district_energy_grid_daily_average_net_exchange_delta_kwh
 district_energy_grid_daily_average_net_exchange_delta_to_business_as_usual_kwh
+district_energy_grid_feeder_limit_export_exceedance_energy_total_business_as_usual_kwh
+district_energy_grid_feeder_limit_export_exceedance_energy_total_control_kwh
+district_energy_grid_feeder_limit_export_exceedance_energy_total_delta_to_business_as_usual_kwh
+district_energy_grid_feeder_limit_export_exceedance_peak_business_as_usual_kw
+district_energy_grid_feeder_limit_export_exceedance_peak_control_kw
+district_energy_grid_feeder_limit_export_exceedance_peak_delta_to_business_as_usual_kw
+district_energy_grid_feeder_limit_export_exceedance_step_business_as_usual_count
+district_energy_grid_feeder_limit_export_exceedance_step_control_count
+district_energy_grid_feeder_limit_export_exceedance_step_delta_to_business_as_usual_count
+district_energy_grid_feeder_limit_import_exceedance_energy_total_business_as_usual_kwh
+district_energy_grid_feeder_limit_import_exceedance_energy_total_control_kwh
+district_energy_grid_feeder_limit_import_exceedance_energy_total_delta_to_business_as_usual_kwh
+district_energy_grid_feeder_limit_import_exceedance_peak_business_as_usual_kw
+district_energy_grid_feeder_limit_import_exceedance_peak_control_kw
+district_energy_grid_feeder_limit_import_exceedance_peak_delta_to_business_as_usual_kw
+district_energy_grid_feeder_limit_import_exceedance_step_business_as_usual_count
+district_energy_grid_feeder_limit_import_exceedance_step_control_count
+district_energy_grid_feeder_limit_import_exceedance_step_delta_to_business_as_usual_count
 district_energy_grid_ratio_to_baseline_export_total_ratio
 district_energy_grid_ratio_to_baseline_import_total_building_mean_ratio
 district_energy_grid_ratio_to_baseline_import_total_ratio
@@ -221,6 +251,9 @@ district_energy_grid_total_net_exchange_business_as_usual_kwh
 district_energy_grid_total_net_exchange_control_kwh
 district_energy_grid_total_net_exchange_delta_kwh
 district_energy_grid_total_net_exchange_delta_to_business_as_usual_kwh
+district_energy_grid_window_average_power_business_as_usual_kw
+district_energy_grid_window_average_power_control_kw
+district_energy_grid_window_average_power_delta_to_business_as_usual_kw
 ```
 
 </details>
@@ -351,7 +384,8 @@ Equations and rules: [Community market](kpis_reference.md#community-market).
 | `cost_community_market_savings_{total,daily_average}_eur` | building, district | EUR | Counterfactual cost minus settled cost; positive when local trading lowered the cost. |
 | `cost_community_market_operator_balance_total_eur` | district | EUR | Money the market keeps (positive) or pays (negative): importers' local payments minus exporters' local revenue. It is zero when all members share one local price at each step. |
 | `solar_self_consumption_community_market_import_share_ratio` | district | ratio | Canonical local share of demand: `local import / (local import + grid import after local)`, the share of the members' gross import covered by local trading. Emitted only when the market is enabled and `community_market.kpis.community_self_consumption_enabled` is true. |
-| `solar_self_consumption_community_market_local_share_of_demand_ratio` | building, district | ratio | Deprecated alias, kept for compatibility: same formula as `import_share` (emitted in every run, undefined only when the denominator is 0). At building level it is the only share of demand. |
+| `solar_self_consumption_community_market_local_share_of_demand_ratio` | building | ratio | Local import over local import plus grid import after local trading (emitted in every run, undefined only when the denominator is 0); the only share of demand at building level. |
+| `solar_self_consumption_community_market_local_share_of_demand_ratio` | district | ratio | **Deprecated** alias of `solar_self_consumption_community_market_import_share_ratio`. Deprecated alias, kept for compatibility: same formula as `import_share` (emitted in every run, undefined only when the denominator is 0). |
 | `solar_self_consumption_community_market_local_share_of_export_ratio` | building, district | ratio | `local export / (local export + grid export after local)`: the share of the members' gross export sold to other members. |
 
 <details>
@@ -467,9 +501,9 @@ Equations and rules: [Electrical service and phases](kpis_reference.md#electrica
 
 | Names | Levels | Unit | Meaning |
 |---|---|---|---|
-| `electrical_service_phase_violations_energy_total_kwh` | building, district | kWh | Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling; excesses up to 1e-5 kW are ignored. |
+| `electrical_service_phase_violations_energy_total_kwh` | building, district | kWh | Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW are ignored and outage steps record 0. |
 | `electrical_service_phase_violations_event_count` | building, district | count | Number of time steps with a violation above 1e-9 kWh, summed over buildings at district level. |
-| `electrical_service_phase_requested_pressure_energy_total_kwh` | building, district | kWh | Energy by which the controller's request, before projection onto the limits, would have exceeded them; it is not an applied violation. |
+| `electrical_service_phase_requested_pressure_energy_total_kwh` | building, district | kWh | Energy by which the controller's request, before projection onto the limits, would have exceeded them, computed per step as max(total excess, sum of phase excesses); it is not an applied violation. |
 | `electrical_service_phase_requested_pressure_event_count` | building, district | count | Number of time steps with requested pressure above 1e-9 kWh, summed over buildings at district level. |
 | `electrical_service_phase_imbalance_phase_average_ratio` | building, district | ratio | Mean over time steps of (max \|P\| − min \|P\|) / mean \|P\| over the three phases, 0 when mean \|P\| ≤ 1e-9 kW; three-phase buildings only, and the district value is the mean over all building-steps. |
 | `electrical_service_phase_phase_peaks_{import,export}_peak_{l1,l2,l3}_kw` | building, district | kW | Highest import or export power on each phase; the district value is the peak of the summed phase power of its members. |
@@ -506,17 +540,17 @@ district_electrical_service_phase_violations_event_count
 
 ## Electric vehicles
 
-Departure service, charging and V2G energy of electric vehicles at the members' chargers. Every member emits these rows; without chargers, counts and energies are 0 and rates are undefined.
+Departure service, charging and V2G energy of electric vehicles at the members' chargers, and opt-in EV battery health and wear (`evaluate_v2(include_battery_health_audit=True)`). Every member emits the departure and energy rows; without chargers, counts and energies are 0 and rates are undefined.
 
 Equations and rules: [Electric vehicles](kpis_reference.md#electric-vehicles).
 
 | Names | Levels | Unit | Meaning |
 |---|---|---|---|
 | `ev_events_departure_count` | building, district | count | Departures with a connected EV and battery, a valid target SOC and a finite departure SOC; the denominator of the `ev_performance` rates and means. |
-| `ev_events_departure_{met,min_acceptable,within_tolerance}_count` | building, district | count | Counted departures whose SOC met the target, the minimum acceptable SOC (target minus the service tolerance) or the symmetric tolerance band around the target. |
-| `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` | building, district | count | Counted departures whose threshold was or was not reachable by charging at maximum power during the connection; legacy rule, in which missing data counts as feasible, so feasible + infeasible equals the departure count. |
-| `ev_performance_departure_{success,min_acceptable,within_tolerance}_ratio` | building, district | ratio | Share of counted departures that met the target, the minimum acceptable SOC or the tolerance band; undefined without departures. |
-| `ev_performance_departure_{success,min_acceptable,within_tolerance}_feasible_ratio` | building, district | ratio | The same share over the departures feasible for that threshold under the legacy rule; undefined when none is feasible. |
+| `ev_events_departure_{met,min_acceptable,within_tolerance}_count` | building, district | count | **Legacy**; canonical row: `ev_departure_audit_{target,min_acceptable,within_tolerance}_service_met_count`. Counted departures whose SOC met the target, the minimum acceptable SOC (target minus the service tolerance) or the symmetric tolerance band around the target. |
+| `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` | building, district | count | **Legacy**; canonical row: `ev_departure_audit_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count`. Counted departures whose threshold was or was not reachable by charging at maximum power during the connection; legacy rule, in which missing data counts as feasible, so feasible + infeasible equals the departure count. |
+| `ev_performance_departure_{success,min_acceptable,within_tolerance}_ratio` | building, district | ratio | **Legacy**; canonical row: `ev_departure_audit_{target,min_acceptable,within_tolerance}_service_observed_ratio`. Share of counted departures that met the target, the minimum acceptable SOC or the tolerance band; undefined without departures. |
+| `ev_performance_departure_{success,min_acceptable,within_tolerance}_feasible_ratio` | building, district | ratio | **Legacy**; canonical row: `ev_departure_audit_{target,min_acceptable,within_tolerance}_service_feasible_ratio`. The same share over the departures feasible for that threshold under the legacy rule; undefined when none is feasible. |
 | `ev_performance_departure_{soc_deficit,shortfall_beyond_tolerance,soc_surplus,soc_absolute_error}_mean_ratio` | building, district | ratio | Mean over counted departures, in SOC fraction, of max(target − SOC, 0), max(target − tolerance − SOC, 0), max(SOC − target, 0) or \|SOC − target\|; undefined without departures. |
 | `ev_performance_departure_tolerance_ratio` | building, district | ratio | Configuration echo: the `ev_departure_service_tolerance` setting (default 0.05), not a measurement. |
 | `ev_total_charge{,_business_as_usual,_delta_to_business_as_usual}_kwh` | building, district | kWh | Gross AC energy drawn by the chargers to charge EVs, including charger losses; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules. |
@@ -524,11 +558,22 @@ Equations and rules: [Electric vehicles](kpis_reference.md#electric-vehicles).
 | `ev_ratio_to_business_as_usual_{charge,v2g_export}_total_ratio` | building, district | ratio | Control over BAU charge or V2G total, as in the shared rules; because the BAU never uses V2G, the V2G ratio is undefined whenever the controller discharges. |
 | `ev_energy_accounting_connected_soc_gain_kwh` | building, district | kWh | Sum over counted departures of max(departure SOC − arrival SOC, 0) times the nominal battery capacity. |
 | `ev_energy_accounting_shortfall_kwh` | building, district | kWh | Per member, max(SOC gain − charge total, 0): SOC gain not explained by metered charging; the district value is the sum of the member values. |
+| `ev_energy_accounting_unserved_trip_energy_kwh` | district | kWh | Trip energy exceeding the EV battery stock before arrival, summed over realized fixed-trip arrivals whose deficit exceeds max(1e-9, 1e-6 · nominal capacity) kWh while arrival SOC clamps at 0; emitted when fixed-trip replay (`electric_vehicle_trip_energy_kwh`) is active. |
+| `ev_energy_accounting_depleted_trips_count` | district | count | Number of realized fixed-trip arrivals whose trip energy exceeded the EV battery stock before arrival by more than max(1e-9, 1e-6 · nominal capacity) kWh; emitted when fixed-trip replay (`electric_vehicle_trip_energy_kwh`) is active. |
+| `ev_window_net_exchange_control_kwh` | building, district | kWh | Signed net AC energy across EV chargers inside the recurring local `evaluation_window` (positive for charging draw, negative for V2X delivery); emitted only when `evaluation_window.enabled` is true. |
+| `ev_battery_health_terminal_soh_ratio` | building, district | ratio | Opt-in capacity-weighted terminal EV battery state of health in [0, 1] (`include_battery_health_audit=True`). At building level, read at the end of each connected EV's last realized connection, including wear received at other buildings, so building SOH can be below 1 − ev_battery_health_capacity_fade_ratio; at district and portfolio levels, pooled over unique eligible fleet EVs by nominal capacity (equal to 1 − fade ratio); undefined when nominal capacity ≤ 0. |
+| `ev_battery_health_capacity_fade_kwh` | building, district | kWh | Opt-in cumulative EV battery capacity lost to degradation in [kWh] (`include_battery_health_audit=True`), attributed to executed transfers at the member's chargers at building level and summed over unique eligible fleet EVs at district and portfolio levels. |
+| `ev_battery_health_capacity_fade_ratio` | building, district | ratio | Opt-in fraction of nominal EV battery capacity lost to degradation in [0, 1] (`include_battery_health_audit=True`), from executed transfers over realized connected EV capacity at building level and pooled over unique eligible fleet EV nominal capacity at district and portfolio levels; undefined when nominal capacity ≤ 0. |
+| `ev_battery_health_equivalent_full_cycles_count` | building, district | count | Opt-in equivalent full cycles of EV batteries from accepted gross battery-terminal throughput over (2 · nominal capacity) (`include_battery_health_audit=True`), attributed to executed transfers over realized connected EV capacity at building level and pooled over unique eligible fleet EV nominal capacity at district and portfolio levels; undefined when nominal capacity ≤ 0 (whereas `Battery.equivalent_full_cycles` returns `0.0`). |
 
 <details>
-<summary>All 62 names</summary>
+<summary>All 74 names</summary>
 
 ```text
+building_ev_battery_health_capacity_fade_kwh
+building_ev_battery_health_capacity_fade_ratio
+building_ev_battery_health_equivalent_full_cycles_count
+building_ev_battery_health_terminal_soh_ratio
 building_ev_energy_accounting_connected_soc_gain_kwh
 building_ev_energy_accounting_shortfall_kwh
 building_ev_events_departure_count
@@ -560,8 +605,15 @@ building_ev_total_charge_kwh
 building_ev_total_v2g_export_business_as_usual_kwh
 building_ev_total_v2g_export_delta_to_business_as_usual_kwh
 building_ev_total_v2g_export_kwh
+building_ev_window_net_exchange_control_kwh
+district_ev_battery_health_capacity_fade_kwh
+district_ev_battery_health_capacity_fade_ratio
+district_ev_battery_health_equivalent_full_cycles_count
+district_ev_battery_health_terminal_soh_ratio
 district_ev_energy_accounting_connected_soc_gain_kwh
+district_ev_energy_accounting_depleted_trips_count
 district_ev_energy_accounting_shortfall_kwh
+district_ev_energy_accounting_unserved_trip_energy_kwh
 district_ev_events_departure_count
 district_ev_events_departure_met_count
 district_ev_events_departure_min_acceptable_count
@@ -591,6 +643,7 @@ district_ev_total_charge_kwh
 district_ev_total_v2g_export_business_as_usual_kwh
 district_ev_total_v2g_export_delta_to_business_as_usual_kwh
 district_ev_total_v2g_export_kwh
+district_ev_window_net_exchange_control_kwh
 ```
 
 </details>
@@ -752,17 +805,22 @@ district_ev_departure_audit_within_tolerance_unknown_unsupported_battery_model_c
 
 ## Flexible appliances
 
-Cycle service of deferrable (flexible) appliances from their cycle states and nominal cycle energies. Every member emits these rows; without appliances, counts and energies are 0 and rates are undefined.
+Cycle service of deferrable (flexible) appliances from their cycle states and nominal cycle energies. Every member emits these rows; without appliances, counts and energies are 0 and rates are undefined. The control counts, service level and energies are legacy rows; the flexible-appliance audit (`deferrable_appliance_audit_*`) is canonical. These rows keep the only comparison with the BAU.
 
 Equations and rules: [Flexible appliances](kpis_reference.md#flexible-appliances).
 
 | Names | Levels | Unit | Meaning |
 |---|---|---|---|
-| `deferrable_appliance_service_completed_cycles{,_business_as_usual,_delta_to_business_as_usual}_count` | building, district | count | Cycles that ran their full profile; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules. |
-| `deferrable_appliance_service_missed_cycles{,_business_as_usual,_delta_to_business_as_usual}_count` | building, district | count | Cycles not started by their latest start step, plus running cycles interrupted by a power outage; BAU variants as in the shared rules. |
-| `deferrable_appliance_service_service_level{,_business_as_usual,_delta_to_business_as_usual}_ratio` | building, district | ratio | completed / (completed + missed), undefined when both are 0; the delta is undefined when either side is. |
-| `deferrable_appliance_service_served_energy_total{,_business_as_usual,_delta_to_business_as_usual}_kwh` | building, district | kWh | Nominal energy of the completed cycles, from their requested profiles, not metered; BAU variants as in the shared rules. |
-| `deferrable_appliance_service_unserved_energy_total{,_business_as_usual,_delta_to_business_as_usual}_kwh` | building, district | kWh | Full nominal energy of the missed cycles, including any part consumed before an interruption; BAU variants as in the shared rules. |
+| `deferrable_appliance_service_completed_cycles_count` | building, district | count | **Legacy**; canonical row: `deferrable_appliance_audit_completed_count`. Cycles that ran their full profile. Legacy; the audited count is `deferrable_appliance_audit_completed_count`. |
+| `deferrable_appliance_service_completed_cycles{_business_as_usual,_delta_to_business_as_usual}_count` | building, district | count | Cycles that ran their full profile; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules. |
+| `deferrable_appliance_service_missed_cycles_count` | building, district | count | **Legacy**; canonical row: `deferrable_appliance_audit_missed_count`. Cycles not started by their latest start step, plus running cycles interrupted by a power outage. Legacy; the audited count is `deferrable_appliance_audit_missed_count`. |
+| `deferrable_appliance_service_missed_cycles{_business_as_usual,_delta_to_business_as_usual}_count` | building, district | count | Cycles not started by their latest start step, plus running cycles interrupted by a power outage; BAU variants as in the shared rules. |
+| `deferrable_appliance_service_service_level_ratio` | building, district | ratio | **Legacy**; canonical row: `deferrable_appliance_audit_resolved_completion_ratio`. completed / (completed + missed), undefined when both are 0. Legacy; the audited rate is `deferrable_appliance_audit_resolved_completion_ratio`, which also counts cancelled cycles. |
+| `deferrable_appliance_service_service_level{_business_as_usual,_delta_to_business_as_usual}_ratio` | building, district | ratio | completed / (completed + missed), undefined when both are 0; the delta is undefined when either side is. |
+| `deferrable_appliance_service_served_energy_total_kwh` | building, district | kWh | **Legacy**; canonical row: `deferrable_appliance_audit_served_energy_kwh`. Nominal energy of the completed cycles, from their requested profiles, not metered. Legacy; the audited, metered energy is `deferrable_appliance_audit_served_energy_kwh`. |
+| `deferrable_appliance_service_served_energy_total{_business_as_usual,_delta_to_business_as_usual}_kwh` | building, district | kWh | Nominal energy of the completed cycles, from their requested profiles, not metered; BAU variants as in the shared rules. |
+| `deferrable_appliance_service_unserved_energy_total_kwh` | building, district | kWh | **Legacy**; canonical row: `deferrable_appliance_audit_final_unserved_energy_kwh`. Full nominal energy of the missed cycles, including any part consumed before an interruption. Legacy; the audited energy is `deferrable_appliance_audit_final_unserved_energy_kwh`. |
+| `deferrable_appliance_service_unserved_energy_total{_business_as_usual,_delta_to_business_as_usual}_kwh` | building, district | kWh | Full nominal energy of the missed cycles, including any part consumed before an interruption; BAU variants as in the shared rules. |
 | `deferrable_appliance_service_average_start_delay{,_business_as_usual,_delta_to_business_as_usual}_hours` | building, district | hours | Mean over completed cycles of (start − earliest start) in hours; undefined when no cycle completed. |
 | `deferrable_appliance_ratio_to_business_as_usual_{completed_cycles,missed_cycles,service_level,served_energy_total,unserved_energy_total,average_start_delay}_ratio` | building, district | ratio | Control over BAU value; undefined when its own two totals are zero, even when cycles were due (#305), and when the BAU value is zero or either value is undefined. |
 
@@ -963,10 +1021,11 @@ Equations and rules: [Comfort and resilience](kpis_reference.md#comfort-and-resi
 
 | Names | Levels | Unit | Meaning |
 |---|---|---|---|
-| `comfort_resilience_discomfort_{overall,cold,hot}_ratio` | building, district | ratio | Share of evaluated occupied steps that are too cold (T < T_heat − band), too hot (T > T_cool + band) or either (`overall`); undefined when no occupied step is evaluated. The district value is the mean of the building values; for controller comparison use `thermal_service_audit_discomfort_ratio`. |
+| `comfort_resilience_discomfort_overall_ratio` | building, district | ratio | **Legacy**; canonical row: `thermal_service_audit_discomfort_ratio`. Share of evaluated occupied steps that are too cold (T < T_heat − band) or too hot (T > T_cool + band); undefined when no occupied step is evaluated. The district value is the mean of the building values; for controller comparison use `thermal_service_audit_discomfort_ratio`. |
+| `comfort_resilience_discomfort_{cold,hot}_ratio` | building, district | ratio | Share of evaluated occupied steps that are too cold (T < T_heat − band) or too hot (T > T_cool + band); undefined when no occupied step is evaluated. The district value is the mean of the building values. |
 | `comfort_resilience_discomfort_{cold,hot}_delta_{min,max,average}_c` | building, district | degC | Minimum, maximum and mean distance from the set point over the too-cold (T_heat − T) or too-hot (T − T_cool) steps; always positive and larger than the band, undefined when there is no such step. The district value is the mean of the building values, not a district minimum or maximum. |
-| `comfort_resilience_resilience_one_minus_thermal_ratio` | building, district | ratio | Overall discomfort ratio restricted to occupied steps during a power outage; undefined when no occupied outage step is evaluated. Same value per building as `thermal_service_audit_outage_discomfort_ratio`, but a plain mean at district level. |
-| `comfort_resilience_resilience_unserved_energy_{outage,annual}_normalized_ratio` | building, district | ratio | Unserved service energy (cooling, heating, DHW and non-shiftable load) over expected service energy, over outage steps (`outage`) or all steps (`annual`). Reads 0, not undefined, when the expected energy is zero, so the outage variant is 0 in runs without outages. |
+| `comfort_resilience_resilience_one_minus_thermal_ratio` | building, district | ratio | **Legacy**; canonical row: `thermal_service_audit_outage_discomfort_ratio`. Overall discomfort ratio restricted to occupied steps during a power outage; undefined when no occupied outage step is evaluated. Same value per building as `thermal_service_audit_outage_discomfort_ratio`, but a plain mean at district level. |
+| `comfort_resilience_resilience_unserved_energy_{outage,annual}_normalized_ratio` | building, district | ratio | **Legacy**; canonical row: `thermal_service_audit_{outage_unserved_service,unserved_service}_ratio`. Unserved service energy (cooling, heating, DHW and non-shiftable load) over expected service energy, over outage steps (`outage`) or all steps (`annual`). Reads 0, not undefined, when the expected energy is zero, so the outage variant is 0 in runs without outages. |
 
 <details>
 <summary>All 24 names</summary>
@@ -1013,7 +1072,7 @@ Equations and rules: [Thermal-service audit](kpis_reference.md#thermal-service-a
 | `thermal_service_audit_{outage,unknown_outage,outage_occupied,evaluated_outage_occupied,outage_discomfort}_intervals_count` | building, district | count | Intervals with a power outage (signal > 0) and with an unknown outage signal, whatever the occupancy; then outage intervals that are occupied, occupied and evaluated, and uncomfortable. |
 | `thermal_service_audit_energy_evaluated_intervals_count` | building, district | count | Intervals whose expected and served energy are finite and non-negative for all four end uses; the others are left out of the service-energy totals. |
 | `thermal_service_audit_{occupied,evaluated_occupied,discomfort}_hours` | building, district | hours | The matching interval count times the step length in hours. Not carried to the portfolio. |
-| `thermal_service_audit_{cold,hot}_degree_hours` | building, district | hours | Degree-hours (°C·h) of discomfort: the sum over too-cold intervals of (T_heat − T), or over too-hot intervals of (T − T_cool), times the step length in hours; measured from the set point, not the band edge. Not carried to the portfolio. |
+| `thermal_service_audit_{cold,hot}_degree_hours` | building, district | degC_h | Degree-hours (°C·h) of discomfort: the sum over too-cold intervals of (T_heat − T), or over too-hot intervals of (T − T_cool), times the step length in hours; measured from the set point, not the band edge. Not carried to the portfolio. |
 | `thermal_service_audit_{expected,served,unserved,outage_expected,outage_unserved}_service_energy_kwh` | building, district | kWh | Expected, served and unserved service energy over the energy-evaluated intervals, and the expected and unserved energy during outages; unserved energy is the sum over end uses of max(expected − served, 0). |
 | `thermal_service_audit_discomfort_ratio` | building, district | ratio | Canonical discomfort KPI: discomfort intervals over evaluated occupied intervals, undefined when there are none. The district value is the ratio of the summed building counts. |
 | `thermal_service_audit_outage_discomfort_ratio` | building, district | ratio | Outage discomfort intervals over evaluated occupied outage intervals; undefined when there are none. |
@@ -1102,9 +1161,9 @@ Equations and rules: [Equity](kpis_reference.md#equity).
 | Names | Levels | Unit | Meaning |
 |---|---|---|---|
 | `equity_benefit_relative_percent` | building | percent | 100 · (B − C) / B, with C and B the building's unclipped cost totals under control and under the conventional baseline condition (not BAU), market-settled when the community market is enabled; positive is a saving, undefined when B ≤ 0. Building level only. |
-| `equity_distribution_gini_benefit_ratio` | district | ratio | Gini coefficient of the building benefits clipped at 0; undefined when no building has a defined benefit or all clipped benefits are 0. Same value as the canonical `equity_audit_positive_benefit_gini_ratio`. |
-| `equity_distribution_top20_benefit_ratio` | district | ratio | Share of the summed clipped benefit held by the ceil(20 %) of buildings with the largest benefit (at least one); same undefined rule as the Gini. |
-| `equity_distribution_losers_percent` | district | percent | Percentage of buildings with a defined benefit whose benefit is negative (cost above the baseline). |
+| `equity_distribution_gini_benefit_ratio` | district | ratio | **Deprecated** alias of `equity_audit_positive_benefit_gini_ratio`. Gini coefficient of the building benefits clipped at 0; undefined when no building has a defined benefit or all clipped benefits are 0. Same value as the canonical `equity_audit_positive_benefit_gini_ratio`. |
+| `equity_distribution_top20_benefit_ratio` | district | ratio | **Deprecated** alias of `equity_audit_positive_benefit_top20_ratio`. Share of the summed clipped benefit held by the ceil(20 %) of buildings with the largest benefit (at least one); same undefined rule as the Gini. |
+| `equity_distribution_losers_percent` | district | percent | **Deprecated** alias of `equity_audit_losers_percent`. Percentage of buildings with a defined benefit whose benefit is negative (cost above the baseline). |
 | `equity_distribution_bpr_asset_poor_over_rich_ratio` | district | ratio | Mean clipped benefit of `asset_poor` buildings over that of `asset_rich` buildings; undefined unless every building has `equity_group` set to one of these two tags, both groups have a defined benefit and the `asset_rich` mean is positive. |
 
 <details>

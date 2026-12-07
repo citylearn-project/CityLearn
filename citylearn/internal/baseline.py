@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gc
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
@@ -8,7 +9,6 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from citylearn import random_streams
 
 if TYPE_CHECKING:
     from citylearn.citylearn import CityLearnEnv
@@ -42,7 +42,7 @@ def validate_business_as_usual_ev_charge_target(value) -> str:
 
 
 class BaselineEVChargingSource:
-    """Gives a building the EV charging that the version 2 KPI baseline adds back, from its environment.
+    """Gives a building the EV charging that the KPI baseline adds back, from its environment.
 
     Copying one building (a member cloned by a topology event) keeps the same environment; copying the whole
     environment points the copy's buildings at the copied environment.
@@ -64,9 +64,20 @@ class CityLearnBusinessAsUsualBaselineService:
 
     def __init__(self, env: "CityLearnEnv"):
         self.env = env
+        # Set by `evaluation` while evaluate_v2 runs.
+        self._progress = None
+        self._reference_wanted = False
 
-    #: Cache of the BAU run with the ``'full'`` target when the env's own BAU uses another target. The version 2
-    #: KPI baseline takes its EV charging from that run.
+    #: Cache of the charger consumption of a lean ``'full'`` BAU run (:py:meth:`ev_charging`): the episode and
+    #: time step it was run to, the HVAC behaviour, each building's series and the run's native reference
+    #: metadata, which the export manifests record. The run itself is released.
+    EV_CHARGING_CACHE = '_business_as_usual_ev_charging_cache'
+
+    #: Entity observation bundles that the BAU agent does not read, left out of a lean sidecar.
+    LEAN_UNREAD_OBSERVATION_BUNDLES = ('entity_forecasts_existing', 'entity_forecasts_derived', 'entity_temporal_derived')
+
+    #: Cache of the BAU run with the ``'full'`` target when the env's own BAU uses another target. The KPI
+    #: baseline takes its EV charging from that run.
     FULL_CHARGING_CACHE = '_business_as_usual_full_charging_cache'
 
     def run(self, force: bool = False, ev_charge_target: str = None) -> BusinessAsUsualBaselineResult:
@@ -106,31 +117,69 @@ class CityLearnBusinessAsUsualBaselineService:
         setattr(env, cache_name, {})
         if released:
             gc.collect()
-        baseline_env = self._new_sidecar_env()
+        baseline_env = self._roll_out(ev_charge_target, hvac, target_time_step)
+        kpis_v2 = baseline_env.evaluate_v2(include_business_as_usual=False)
+        result = BusinessAsUsualBaselineResult(
+            env=baseline_env,
+            kpis_v2=kpis_v2,
+            episode=episode,
+            time_step=target_time_step,
+            ev_charge_target=ev_charge_target,
+            hvac=hvac,
+        )
+        setattr(env, cache_name, {cache_key: result})
+        return result
+
+    def _roll_out(self, ev_charge_target: str, hvac: str, target_time_step: int, lean: bool = False) -> "CityLearnEnv":
+        """Build, check and run a BAU sidecar with `ev_charge_target` up to `target_time_step`.
+
+        A `lean` sidecar only supplies the charger consumption of the KPI baseline: it keeps the simulation of the
+        full sidecar and leaves out the checks and records that do not change it (:py:meth:`_new_sidecar_env`).
+        """
+
+        from citylearn.agents.baseline import BusinessAsUsualAgent
+
+        env = self.env
+        selection = self._lean_selection() if lean else None
+        baseline_env = self._new_sidecar_env(lean=True, selection=selection) if lean else self._new_sidecar_env()
         baseline_env.random_seed = env.random_seed
         # A freshly constructed sidecar has a different episode index: take the episode key of the
         # evaluated episode, so its occupant, outage and away-EV streams are the same.
         baseline_env._random_stream_episode_override = env.episode_tracker.random_stream_episode
+        # The sidecar may load only the evaluated episode. Preserve the source fleet's
+        # schema trace eligibility so an EV with a trip elsewhere also skips random drift here,
+        # while dynamic topology events refresh active chargers at their scheduled steps.
+        schema_trace_ids = getattr(env, '_schema_trip_energy_vehicle_ids', env._trip_energy_vehicle_ids)
+        baseline_env._schema_trip_energy_vehicle_ids = schema_trace_ids
+        baseline_env._trip_energy_vehicle_ids = schema_trace_ids
         baseline_env._business_as_usual_sidecar_ev_charge_target = ev_charge_target
         if ev_charge_target != 'full':
             # Its own baseline takes the EV charging from this env's 'full' run (`ev_charging`).
             baseline_env._baseline_ev_charging_parent = env
         # Start from the same carried EV SOC and count departures as the evaluated episode does.
         baseline_env._ev_soc_carryover_inherited = deepcopy(getattr(env, '_ev_soc_carryover_context', None))
+        next_start_fn = getattr(env, '_ev_soc_carryover_next_start', None)
+        if callable(next_start_fn):
+            baseline_env._inherited_next_episode_start = next_start_fn()
         agent = BusinessAsUsualAgent(baseline_env, ev_charge_target=ev_charge_target, hvac=hvac)
-        baseline_env.reset()
-
-        if env.random_stream_version == random_streams.LEGACY_RANDOM_STREAM_VERSION:
-            # Pair the away-EV stochastic stream with the source episode, including repeated resets.
-            baseline_env._ev_drift_seed = env._ev_drift_seed
-            baseline_env._ev_drift_random_state = np.random.RandomState(env._ev_drift_seed)
+        observations, _ = baseline_env.reset()
         from citylearn import __version__
         from citylearn.internal.comparison import (
             configuration_differences, equipment, equipment_differences, inventory, reference_configuration,
         )
-        if inventory(baseline_env) != env._comparison_initial_inventory:
+        # A sidecar of some members and EVs is compared with those members and EVs of the evaluated env.
+        loaded = None if selection is None else set(selection[0]) | set(selection[1])
+        left_out = set() if selection is None else {
+            *(b.name for b in (getattr(env, '_all_buildings', None) or env.buildings)),
+            *(ev.name for ev in (getattr(env, '_all_electric_vehicles', None) or env.electric_vehicles)),
+        } - loaded
+        initial_inventory = env._comparison_initial_inventory if loaded is None else [
+            row for row in env._comparison_initial_inventory if row['id'] not in left_out]
+        if inventory(baseline_env) != initial_inventory:
             raise ValueError('Native BAU initial inventory differs from the evaluated episode')
-        differences = configuration_differences(env._comparison_initial_configuration, reference_configuration(baseline_env))
+        initial_configuration = env._comparison_initial_configuration if loaded is None else [
+            row for row in env._comparison_initial_configuration if row['name'] not in left_out]
+        differences = configuration_differences(initial_configuration, reference_configuration(baseline_env))
         if differences:
             shown = '; '.join(differences[:3]) + ('; ...' if len(differences) > 3 else '')
             raise ValueError(
@@ -141,7 +190,10 @@ class CityLearnBusinessAsUsualBaselineService:
                 '(include_business_as_usual=False) in that case.'
             )
         # The inventory covers batteries and EVs only; heat pumps, heaters and storage tanks are sized too.
-        differences = equipment_differences(env._comparison_initial_equipment, equipment(baseline_env))
+        initial_equipment = env._comparison_initial_equipment if loaded is None else {
+            key: value for key, value in env._comparison_initial_equipment.items()
+            if key.split('/', 1)[0] not in left_out}
+        differences = equipment_differences(initial_equipment, equipment(baseline_env))
         if differences:
             shown = '; '.join(differences[:3]) + ('; ...' if len(differences) > 3 else '')
             raise ValueError(
@@ -154,10 +206,17 @@ class CityLearnBusinessAsUsualBaselineService:
         # settle the evaluated episode but not the reference, which reads the schema (#366). Compare the
         # values at the last reset and now, since either may have been changed.
         from citylearn.internal.market_config import market_configuration, market_differences
-        reference_market = market_configuration(baseline_env)
+        def members_only(market):
+            if market is None or not left_out:
+                return market
+            return {key: ({k: v for k, v in value.items() if k not in left_out} if isinstance(value, dict) else value)
+                    for key, value in market.items()}
+
+        reference_market = members_only(market_configuration(baseline_env))
         differences = []
         for label, market in (('at its last reset', getattr(env, '_comparison_initial_market', None)),
                               ('now', market_configuration(env))):
+            market = members_only(market)
             if market is not None:
                 differences += [f'{d} {label}' for d in market_differences(market, reference_market)]
         if differences:
@@ -175,24 +234,28 @@ class CityLearnBusinessAsUsualBaselineService:
             resolved_parameters=identity['parameters'],
         )
 
-        while int(baseline_env.time_step) < target_time_step and not (baseline_env.terminated or baseline_env.truncated):
-            actions = agent.predict([], deterministic=True)
-            baseline_env._runtime_service.step_without_feedback(actions)
+        robust = bool(getattr(getattr(baseline_env, '_robustness_service', None), 'enabled', False))
+        progress = self._progress
+        context = nullcontext() if progress is None else progress.span(
+            'business_as_usual_sidecar', ev_charge_target=ev_charge_target, sidecar_purpose='ev_charging' if lean else 'reference')
+        with context:
+            start = int(baseline_env.time_step)
+            # About twenty reports per run, at fixed time steps, so a long run shows that it advances.
+            report_every = max(1, (target_time_step - start + 19)//20)
+            while int(baseline_env.time_step) < target_time_step and not (baseline_env.terminated or baseline_env.truncated):
+                actions = agent.predict(observations if robust else [], deterministic=True)
+                baseline_env._runtime_service.step_without_feedback(actions)
+                if robust:
+                    observations = baseline_env.observations
+                time_step = int(baseline_env.time_step)
+                if progress is not None and ((time_step - start) % report_every == 0 or time_step >= target_time_step):
+                    progress.emit('business_as_usual_sidecar', 'running', time_step=time_step,
+                                  target_time_step=target_time_step)
+        return baseline_env
 
-        kpis_v2 = baseline_env.evaluate_v2(include_business_as_usual=False)
-        result = BusinessAsUsualBaselineResult(
-            env=baseline_env,
-            kpis_v2=kpis_v2,
-            episode=episode,
-            time_step=target_time_step,
-            ev_charge_target=ev_charge_target,
-            hvac=hvac,
-        )
-        setattr(env, cache_name, {cache_key: result})
-        return result
 
     def ev_charging(self, building) -> np.ndarray:
-        """Charger consumption of `building` in the BAU with the ``'full'`` target, the version 2 baseline's EV charging.
+        """Charger consumption of `building` in the BAU with the ``'full'`` target, the KPI baseline's EV charging.
 
         In a sidecar that already charges to full it is the building's own charging; a sidecar with another
         target asks the env it was built for. Otherwise the ``'full'`` sidecar is run (or read from its cache) up
@@ -210,32 +273,173 @@ class CityLearnBusinessAsUsualBaselineService:
             if parent is not None:
                 return parent._business_as_usual_baseline_service.ev_charging(building)
 
+        series = self._full_charging_series()
+
+        if building.name not in series:
+            raise ValueError(f'The native BAU run has no building {building.name!r} to take the baseline EV charging from.')
+
+        return series[building.name]
+
+    @contextmanager
+    def evaluation(self, include_business_as_usual: bool, progress=None):
+        """Context of one evaluate_v2 call: its progress reporter, and whether it also wants the BAU reference.
+
+        When it does and the env's own BAU charges to full, the baseline EV charging is read from that reference
+        run, which is then simulated once for both.
+        """
+
+        previous = self._progress, self._reference_wanted
+        self._progress = progress
+        self._reference_wanted = bool(include_business_as_usual) and (
+            getattr(self.env, 'business_as_usual_ev_charge_target', 'full') == 'full')
         try:
-            result = self.run(ev_charge_target='full')
+            yield self
+        finally:
+            self._progress, self._reference_wanted = previous
+
+    def _full_charging_series(self) -> Dict[str, np.ndarray]:
+        """Charger consumption of every building of the ``'full'`` BAU run up to the env's time step, by name.
+
+        A cached full run (the env's own BAU when it charges to full) is read. Otherwise, unless the evaluation
+        also wants that run, a lean sidecar is run, its series are kept and the sidecar is released.
+        """
+
+        from citylearn.agents.baseline import BusinessAsUsualAgent
+
+        env = self.env
+        key = (int(getattr(env.episode_tracker, 'episode', 0)), int(getattr(env, 'time_step', 0)))
+        hvac = BusinessAsUsualAgent.hvac_mode_for(env)
+        own_target = getattr(env, 'business_as_usual_ev_charge_target', 'full')
+        full_cache = getattr(env, '_business_as_usual_baseline_cache' if own_target == 'full' else self.FULL_CHARGING_CACHE, {})
+        cached = full_cache.get(key)
+
+        try:
+            from citylearn.internal.temporal import input_changes
+            if input_changes(getattr(env, '_input_snapshot', {})):
+                raise ValueError('Native BAU inputs changed since loading; restore inputs or evaluate without the native reference')
+
+            if cached is not None and cached.ev_charge_target == 'full' and cached.hvac == hvac:
+                return self._result_series(cached)
+
+            if self._reference_wanted:
+                return self._result_series(self.run(ev_charge_target='full'))
+
+            entry = getattr(env, self.EV_CHARGING_CACHE, {}).get(key)
+            if entry is not None and entry[0] == hvac:
+                return entry[1]
+
+            # Keep one entry: release the previous one before running the next.
+            setattr(env, self.EV_CHARGING_CACHE, {})
+            reference = self._roll_out('full', hvac, key[1], lean=True)
+            series = self._charger_series(reference)
+            metadata = dict(getattr(reference, '_native_reference_metadata', {}))
+            # The sidecar holds reference cycles: drop it and collect now, so that its histories are freed before
+            # the evaluation goes on.
+            del reference
+            gc.collect()
+            setattr(env, self.EV_CHARGING_CACHE, {key: (hvac, series, metadata)})
+            return series
         except ValueError as error:
             message = str(error).rstrip('.')
             raise ValueError(
-                f'{message}. The version 2 KPI baseline takes the EV charging of buildings with chargers from this BAU '
-                'run; set baseline_version=1 to evaluate with the 3.6.0 baseline, which needs no BAU run.'
+                f'{message}. The KPI baseline takes the EV charging of buildings with chargers from this BAU run.'
             ) from error
 
-        reference = result.env
+    @classmethod
+    def _result_series(cls, result: BusinessAsUsualBaselineResult) -> Dict[str, np.ndarray]:
+        """:py:meth:`_charger_series` of a cached full run, read once per run."""
+
+        series = result.__dict__.get('_charger_series')
+
+        if series is None:
+            series = result._charger_series = cls._charger_series(result.env)
+
+        return series
+
+    @staticmethod
+    def _charger_series(reference) -> Dict[str, np.ndarray]:
+        """Read-only copies of the charger consumption of the buildings of `reference`, by name."""
+
         # Active members first, then every member the reference loaded: departed members and members cloned by
-        # topology events are only in the topology member pool.
+        # topology events are only in the topology member pool. The first building of a name is taken.
         pool = getattr(getattr(reference, '_topology_service', None), 'member_pool', None) or {}
-        candidates = [*reference.buildings, *pool.values(), *(getattr(reference, '_all_buildings', None) or [])]
-        matches = [b for b in candidates if b.name == building.name]
+        series = {}
 
-        if not matches:
-            raise ValueError(f'The native BAU run has no building {building.name!r} to take the baseline EV charging from.')
+        for b in [*reference.buildings, *pool.values(), *(getattr(reference, '_all_buildings', None) or [])]:
+            if b.name not in series:
+                values = np.array(b.chargers_electricity_consumption, copy=True)
+                values.setflags(write=False)
+                series[b.name] = values
 
-        return np.asarray(matches[0].chargers_electricity_consumption)
+        return series
 
     def clear(self):
         self.env._business_as_usual_baseline_cache = {}
         setattr(self.env, self.FULL_CHARGING_CACHE, {})
+        setattr(self.env, self.EV_CHARGING_CACHE, {})
 
-    def _new_sidecar_env(self) -> "CityLearnEnv":
+    def _lean_selection(self) -> Optional[Tuple[List[str], List[str]]]:
+        """Members and EVs a lean sidecar loads, each in the env's order, or None to load all of them.
+
+        The BAU charging of a member's chargers depends on that member and on the EVs that visit its chargers: the
+        BAU agent decides each member's actions from its own observations, the electrical service limits apply per
+        member, an EV interacts with the members only at their chargers, and each EV and member draws from its own
+        random streams. District feeder limits and the community market settle without changing dispatch. A lean
+        sidecar therefore loads only the members with chargers (now or at the last reset) and the EVs that appear
+        at their chargers, unless something couples or changes members or EVs: dynamic topology, demand
+        response, robustness events, EV SOC carried over between episodes, or per-member constructor arguments,
+        whose lists follow the env's members.
+        """
+
+        env = self.env
+        buildings = list(getattr(env, '_all_buildings', None) or env.buildings)
+        evs = list(getattr(env, '_all_electric_vehicles', None) or env.electric_vehicles)
+        schema = env.schema if isinstance(env.schema, dict) else {}
+        robustness = schema.get('robustness')
+        overrides = getattr(env, '_constructor_overrides', None) or {}
+
+        if (getattr(env, 'topology_mode', 'static') == 'dynamic'
+                or bool(getattr(getattr(env, '_demand_response_service', None), 'enabled', False))
+                or bool(getattr(getattr(env, '_robustness_service', None), 'enabled', False))
+                or (isinstance(robustness, dict) and bool(robustness.get('enabled', False)))
+                or bool(getattr(env, 'ev_soc_carryover', False))
+                or any(overrides.get(key) is not None for key in (
+                    'active_observations', 'inactive_observations', 'active_actions', 'inactive_actions',
+                    'simulate_power_outage', 'solar_generation'))):
+            return None
+
+        initial = {key.split('/', 1)[0] for key in (getattr(env, '_comparison_initial_equipment', None) or {})
+                   if '/charger ' in key}
+        members = [
+            b.name for b in buildings
+            if b.electric_vehicle_chargers or getattr(b, '_had_electric_vehicle_chargers', False) or b.name in initial
+        ]
+        # Every EV that the loaded data connects or announces at these chargers, over the whole loaded window.
+        visiting = set()
+
+        for building in buildings:
+            for charger in building.electric_vehicle_chargers or []:
+                visiting.update(str(ev_id) for ev_id in charger.charger_simulation.electric_vehicle_id
+                                if isinstance(ev_id, str))
+
+        # Without any visiting EV, load them all rather than none (an empty selection loads every EV).
+        fleet = [ev.name for ev in evs if ev.name in visiting] or [ev.name for ev in evs]
+
+        if not members or (len(members) == len(buildings) and len(fleet) == len(evs)):
+            return None
+
+        return members, fleet
+
+    def _new_sidecar_env(self, lean: bool = False, selection: Optional[Tuple[List[str], List[str]]] = None) -> "CityLearnEnv":
+        """Sidecar env of the BAU reference.
+
+        A `lean` sidecar, which only supplies the baseline EV charging, runs without the physics invariant checks,
+        the energy provenance ledger and the observation bundles of :py:attr:`LEAN_UNREAD_OBSERVATION_BUNDLES`.
+        They only check, account for or observe the simulation and do not change the BAU actions or physics
+        (``energy_provenance=False`` keeps the trajectory, tests/test_energy_provenance_toggle.py; the BAU agent
+        reads no forecast or temporal feature, tests/test_business_as_usual_ev_charging.py). `selection` loads only
+        those members and EVs (:py:meth:`_lean_selection`)."""
+
         env = self.env
         schema = deepcopy(env.schema)
         if isinstance(schema, dict):
@@ -244,9 +448,29 @@ class CityLearnBusinessAsUsualBaselineService:
             schema['export_kpis_on_episode_end'] = False
             schema['debug_timing'] = False
             schema['metrics_log_interval'] = 0
+            robustness = schema.get('robustness')
+            robust = isinstance(robustness, dict) and bool(robustness.get('enabled', False))
+            if lean and not robust:
+                # The BAU agent reads none of these entity observations; building them each step was a large part
+                # of the sidecar's time. Robustness events can target their features, so they stay with events.
+                bundles = schema.get('observation_bundles')
+                bundles = dict(bundles) if isinstance(bundles, dict) else {}
+                bundles.update({name: False for name in self.LEAN_UNREAD_OBSERVATION_BUNDLES})
+                schema['observation_bundles'] = bundles
 
         source_buildings = list(getattr(env, '_all_buildings', None) or env.buildings)
         source_evs = list(getattr(env, '_all_electric_vehicles', None) or env.electric_vehicles)
+        if selection is not None:
+            # Only these members and EVs (:py:meth:`_lean_selection`), in the env's order. The loader reads the EVs
+            # from the schema's `electric_vehicles_def`, so the others are excluded there.
+            members, fleet = set(selection[0]), set(selection[1])
+            source_buildings = [building for building in source_buildings if building.name in members]
+            source_evs = [ev for ev in source_evs if ev.name in fleet]
+            definitions = schema.get('electric_vehicles_def') if isinstance(schema, dict) else None
+            if isinstance(definitions, dict):
+                schema['electric_vehicles_def'] = {
+                    name: definition if name in fleet or not isinstance(definition, dict) else {**definition, 'include': False}
+                    for name, definition in definitions.items()}
         building_names: Optional[List[str]] = [building.name for building in source_buildings] if source_buildings else None
         ev_names: Optional[List[str]] = [ev.name for ev in source_evs] if source_evs else None
         # Per-building constructor overrides are lists in the evaluated env's building order, but
@@ -259,13 +483,47 @@ class CityLearnBusinessAsUsualBaselineService:
         end = int(getattr(tracker, 'episode_end_time_step', max(start, getattr(env, 'time_steps', 1) - 1)) or start)
         simulation_start, simulation_end = start, end
 
+        env_sim_start = int(getattr(tracker, 'simulation_start_time_step', start))
+        env_sim_end = int(getattr(tracker, 'simulation_end_time_step', end))
+        has_trip_replay = bool(
+            getattr(env, '_schema_trip_energy_vehicle_ids', None)
+            or getattr(env, '_trip_energy_vehicle_ids', None)
+        )
+        is_disjoint = getattr(env, 'episode_split_boundary', 'shared') == 'disjoint'
+        needs_trip_pre_rows = has_trip_replay and env_sim_start < start
+        needs_trip_post_rows = has_trip_replay and is_disjoint and end < env_sim_end
         solar_generation = (getattr(env, '_constructor_overrides', None) or {}).get('solar_generation')
-        if self._autosizes_equipment(schema, building_names, solar_generation):
+        if (
+            self._autosizes_equipment(schema, building_names, solar_generation)
+            or (
+                getattr(env, 'topology_mode', 'static') == 'dynamic'
+                and (needs_trip_pre_rows or needs_trip_post_rows)
+            )
+        ):
             # Autosizing (batteries, PV, heat pumps, storage) reads the whole loaded data window, so
             # loading only this episode sizes different equipment than the evaluated env. Load the
             # source's window instead; the one explicit split still restricts the run to the episode.
-            simulation_start = int(getattr(tracker, 'simulation_start_time_step', start))
-            simulation_end = int(getattr(tracker, 'simulation_end_time_step', end))
+            simulation_start = env_sim_start
+            simulation_end = env_sim_end
+        elif (
+            (
+                bool(getattr(env, 'ev_soc_carryover', False))
+                or needs_trip_pre_rows
+                or needs_trip_post_rows
+            )
+            and getattr(env, 'topology_mode', 'static') != 'dynamic'
+            and any(
+                getattr(b, 'electric_vehicle_chargers', None) or getattr(b, '_had_electric_vehicle_chargers', False)
+                for b in source_buildings
+            )
+        ):
+            # Keep pre-start incoming rows (for arrival SOC lookback) and post-end boundary rows (for
+            # disjoint departure accounting) within the evaluated simulation window.
+            day_steps = max(int(round(86400.0 / max(float(getattr(env, 'seconds_per_time_step', 3600.0)), 1.0))), 24)
+            if bool(getattr(env, 'ev_soc_carryover', False)) or needs_trip_pre_rows:
+                simulation_start = max(env_sim_start, start - day_steps)
+            if bool(getattr(env, 'ev_soc_carryover', False)) or needs_trip_post_rows:
+                simulation_end = min(env_sim_end, end + 2)
 
         # Follow the evaluated env's interface: robustness events can target entity tables
         # (EV, storage, PV) that the flat layout does not expose, so a flat reference would
@@ -285,12 +543,14 @@ class CityLearnBusinessAsUsualBaselineService:
             simulation_start_time_step=simulation_start,
             simulation_end_time_step=simulation_end,
             episode_time_steps=[(start, end)],
+            episode_split_boundary=getattr(env, 'episode_split_boundary', 'shared'),
             rolling_episode_split=False,
             random_episode_split=False,
             seconds_per_time_step=float(getattr(env, 'seconds_per_time_step', 3600.0)),
             central_agent=True,
             random_seed=getattr(env, '_initialization_seed', env.random_seed),
             random_stream_version=env.random_stream_version,
+            random_stream_namespace=getattr(env, 'random_stream_namespace', None),
             offline=getattr(env, 'offline', False),
             time_step_ratio=getattr(env, 'time_step_ratio', None),
             time_step_ratio_mode=getattr(env, 'time_step_ratio_mode', None),
@@ -301,12 +561,12 @@ class CityLearnBusinessAsUsualBaselineService:
             ev_departure_within_tolerance=env.ev_departure_within_tolerance,
             ev_departure_service_tolerance=env.ev_departure_service_tolerance,
             check_observation_limits=False,
-            physics_invariant_checks=bool(getattr(env, 'physics_invariant_checks', False)),
+            physics_invariant_checks=False if lean else bool(getattr(env, 'physics_invariant_checks', False)),
             physics_version=getattr(env, 'physics_version', None),
             baseline_version=getattr(env, 'baseline_version', None),
             ev_soc_carryover=bool(getattr(env, 'ev_soc_carryover', False)),
             # The effective setting, which a constructor override may have changed from the schema's.
-            energy_provenance=bool(getattr(env, 'energy_provenance', True)),
+            energy_provenance=False if lean else bool(getattr(env, 'energy_provenance', True)),
             **deepcopy(getattr(env, '_constructor_overrides', {})),
         )
         baseline_env._business_as_usual_sidecar = True

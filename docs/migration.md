@@ -48,7 +48,7 @@ repository-relative path is not created by `pip install`.
 The [release history](releases.md) retains version-specific changes and the
 development-line history.
 
-## Unreleased
+## Upgrade from 3.6.0 to 3.7.0
 
 ### Dataset cache keyed by content
 
@@ -89,23 +89,23 @@ baseline ([#365](https://github.com/citylearn-project/CityLearn/issues/365)).
   full, and never discharged. The cars get the energy they need, without V2G,
   and the baseline is the same for every controller, so the `baseline` rows
   credit a controller with its storage dispatch, its EV charging and its V2G
-  against charging on arrival. The deferrable appliances and the HVAC stay as
-  the controller ran them.
+  against charging on arrival. The deferrable appliances stay as the controller
+  ran them. So does the HVAC, except in buildings with temperature dynamics
+  (LSTM), where the default condition uses the dataset's ideal-load heating and
+  cooling demand.
 - On datasets with EV chargers, every evaluation runs the BAU sidecar for that
   charging, also the legacy `evaluate()` and
   `evaluate_v2(include_business_as_usual=False)`, and uses the `'full'` target
   whatever `business_as_usual_ev_charge_target` is. Where the sidecar cannot
   run, because inputs, buildings or devices changed after loading, evaluating
-  raises `ValueError`; use `baseline_version=1` there. The manifest of such a
-  run records the BAU reference as evaluated.
+  raises `ValueError`. The manifest of such a run records the BAU reference as
+  evaluated.
 - Only datasets with EV chargers change: `citylearn_challenge_2022_phase_all_plus_evs`,
   the `pt_rec_*` datasets and the three-phase demos. The simulation, the
   control rows and the rewards do not change, and neither do the BAU rows on
   datasets without HVAC actions (see [HVAC in the BAU](#hvac-in-the-bau)). The equity KPIs,
   which are built from each member's benefit against the baseline, change with it.
-- Set `baseline_version` to `1` (constructor argument or schema key) to
-  reproduce the baseline of CityLearn 3.6.0, including its BAU that does not
-  run the HVAC. The version is in
+- The `baseline_version` is in
   `env.get_metadata()` and the export manifest, at top level and in
   `comparison_context`; `compare_exports()` reports two runs under different
   versions as `incompatible`. `MultiCommunityEnv` requires every community to
@@ -119,8 +119,7 @@ buildings were neither heated nor cooled and the `*_business_as_usual` rows
 compared the controller with unheated or uncooled houses
 ([#362](https://github.com/citylearn-project/CityLearn/issues/362)).
 
-- Under `baseline_version=2`, the default, the BAU now delivers the dataset's
-  own heating and cooling demand at each step, clipped to the action bounds
+- The BAU now delivers the dataset's own heating and cooling demand at each step, clipped to the action bounds
   and device limits. On those datasets the BAU definition becomes
   `immediate-full-charge-v4+hvac-dataset-demand-v1` (or
   `immediate-user-target-v3+hvac-dataset-demand-v1`). See
@@ -135,10 +134,8 @@ compared the controller with unheated or uncooled houses
   indoor temperature from 3.4 to 20.6 °C, and the cost ratio of
   `RBCSmartPolicy` to the BAU from 6.970 to 1.000.
 - On datasets without HVAC actions nothing changes, bit for bit.
-- `baseline_version=1` keeps the BAU with the HVAC at zero, as in CityLearn
-  3.6.0, to reproduce earlier numbers.
-- A `BusinessAsUsualAgent` you run yourself follows the environment's version;
-  `hvac='off'` or `hvac='dataset_demand'` overrides it.
+- A `BusinessAsUsualAgent` you run yourself delivers the dataset demand on
+  datasets with HVAC actions; `hvac='off'` or `hvac='dataset_demand'` overrides it.
 - A controller that does not drive the HVAC, such as `ZeroActionAgent`, now
   looks much cheaper than the BAU on these datasets, because the BAU pays for
   heating and cooling. Read its ratios to the BAU together with the comfort KPIs.
@@ -152,8 +149,7 @@ the default BAU.
 - Datasets without HVAC actions: nothing changes, bit for bit, including
   `comparison_identity()`.
 - Datasets with HVAC actions: the rule-based baselines heat and cool, so their
-  energy, cost and comfort KPIs change. Under the default `baseline_version=2`
-  the BAU heats and cools too, so their ratios to the BAU compare houses that
+  energy, cost and comfort KPIs change. The BAU heats and cools too, so their ratios to the BAU compare houses that
   are heated and cooled alike. Their identity records `hvac='dataset_demand'`
   and the definition gets the suffix `+hvac-dataset-demand-v1`.
 - The storage, EV and appliance rules do not change, but where a dataset with
@@ -186,7 +182,7 @@ current release. See [#327](https://github.com/citylearn-project/CityLearn/issue
 raises a `ValueError` for settings that earlier releases ignored or replaced:
 unknown keys (`enable` instead of `enabled`), a ratio that is not a number or
 is outside `[0, 1]`, ratio aliases with different values, a
-`settlement_version` other than `1` or `2` (a string such as `"2"` included), a non-zero
+`settlement_version` other than `1` or `2` (see [Versions](schema_reference.md#versions) for the accepted forms), a non-zero
 `grid_export_price` without `"settlement_version": 2`, and member weights or
 tariff files for buildings that are not in the schema. The message names the
 key and the fix. A schema that loaded before and now raises was not simulating
@@ -251,9 +247,7 @@ the heating set point reached -2323 °C with random actions and 3230 °C with
   rewards that read them (such as `ComfortReward`) do. With random actions the
   discomfort KPIs change too; energy, cost and emissions do not, because the
   HVAC action, not the set point, sets the heating supplied.
-- `set_point_limits` applies under physics version 2 and later only. Set
-  `physics_version` to `1` to reproduce the unbounded set points of
-  CityLearn 3.6.0. To widen or narrow the range, set `set_point_limits` in each
+- To widen or narrow the range, set `set_point_limits` in each
   building of the schema, for example `"set_point_limits": [16, 28]`.
 
 The limits do not bound the LSTM indoor temperature: under random heating
@@ -297,8 +291,6 @@ as 100 %: the EV arrived full and was not charged
   warning: one stray value above 1 (1.00001, say) in a ratio column makes the
   whole column percent, so 0.3 would become 0.3 %. Fix the stray value or
   declare `"soc_unit": "fraction"`.
-- Set `physics_version` to `1` to reproduce the value-by-value rule of
-  CityLearn 3.6.0.
 
 ### Charger defaults and attribute names
 
@@ -310,8 +302,7 @@ bundled schemas set, are now accepted explicitly: `nominal_power` is the
 default of `max_charging_power`, and `charger_type` is a label without effect
 ([#369](https://github.com/citylearn-project/CityLearn/issues/369)).
 
-Under physics version 2 an omitted limit no longer gives a 50 kW
-bidirectional charger:
+An omitted limit no longer gives a 50 kW bidirectional charger:
 
 - an omitted `max_discharging_power` is 0, so the charger cannot discharge
   (V2G off) and its action space starts at 0 instead of -1. Set
@@ -324,8 +315,22 @@ bidirectional charger:
 
 Every bundled charger sets all its limits, so bundled results do not change.
 A schema that omits `max_discharging_power` and relied on the 50 kW of V2G
-needs it set explicitly, or `physics_version=1`, which keeps the 50 kW defaults
-of CityLearn 3.6.0 (the name check applies to both versions).
+needs it set explicitly.
+
+### Charger ids are unique across the schema
+
+Two buildings may no longer declare a charger with the same id: loading raises
+`ValueError: Charger id 'charger_1_1' is declared by both Building_1 and
+Building_2` ([#402](https://github.com/citylearn-project/CityLearn/issues/402)).
+Give each charger its own id in the schema, for example `charger_2_1` for the
+copy in `Building_2`. If you built the second building by copying the first,
+check its `charger_simulation` file too: a copy that schedules the same EV
+plugs one car into two chargers, and the second stays idle with a warning.
+
+Deferrable-appliance names may still repeat across buildings. In an entity
+action map, address such an appliance with its building,
+`Building_2/washer_1`; the bare `washer_1` (or `deferrable_appliance:washer_1`)
+now raises when two buildings have it instead of reaching the last of them.
 
 ### EV departures at the end of the window
 
@@ -383,6 +388,35 @@ departures, met departures and feasibility classes match one run, but the
 connected SOC gain of the energy accounting is each episode's own gain, so its
 sum is lower than in one run, and energy totals can differ slightly ([#388](https://github.com/citylearn-project/CityLearn/issues/388)).
 
+### Out-of-range flat actions are clipped
+
+A flat action outside `env.action_space`, or a flat vector sent to an entity
+environment, is now clipped to the nearest bound, as entity `tables` and `map`
+payloads already were. Actions inside the space are applied exactly as before.
+A controller that sends actions beyond the bounds, for example a scripted
+thermal-storage rule above `±limit`, now gets the clipped simulation, and its
+earlier results are not comparable with new runs. This includes the hour RBCs
+(`BasicRBC`, `OptimizedRBC`, `BasicBatteryRBC`) on `baeda_3dem`, the
+`citylearn_challenge_2020_climate_zone_*` datasets and
+`citylearn_challenge_2021`, whose storage rule exceeds the thermal storage
+bound of some buildings. Read the bounds from `env.action_space`. See
+[out-of-range actions](actions_reference.md#out-of-range-actions).
+
+### Deferrable energy observation bounds
+
+The flat bounds of `deferrable_appliance_*_cycle_energy_kwh`,
+`*_remaining_energy_kwh` and `*_current_step_energy_kwh` change from
+[-1, 1e6] to [0, largest cycle energy] and [0, largest step energy] of the
+building's appliances. The observation values and the simulation do not change.
+Normalised (`NormalizedObservationWrapper`) and discretised observations, and the
+encoders of `SAC` and `MARLISA`, read these bounds, so a policy trained on a
+dataset with deferrable appliances (`pt_rec_*`,
+`citylearn_challenge_2022_phase_all_plus_evs`, the three-phase demos) sees
+different inputs: retrain it, and do not compare its earlier results with new
+runs. A saved normaliser that stores the old bounds keeps working, but then
+still hides these features. See
+[observation bounds](interfaces_flat_entity.md#observation-bounds).
+
 ### Observation spaces follow the observations
 
 The observation values, their order and `observation_names` do not change, and
@@ -417,9 +451,8 @@ should be retrained, and their earlier results are not comparable.
 
 These bounds are still estimates where the model has no hard limit. Under
 arbitrary control, for example random actions over a full Quebec episode, the
-LSTM indoor temperature, and under physics version 1 the occupant set points,
-can leave them; `ClippedObservationWrapper` keeps such values inside the space.
-Under physics version 2 the occupant set points stay within `set_point_limits`
+LSTM indoor temperature can leave them; `ClippedObservationWrapper` keeps such
+values inside the space. The occupant set points stay within `set_point_limits`
 (see [occupant set-point limits](#occupant-set-point-limits)). Without heating,
 for example under the default BAU, the indoor temperature leaves them on the
 cold side; see [observation bounds](interfaces_flat_entity.md#observation-bounds).
@@ -444,6 +477,30 @@ before comparing them. To reproduce a result using the previous BAU, use the
 CityLearn release or commit recorded in its original manifest. See the
 [BAU reference](baselines.md#known-limits).
 
+### The rule-based baselines use current-step load and solar
+
+`RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` now plan the battery,
+EV and appliance budget with the load and PV of the step being planned, as the
+native BAU does, instead of the settled observations of the previous step.
+`RBCSmartPolicy` and `RBCCommunityPolicy` also stop charging the battery from the
+grid at a cheap price when PV is forecast and no PV-surplus forecast is observed
+(no `entity_forecasts_derived` bundle).
+Their definitions become `basic-v4`, `smart-local-v4` and `community-v4`.
+
+- Their actions and KPIs change on every dataset with a battery. The default
+  `RBCBasicPolicy` battery now follows the BAU rule exactly, so on datasets
+  without EVs or flexible appliances it gives the BAU results.
+- The grid-charge change acts only on datasets with a solar forecast and without
+  `entity_forecasts_derived`, for example `citylearn_challenge_2022_phase_all`
+  and `citylearn_three_phase_electrical_service_demo`; on `pt_rec_*` and
+  `citylearn_challenge_2022_phase_all_plus_evs` only the current-step change
+  applies.
+- Run them again before comparing a controller with them. To reproduce a result
+  of the earlier definitions, use the CityLearn release or commit recorded in its
+  manifest, as for the BAU. See
+  [the rule-based baselines](baselines.md#rule-based-baselines) and
+  [#400](https://github.com/citylearn-project/CityLearn/issues/400).
+
 ### Numeric and configuration hygiene
 
 These changes require no dataset, schema or KPI migration. Valid runs give the same results; a few silent mistakes now raise.
@@ -451,9 +508,11 @@ These changes require no dataset, schema or KPI migration. Valid runs give the s
 - **Non-finite actions raise.** `env.step()` raises `ValueError` for NaN or infinite actions. A training loop that used to continue with a diverged policy now stops at the first bad action; check the policy output or replace non-finite values before stepping.
 - **Unknown constructor arguments raise.** `CityLearnEnv(..., **kwargs)` raises `TypeError` for an unknown keyword argument, with the closest valid name. Remove or correct arguments that were silently ignored before.
 - **Topology events are validated at construction.** An event that names a member missing from the schema, or an asset override with an unknown key or an invalid value, raises when the environment is built. Members declared in the schema but not loaded (`buildings=[...]`) are still accepted.
+- **Run settings beyond the data or mixed across communities raise.** A `simulation_end_time_step` or `simulation_start_time_step` past the end of the data raises `ValueError` at construction, with the last valid end step; such runs used to fail with an `IndexError` at their last step, so lower the value to the one in the message. `MultiCommunityEnv` raises when communities differ in `business_as_usual_ev_charge_target` or `ev_soc_carryover`; set the same value in every `env_kwargs`. A community `weight` given as a string, such as `'2'`, raises; pass a number. `district_electrical_service` with `enabled: true` and no `import_kw` or `export_kw` raises; add a limit or set `enabled` to false. `compare_manifests()` now pairs a run with the feeder monitor and the same run without it, with `'district_electrical_service_one_sided'` in `declared_differences`, where it used to report them as `incompatible`; `physical_configuration_sha256` no longer includes the feeder setting, so it changes for runs that enable it. Different feeder limits on both sides are still `incompatible`.
 - **Logging.** CityLearn no longer configures the root logger. Warnings still print; to see INFO messages, configure logging in your script, for example `logging.basicConfig(level=logging.INFO)`. `learn(logging_level=...)` and `DataSet(logging_level=...)` set the level of the `citylearn` logger only when passed.
 - **Export location.** Exports go to `./render_logs` in the working directory by default, and relative `render_directory` values resolve against the working directory. Pass an absolute `render_directory` to keep the previous location.
 - **Physics invariants** raise `PhysicsInvariantError`, which is an `AssertionError`, so existing handlers keep working.
+- **Per-step history reads.** `env.rewards`, `env.net_electricity_consumption`, `env.net_electricity_consumption_cost` and `env.net_electricity_consumption_emission` store their values in preallocated `float64` buffers. Reading one of these properties builds `_TrackedList`, a `list` subclass (`isinstance(..., list)` is `True` and `type(...) is list` is `False`), and the reward rows inside `env.rewards` are `_TrackedList` too; `pickle` gives plain lists, while `list(env.rewards)` gives a plain outer list whose rows are still `_TrackedList`. The list is extended when the property is read again, and an in-place edit detaches it, so caller edits cannot change the environment. A reference kept across `env.step()` calls (for example `rewards = env.rewards` after `reset()`) stays at the length it had when read until the property is read again; re-read the property on `env` when you need the updated history. Once read, the list is kept for the rest of the episode, so the memory saving of the buffers holds only while nothing reads these properties during the episode. In training loops, use the reward returned by `env.step()`, as the CityLearn agents do, and read the histories at the end of the episode.
 
 ### Recorded settings
 
@@ -469,6 +528,18 @@ values, whether set in the schema or as a constructor argument, and a
 misspelled `physics_version` argument gets a suggestion. Simulation results do
 not change ([#301](https://github.com/citylearn-project/CityLearn/issues/301),
 [#302](https://github.com/citylearn-project/CityLearn/issues/302)).
+
+### Portable schema hash
+
+`schema_sha256` in `exported_kpis.manifest.json` no longer depends on the
+dataset folder: it hashes the effective schema without `root_directory`, with
+absolute paths inside the dataset folder made relative to it. The same scenario
+in two checkouts or on two machines now has the same hash, and every hash
+recorded before this change differs from the new one for the same scenario. If a
+protocol pins a recorded `schema_sha256`, record it again with this release, or
+pin the new `schema_file_sha256`, the SHA-256 of the scenario file's bytes, next
+to `schema_file`, its path relative to the dataset folder. `data_files_sha256`
+and `compare_manifests()` do not change, and simulation results do not change.
 
 ### Consecutive episode splits share their boundary row
 
@@ -516,6 +587,12 @@ These changes only affect `topology_mode='dynamic'`:
   (`charger_1_1` of `Building_1` becomes `charger_19_1` in `Building_19`), so
   the clone's observation, action and entity names change; update saved agents
   and robustness events that name the clone's chargers by the source's id.
+- A battery removed or replaced by
+  `remove_asset` or `add_asset` keeps what it moved before the event in the
+  building's battery series, so the baselines without storage of that building
+  and the district no longer keep its dispatch and no longer depend on the
+  controller. Only the baseline rows (`*_baseline_*`, ratios and deltas to the
+  baseline) of runs that remove or replace a battery change.
 
 ### Control step different from the dataset step
 
@@ -548,7 +625,7 @@ schema. No bundled dataset uses per-building reward functions.
 
 `Electric_Vehicles_Reward_Function`, `ComfortReward` and
 `SolarPenaltyAndComfortReward` accept a `version` attribute, and version 2 is
-the default. Version 2 corrects the EV departure penalty, adds the base reward
+the only version. Version 2 corrects the EV departure penalty, adds the base reward
 and follows the HVAC mode in the comfort term, as the reward function overview
 of the documentation describes. Every bundled schema that uses these rewards
 sets `"version": 2`, so the rewards of `citylearn_challenge_2022_phase_all_plus_evs`,
@@ -557,13 +634,11 @@ and `baeda_3dem` differ from 3.6.0; their simulations and KPIs do not. Retrain
 policies trained on these rewards before comparing them with new runs, and
 compare policies only within one version.
 
-Version 1, the reward of 3.6.0, is deprecated and exists only to reproduce runs
-made with CityLearn 3.6.0 or earlier. Select it with `"version": 1` in the
-reward attributes (or `reward_function_kwargs={"version": 1}`); it raises a
-`DeprecationWarning` and will be removed in a later release. Reward objects
-pickled by 3.6.0, for example inside a saved agent or environment, keep version
-1 without a warning. The reward evidence in the environment metadata and in
-export manifests records the version.
+Version 1, the reward of 3.6.0, was removed in CityLearn 3.8.1, and selecting it
+raises `ValueError`. Reward objects pickled by 3.6.0, for example inside a saved
+agent or environment, have no version attribute and compute version 2. The
+reward evidence in the environment metadata and in export manifests records the
+version.
 
 ### KPI definitions
 
@@ -577,8 +652,8 @@ lists every changed row and the name that keeps its 3.6.0 value.
   ratios of the district totals instead of means of the building ratios
   ([#237](https://github.com/citylearn-project/CityLearn/issues/237)). The
   3.6.0 values are published as `*_building_mean_ratio`, and the legacy
-  `evaluate()` district rows still hold them; on datasets with EV chargers,
-  with `baseline_version=1` (see [EV charging in the default baseline](#ev-charging-in-the-default-baseline)).
+  `evaluate()` district rows still hold them, apart from the baseline of
+  datasets with EV chargers (see [EV charging in the default baseline](#ev-charging-in-the-default-baseline)).
 - **District emissions** are those of the netted district import, so local
   sharing between members lowers them, consistent with district import and
   cost ([#238](https://github.com/citylearn-project/CityLearn/issues/238)).
@@ -639,24 +714,33 @@ lists every changed row and the name that keeps its 3.6.0 value.
   for example the emissions ratios on Quebec (zero carbon intensity) and the
   cost ratios on the `citylearn_challenge_2020_climate_zone_*` and
   `citylearn_challenge_2021` datasets (no prices), for every controller.
+- **Total ratios with a negligible reference** are undefined instead of a
+  finite but arbitrarily large quotient: a `*_ratio_to_baseline_*_total_ratio`
+  or `*_ratio_to_business_as_usual_*_ratio` whose reference total is at most 1%
+  of the mean |reference| of the building rows
+  ([#403](https://github.com/citylearn-project/CityLearn/issues/403)). Only
+  building rows changed on the bundled datasets: 8 of 8,774 rows on
+  `citylearn_challenge_2022_phase_all_plus_evs` (336 steps, RBCSmart or random
+  actions), 3 over the full year with zero actions, 3 of 8,789 on
+  `citylearn_three_phase_electrical_service_demo`, none on `pt_rec_4`; no
+  district row changed. Code that reads these cells must handle `None`/NaN. The
+  control and reference totals and their delta stay in the table; divide them
+  if you need the raw quotient.
 
 ### Physics version
 
 Corrections to the simulated physics are grouped into versioned physics
 definitions, selected with the `physics_version` schema key or the
 `CityLearnEnv(physics_version=...)` argument, which takes precedence. Version
-`1` is the physics of CityLearn 3.6.0 and earlier; version `2`, the default,
-contains the corrections below. The native BAU reference of `evaluate_v2()`
-uses the version of the evaluated environment. The resolved version is in
+`2` contains the corrections below; it is the only version. The native BAU
+reference of `evaluate_v2()` uses the version of the evaluated environment. The resolved version is in
 `env.get_metadata()`, its temporal block, and the export manifest, both at top
 level and in `comparison_context`. `compare_manifests()` and `compare_exports()`
 report two runs under different physics versions as `incompatible`, with
 `physics_version` among the mismatches, and a manifest written before the
 version was recorded as `unknown`, with `physics_version` among the missing
-evidence; export such runs again to pair them. To reproduce a 3.6.0 result, set
-`physics_version` to `1`, and also `baseline_version` to `1` for the KPIs of
-datasets with EV chargers; to compare controllers, run them under the same
-versions.
+evidence; export such runs again to pair them. To compare controllers, run them
+under the same versions.
 
 `MultiCommunityEnv` requires every community to use the same
 `physics_version` and `random_stream_version`, because portfolio KPIs add up
@@ -749,6 +833,12 @@ It also changes runs that use the following:
   1 gave them 50 kW of V2G
   ([#369](https://github.com/citylearn-project/CityLearn/issues/369), see
   [charger defaults and attribute names](#charger-defaults-and-attribute-names)).
+- **Flat actions outside the action space.** They are clipped to the space, as
+  entity tables are; version 1 applied them as given (see
+  [out-of-range flat actions are clipped](#out-of-range-flat-actions-are-clipped)).
+- **Deferrable energy observation bounds.** The flat `*_kwh` bounds come from the
+  appliances' cycles; version 1 kept [-1, 1e6] (see
+  [deferrable energy observation bounds](#deferrable-energy-observation-bounds)).
 - **Occupant set points under arbitrary control.** An occupant change stops at
   `set_point_limits`, [15, 30] °C by default; version 1 had no limit
   ([#352](https://github.com/citylearn-project/CityLearn/issues/352), see
@@ -772,11 +862,10 @@ It also changes runs that use the following:
 
 `StorageDevice.round_trip_efficiency` returned the one-way efficiency, the
 square root of `efficiency`. Use `one_way_efficiency` for that value, or
-`efficiency` for the round-trip efficiency; `round_trip_efficiency` keeps its
-value, warns with `DeprecationWarning` and will be removed. Device metadata adds
-`one_way_efficiency` and keeps `round_trip_efficiency` with the same value. The
-entity feature `round_trip_efficiency_ratio` keeps its name and value, which is
-the one-way efficiency. `Battery.efficiency_history` now gains one entry per
+`efficiency` for the round-trip efficiency; `round_trip_efficiency` was removed
+in CityLearn 3.8.1. Device metadata records `one_way_efficiency`, and the
+entity feature with the one-way efficiency is `one_way_efficiency_ratio`
+(`round_trip_efficiency_ratio` before 3.8.1). `Battery.efficiency_history` now gains one entry per
 charge or discharge instead of two. No simulated value changes.
 
 ### Random streams
@@ -789,7 +878,7 @@ interactions and stochastic power outages. The new top-level schema key and
 constructor argument `random_stream_version` selects how these streams are
 derived from `random_seed` ([#248](https://github.com/citylearn-project/CityLearn/issues/248)).
 
-`v2`, the new default, derives every stream with `numpy.random.SeedSequence`,
+`v2`, the only version, derives every stream with `numpy.random.SeedSequence`,
 with the seed as entropy and the purpose, the object and the episode as spawn
 key, and keeps one generator per stream:
 
@@ -815,8 +904,7 @@ key, and keeps one generator per stream:
   its own name, so it draws its own occupant and device streams; it used to keep
   its source's keys and draw exactly what its source drew
   ([#304](https://github.com/citylearn-project/CityLearn/issues/304)). No
-  bundled dataset clones a member. `v1` does not key its streams by object and
-  is unchanged.
+  bundled dataset clones a member.
 
 `reset(seed=s)` sets `random_seed` to `s` and restarts the per-episode streams
 (EV drift, occupant interactions and stochastic outages) at episode key 0, the
@@ -837,22 +925,13 @@ seed. As Gymnasium recommends, pass a seed to the first reset only: a seed at
 every reset gives every episode the same per-episode streams. The native BAU
 reference uses the streams of the episode it evaluates.
 
-Runs that use none of these random features are unchanged. To reproduce results
-obtained with 3.6.0 or earlier for the same seed, set `random_stream_version`
-to `v1`:
-
-```python
-env = CityLearnEnv(schema, random_seed=0, random_stream_version='v1')
-```
-
-or add `"random_stream_version": "v1"` to the schema. The version used is
+Runs that use none of these random features are unchanged. The version used is
 recorded in `get_metadata()['random_stream_version']`, in the
 `temporal_reproducibility` metadata and in the experiment manifest; comparisons
 between runs with different versions report a temporal mismatch.
 
 Measured with the same pseudo-random actions and the other settings at their
-defaults, `v1` reproduces the random streams of 3.6.0 bit for bit on every run
-below; `v2` changes:
+defaults, `v2` changes these runs against 3.6.0:
 
 - `citylearn_challenge_2022_phase_all` (168 h, random battery curves): control
   cost 1,171.0 → 1,171.1 EUR (+0.01%) and net consumption +0.1%;
@@ -870,7 +949,7 @@ below; `v2` changes:
   temperature and comfort KPIs of these runs are unchanged.
 
 Rerun stochastic experiments, and retrain policies whose results you compare
-across seeds, with `v2`; keep `v1` only to reproduce published 3.6.0 numbers.
+across seeds.
 
 Agents and generated neighborhoods follow the same setting
 ([#287](https://github.com/citylearn-project/CityLearn/issues/287)).
@@ -879,17 +958,12 @@ Agents and generated neighborhoods follow the same setting
 shuffled the order in which its buildings act with the same seed, so seed `s`
 at time step `t + 1` repeated seed `s + 1` at time step `t`. With `v2`, an
 agent keeps one generator per purpose and episode, derived from its seed and
-the episode, and takes the version of its environment, so an environment built
-with `random_stream_version='v1'` gives its agents the 3.6.0 streams. The
+the episode, and takes the version of its environment. The
 neighborhood generator (`citylearn.end_use_load_profiles.neighborhood.Neighborhood`)
 seeded partial-load simulation `i` of building `b` with `b + i`, which ignored
 the neighborhood seed and repeated simulation `i - 1` of building `b + 1`. Its
-new `random_stream_version` argument, `v2` by default, derives that seed from
-the neighborhood seed, the building and the simulation index:
-
-```python
-Neighborhood(random_seed=0, random_stream_version='v1')  # 3.6.0 partial-load seeds
-```
+`random_stream_version` argument, `v2`, derives that seed from the neighborhood
+seed, the building and the simulation index.
 
 These changes alter the exploration of these agents, and therefore the policies
 they learn, and newly generated datasets; simulations and the bundled datasets
@@ -934,10 +1008,8 @@ scripts that read these keys need the flag.
 CityLearn, "baseline" names the KPI counterfactual, the same buildings without
 storage and with PV, which the `*_baseline_*` KPIs report; the two agents are a
 no-control and a zero-action controller, so their names now say so. The old
-names are deprecated aliases of the same classes, so existing imports, CLI
-`-a` paths, schema `agent.type` values and pickled agents keep working and only
-raise a `DeprecationWarning`. Replace the old names before a later release
-removes them:
+names were removed in CityLearn 3.8.1, so imports, CLI `-a` paths, schema
+`agent.type` values and pickled agents that use them fail; use the new names:
 
 ```python
 from citylearn.agents.base import NoControlAgent        # was BaselineAgent
@@ -1290,8 +1362,8 @@ No dataset, schema or export-file migration is required.
   lists the file-reference spellings that are normalised and how to update a
   checkout made before `.gitattributes`.
 - **RL agent keyword:** pass `action_scaling_coefficient=` to `SAC`, `MARLISA`
-  and other `RLC` agents. The misspelled `action_scaling_coefficienct=` still
-  works with a `DeprecationWarning`; before, only the misspelling took effect.
+  and other `RLC` agents; before, only the misspelling `action_scaling_coefficienct=`
+  took effect. The misspelling was removed in CityLearn 3.8.1 and raises `TypeError`.
 - **Native BAU reference check:** `evaluate_v2()` raises a `ValueError` naming
   the setting when the reference, which is rebuilt from the schema and the
   constructor arguments, differs from the evaluated env as captured at its last

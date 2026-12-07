@@ -1,7 +1,6 @@
 from array import array
 import logging
 import math
-import warnings
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 import numpy as np
@@ -11,7 +10,6 @@ try:
     from PySAM import Pvwattsv8
 except ModuleNotFoundError:  # pragma: no cover - optional dependency
     Pvwattsv8 = None
-from citylearn import random_streams
 from citylearn.base import Environment, EpisodeTracker as EpisodeTracker
 from citylearn.data import (
     DataSet,
@@ -22,7 +20,6 @@ from citylearn.data import (
     WashingMachineSimulation,
 )
 from citylearn.internal.units import (
-    energy_kwh_to_power_kw,
     power_kw_to_energy_kwh,
     seconds_to_hours,
     to_dataset_resolution_energy,
@@ -36,16 +33,136 @@ LOGGER = logging.getLogger(__name__)
 # env advanced the caller's random stream.
 PLACEHOLDER_DEVICE_RANDOM_SEED = 0
 
+_NP_FLOAT32 = np.float32
+_NP_FLOAT64 = np.float64
+_FAST_SCALAR_TYPES = (float, int, _NP_FLOAT32, _NP_FLOAT64)
+
+
 def _require_finite_energy(energy: float, device) -> None:
     """Reject a NaN or infinite charge request: ``min``/``max`` limits would pass it through."""
 
+    if type(energy) is float:
+        if math.isfinite(energy):
+            return
+        raise ValueError(f'{type(device).__name__}.charge() received non-finite energy {energy!r}.')
+
     try:
-        finite = bool(np.isfinite(float(energy)))
+        finite = math.isfinite(float(energy))
     except (TypeError, ValueError):
         return
 
     if not finite:
         raise ValueError(f'{type(device).__name__}.charge() received non-finite energy {energy!r}.')
+
+
+class CurveValueError(ValueError):
+    """An invalid battery or charger curve. The schema loaders prefix the message with the attribute path."""
+
+
+def validate_curve(curve: Any, name: str, *, efficiency: bool) -> np.ndarray:
+    """Check a ``[[x, y], ...]`` curve and return it as a 2 x N float array.
+
+    The x points must be strictly increasing within [0, 1]. Efficiency values must be in (0, 1] and power
+    fractions must be >= 0. Outside its first and last x points a curve keeps its end values.
+
+    Raises
+    ------
+    CurveValueError
+        If the curve does not satisfy these rules. The message starts with `name`.
+    """
+
+    try:
+        points = np.array(curve, dtype=float)
+    except (TypeError, ValueError):
+        raise CurveValueError(f'{name} must be a list of [x, y] points, got {curve!r}.') from None
+
+    if points.ndim != 2 or points.shape[1] != 2 or points.shape[0] < 2:
+        raise CurveValueError(f'{name} must be a list of at least two [x, y] points, got {curve!r}.')
+
+    if not np.all(np.isfinite(points)):
+        raise CurveValueError(f'{name} must contain finite numbers, got {curve!r}.')
+
+    x, y = points[:, 0], points[:, 1]
+
+    if np.any(np.diff(x) <= 0.0):
+        raise CurveValueError(f'{name} x points must be strictly increasing, got {x.tolist()}.')
+
+    if x[0] < 0.0 or x[-1] > 1.0:
+        raise CurveValueError(f'{name} x points must be within [0, 1], got {x.tolist()}.')
+
+    if efficiency and (np.any(y <= 0.0) or np.any(y > 1.0)):
+        raise CurveValueError(f'{name} efficiencies must be in (0, 1], got {y.tolist()}.')
+
+    if not efficiency and np.any(y < 0.0):
+        raise CurveValueError(f'{name} power fractions must be >= 0, got {y.tolist()}.')
+
+    return points.T
+
+
+def _interpolate_clamped(curve: np.ndarray, x: float) -> float:
+    """Linear interpolation of a 2 x N curve, held at its end values outside its x range, as `np.interp` does."""
+
+    if type(curve) is np.ndarray and curve.ndim == 2 and curve.shape[0] == 2 and curve.dtype == _NP_FLOAT64:
+        n = curve.shape[1]
+        if n >= 2:
+            x_first = curve.item(0, 0)
+            x_last = curve.item(0, n - 1)
+            x_clamped = x if type(x) is float else float(x)
+            if x_clamped < x_first:
+                x_clamped = x_first
+            if x_clamped > x_last:
+                x_clamped = x_last
+            monotonic = True
+            if n == 2:
+                idx = 0
+                monotonic = x_first <= x_last
+            elif n <= 16:
+                idx = 0
+                last = n - 2
+                prev_x = x_first
+                for i in range(1, n):
+                    cur_x = curve.item(0, i)
+                    if cur_x < prev_x:
+                        monotonic = False
+                        break
+                    prev_x = cur_x
+                if monotonic:
+                    while idx < last and x_clamped > curve.item(0, idx + 1):
+                        idx += 1
+            else:
+                idx = min(n - 2, max(0, int(np.searchsorted(curve[0], x_clamped, side='left')) - 1))
+            if monotonic:
+                x0 = curve.item(0, idx)
+                x1 = curve.item(0, idx + 1)
+                if x1 != x0:
+                    y0 = curve.item(1, idx)
+                    y1 = curve.item(1, idx + 1)
+                    return np.float64(y0 + (y1 - y0) * (x_clamped - x0) / (x1 - x0))
+
+    curve_x = curve[0]
+    curve_y = curve[1]
+    x = min(max(x, float(curve_x[0])), float(curve_x[-1]))
+    idx = min(len(curve_x) - 2, max(0, int(np.searchsorted(curve_x, x, side='left')) - 1))
+
+    return curve_y[idx] + (curve_y[idx + 1] - curve_y[idx])*(x - curve_x[idx])/(curve_x[idx + 1] - curve_x[idx])
+
+
+def _remaining_step_budget(budget: float, used: float, other_budget: Optional[float], other_used: float) -> float:
+    """Terminal energy a storage device can still move in one direction in the current control step.
+
+    `budget` and `other_budget` are the energies the device moves at its power limit over the whole step
+    in this and in the opposite direction (`None`: no limit), and `used` and `other_used` the terminal
+    energy already moved in each direction this step. A transfer in one direction takes the share of the
+    step its energy is of that direction's budget, so the shares of both directions add up to at most
+    one step: ``|E_in|/P_in + |E_out|/P_out <= step duration``. Without transfers in the other direction, this
+    is `budget - used`.
+    """
+
+    if other_used > 0.0 and other_budget is not None:
+        share = min(other_used/other_budget, 1.0) if other_budget > 0.0 else 1.0
+        budget = budget*(1.0 - share)
+
+    return max(budget - used, 0.0)
 
 
 def _available_over_step(available_nominal_power: float, step_hours: float = None) -> float:
@@ -108,6 +225,11 @@ class Device(Environment):
         """Returns `value` if it is a float or a number in the uniform distribution whose limits are defined by `value`. If `value`
         is `None`, the defalut value is used. Ideal and primarily used for stochastically setting device parameters."""
 
+        if type(value) is float:
+            if value == value:
+                return value
+            return self.numpy_random_state.uniform(*default_value) if isinstance(default_value, tuple) else default_value
+
         if value is None or math.isnan(value):
             if isinstance(default_value, tuple):
                 value = self.numpy_random_state.uniform(*default_value)
@@ -156,7 +278,9 @@ class ElectricDevice(Device):
 
     def _electricity_consumption_ratio(self) -> float:
         ratio = self.time_step_ratio
-        return 1.0 if ratio is None else float(ratio)
+        if ratio is None:
+            return 1.0
+        return ratio if type(ratio) is float else float(ratio)
 
     def _scale_electricity_consumption(self, values: np.ndarray) -> np.ndarray:
         ratio = self._electricity_consumption_ratio()
@@ -179,6 +303,14 @@ class ElectricDevice(Device):
         """
 
         time_step = self.time_step if time_step is None else time_step
+        if (
+            type(time_step) is int
+            and time_step >= 0
+            and type(self)._scale_electricity_consumption is _BASE_SCALE_ELECTRICITY_CONSUMPTION
+            and '_scale_electricity_consumption' not in getattr(self, '__dict__', ())
+            and self._electricity_consumption_ratio() == 1.0
+        ):
+            return self.__electricity_consumption[time_step]
         return self._scale_electricity_consumption(self.__electricity_consumption[time_step:time_step + 1])[0]
 
     @property
@@ -189,11 +321,17 @@ class ElectricDevice(Device):
         control step before it is subtracted from `nominal_power` in [kW]. The two only coincide at 3600 s steps.
         """
 
-        if self.nominal_power is None:
+        nominal_power = self.nominal_power
+        if nominal_power is None:
             return None
 
         consumption = float(self.__electricity_consumption[self.time_step]) * self._electricity_consumption_ratio()
-        return as_float(self.nominal_power) - energy_kwh_to_power_kw(consumption, self.seconds_per_time_step)
+        seconds = float(self.seconds_per_time_step)
+        hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
+        hours = 1.0e-12 if hours < 1.0e-12 else hours
+        npow = nominal_power if type(nominal_power) is float or type(nominal_power) is int else as_float(nominal_power)
+        avail = npow - consumption / hours
+        return avail if avail >= 0.0 or avail != avail else 0.0
 
 
     def get_metadata(self) -> Mapping[str, Any]:
@@ -215,11 +353,18 @@ class ElectricDevice(Device):
             allow electricity discharge thus, cause negative electricity consumption.
         """
 
-        enforce_polarity = True if enforce_polarity is None else enforce_polarity
-        assert not enforce_polarity or electricity_consumption >= 0.0,\
-            f'electricity_consumption must be >= 0 but value: {electricity_consumption} was provided.'
+        if enforce_polarity is None or enforce_polarity:
+            assert electricity_consumption >= 0.0, \
+                f'electricity_consumption must be >= 0 but value: {electricity_consumption} was provided.'
         # Add in float64 before storing: NumPy 2 (NEP 50) would otherwise add a Python float in float32.
-        self.__electricity_consumption[self.time_step] = float(self.__electricity_consumption[self.time_step]) + as_float(electricity_consumption)
+        t = self.time_step
+        ec = self.__electricity_consumption
+        val = (
+            electricity_consumption
+            if type(electricity_consumption) is float or type(electricity_consumption) is int
+            else as_float(electricity_consumption)
+        )
+        ec[t] = float(ec[t]) + val
 
     def set_electricity_consumption(
         self,
@@ -343,22 +488,22 @@ class HeatPump(ElectricDevice):
         cooling_cop = (`t_target_cooling` + 273.15)*`efficiency`/(outdoor_dry_bulb_temperature - `t_target_cooling`)
         """
 
-        if np.isscalar(outdoor_dry_bulb_temperature):
-            outdoor_temperature = float(outdoor_dry_bulb_temperature)
+        t_type = type(outdoor_dry_bulb_temperature)
+        if t_type in _FAST_SCALAR_TYPES or np.isscalar(outdoor_dry_bulb_temperature):
+            outdoor_temperature = outdoor_dry_bulb_temperature if t_type is float else float(outdoor_dry_bulb_temperature)
 
             if heating:
-                denominator = self.target_heating_temperature - outdoor_temperature
-                cop = np.nan if np.isnan(denominator) else (
-                    np.inf if denominator == 0.0
-                    else self.efficiency*(self.target_heating_temperature + 273.15)/denominator
-                )
+                target = self.target_heating_temperature
+                denominator = target - outdoor_temperature
             else:
-                denominator = outdoor_temperature - self.target_cooling_temperature
-                cop = np.nan if np.isnan(denominator) else (
-                    np.inf if denominator == 0.0
-                    else self.efficiency*(self.target_cooling_temperature + 273.15)/denominator
-                )
+                target = self.target_cooling_temperature
+                denominator = outdoor_temperature - target
 
+            if denominator != denominator:
+                return np.nan
+            if denominator == 0.0:
+                return 20
+            cop = self.efficiency * (target + 273.15) / denominator
             if cop < 0 or cop > 20:
                 cop = 20
             return cop
@@ -411,8 +556,12 @@ class HeatPump(ElectricDevice):
 
         if max_electric_power is None:
             return available_nominal_power*cop
-        if np.isscalar(max_electric_power) and np.isscalar(available_nominal_power):
-            return as_float(min(max_electric_power, available_nominal_power))*cop
+        if (
+            (type(max_electric_power) in _FAST_SCALAR_TYPES or np.isscalar(max_electric_power))
+            and (type(available_nominal_power) in _FAST_SCALAR_TYPES or np.isscalar(available_nominal_power))
+        ):
+            m = min(max_electric_power, available_nominal_power)
+            return (m if type(m) is float or type(m) is int else as_float(m))*cop
 
         return np.minimum(max_electric_power, available_nominal_power)*cop
 
@@ -440,7 +589,8 @@ class HeatPump(ElectricDevice):
         input_power = output_power/cop
         """
 
-        return as_float(output_power)/self.get_cop(outdoor_dry_bulb_temperature, heating)
+        op = output_power if type(output_power) is float or type(output_power) is int else as_float(output_power)
+        return op/self.get_cop(outdoor_dry_bulb_temperature, heating)
 
     def autosize(self, outdoor_dry_bulb_temperature: Iterable[float], cooling_demand: Iterable[float] = None, heating_demand: Iterable[float] = None, safety_factor: Union[float, Tuple[float, float]] = None) -> float:
         r"""Autosize `nominal_power`.
@@ -493,10 +643,10 @@ class ElectricHeater(ElectricDevice):
 
     Parameters
     ----------
-    nominal_power : float, default: (0.9, 0.99)
+    nominal_power : float, default: 0.0
         Maximum amount of electric power that the electric heater can consume from the power grid.
-    efficiency : Union[float, Tuple[float, float]], default: 0.9
-        Technical efficiency.
+    efficiency : Union[float, Tuple[float, float]], default: (0.9, 0.99)
+        Technical efficiency; a tuple draws it uniformly in that range.
 
     Other Parameters
     ----------------
@@ -515,12 +665,12 @@ class ElectricHeater(ElectricDevice):
     def get_max_output_power(self, max_electric_power: Union[float, Iterable[float]] = None, step_hours: float = None) -> Union[float, Iterable[float]]:
         r"""Return maximum output power.
 
-        Calculate maximum output power from heat pump given `max_electric_power` limitations.
+        Calculate maximum output power from electric heater given `max_electric_power` limitations.
 
         Parameters
         ----------
         max_electric_power : Union[float, Iterable[float]], optional
-            Maximum amount of electric power that the heat pump can consume from the power grid.
+            Maximum amount of electric power that the electric heater can consume from the power grid.
         step_hours : float, optional
             Duration in [h] over which `max_electric_power` is an energy in [kWh]. When given, the
             available power is converted to energy over the same duration before the comparison,
@@ -540,8 +690,15 @@ class ElectricHeater(ElectricDevice):
 
         if max_electric_power is None:
             return available_nominal_power*self.efficiency
-        else:
-            return np.min([max_electric_power, available_nominal_power], axis=0)*self.efficiency
+        if type(max_electric_power) is float and type(available_nominal_power) is float:
+            if max_electric_power != max_electric_power or available_nominal_power != available_nominal_power:
+                m = math.nan
+            elif max_electric_power < available_nominal_power:
+                m = max_electric_power
+            else:
+                m = available_nominal_power
+            return np.float64(m)*self.efficiency
+        return np.min([max_electric_power, available_nominal_power], axis=0)*self.efficiency
 
     def get_input_power(self, output_power: Union[float, Iterable[float]]) -> Union[float, Iterable[float]]:
         r"""Return input power.
@@ -551,7 +708,7 @@ class ElectricHeater(ElectricDevice):
         Parameters
         ----------
         output_power : Union[float, Iterable[float]] 
-            Output power from heat pump
+            Output power from electric heater.
 
         Returns
         -------
@@ -564,6 +721,11 @@ class ElectricHeater(ElectricDevice):
         """
 
         # A scalar stays a float64 scalar, as under NumPy 1; NEP 50 would keep a float32 input in float32.
+        op_type = type(output_power)
+        if op_type is float or op_type is int:
+            return output_power/self.efficiency
+        if op_type is _NP_FLOAT32 or op_type is _NP_FLOAT64:
+            return float(output_power)/self.efficiency
         return as_float(output_power)/self.efficiency if np.ndim(output_power) == 0 else np.array(output_power)/self.efficiency
 
     def autosize(self, demand: Iterable[float], safety_factor: Union[float, Tuple[float, float]] = None) -> float:
@@ -722,15 +884,11 @@ class PV(ElectricDevice):
         use_sample_target = False if use_sample_target is None else use_sample_target
 
         sizing_data = DataSet().get_pv_sizing_data() if sizing_data is None else sizing_data
-        random_seed = self.random_seed
         tries = 3
 
         for i in range(tries):
-            if self.random_stream_version == random_streams.LEGACY_RANDOM_STREAM_VERSION:
-                sample_random_state = random_seed + i
-            else:
-                # Every device of an environment holds the environment seed; draw from this PV's own stream.
-                sample_random_state = int(self.numpy_random_state.integers(2**32))
+            # Every device of an environment holds the environment seed; draw from this PV's own stream.
+            sample_random_state = int(self.numpy_random_state.integers(2**32))
 
             self._autosize_config = sizing_data.sample(1, random_state=sample_random_state).iloc[0].to_dict()
             if Pvwattsv8 is None:
@@ -842,7 +1000,16 @@ class StorageDevice(Device):
 
     @property
     def loss_coefficient(self) -> float:
-        r"""Effective step loss, compounded from the configured hourly fraction."""
+        r"""Standby loss as a fraction of the stored energy per hour, as configured in the schema."""
+
+        return self.__loss_coefficient
+
+    @property
+    def step_loss_fraction(self) -> float:
+        r"""Standby loss as a fraction of the stored energy per control step, compounded from `loss_coefficient`.
+
+        ``1 - (1 - loss_coefficient)**(seconds_per_time_step/3600)``.
+        """
 
         step_hours = max(float(self.seconds_per_time_step) / 3600.0, 0.0)
         return 1.0 - (1.0 - self.__loss_coefficient)**step_hours
@@ -862,15 +1029,20 @@ class StorageDevice(Device):
     @property
     def energy_init(self) -> float:
         r"""Physical stored energy in [kWh], including states below the reserve."""
-        initialized = getattr(self, '_StorageDevice__soc_initialized', None)
-        if (
-            initialized is not None
-            and self.time_step > 0
-            and self.time_step < len(initialized)
-            and not bool(initialized[self.time_step])
-        ):
-            return max(0.0, float(self.__soc[self.time_step - 1])*as_float(self.capacity))
-        return max(0.0, float(self.__soc[self.time_step])*as_float(self.capacity))
+        t = self.time_step
+        try:
+            initialized = self.__soc_initialized
+        except AttributeError:
+            initialized = None
+        if initialized is not None and 0 < t < len(initialized) and not initialized[t]:
+            soc_val = float(self.__soc[t - 1])
+        else:
+            soc_val = float(self.__soc[t])
+        cap = self.capacity
+        if type(cap) is not float and type(cap) is not int:
+            cap = as_float(cap)
+        val = soc_val * cap
+        return val if val > 0.0 else 0.0
 
     @property
     def stored_energy_transfer(self) -> float:
@@ -879,7 +1051,11 @@ class StorageDevice(Device):
         Includes every charge/discharge call at its own efficiency. Excludes
         standby losses and exogenous SOC assignments such as vehicle arrivals.
         """
-        if getattr(self, '_StorageDevice__transfer_time_step', None) != self.time_step:
+        try:
+            transfer_step = self.__transfer_time_step
+        except AttributeError:
+            return 0.0
+        if transfer_step != self.time_step:
             return 0.0
         return self.__stored_energy_transfer
 
@@ -898,19 +1074,39 @@ class StorageDevice(Device):
 
         This bounded journal is passive: it never feeds the physical model.
         """
-        if getattr(self, '_energy_event_step', None) != self.time_step:
+        try:
+            event_step = self._energy_event_step
+        except AttributeError:
+            return []
+        if event_step != self.time_step:
             return []
         return self._energy_events
 
     def _record_energy_event(self, kind, before, after, terminal=0.0):
-        if getattr(self, '_energy_event_step', None) != self.time_step:
+        t = self.time_step
+        try:
+            event_step = self._energy_event_step
+        except AttributeError:
+            event_step = None
+        if event_step != t:
             self._energy_events = []
-            self._energy_event_step = self.time_step
-        self._energy_events.append(dict(kind=kind, before=float(before), after=float(after),
-                                       terminal=float(terminal), bus=float(terminal)))
-        if kind == 'transfer' and self.__gross_energy_charge is not None:
-            self.__gross_energy_charge[self.time_step] = float(self.__gross_energy_charge[self.time_step]) + max(float(terminal), 0.0)
-            self.__gross_energy_discharge[self.time_step] = float(self.__gross_energy_discharge[self.time_step]) + max(-float(terminal), 0.0)
+            self._energy_event_step = t
+        t_f = terminal if type(terminal) is float else float(terminal)
+        b_f = before if type(before) is float else float(before)
+        a_f = after if type(after) is float else float(after)
+        self._energy_events.append({'kind': kind, 'before': b_f, 'after': a_f, 'terminal': t_f, 'bus': t_f})
+        if kind == 'transfer':
+            gc = self.__gross_energy_charge
+            if gc is not None:
+                if t_f > 0.0:
+                    gc[t] = float(gc[t]) + t_f
+                elif t_f < 0.0:
+                    gd = self.__gross_energy_discharge
+                    gd[t] = float(gd[t]) + (-t_f)
+                elif t_f != t_f:
+                    gc[t] = float(gc[t]) + t_f
+                    gd = self.__gross_energy_discharge
+                    gd[t] = float(gd[t]) + (-t_f)
 
     @property
     def energy_balance(self) -> np.ndarray:
@@ -927,23 +1123,6 @@ class StorageDevice(Device):
         """
 
         return self.efficiency**0.5
-
-    @property
-    def round_trip_efficiency(self) -> float:
-        """Deprecated alias of `one_way_efficiency`.
-
-        Despite its name, this property has always returned the one-way efficiency, the square root of
-        `efficiency`; the round-trip efficiency is `efficiency` itself. It is kept, with the same value,
-        for existing code and will be removed in a future release.
-        """
-
-        warnings.warn(
-            '`round_trip_efficiency` returns the one-way efficiency and is deprecated; use '
-            '`one_way_efficiency` for that value, or `efficiency` for the round-trip efficiency.',
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.one_way_efficiency
 
     @capacity.setter
     def capacity(self, capacity: float):
@@ -984,7 +1163,7 @@ class StorageDevice(Device):
         super().next_time_step()
 
         if np.isfinite(previous_soc) and self.time_step < len(self.__soc):
-            next_soc = clip_scalar(previous_soc * (1.0 - self.loss_coefficient), 0.0, 1.0)
+            next_soc = clip_scalar(previous_soc * (1.0 - self.step_loss_fraction), 0.0, 1.0)
             self.__soc[self.time_step] = next_soc
             self.__soc_initialized[self.time_step] = True
             self._record_energy_event('standby', previous_soc*as_float(self.capacity),
@@ -995,10 +1174,9 @@ class StorageDevice(Device):
             **super().get_metadata(),
             'capacity': self.capacity,
             'loss_coefficient': self.loss_coefficient,
+            'step_loss_fraction': self.step_loss_fraction,
             'initial_soc': self.initial_soc,
             'one_way_efficiency': self.one_way_efficiency,
-            # Legacy key with the same one-way value, kept for existing readers of the metadata.
-            'round_trip_efficiency': self.one_way_efficiency,
         }
 
     def charge(self, energy: float):
@@ -1016,36 +1194,73 @@ class StorageDevice(Device):
 
         Notes
         -----
-        If charging, soc = min(`soc_init` + energy*`one_way_efficiency`, `capacity`)
-        If discharging, soc = max(0, `soc_init` + energy/`one_way_efficiency`)
+        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``.
+        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``.
+        The resulting state of charge is ``soc = energy_final / capacity``.
         """
-        energy = float(energy) * self.time_step_ratio
-        energy_init = self.energy_init if energy_init is None else float(energy_init)
+        t = self.time_step
+        energy = (energy if type(energy) is float else float(energy)) * self.time_step_ratio
+        energy_init = self.energy_init if energy_init is None else (energy_init if type(energy_init) is float else float(energy_init))
         one_way_efficiency = self.one_way_efficiency
+        cap = self.capacity
+        if type(cap) is not float and type(cap) is not int:
+            cap = as_float(cap)
         # A reserve limits discharge; it must never raise the measured stored energy.
-        energy_final = min(energy_init + energy*one_way_efficiency, as_float(self.capacity)) if energy >= 0\
-            else max(min(self._minimum_energy(), energy_init), energy_init + energy/one_way_efficiency)
+        if energy >= 0:
+            energy_final = min(energy_init + energy*one_way_efficiency, cap)
+        else:
+            energy_final = max(min(self._minimum_energy(), energy_init), energy_init + energy/one_way_efficiency)
 
-        self.__soc[self.time_step] = energy_final/max(as_float(self.capacity), ZERO_DIVISION_PLACEHOLDER)
-        self.__soc_initialized[self.time_step] = True
+        soc = self.__soc
+        soc[t] = energy_final / (cap if cap >= ZERO_DIVISION_PLACEHOLDER or cap != cap else ZERO_DIVISION_PLACEHOLDER)
+        self.__soc_initialized[t] = True
         delta_energy = energy_final - energy_init
         call_balance = (
             delta_energy / one_way_efficiency if delta_energy >= 0 else delta_energy * one_way_efficiency
         )
-        if getattr(self, '_balance_time_step', -1) == self.time_step:
-            terminal_energy = float(np.float32(call_balance))
-            self.__energy_balance[self.time_step] = float(self.__energy_balance[self.time_step]) + terminal_energy
+        eb = self.__energy_balance
+        try:
+            balance_step = self._balance_time_step
+        except AttributeError:
+            balance_step = -1
+        if balance_step == t:
+            terminal_energy = float(_NP_FLOAT32(call_balance))
+            eb[t] = float(eb[t]) + terminal_energy
         else:
-            self.__energy_balance[self.time_step] = call_balance
-            terminal_energy = float(self.__energy_balance[self.time_step])
-            self._balance_time_step = self.time_step
+            eb[t] = call_balance
+            terminal_energy = float(eb[t])
+            self._balance_time_step = t
         self._last_transfer_energy = terminal_energy
-        stored_change = (terminal_energy * one_way_efficiency if terminal_energy >= 0.0
-                         else terminal_energy / one_way_efficiency)
-        self.__stored_energy_transfer = self.stored_energy_transfer + stored_change
-        self.__transfer_time_step = self.time_step
+        stored_change = (
+            terminal_energy * one_way_efficiency if terminal_energy >= 0.0
+            else terminal_energy / one_way_efficiency
+        )
+        cls = type(self)
+        obj_dict = self.__dict__ if (cls is StorageTank or cls is Battery or cls is StorageDevice) else getattr(self, '__dict__', None)
+        if (
+            cls.__getattribute__ is object.__getattribute__
+            and cls.stored_energy_transfer is _BASE_STORAGE_TRANSFER
+            and (obj_dict is None or 'stored_energy_transfer' not in obj_dict)
+        ):
+            try:
+                prev_transfer = self.__stored_energy_transfer if self.__transfer_time_step == t else 0.0
+            except AttributeError:
+                prev_transfer = 0.0
+        else:
+            prev_transfer = self.stored_energy_transfer
+        self.__stored_energy_transfer = prev_transfer + stored_change
+        self.__transfer_time_step = t
 
-        self._record_energy_event('transfer', energy_init, self.energy_init, terminal_energy)
+        if (
+            cls.__getattribute__ is object.__getattribute__
+            and cls.energy_init is _BASE_STORAGE_ENERGY_INIT
+            and (obj_dict is None or 'energy_init' not in obj_dict)
+        ):
+            after_val = float(soc[t]) * cap
+            after_energy = after_val if after_val > 0.0 else 0.0
+        else:
+            after_energy = self.energy_init
+        self._record_energy_event('transfer', energy_init, after_energy, terminal_energy)
 
     def force_set_soc(self, soc: float):
         """Assign an external SOC in [0, 1], independently of the discharge reserve."""
@@ -1096,7 +1311,7 @@ class StorageDevice(Device):
 
     def autosize(
         self, demand: Iterable[float], safety_factor: Union[float, Tuple[float, float]] = None,
-        duration: Union[float, Tuple[float, float]] = None, physics_version: int = None,
+        duration: Union[float, Tuple[float, float]] = None,
     ) -> float:
         r"""Autosize `capacity`.
 
@@ -1110,11 +1325,7 @@ class StorageDevice(Device):
         safety_factor : Union[float, Tuple[float, float]], default: (1.0, 2.0)
             The `capacity` is oversized by factor of `safety_factor`.
         duration : Union[float, Tuple[float, float]], default: 1.0
-            Hours of peak demand power the tank holds. Ignored by physics version 1.
-        physics_version : int, optional
-            Physics version, see :py:mod:`citylearn.internal.physics_version`. Version 1 sizes the
-            tank to the largest control-step demand in [kWh], which equals one hour of peak power
-            only for hourly steps. Defaults to the latest version.
+            Hours of peak demand power the tank holds.
 
         Returns
         -------
@@ -1125,14 +1336,8 @@ class StorageDevice(Device):
         -----
         `capacity` = max(demand power)*duration*safety_factor
         """
-        from citylearn.internal.physics_version import resolve_physics_version
-
         demand = np.asarray(demand) * float(self.time_step_ratio)
         safety_factor = self._get_property_value(safety_factor, (1.0, 2.0))
-
-        if resolve_physics_version(physics_version) < 2:
-            return as_float(np.nanmax(demand))*safety_factor
-
         duration = self._get_property_value(duration, 1.0)
         power = demand / seconds_to_hours(self.seconds_per_time_step)
         capacity = as_float(np.nanmax(power))*duration*safety_factor
@@ -1154,6 +1359,7 @@ class StorageDevice(Device):
         self.__transfer_time_step = self.time_step
         self._balance_time_step = -1
         self._last_transfer_energy = 0.0
+        self._terminal_observation_soc = None
         self._energy_events = []
         self._energy_event_step = self.time_step
 
@@ -1212,46 +1418,71 @@ class StorageTank(StorageDevice):
 
         Notes
         -----
-        `max_input_power` and `max_output_power` give one terminal-energy budget per control step and
-        direction, power times step duration. The first call in a step can use all of it; a later call in
-        the same step gets only what the earlier calls in that direction left.
+        `max_input_power` and `max_output_power` limit the terminal energy of a control step to power times
+        step duration. The first call in a step can use all of it; a later call in the same step gets only
+        what the earlier calls left: a transfer in one direction uses up its share of the step, so charging
+        and discharging in the same step share it (``|E_in|/max_input_power + |E_out|/max_output_power <= step duration``).
 
-        If charging, soc = min(`soc_init` + energy*`efficiency`, `capacity`), with energy limited by the
-        remaining charge budget.
-        If discharging, soc = max(0, `soc_init` + energy/`efficiency`), with energy limited by the
-        remaining discharge budget.
+        If charging, ``energy_final = min(energy_init + energy * one_way_efficiency, capacity)``, with
+        ``one_way_efficiency = sqrt(efficiency)`` and energy limited by the remaining charge budget.
+        If discharging, ``energy_final = max(min(minimum_energy, energy_init), energy_init + energy / one_way_efficiency)``,
+        with energy limited by the remaining discharge budget.
+        The resulting state of charge is ``soc = energy_final / capacity``.
         """
         _require_finite_energy(energy, self)
-        # The power limits are one terminal-energy budget per control step and direction: a later transfer
-        # in the same step gets only what the earlier transfers in that direction left of it.
-        same_step_transfer = getattr(self, '_balance_time_step', -1) == self.time_step
-
-        if energy >= 0:
-            if self.max_input_power is not None:
-                max_input_energy = power_kw_to_energy_kwh(self.max_input_power, self.seconds_per_time_step)
-                if same_step_transfer:
-                    max_input_energy = max(max_input_energy - getattr(self, '_step_transfer_input_energy', 0.0), 0.0)
-                energy = np.nanmin([energy, to_dataset_resolution_energy(max_input_energy, self.time_step_ratio)])
-        else:
-            if self.max_output_power is not None:
-                max_output_energy = power_kw_to_energy_kwh(self.max_output_power, self.seconds_per_time_step)
-                if same_step_transfer:
-                    max_output_energy = max(max_output_energy - getattr(self, '_step_transfer_output_energy', 0.0), 0.0)
-                energy = np.nanmax([-to_dataset_resolution_energy(max_output_energy, self.time_step_ratio), energy])
+        # The power limits give one control step of transfer time: a later transfer in the same step gets
+        # only what the earlier transfers, in either direction, left of it.
+        t = self.time_step
+        try:
+            same_step_transfer = self._balance_time_step == t
+        except AttributeError:
+            same_step_transfer = False
+        mip = self.max_input_power
+        mop = self.max_output_power
+        if mip is not None or mop is not None:
+            seconds = self.seconds_per_time_step
+            max_input_energy = None if mip is None else power_kw_to_energy_kwh(mip, seconds)
+            max_output_energy = None if mop is None else power_kw_to_energy_kwh(mop, seconds)
+            if energy >= 0:
+                if max_input_energy is not None:
+                    if same_step_transfer:
+                        max_input_energy = _remaining_step_budget(
+                            max_input_energy, getattr(self, '_step_transfer_input_energy', 0.0),
+                            max_output_energy, getattr(self, '_step_transfer_output_energy', 0.0),
+                        )
+                    limit = to_dataset_resolution_energy(max_input_energy, self.time_step_ratio)
+                    if type(energy) is float and type(limit) is float:
+                        if limit == limit and limit < energy:
+                            energy = limit
+                    else:
+                        energy = np.nanmin([energy, limit])
+            else:
+                if max_output_energy is not None:
+                    if same_step_transfer:
+                        max_output_energy = _remaining_step_budget(
+                            max_output_energy, getattr(self, '_step_transfer_output_energy', 0.0),
+                            max_input_energy, getattr(self, '_step_transfer_input_energy', 0.0),
+                        )
+                    limit = -to_dataset_resolution_energy(max_output_energy, self.time_step_ratio)
+                    if type(energy) is float and type(limit) is float:
+                        if limit == limit and limit > energy:
+                            energy = limit
+                    else:
+                        energy = np.nanmax([limit, energy])
 
         if not same_step_transfer:
             self._step_transfer_input_energy = 0.0
             self._step_transfer_output_energy = 0.0
 
-        super().charge(energy)
-        if self._last_transfer_energy >= 0.0:
-            self._step_transfer_input_energy = (
-                getattr(self, '_step_transfer_input_energy', 0.0) + self._last_transfer_energy
-            )
+        if mip is None and mop is None and type(self) is StorageTank and StorageDevice.charge is _BASE_STORAGE_CHARGE:
+            self._charge(energy)
         else:
-            self._step_transfer_output_energy = (
-                getattr(self, '_step_transfer_output_energy', 0.0) - self._last_transfer_energy
-            )
+            super().charge(energy)
+        last = self._last_transfer_energy
+        if last >= 0.0:
+            self._step_transfer_input_energy = getattr(self, '_step_transfer_input_energy', 0.0) + last
+        else:
+            self._step_transfer_output_energy = getattr(self, '_step_transfer_output_energy', 0.0) - last
 
     def reset(self):
         r"""Reset `StorageTank` to initial state."""
@@ -1299,12 +1530,6 @@ class Battery(StorageDevice, ElectricDevice):
     `capacity_power_curve` and by the degraded capacity; discharging by `discharge_power_curve` and by the
     floor ``(1 - depth_of_discharge) * capacity``. If `initial_soc` is omitted, the battery starts at that floor.
 
-    Attributes
-    ----------
-    legacy_discharge_power_limit : bool
-        Limit discharge with `capacity_power_curve` instead of `discharge_power_curve`, as CityLearn 3.6.0 and
-        earlier did. The environment sets it for physics version 1.
-
     Other Parameters
     ----------------
     **kwargs : Any
@@ -1312,7 +1537,6 @@ class Battery(StorageDevice, ElectricDevice):
     """
     
     def __init__(self, capacity: float = None, nominal_power: float = None, capacity_loss_coefficient: Union[float, Tuple[float, float]] = None, power_efficiency_curve: List[List[float]] = None, capacity_power_curve: List[List[float]] = None, depth_of_discharge: Union[float, Tuple[float, float]] = None, time_step_ratio: float = None, discharge_power_curve: List[List[float]] = None, **kwargs: Any):
-        self.legacy_discharge_power_limit = False
         self.discharge_power_curve = discharge_power_curve
         self._efficiency_history = array('d')
         self._capacity_history = array('d')
@@ -1339,6 +1563,115 @@ class Battery(StorageDevice, ElectricDevice):
         return self.capacity_history[-1]
 
     @property
+    def current_state_of_health(self) -> float:
+        r"""Current state-of-health (SOH) ratio ``clip(degraded_capacity / capacity, 0.0, 1.0)`` [dimensionless].
+
+        Returns ``1.0`` when ``capacity <= 0`` and ``1.0`` before the first step (before :py:meth:`reset` or at
+        ``time_step == 0`` prior to any charge or discharge transfer).
+        """
+
+        cap = float(self.capacity)
+        if not np.isfinite(cap) or cap <= 0.0:
+            return 1.0
+
+        return float(clip_scalar(float(self.degraded_capacity) / cap, 0.0, 1.0))
+
+    @property
+    def state_of_health(self) -> np.ndarray:
+        r"""State-of-health (SOH) ratio time series ``clip(degraded_capacity_t / capacity, 0.0, 1.0)`` up to ``time_step + 1`` [dimensionless].
+
+        Returns an array of ones when ``capacity <= 0``, and ``np.array([1.0], dtype='float64')`` before the first
+        step (before :py:meth:`reset` or at ``time_step == 0`` prior to any charge or discharge transfer).
+        """
+
+        t = getattr(self, 'time_step', None)
+        n = 1 if t is None else max(int(t) + 1, 1)
+        cap = float(self.capacity)
+        if not np.isfinite(cap) or cap <= 0.0:
+            return np.ones(n, dtype='float64')
+
+        before = getattr(self, 'capacity_before_step', None)
+        if before is None or t is None or int(t) <= 0:
+            return np.full(n, self.current_state_of_health, dtype='float64')
+
+        caps = np.full(n, np.nan, dtype='float64')
+        upper = min(n - 1, max(len(before) - 1, 0))
+        if upper > 0:
+            caps[:upper] = before[1:upper + 1]
+        caps[n - 1] = float(self.degraded_capacity)
+
+        if np.isnan(caps).any():
+            next_valid = float(self.degraded_capacity)
+            if not np.isfinite(next_valid):
+                next_valid = cap
+            for idx in range(n - 1, -1, -1):
+                if np.isfinite(caps[idx]):
+                    next_valid = caps[idx]
+                else:
+                    caps[idx] = next_valid
+
+        return np.clip(caps / cap, 0.0, 1.0)
+
+    @property
+    def equivalent_full_cycles(self) -> float:
+        r"""Cumulative equivalent full cycles from accepted gross battery-terminal throughput over ``2 * capacity`` [cycles, dimensionless].
+
+        Returns ``0.0`` before the first step (before :py:meth:`reset` or at ``time_step == 0`` prior to any transfer)
+        and ``0.0`` when ``capacity <= 0``; the corresponding KPIs
+        (``*_battery_health_equivalent_full_cycles_count``, ``*_ev_battery_health_equivalent_full_cycles_count``) are
+        undefined (``NaN``) when nominal capacity is zero.
+        """
+
+        cap = float(self.capacity)
+        if not np.isfinite(cap) or cap <= 0.0:
+            return 0.0
+
+        t = getattr(self, 'time_step', None)
+        charge = getattr(self, 'gross_energy_charge', None)
+        discharge = getattr(self, 'gross_energy_discharge', None)
+        if charge is not None and discharge is not None:
+            end_c = len(charge) if t is None else min(max(int(t) + 1, 0), len(charge))
+            end_d = len(discharge) if t is None else min(max(int(t) + 1, 0), len(discharge))
+            charge_series = np.asarray(charge[:end_c], dtype='float64')
+            discharge_series = np.asarray(discharge[:end_d], dtype='float64')
+            gross_kwh = (
+                float(charge_series[np.isfinite(charge_series)].sum())
+                + float(discharge_series[np.isfinite(discharge_series)].sum())
+            )
+            return float(max(0.0, gross_kwh) / (2.0 * cap))
+
+        try:
+            balances = self.energy_balance
+        except AttributeError:
+            return 0.0
+
+        end = len(balances) if t is None else min(max(int(t) + 1, 0), len(balances))
+        if end <= 0:
+            return 0.0
+
+        series = np.asarray(balances[:end], dtype='float64')
+        finite = series[np.isfinite(series)]
+        if finite.size == 0:
+            return 0.0
+
+        return float(np.abs(finite).sum() / (2.0 * cap))
+
+    @property
+    def capacity_fade_kwh(self) -> float:
+        r"""Cumulative storage capacity lost to degradation ``max(0.0, capacity - degraded_capacity)`` in [kWh].
+
+        Returns ``0.0`` when ``capacity <= 0`` and ``0.0`` before the first step (before :py:meth:`reset` or at
+        ``time_step == 0`` prior to any charge or discharge transfer).
+        """
+
+        cap = float(self.capacity)
+        degraded = float(self.degraded_capacity)
+        if not np.isfinite(cap) or not np.isfinite(degraded) or cap <= 0.0:
+            return 0.0
+
+        return float(max(0.0, cap - degraded))
+
+    @property
     def capacity_loss_coefficient(self) -> float:
         """Battery degradation: fraction of `capacity` lost per equivalent full cycle."""
 
@@ -1360,8 +1693,7 @@ class Battery(StorageDevice, ElectricDevice):
     def discharge_power_curve(self) -> np.ndarray:
         """Maximum discharge power of the battery as a fraction of `nominal_power`, as a function of its state of charge.
 
-        Defaults to a flat curve at `nominal_power`. `capacity_power_curve` limits charging only, unless
-        `legacy_discharge_power_limit` is set.
+        Defaults to a flat curve at `nominal_power`. `capacity_power_curve` limits charging only.
         """
 
         return self.__discharge_power_curve
@@ -1371,7 +1703,7 @@ class Battery(StorageDevice, ElectricDevice):
         if discharge_power_curve is None:
             discharge_power_curve = [[0.0, 1.0], [1.0, 1.0]]
 
-        self.__discharge_power_curve = np.array(discharge_power_curve, dtype=float).T
+        self.__discharge_power_curve = validate_curve(discharge_power_curve, 'discharge_power_curve', efficiency=False)
 
     @property
     def time_step_ratio(self) -> float:
@@ -1404,6 +1736,16 @@ class Battery(StorageDevice, ElectricDevice):
 
     @efficiency.setter
     def efficiency(self, efficiency: Union[float, Tuple[float, float]]):
+        if (
+            type(self) is Battery
+            and type(efficiency) is float
+            and 0.0 < efficiency <= 1.0
+            and StorageDevice.efficiency is _BASE_STORAGE_EFFICIENCY
+            and Device.efficiency is _BASE_DEVICE_EFFICIENCY
+        ):
+            self._Device__efficiency = efficiency
+            self._efficiency_history.append(efficiency)
+            return
         StorageDevice.efficiency.fset(self, efficiency)
         self._efficiency_history.append(super().efficiency)
 
@@ -1456,7 +1798,7 @@ class Battery(StorageDevice, ElectricDevice):
         else:
             pass
 
-        self.__power_efficiency_curve = np.array(power_efficiency_curve).T
+        self.__power_efficiency_curve = validate_curve(power_efficiency_curve, 'power_efficiency_curve', efficiency=True)
 
     @capacity_power_curve.setter
     def capacity_power_curve(self, capacity_power_curve: List[List[float]]):
@@ -1469,7 +1811,7 @@ class Battery(StorageDevice, ElectricDevice):
         else:
             pass
 
-        self.__capacity_power_curve = np.array(capacity_power_curve).T
+        self.__capacity_power_curve = validate_curve(capacity_power_curve, 'capacity_power_curve', efficiency=False)
 
     @StorageDevice.initial_soc.setter
     def initial_soc(self, initial_soc: float):
@@ -1493,9 +1835,7 @@ class Battery(StorageDevice, ElectricDevice):
             'capacity_loss_coefficient': self.capacity_loss_coefficient,
             'power_efficiency_curve': self.power_efficiency_curve,
             'capacity_power_curve': self.capacity_power_curve,
-            'discharge_power_curve': (
-                self.capacity_power_curve if self.legacy_discharge_power_limit else self.discharge_power_curve
-            ),
+            'discharge_power_curve': self.discharge_power_curve,
         }
 
     def charge(self, energy: float):
@@ -1509,18 +1849,25 @@ class Battery(StorageDevice, ElectricDevice):
 
         Notes
         -----
-        The power curves give one terminal-energy budget per control step and direction, read at the stored
-        energy before the step's first transfer. The first call in a step can use all of it; a later call in
-        the same step gets only what the earlier calls in that direction left. Capacity and depth-of-discharge
-        limits use the current stored energy.
+        The power curves limit the terminal energy of a control step, read at the stored energy before the
+        step's first transfer. The first call in a step can use all of it; a later call in the same step gets
+        only what the earlier calls left: a transfer in one direction uses up its share of the step, so
+        charging and discharging in the same step share it (``|E_in|/P_in + |E_out|/P_out <= step duration``).
+        Capacity and depth-of-discharge limits use the current stored energy.
         """
         _require_finite_energy(energy, self)
 
-        if np.isnan(self.capacity_before_step[self.time_step]):
-            self.capacity_before_step[self.time_step] = self.degraded_capacity
-        energy_init = self.energy_init
+        t = self.time_step
         degraded_capacity = self.degraded_capacity
-        same_step_transfer = getattr(self, '_balance_time_step', -1) == self.time_step
+        cbs = self.capacity_before_step
+        cbs_val = cbs[t]
+        if cbs_val != cbs_val:
+            cbs[t] = degraded_capacity
+        energy_init = self.energy_init
+        try:
+            same_step_transfer = self._balance_time_step == t
+        except AttributeError:
+            same_step_transfer = False
         energy, efficiency = self._limit_charge_energy(energy, energy_init, degraded_capacity)
         # One efficiency entry per operation: the efficiency at the power finally applied.
         self.efficiency = efficiency
@@ -1530,21 +1877,27 @@ class Battery(StorageDevice, ElectricDevice):
             self._step_transfer_input_energy = 0.0
             self._step_transfer_output_energy = 0.0
         super()._charge(energy, energy_init=energy_init)
-        if self._last_transfer_energy >= 0.0:
-            self._step_transfer_input_energy = (
-                getattr(self, '_step_transfer_input_energy', 0.0) + self._last_transfer_energy
-            )
+        last = self._last_transfer_energy
+        if last >= 0.0:
+            self._step_transfer_input_energy = getattr(self, '_step_transfer_input_energy', 0.0) + last
         else:
-            self._step_transfer_output_energy = (
-                getattr(self, '_step_transfer_output_energy', 0.0) - self._last_transfer_energy
-            )
-        ratio = self.time_step_ratio if self.time_step_ratio not in (None, 0) else 1.0
+            self._step_transfer_output_energy = getattr(self, '_step_transfer_output_energy', 0.0) - last
+        ratio = self.time_step_ratio
+        ratio = 1.0 if ratio in (None, 0) else ratio
+        cap = as_float(self.capacity)
+        stored_after = max(float(self.soc[t]) * cap, 0.0) if cap > 0.0 else 0.0
         if same_step_transfer and len(self._capacity_history) > 1:
-            self._capacity_history[-1] = max(degraded_capacity - self.degrade(self._last_transfer_energy), 0.0)
-            dataset_resolution_balance = self._last_transfer_energy / ratio
+            deg = degraded_capacity - self.degrade(last)
+            if last < 0.0 and deg < stored_after:
+                deg = stored_after
+            self._capacity_history[-1] = deg if deg >= 0.0 or deg != deg else 0.0
+            dataset_resolution_balance = last / ratio
         else:
-            self._capacity_history.append(max(degraded_capacity - self.degrade(), 0.0))
-            dataset_resolution_balance = self.energy_balance[self.time_step] / ratio
+            deg = degraded_capacity - self.degrade()
+            if last < 0.0 and deg < stored_after:
+                deg = stored_after
+            self._capacity_history.append(deg if deg >= 0.0 or deg != deg else 0.0)
+            dataset_resolution_balance = self.energy_balance[t] / ratio
         self.update_electricity_consumption(dataset_resolution_balance, enforce_polarity=False)
 
     def preview_charge(self, energy: float) -> float:
@@ -1565,6 +1918,23 @@ class Battery(StorageDevice, ElectricDevice):
         energy, _ = self._limit_charge_energy(energy, self.energy_init, self.degraded_capacity)
         return energy
 
+    def force_set_soc(self, soc: float):
+        """Assign an external SOC in [0, 1] of `capacity`, storing at most the degraded capacity.
+
+        An EV arrival SOC is a fraction of the nominal capacity. After degradation, the stored energy is
+        limited to `degraded_capacity`, as charging is (#487).
+        """
+        capacity = as_float(self.capacity)
+        if np.isfinite(soc) and 0.0 <= soc <= 1.0 and capacity > 0.0:
+            degraded_capacity = max(float(self.degraded_capacity), 0.0)
+            if float(soc)*capacity > degraded_capacity:
+                # The SOC series is float32: keep the stored value at or below the degraded capacity.
+                limit = np.float32(degraded_capacity/capacity)
+                if float(limit)*capacity > degraded_capacity:
+                    limit = np.nextafter(limit, np.float32(0.0))
+                soc = float(limit)
+        super().force_set_soc(soc)
+
     def _limit_charge_energy(self, energy: float, energy_init: float, degraded_capacity: float) -> Tuple[float, float]:
         """Limit a requested charge (+) or discharge (-) and return it with the efficiency at that power.
 
@@ -1572,49 +1942,114 @@ class Battery(StorageDevice, ElectricDevice):
         efficiency is evaluated twice, at the requested and then at the limited power, as the battery
         model always has; only the last value is returned.
 
-        The power curves give one energy budget per control step and direction, read at the energy before
-        the step's first transfer. A later transfer in the same step gets only what the earlier transfers
-        in that direction left of it.
+        The power curves limit the energy of a control step, read at the energy before the step's first
+        transfer. A later transfer in the same step gets only what the earlier transfers left of it, in
+        either direction (see :py:func:`_remaining_step_budget`).
         """
 
         # Public control paths pass dataset-resolution kWh; physical limits are per control step.
-        ratio = self.time_step_ratio if self.time_step_ratio not in (None, 0) else 1.0
-        requested_energy = float(energy) * ratio
-        step_hours = max(float(self.seconds_per_time_step) / 3600.0, 1.0e-12)
-        efficiency = self.efficiency
-        same_step_transfer = getattr(self, '_balance_time_step', -1) == self.time_step
+        ratio = self.time_step_ratio
+        ratio = 1.0 if ratio in (None, 0) else ratio
+        requested_energy = (energy if type(energy) is float else float(energy)) * ratio
+        seconds = float(self.seconds_per_time_step)
+        raw_hours = (0.0 if seconds < 0.0 else seconds) / 3600.0
+        step_hours = 1.0e-12 if raw_hours < 1.0e-12 else raw_hours
+        t = self.time_step
+        try:
+            same_step_transfer = self._balance_time_step == t
+        except AttributeError:
+            same_step_transfer = False
         budget_energy = getattr(self, '_step_transfer_start_energy', energy_init) if same_step_transfer else energy_init
+        standard_eff = (
+            type(self) is Battery
+            and type(self).get_current_efficiency is _BASE_BATTERY_GET_CURRENT_EFFICIENCY
+            and type(self)._validated_efficiency is _BASE_BATTERY_VALIDATED_EFFICIENCY
+            and 'get_current_efficiency' not in self.__dict__
+            and '_validated_efficiency' not in self.__dict__
+        )
 
         if requested_energy >= 0:
-            max_input_power = max(float(self.get_max_input_power(energy_init=budget_energy)), 0.0)
-            max_input_energy = power_kw_to_energy_kwh(max_input_power, self.seconds_per_time_step)
+            raw_in = float(self.get_max_input_power(energy_init=budget_energy))
+            max_input_power = raw_in if raw_in >= 0.0 or raw_in != raw_in else 0.0
+            max_input_energy = max_input_power * raw_hours
             if same_step_transfer:
-                max_input_energy = max(max_input_energy - getattr(self, '_step_transfer_input_energy', 0.0), 0.0)
+                output_used = getattr(self, '_step_transfer_output_energy', 0.0)
+                if output_used > 0.0:
+                    raw_out = float(self._step_share_power(False, budget_energy))
+                    max_output_energy = (raw_out if raw_out >= 0.0 or raw_out != raw_out else 0.0) * raw_hours
+                else:
+                    max_output_energy = None
+                max_input_energy = _remaining_step_budget(
+                    max_input_energy, getattr(self, '_step_transfer_input_energy', 0.0), max_output_energy, output_used,
+                )
             limited_energy = min(requested_energy, max_input_energy)
-
-            for _ in range(2):
-                efficiency = self._validated_efficiency(self.get_current_efficiency(abs(limited_energy) / step_hours))
+            cap = self.capacity
+            cap_denom = cap if cap >= ZERO_DIVISION_PLACEHOLDER or cap != cap else ZERO_DIVISION_PLACEHOLDER
+            if float(_NP_FLOAT32(degraded_capacity / cap_denom)) <= float(_NP_FLOAT32(energy_init / cap_denom)):
+                energy_wrt_degrade = 0.0
+            else:
                 energy_wrt_degrade = max(degraded_capacity - energy_init, 0.0)
-                capacity_limited_energy = energy_wrt_degrade / max(efficiency**0.5, ZERO_DIVISION_PLACEHOLDER)
-                limited_energy = min(requested_energy, max_input_energy, capacity_limited_energy)
+            clc = self.capacity_loss_coefficient
+            if clc > 0.0:
+                deg_denom = (
+                    degraded_capacity
+                    if degraded_capacity >= ZERO_DIVISION_PLACEHOLDER or degraded_capacity != degraded_capacity
+                    else ZERO_DIVISION_PLACEHOLDER
+                )
+                degrade_rate = clc * cap / (2.0 * deg_denom)
+            else:
+                degrade_rate = 0.0
+
+            for i in range(2):
+                efficiency = self._validated_efficiency(self.get_current_efficiency(abs(limited_energy) / step_hours))
+                one_way = efficiency**0.5
+                denom = one_way + degrade_rate
+                capacity_limited_energy = energy_wrt_degrade / (
+                    denom if denom >= ZERO_DIVISION_PLACEHOLDER or denom != denom else ZERO_DIVISION_PLACEHOLDER
+                )
+                new_limited = min(requested_energy, max_input_energy, capacity_limited_energy)
+                if i == 0 and standard_eff and new_limited == limited_energy:
+                    limited_energy = new_limited
+                    break
+                limited_energy = new_limited
 
             return limited_energy / ratio, efficiency
 
-        max_output_power = max(float(self.get_max_output_power(energy_init=budget_energy)), 0.0)
-        max_output_energy = power_kw_to_energy_kwh(max_output_power, self.seconds_per_time_step)
+        raw_out = float(self.get_max_output_power(energy_init=budget_energy))
+        max_output_power = raw_out if raw_out >= 0.0 or raw_out != raw_out else 0.0
+        max_output_energy = max_output_power * raw_hours
         if same_step_transfer:
-            max_output_energy = max(max_output_energy - getattr(self, '_step_transfer_output_energy', 0.0), 0.0)
+            input_used = getattr(self, '_step_transfer_input_energy', 0.0)
+            if input_used > 0.0:
+                raw_in = float(self._step_share_power(True, budget_energy))
+                max_input_energy = (raw_in if raw_in >= 0.0 or raw_in != raw_in else 0.0) * raw_hours
+            else:
+                max_input_energy = None
+            max_output_energy = _remaining_step_budget(
+                max_output_energy, getattr(self, '_step_transfer_output_energy', 0.0), max_input_energy, input_used,
+            )
         requested_output = abs(requested_energy)
         limited_output = min(requested_output, max_output_energy)
+        soc_limit_wrt_dod = 1.0 - self.depth_of_discharge
+        minimum_energy = soc_limit_wrt_dod * self.capacity
+        available_dod_energy = max(energy_init - minimum_energy, 0.0)
 
-        for _ in range(2):
+        for i in range(2):
             efficiency = self._validated_efficiency(self.get_current_efficiency(limited_output / step_hours))
-            soc_limit_wrt_dod = 1.0 - self.depth_of_discharge
-            minimum_energy = soc_limit_wrt_dod * self.capacity
-            dod_limited_output = max(energy_init - minimum_energy, 0.0) * efficiency**0.5
-            limited_output = min(requested_output, max_output_energy, dod_limited_output)
+            dod_limited_output = available_dod_energy * efficiency**0.5
+            new_limited = min(requested_output, max_output_energy, dod_limited_output)
+            if i == 0 and standard_eff and new_limited == limited_output:
+                limited_output = new_limited
+                break
+            limited_output = new_limited
 
         return -limited_output / ratio, efficiency
+
+    def _step_share_power(self, charging: bool, energy_init: float) -> float:
+        """Power limit, in [kW], that sets the share of a control step a transfer in one direction takes."""
+
+        return self.get_max_input_power(energy_init=energy_init) if charging \
+            else self.get_max_output_power(energy_init=energy_init)
 
     def _validated_efficiency(self, efficiency: float) -> float:
         """`efficiency` as the `efficiency` setter would store it, without storing it."""
@@ -1640,17 +2075,11 @@ class Battery(StorageDevice, ElectricDevice):
     def get_max_output_power(self, energy_init: float = None) -> float:
         r"""Get maximum output power while considering `discharge_power_curve` limitations.
 
-        With `legacy_discharge_power_limit` (physics version 1), discharge is limited by the charging
-        curve, `capacity_power_curve`, as in CityLearn 3.6.0 and earlier.
-
         Returns
         -------
         max_output_power : float
             Maximum amount of power that the storage unit can output [kW].
         """
-
-        if self.legacy_discharge_power_limit:
-            return self.get_max_input_power(energy_init=energy_init)
 
         energy_init = self.energy_init if energy_init is None else energy_init
         return self._curve_power_kw(self.discharge_power_curve, energy_init)
@@ -1669,22 +2098,17 @@ class Battery(StorageDevice, ElectricDevice):
         return self._curve_power_kw(self.capacity_power_curve, energy_init)
 
     def _curve_power_kw(self, curve: np.ndarray, energy_init: float) -> float:
-        """`nominal_power` times `curve` interpolated at the state of charge of `energy_init`, in [kW]."""
+        """`nominal_power` times `curve` interpolated at the state of charge of `energy_init`, in [kW].
 
-        soc = energy_init/max(self.capacity, ZERO_DIVISION_PLACEHOLDER)
-        curve_x = curve[0]
-        curve_y = curve[1]
-        if not np.isfinite(soc):
+        Outside its x range the curve keeps its end values.
+        """
+
+        cap = self.capacity
+        soc = energy_init / (cap if cap >= ZERO_DIVISION_PLACEHOLDER or cap != cap else ZERO_DIVISION_PLACEHOLDER)
+        if not math.isfinite(soc):
             return np.nan
 
-        idx = min(len(curve_x) - 2, max(0, int(np.searchsorted(curve_x, soc, side='left')) - 1))
-        max_power = self.nominal_power*(
-            curve_y[idx]
-            + (curve_y[idx+1] - curve_y[idx])*(soc - curve_x[idx])
-            /(curve_x[idx+1] - curve_x[idx])
-        )
-
-        return max_power
+        return self.nominal_power*_interpolate_clamped(curve, soc)
 
     def get_current_efficiency(self, power: float) -> float:
         r"""Get technical efficiency while considering `power_efficiency_curve` limitations.
@@ -1696,18 +2120,21 @@ class Battery(StorageDevice, ElectricDevice):
         """
 
         # Efficiency curves are defined on normalized average power, not kWh per step.
-        power_normalized = min(max(abs(float(power))/max(self.nominal_power, ZERO_DIVISION_PLACEHOLDER), 0.0), 1.0)
-        curve_x = self.power_efficiency_curve[0]
-        curve_y = self.power_efficiency_curve[1]
-        if not np.isfinite(power_normalized):
+        # Outside its x range the curve keeps its end values.
+        npow = self.nominal_power
+        p_f = power if type(power) is float else float(power)
+        denom = npow if npow >= ZERO_DIVISION_PLACEHOLDER or npow != npow else ZERO_DIVISION_PLACEHOLDER
+        ratio = abs(p_f) / denom
+        if ratio < 0.0:
+            power_normalized = 0.0
+        elif ratio > 1.0:
+            power_normalized = 1.0
+        else:
+            power_normalized = ratio
+        if not math.isfinite(power_normalized):
             return np.nan
-        idx = min(len(curve_x) - 2, max(0, int(np.searchsorted(curve_x, power_normalized, side='left')) - 1))
-        efficiency = curve_y[idx]\
-            + (power_normalized - curve_x[idx]
-            )*(curve_y[idx + 1] - curve_y[idx]
-            )/(curve_x[idx + 1] - curve_x[idx])
 
-        return efficiency
+        return _interpolate_clamped(self.power_efficiency_curve, power_normalized)
 
     def degrade(self, energy_balance: float = None) -> float:
         r"""Get amount of capacity degradation.
@@ -1828,6 +2255,8 @@ class Battery(StorageDevice, ElectricDevice):
         r"""Reset `Battery` to initial state."""
 
         super().reset()
+        for attr in ('_rejoined_storage_lineage_id', '_deactivated_at_step', '_activated_at_step', '_activation_capacity'):
+            self.__dict__.pop(attr, None)
         self._efficiency_history = self._efficiency_history[0:1]
         self._capacity_history = self._capacity_history[0:1]
         self.capacity_before_step = np.full(self.episode_tracker.episode_time_steps, np.nan)
@@ -1836,11 +2265,23 @@ class Battery(StorageDevice, ElectricDevice):
         self._step_transfer_input_energy = 0.0
         self._step_transfer_output_energy = 0.0
 
+
+_BASE_DEVICE_EFFICIENCY = Device.efficiency
+_BASE_SCALE_ELECTRICITY_CONSUMPTION = ElectricDevice._scale_electricity_consumption
+_BASE_STORAGE_EFFICIENCY = StorageDevice.efficiency
+_BASE_STORAGE_CHARGE = StorageDevice.charge
+_BASE_STORAGE_ENERGY_INIT = StorageDevice.energy_init
+_BASE_STORAGE_TRANSFER = StorageDevice.stored_energy_transfer
+_BASE_BATTERY_GET_CURRENT_EFFICIENCY = Battery.get_current_efficiency
+_BASE_BATTERY_VALIDATED_EFFICIENCY = Battery._validated_efficiency
+
+
 class DeferrableAppliance(ElectricDevice):
     """Generic deferrable appliance with sparse cycle requests and fixed kWh/step profiles."""
 
     SENTINEL_TIME_STEP = -1.0
     _cycle_index = None  # Older serialized appliances rebuild this lazily.
+    _horizon_deadline_cache = None
 
     def __init__(
         self,
@@ -1867,6 +2308,8 @@ class DeferrableAppliance(ElectricDevice):
         self.__cycle_start_time_steps: Dict[str, int] = {}
         self.__cycle_completion_time_steps: Dict[str, int] = {}
         self.__cycle_missed_time_steps: Dict[str, int] = {}
+        self.__cycle_missed_observation_steps: Dict[str, int] = {}
+        self.__cycle_missed_by_observation_step: Dict[int, List[str]] = {}
         self.__cycle_cancelled_time_steps: Dict[str, int] = {}
         super().__init__(**kwargs)
 
@@ -1878,6 +2321,7 @@ class DeferrableAppliance(ElectricDevice):
     def deferrable_appliance_simulation(self, value: DeferrableApplianceSimulation):
         self.__deferrable_appliance_simulation = value
         self._cycle_index = None
+        self._horizon_deadline_cache = None
 
     @property
     def name(self) -> str:
@@ -1898,12 +2342,16 @@ class DeferrableAppliance(ElectricDevice):
     def reset(self):
         super().reset()
         self._cycle_index = None
+        self._horizon_deadline_cache = None
+        self._last_started_local_time_step = -1
         self._validate_cycle_profiles_against_nominal_power()
         self.__past_action_values = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.__cycle_state = {}
         self.__cycle_start_time_steps = {}
         self.__cycle_completion_time_steps = {}
         self.__cycle_missed_time_steps = {}
+        self.__cycle_missed_observation_steps = {}
+        self.__cycle_missed_by_observation_step = {}
         self.__cycle_cancelled_time_steps = {}
         from citylearn.internal.deferrable_service_audit import ServiceLedger
         episode_start = int(self.episode_tracker.episode_start_time_step or 0)
@@ -1985,7 +2433,7 @@ class DeferrableAppliance(ElectricDevice):
 
         current_global = self._current_global_time_step()
         if not self._can_start_cycle(cycle, current_global):
-            if current_global > int(cycle['latest_start_time_step']):
+            if self._cycle_in_episode_horizon(cycle) and current_global > self._effective_latest_start_time_step(cycle):
                 self._mark_missed(cycle, current_global)
             return
         if not self._cycle_respects_nominal_power(cycle):
@@ -1994,6 +2442,7 @@ class DeferrableAppliance(ElectricDevice):
         cycle_id = cycle['cycle_id']
         self._set_cycle_state(cycle_id, 'running')
         self.__cycle_start_time_steps[cycle_id] = current_global
+        self._last_started_local_time_step = int(self.time_step)
         self._service_ledger.start(cycle, current_global)
 
         for offset, energy_kwh in enumerate(cycle['load_profile']):
@@ -2070,14 +2519,26 @@ class DeferrableAppliance(ElectricDevice):
                     consumption[step] = max(float(consumption[step]) - float(energy_kwh) / ratio, 0.0)
             self._set_cycle_state(cycle_id, 'missed')
             self.__cycle_missed_time_steps[cycle_id] = current_global
+            self._record_missed_observation_step(cycle_id, current_global + 1)
+            self._service_ledger.interrupt(cycle_id, step=current_global)
             interrupted += 1
 
         return interrupted
 
-    def observations(self) -> Mapping[str, float]:
-        self._update_cycle_states()
-        cycle = self._current_or_next_cycle()
-        current_global = self._current_global_time_step()
+    def observations(self, time_step: Optional[int] = None) -> Mapping[str, float]:
+        readonly_override = time_step is not None and int(time_step) != int(self.time_step)
+        if not readonly_override:
+            self._update_cycle_states()
+            obs_local = int(self.time_step)
+            current_global = self._current_global_time_step()
+            cycle = self._current_or_next_cycle()
+            cycle_state = self.__cycle_state.get(cycle['cycle_id'], 'pending') if cycle is not None else None
+            just_missed = self._just_missed_cycle(current_global) is not None if cycle is not None else False
+        else:
+            obs_local = int(time_step)
+            current_global = self._global_time_step_for(obs_local)
+            cycle, cycle_state, just_missed = self._readonly_cycle_view_at(current_global)
+
         step_hours = max(float(self.seconds_per_time_step) / 3600.0, 1.0e-6)
 
         if cycle is None:
@@ -2109,19 +2570,41 @@ class DeferrableAppliance(ElectricDevice):
                 'current_step_power_kw': 0.0,
             }
 
-        cycle_id = cycle['cycle_id']
-        state = self.__cycle_state.get(cycle_id, 'pending')
+        state = cycle_state
         running = state == 'running'
         pending = state == 'pending'
-        missed = state == 'missed'
-        latest = int(cycle['latest_start_time_step'])
+        missed = (state == 'missed') or just_missed
         earliest = int(cycle['earliest_start_time_step'])
+        raw_latest = int(cycle['latest_start_time_step'])
+        effective_latest = self._effective_latest_start_time_step(cycle)
+        latest = effective_latest if effective_latest >= earliest else raw_latest
         deadline = int(cycle['deadline_time_step'])
-        slack_steps = max(float(latest - current_global), 0.0) if pending else 0.0
-        window_steps = max(float(latest - earliest), 1.0)
-        slack_ratio = np.clip(slack_steps / window_steps, 0.0, 1.0) if pending else 0.0
-        current_energy = self._current_cycle_energy(cycle)
-        remaining_energy = self._remaining_cycle_energy(cycle)
+        if pending:
+            slack_steps = max(float(latest - current_global), 0.0)
+            window_steps = max(float(latest - earliest), 1.0)
+            slack_ratio = float(np.clip(slack_steps / window_steps, 0.0, 1.0))
+            urgency_ratio = float(1.0 - slack_ratio)
+            hours_until_latest = max(float(latest - current_global), 0.0) * step_hours
+        elif running:
+            slack_steps = 0.0
+            slack_ratio = 0.0
+            urgency_ratio = 0.0
+            hours_until_latest = 0.0
+        else:
+            slack_steps = -1.0
+            slack_ratio = -1.0
+            urgency_ratio = -1.0
+            hours_until_latest = -1.0
+        if not readonly_override:
+            current_energy = self._current_cycle_energy(cycle)
+            remaining_energy = self._remaining_cycle_energy(cycle)
+            remaining_duration_steps = self._remaining_cycle_duration_steps(cycle)
+            can_start = self._can_start_cycle(cycle, current_global)
+        else:
+            current_energy = self._current_cycle_energy_at(cycle, state, current_global)
+            remaining_energy = self._remaining_cycle_energy_at(cycle, state, current_global)
+            remaining_duration_steps = self._remaining_cycle_duration_steps_at(cycle, state, current_global)
+            can_start = self._can_start_cycle_at(cycle, state, current_global, obs_local)
         profile = np.array(cycle['load_profile'], dtype='float64')
         duration_steps = max(int(cycle['duration_steps']), 0)
         cycle_duration_hours = max(float(duration_steps) * step_hours, 1.0e-6)
@@ -2134,23 +2617,22 @@ class DeferrableAppliance(ElectricDevice):
             if profile.size > 0 and duration_steps > 1
             else 0.0
         )
-        remaining_duration_steps = self._remaining_cycle_duration_steps(cycle)
         remaining_duration_hours = max(float(remaining_duration_steps) * step_hours, 1.0e-6)
         remaining_average_power = remaining_energy / remaining_duration_hours if remaining_duration_steps > 0 else 0.0
 
         return {
             'pending': 1.0 if pending else 0.0,
             'running': 1.0 if running else 0.0,
-            'can_start': 1.0 if self._can_start_cycle(cycle, current_global) else 0.0,
+            'can_start': 1.0 if can_start else 0.0,
             'deadline_missed': 1.0 if missed else 0.0,
             'earliest_start_time_step': float(earliest),
             'latest_start_time_step': float(latest),
             'deadline_time_step': float(deadline),
-            'hours_until_latest_start': max(float(latest - current_global), 0.0) * step_hours if pending else 0.0,
-            'hours_until_deadline': max(float(deadline - current_global), 0.0) * step_hours if pending or running else 0.0,
+            'hours_until_latest_start': hours_until_latest,
+            'hours_until_deadline': max(float(deadline - current_global), 0.0) * step_hours if pending or running else -1.0,
             'slack_steps': slack_steps,
-            'slack_ratio': float(slack_ratio),
-            'urgency_ratio': float(1.0 - slack_ratio) if pending else 0.0,
+            'slack_ratio': slack_ratio,
+            'urgency_ratio': urgency_ratio,
             'cycle_duration_steps': float(cycle['duration_steps']),
             'cycle_energy_kwh': float(cycle['total_energy_kwh']),
             'remaining_energy_kwh': remaining_energy,
@@ -2187,20 +2669,34 @@ class DeferrableAppliance(ElectricDevice):
                     physical_energy_kwh=self._service_ledger.physical_energy)
 
     def service_summary(self) -> Mapping[str, float]:
-        self._finalize_running_cycles_at_current_step()
         completed = 0
         missed = 0
         served = 0.0
         unserved = 0.0
         delays = []
+        last_executed = self._service_ledger.last_step
 
         for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
             cycle_id = cycle['cycle_id']
             state = self.__cycle_state.get(cycle_id)
+            start = self.__cycle_start_time_steps.get(cycle_id)
+            if (
+                state == 'running'
+                and last_executed is not None
+                and start is not None
+                and last_executed >= int(start) + int(cycle['duration_steps']) - 1
+            ):
+                state = 'completed'
+            elif (
+                state == 'pending'
+                and last_executed is not None
+                and self._cycle_in_episode_horizon(cycle)
+                and last_executed >= self._effective_latest_start_time_step(cycle)
+            ):
+                state = 'missed'
             if state == 'completed':
                 completed += 1
                 served += float(cycle['total_energy_kwh'])
-                start = self.__cycle_start_time_steps.get(cycle_id)
                 if start is not None:
                     delays.append(max(int(start) - int(cycle['earliest_start_time_step']), 0))
             elif state == 'missed':
@@ -2225,11 +2721,134 @@ class DeferrableAppliance(ElectricDevice):
             **self.service_summary(),
         }
 
-    def _current_global_time_step(self) -> int:
+    def _global_time_step_for(self, local_time_step: int) -> int:
         episode_start_time_step = getattr(self.episode_tracker, 'episode_start_time_step', 0)
         if not isinstance(episode_start_time_step, (int, float, np.integer, np.floating)):
             episode_start_time_step = 0
-        return int(episode_start_time_step) + int(self.time_step)
+        return int(episode_start_time_step) + int(local_time_step)
+
+    def _current_global_time_step(self) -> int:
+        return self._global_time_step_for(int(self.time_step))
+
+    def _episode_terminal_global_time_step(self) -> Optional[int]:
+        episode_steps = getattr(self.episode_tracker, 'episode_time_steps', 0)
+        if not isinstance(episode_steps, (int, float, np.integer, np.floating)) or int(episode_steps) <= 0:
+            return None
+        return self._global_time_step_for(int(episode_steps) - 1)
+
+    def _effective_latest_start_time_step(self, cycle: Mapping[str, Any]) -> int:
+        latest = int(cycle['latest_start_time_step'])
+        duration = int(cycle['duration_steps'])
+        deadline = int(cycle['deadline_time_step'])
+        valid_last = min(latest, deadline - duration + 1)
+        terminal_step = self._episode_terminal_global_time_step()
+        if terminal_step is not None:
+            valid_last = min(valid_last, terminal_step - duration)
+        return int(valid_last)
+
+    def _cycle_in_episode_horizon(self, cycle: Mapping[str, Any]) -> bool:
+        earliest = int(cycle['earliest_start_time_step'])
+        ledger = getattr(self, '_service_ledger', None)
+        if ledger is not None:
+            activation = int(ledger.activation)
+        else:
+            activation = self._global_time_step_for(0)
+        valid_first = max(earliest, activation)
+        return valid_first <= self._effective_latest_start_time_step(cycle)
+
+    def _can_start_cycle_at(self, cycle: Mapping[str, Any], state: str, global_step: int, local_step: int) -> bool:
+        if state != 'pending':
+            return False
+        if not int(cycle['earliest_start_time_step']) <= global_step <= int(cycle['latest_start_time_step']):
+            return False
+        if global_step + int(cycle['duration_steps']) - 1 > int(cycle['deadline_time_step']):
+            return False
+        if local_step + int(cycle['duration_steps']) >= int(self.episode_tracker.episode_time_steps):
+            return False
+        return True
+
+    def _readonly_cycle_view_at(self, obs_global: int) -> Tuple[Optional[Mapping[str, Any]], Optional[str], bool]:
+        running_cycle = None
+        pending_cycle = None
+        missed_cycle = None
+        missed_obs_steps = getattr(self, '_DeferrableAppliance__cycle_missed_observation_steps', None) or {}
+        for cycle in self.deferrable_appliance_simulation.flexibility_schedule:
+            cid = cycle['cycle_id']
+            raw_state = self.__cycle_state.get(cid, 'pending')
+            just_missed = False
+            if raw_state == 'running':
+                start = self.__cycle_start_time_steps.get(cid)
+                if start is not None and obs_global > int(start) + int(cycle['duration_steps']) - 1:
+                    eff_state = 'completed'
+                else:
+                    eff_state = 'running'
+            elif raw_state == 'pending':
+                if self._cycle_in_episode_horizon(cycle) and obs_global > self._effective_latest_start_time_step(cycle):
+                    eff_state = 'missed'
+                    just_missed = True
+                else:
+                    eff_state = 'pending'
+            elif raw_state == 'missed':
+                eff_state = 'missed'
+                just_missed = missed_obs_steps.get(cid) == obs_global
+            else:
+                eff_state = raw_state
+
+            if eff_state == 'running' and running_cycle is None:
+                running_cycle = cycle
+            elif (
+                eff_state == 'pending'
+                and pending_cycle is None
+                and self._cycle_announced_time_step(cycle) <= obs_global
+            ):
+                pending_cycle = cycle
+            elif just_missed and missed_cycle is None:
+                missed_cycle = cycle
+
+        if running_cycle is not None:
+            return running_cycle, 'running', missed_cycle is not None
+        if pending_cycle is not None:
+            return pending_cycle, 'pending', missed_cycle is not None
+        if missed_cycle is not None:
+            return missed_cycle, 'missed', True
+        return None, None, False
+
+    def _current_cycle_energy_at(self, cycle: Mapping[str, Any], state: str, global_step: int) -> float:
+        if state != 'running':
+            return 0.0
+        start = self.__cycle_start_time_steps.get(cycle['cycle_id'])
+        if start is None:
+            return 0.0
+        offset = global_step - int(start)
+        profile = cycle['load_profile']
+        if 0 <= offset < len(profile):
+            return float(profile[offset])
+        return 0.0
+
+    def _remaining_cycle_energy_at(self, cycle: Mapping[str, Any], state: str, global_step: int) -> float:
+        profile = cycle['load_profile']
+        if state == 'pending':
+            return float(cycle['total_energy_kwh'])
+        if state == 'running':
+            start = self.__cycle_start_time_steps.get(cycle['cycle_id'])
+            if start is None:
+                return 0.0
+            offset = max(global_step - int(start), 0)
+            if offset < len(profile):
+                return float(np.sum(profile[offset:]))
+        return 0.0
+
+    def _remaining_cycle_duration_steps_at(self, cycle: Mapping[str, Any], state: str, global_step: int) -> int:
+        profile = cycle['load_profile']
+        if state == 'pending':
+            return int(cycle['duration_steps'])
+        if state == 'running':
+            start = self.__cycle_start_time_steps.get(cycle['cycle_id'])
+            if start is None:
+                return 0
+            offset = max(global_step - int(start), 0)
+            return max(len(profile) - int(offset), 0)
+        return 0
 
     def _cycle_peak_power_kw(self, cycle: Mapping[str, Any]) -> float:
         profile = np.array(cycle.get('load_profile', []), dtype='float64')
@@ -2266,19 +2885,74 @@ class DeferrableAppliance(ElectricDevice):
 
     def _set_cycle_state(self, cycle_id, state):
         self.__cycle_state[cycle_id] = state
+        if state == 'pending':
+            self._horizon_deadline_cache = None
         if self._cycle_index is not None:
             self._cycle_index.changed(cycle_id, state)
 
     def _next_pending_cycle(self) -> Optional[Mapping[str, Any]]:
         return self._get_cycle_index().first('pending')
 
+    @staticmethod
+    def _cycle_announced_time_step(cycle: Mapping[str, Any]) -> int:
+        announced = cycle.get('announced_time_step')
+        if announced is None:
+            return int(cycle['earliest_start_time_step'])
+        return int(announced)
+
+    def _record_missed_observation_step(self, cycle_id: str, obs_step: int) -> None:
+        obs_step = int(obs_step)
+        self.__cycle_missed_observation_steps[cycle_id] = obs_step
+        by_step = getattr(self, '_DeferrableAppliance__cycle_missed_by_observation_step', None)
+        if by_step is None:
+            by_step = {}
+            self.__cycle_missed_by_observation_step = by_step
+        bucket = by_step.setdefault(obs_step, [])
+        if cycle_id not in bucket:
+            bucket.append(cycle_id)
+
+    def _just_missed_cycle(self, current_global: int) -> Optional[Mapping[str, Any]]:
+        by_step = getattr(self, '_DeferrableAppliance__cycle_missed_by_observation_step', None)
+        if by_step is not None:
+            candidates = by_step.get(current_global)
+            if not candidates:
+                return None
+            index = self._get_cycle_index()
+            best_pos = None
+            best_cycle = None
+            for cycle_id in candidates:
+                if self.__cycle_state.get(cycle_id) != 'missed':
+                    continue
+                pos = index.positions.get(cycle_id)
+                if pos is not None and (best_pos is None or pos < best_pos):
+                    best_pos = pos
+                    best_cycle = index.schedule[pos]
+            return best_cycle
+
+        obs_steps = getattr(self, '_DeferrableAppliance__cycle_missed_observation_steps', None)
+        if not obs_steps:
+            return None
+        index = self._get_cycle_index()
+        best_pos = None
+        best_cycle = None
+        for cycle_id, obs_step in obs_steps.items():
+            if obs_step == current_global and self.__cycle_state.get(cycle_id) == 'missed':
+                pos = index.positions.get(cycle_id)
+                if pos is not None and (best_pos is None or pos < best_pos):
+                    best_pos = pos
+                    best_cycle = index.schedule[pos]
+        return best_cycle
+
     def _current_or_next_cycle(self) -> Optional[Mapping[str, Any]]:
         index = self._get_cycle_index()
-        for state in ('running', 'pending', 'missed'):
-            cycle = index.first(state)
-            if cycle is not None:
-                return cycle
-        return None
+        current_global = self._current_global_time_step()
+        cycle = index.first('running')
+        if cycle is not None:
+            return cycle
+        cycle = index.first_announced_pending(current_global, self._cycle_announced_time_step)
+        if cycle is not None:
+            return cycle
+        return self._just_missed_cycle(current_global)
 
     def _can_start_cycle(self, cycle: Mapping[str, Any], current_global: int) -> bool:
         if self.__cycle_state.get(cycle['cycle_id']) != 'pending':
@@ -2302,6 +2976,58 @@ class DeferrableAppliance(ElectricDevice):
             return False
         return action_scalar > self.trigger_threshold
 
+    def _is_standard_horizon_bounds(self) -> bool:
+        return (
+            type(self) is DeferrableAppliance
+            and '_effective_latest_start_time_step' not in self.__dict__
+            and '_cycle_in_episode_horizon' not in self.__dict__
+            and '_episode_terminal_global_time_step' not in self.__dict__
+        )
+
+    def _horizon_deadline_queue_state(self, index):
+        schedule = index.schedule
+        tracker = self.episode_tracker
+        ep_start = getattr(tracker, 'episode_start_time_step', 0)
+        ep_start = int(ep_start) if isinstance(ep_start, (int, float, np.integer, np.floating)) else 0
+        ep_steps = getattr(tracker, 'episode_time_steps', 0)
+        ep_steps = (
+            int(ep_steps)
+            if isinstance(ep_steps, (int, float, np.integer, np.floating)) and int(ep_steps) > 0
+            else None
+        )
+        ledger = getattr(self, '_service_ledger', None)
+        activation = int(ledger.activation) if ledger is not None else ep_start
+        standard = self._is_standard_horizon_bounds()
+        meta_key = (len(schedule), ep_start, ep_steps, activation, standard)
+        cache = self._horizon_deadline_cache
+        if cache is not None and cache[0] is schedule and cache[1] == meta_key:
+            return cache
+
+        # Build a single-pass queue of in-horizon pending cycles ordered by effective latest start.
+        # Amortizes _update_cycle_states() to O(1) across short, mid, tail, and full-year slices
+        # while preserving exact variable-duration and straddling-horizon semantics.
+        queue = []
+        states = self.__cycle_state
+        terminal_step = None if ep_steps is None else (ep_start + ep_steps - 1)
+        for pos, cycle in enumerate(schedule):
+            cycle_id = cycle['cycle_id']
+            if states.get(cycle_id) != 'pending':
+                continue
+            if standard:
+                duration = int(cycle['duration_steps'])
+                eff_latest = min(int(cycle['latest_start_time_step']), int(cycle['deadline_time_step']) - duration + 1)
+                if terminal_step is not None:
+                    eff_latest = min(eff_latest, terminal_step - duration)
+                if max(int(cycle['earliest_start_time_step']), activation) <= eff_latest:
+                    queue.append((eff_latest, pos, cycle_id))
+            else:
+                if self._cycle_in_episode_horizon(cycle):
+                    queue.append((self._effective_latest_start_time_step(cycle), pos, cycle_id))
+        queue.sort()
+        cache = [schedule, meta_key, queue, 0, None]
+        self._horizon_deadline_cache = cache
+        return cache
+
     def _update_cycle_states(self):
         current_global = self._current_global_time_step()
         index = self._get_cycle_index()
@@ -2311,36 +3037,55 @@ class DeferrableAppliance(ElectricDevice):
             if start is not None and current_global > start + int(cycle['duration_steps']) - 1:
                 self._set_cycle_state(cycle_id, 'completed')
                 self.__cycle_completion_time_steps[cycle_id] = current_global - 1
-        if index.ordered_latest:
-            # Validated non-overlapping calendars have increasing latest-start bounds.
-            # Only requests whose boundary was crossed can change in this call.
-            while True:
-                cycle = index.first('pending')
-                if cycle is None or current_global <= int(cycle['latest_start_time_step']):
-                    break
-                self._mark_missed(cycle, current_global)
-        else:
-            # Preserve permissive direct-constructor calendars outside the normal parser.
-            for cycle in index.schedule:
-                if current_global > int(cycle['latest_start_time_step']):
-                    self._mark_missed(cycle, current_global)
+        cache = self._horizon_deadline_queue_state(index)
+        _, (_, ep_start, ep_steps, activation, standard), queue, cursor, last_global = cache
+        if last_global is not None and current_global < last_global:
+            cursor = 0
+        schedule = index.schedule
+        states = self.__cycle_state
+        terminal_step = None if ep_steps is None else (ep_start + ep_steps - 1)
+        n_queue = len(queue)
+        rebuilt = False
+        while cursor < n_queue:
+            cached_eff, pos, cycle_id = queue[cursor]
+            if states.get(cycle_id) != 'pending':
+                cursor += 1
+                continue
+            cycle = schedule[pos]
+            if standard:
+                duration = int(cycle['duration_steps'])
+                live_eff = min(int(cycle['latest_start_time_step']), int(cycle['deadline_time_step']) - duration + 1)
+                if terminal_step is not None:
+                    live_eff = min(live_eff, terminal_step - duration)
+                in_horizon = max(int(cycle['earliest_start_time_step']), activation) <= live_eff
+            else:
+                live_eff = self._effective_latest_start_time_step(cycle)
+                in_horizon = self._cycle_in_episode_horizon(cycle)
+            if live_eff > cached_eff and not rebuilt:
+                # In-place mutation pushed this cycle later; rebuild order once so earlier cycles are not skipped.
+                self._horizon_deadline_cache = None
+                cache = self._horizon_deadline_queue_state(index)
+                queue = cache[2]
+                cursor = 0
+                n_queue = len(queue)
+                rebuilt = True
+                continue
+            if not in_horizon:
+                cursor += 1
+                continue
+            if current_global <= live_eff:
+                break
+            self._mark_missed(cycle, current_global)
+            cursor += 1
+        cache[3] = cursor
+        cache[4] = current_global
 
     def _mark_missed(self, cycle: Mapping[str, Any], current_global: int):
         cycle_id = cycle['cycle_id']
         if self.__cycle_state.get(cycle_id) == 'pending':
             self._set_cycle_state(cycle_id, 'missed')
             self.__cycle_missed_time_steps[cycle_id] = int(current_global)
-
-    def _finalize_running_cycles_at_current_step(self):
-        """Close cycles whose last energy step has already been reached."""
-
-        current_global = self._current_global_time_step()
-        for cycle in self._get_cycle_index().running():
-            cycle_id = cycle['cycle_id']
-            start = self.__cycle_start_time_steps.get(cycle_id)
-            if start is not None and current_global >= int(start) + int(cycle['duration_steps']) - 1:
-                self._set_cycle_state(cycle_id, 'completed')
-                self.__cycle_completion_time_steps[cycle_id] = int(start) + int(cycle['duration_steps']) - 1
+            self._record_missed_observation_step(cycle_id, current_global)
 
     def _current_cycle_energy(self, cycle: Mapping[str, Any]) -> float:
         cycle_id = cycle['cycle_id']
@@ -2471,18 +3216,19 @@ class Escalator(ElectricDevice):
         self.state_changes = np.zeros(steps, dtype=bool)
         self.action_applied = np.zeros(steps, dtype=bool)
 
-    def _value(self, name: str, default: float = 0.0) -> float:
+    def _value(self, name: str, default: float = 0.0, time_step: Optional[int] = None) -> float:
         values = getattr(self.escalator_simulation, name, None)
-        if values is None or self.time_step >= len(values):
+        idx = int(self.time_step) if time_step is None else int(time_step)
+        if values is None or idx < 0 or idx >= len(values):
             return float(default)
         try:
-            value = float(values[self.time_step])
+            value = float(values[idx])
         except (TypeError, ValueError, IndexError):
             return float(default)
         return value if np.isfinite(value) else float(default)
 
-    def _available(self) -> bool:
-        return self._value('available', 1.0) >= 0.5
+    def _available(self, time_step: Optional[int] = None) -> bool:
+        return self._value('available', 1.0, time_step=time_step) >= 0.5
 
     @classmethod
     def action_to_state(cls, action_value: float) -> int:
@@ -2502,33 +3248,79 @@ class Escalator(ElectricDevice):
     def _power_for_state(self, state: int) -> float:
         return (self.standby_power, self.slow_power, self.normal_power)[int(state)]
 
-    def preview_state(self, action_value: float) -> int:
+    def preview_state(
+        self,
+        action_value: float,
+        *,
+        available_energy_kwh: Optional[float] = None,
+        power_outage: bool = False,
+    ) -> int:
         """Return the operating state that :py:meth:`set_state` would select for `action_value` at the current step.
 
-        The state is not changed. This applies the same availability rule and minimum dwell time as
-        :py:meth:`set_state`, which uses it.
+        The state is not changed. This applies the same availability rule, minimum dwell time and islanded supply
+        limit during power outages as :py:meth:`set_state`, which uses it.
         """
 
         desired = self.action_to_state(action_value) if self._available() else self.STATE_STANDBY
         if desired == self.__state:
-            return self.state
+            state = self.state
+        else:
+            elapsed = int(self.time_step) - int(self.__state_start_time_step)
+            if elapsed >= self.minimum_state_steps or (not self._available() and desired == self.STATE_STANDBY):
+                state = int(desired)
+            else:
+                state = self.state
 
-        elapsed = int(self.time_step) - int(self.__state_start_time_step)
-        if elapsed >= self.minimum_state_steps or (not self._available() and desired == self.STATE_STANDBY):
-            return int(desired)
+        if power_outage and available_energy_kwh is not None:
+            available = max(float(available_energy_kwh), 0.0)
+            dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+            if self._power_for_state(state) * dt_hours > available + 1.0e-9:
+                # Bypass minimum_state_steps when islanded supply cannot sustain the held state.
+                candidate = min(int(desired), state)
+                while candidate > self.STATE_STANDBY and self._power_for_state(candidate) * dt_hours > available + 1.0e-9:
+                    candidate -= 1
+                state = candidate
 
-        return self.state
+        return state
 
-    def preview_power_kw(self, action_value: float) -> float:
+    def preview_power_kw(
+        self,
+        action_value: float,
+        *,
+        available_energy_kwh: Optional[float] = None,
+        power_outage: bool = False,
+    ) -> float:
         """Return the power in [kW] the escalator would draw at the current step if `action_value` were applied."""
 
-        return self._power_for_state(self.preview_state(action_value))
+        state = self.preview_state(
+            action_value,
+            available_energy_kwh=available_energy_kwh,
+            power_outage=power_outage,
+        )
+        power_kw = 0.0 if not self._available() else self._power_for_state(state)
+        if power_outage and available_energy_kwh is not None:
+            dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+            if dt_hours > 0.0:
+                power_kw = min(power_kw, max(float(available_energy_kwh), 0.0) / dt_hours)
+            else:
+                power_kw = 0.0
+        return power_kw
 
-    def set_state(self, action_value: float):
+    def set_state(
+        self,
+        action_value: float,
+        *,
+        available_energy_kwh: Optional[float] = None,
+        power_outage: bool = False,
+    ):
         """Apply the normalized action and record current-step power/service."""
 
         requested = self.action_to_state(action_value)
-        state = self.preview_state(action_value)
+        state = self.preview_state(
+            action_value,
+            available_energy_kwh=available_energy_kwh,
+            power_outage=power_outage,
+        )
         changed = False
         if state != self.__state:
             self.__state = state
@@ -2540,40 +3332,74 @@ class Escalator(ElectricDevice):
         self.requested_state_history[self.time_step] = requested
         self.state_changes[self.time_step] = changed
         self.action_applied[self.time_step] = True
-        power_kw = self._power_for_state(self.__state)
-        energy_kwh = power_kw * float(self.seconds_per_time_step) / 3600.0
+        power_kw = 0.0 if not self._available() else self._power_for_state(self.__state)
+        dt_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+        required_energy_kwh = power_kw * dt_hours
+        if power_outage and available_energy_kwh is not None:
+            available = max(float(available_energy_kwh), 0.0)
+            energy_kwh = min(required_energy_kwh, available)
+            powered = required_energy_kwh <= available + 1.0e-9
+        else:
+            energy_kwh = required_energy_kwh
+            powered = True
         self.set_electricity_consumption(energy_kwh)
 
         passengers = max(self._value('passengers_expected_15min'), 0.0)
         required = passengers > self.service_threshold_passengers
-        met = (not required) or (self.__state >= self.STATE_SLOW and self._available())
+        met = (not required) or (self.__state >= self.STATE_SLOW and self._available() and powered)
         self.service_required[self.time_step] = required
         self.service_met[self.time_step] = met
         self.unserved_passengers[self.time_step] = 0.0 if met else passengers
 
-    def observations(self) -> Mapping[str, float]:
+    def observations(self, time_step: Optional[int] = None) -> Mapping[str, float]:
         """Return current aggregate operating and demand observations."""
 
-        passengers = max(self._value('passengers_expected_15min'), 0.0)
-        arriving = max(self._value('arriving_trains'), 0.0)
-        departing = max(self._value('departing_trains'), 0.0)
+        obs_t = int(self.time_step) if time_step is None else int(time_step)
+        passengers = max(self._value('passengers_expected_15min', time_step=obs_t), 0.0)
+        arriving = max(self._value('arriving_trains', time_step=obs_t), 0.0)
+        departing = max(self._value('departing_trains', time_step=obs_t), 0.0)
         current = min(int(self.time_step), len(self.state_history) - 1)
+        if self.action_applied[current]:
+            settled_idx = current
+        elif current > 0 and self.action_applied[current - 1]:
+            settled_idx = current - 1
+        else:
+            settled_idx = None
+        step_hours = max(float(self.seconds_per_time_step), 0.0) / 3600.0
+        if settled_idx is not None and step_hours > 0.0:
+            power_kw = float(self.electricity_consumption_at(settled_idx)) / step_hours
+        else:
+            power_kw = 0.0
+        if settled_idx is not None:
+            service_req_val = float(self.service_required[settled_idx])
+            service_met_val = float(self.service_met[settled_idx])
+            unserved_val = float(self.unserved_passengers[settled_idx])
+        elif current > 0:
+            prev_passengers = max(self._value('passengers_expected_15min', time_step=current - 1), 0.0)
+            prev_req = prev_passengers > self.service_threshold_passengers
+            service_req_val = float(prev_req)
+            service_met_val = float(not prev_req)
+            unserved_val = float(prev_passengers if prev_req else 0.0)
+        else:
+            service_req_val = 0.0
+            service_met_val = 1.0
+            unserved_val = 0.0
         return {
-            'passengers_from_trains_15min': max(self._value('passengers_from_trains_15min'), 0.0),
-            'background_pedestrians_15min': max(self._value('background_pedestrians_15min'), 0.0),
+            'passengers_from_trains_15min': max(self._value('passengers_from_trains_15min', time_step=obs_t), 0.0),
+            'background_pedestrians_15min': max(self._value('background_pedestrians_15min', time_step=obs_t), 0.0),
             'passengers_expected_15min': passengers,
-            'people_detected': float(self._value('people_detected') >= 0.5),
+            'people_detected': float(self._value('people_detected', time_step=obs_t) >= 0.5),
             # Existing source files carry both arrival and departure flags for a
             # passing train.  Avoid double counting in the control signal.
             'passing_trains': max(arriving, departing),
-            'minutes_to_next_train': max(self._value('minutes_to_next_train'), 0.0),
-            'available': float(self._available()),
+            'minutes_to_next_train': max(self._value('minutes_to_next_train', time_step=obs_t), 0.0),
+            'available': float(self._available(time_step=obs_t)),
             'state': float(self.state),
             'requested_state': float(self.requested_state),
-            'power_kw': self._power_for_state(self.state),
-            'service_required': float(self.service_required[current]),
-            'service_met': float(self.service_met[current]),
-            'unserved_passengers_15min': float(self.unserved_passengers[current]),
+            'power_kw': power_kw,
+            'service_required': service_req_val,
+            'service_met': service_met_val,
+            'unserved_passengers_15min': unserved_val,
         }
 
     def service_summary(self, end_time_step: int = None) -> Mapping[str, float]:
@@ -2690,6 +3516,10 @@ class WashingMachine(ElectricDevice):
             episode_start_time_step = 0
         current_global_time_step = int(episode_start_time_step) + int(self.time_step)
 
+        last_active_step = max(int(self.episode_tracker.episode_time_steps) - 1, 0)
+        if self.time_step >= last_active_step:
+            return
+
         if not self.initiated and action_value > 0 and start_time_step != -1 and end__time_step != -1 and start_time_step <= current_global_time_step <= end__time_step:
             load_profile = self.washing_machine_simulation.load_profile[self.time_step]
             if len(load_profile) == 0:
@@ -2697,12 +3527,15 @@ class WashingMachine(ElectricDevice):
                 return
 
             self.__initiated = True
+            ratio = self.time_step_ratio if self.time_step_ratio not in (None, 0) else 1.0
 
-            # Apply load profile across future timesteps
+            # Apply load profile across future active control timesteps (excluding the terminal step).
             for offset, load in enumerate(load_profile):
                 step = self.time_step + offset
-                if step < self.episode_tracker.episode_time_steps:
-                    self._ElectricDevice__electricity_consumption[step] += float(load)
+                if 0 <= step < last_active_step:
+                    self._ElectricDevice__electricity_consumption[step] = (
+                        float(self._ElectricDevice__electricity_consumption[step]) + float(load) / ratio
+                    )
 
     def observations(self) -> Mapping[str, float]:
         """Return the current observation dictionary including simulation inputs and machine state."""

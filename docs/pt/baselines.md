@@ -23,7 +23,7 @@ restrições elétricas. Não é um cenário com todos os equipamentos desligado
 | Ligação elétrica | O simulador aplica os limites de importação/exportação totais e por fase configurados; as restrições dos equipamentos e do simulador determinam a energia aplicada. |
 | Partilha local | As regras de liquidação do cenário valorizam a trajetória resultante. O BAU não otimiza a repartição nem o preço do mercado local. |
 | Resposta à procura | Funciona no cenário, mas não tem uma política que otimize um alvo de ativação, um pagamento ou uma penalização. |
-| AVAC (`heating_device`, `cooling_device`, `cooling_or_heating_device`) | Com `baseline_version=2` (predefinida): pede, em cada passo, a ação que fornece a procura de aquecimento ou de arrefecimento do próprio dataset (ver [AVAC e a versão da baseline](#avac-e-a-versão-da-baseline)). Com `baseline_version=1`: pede zero, como no CityLearn 3.6.0, pelo que nos edifícios com dinâmica de temperatura o BAU não aquece nem arrefece. |
+| AVAC (`heating_device`, `cooling_device`, `cooling_or_heating_device`) | Pede, em cada passo, a ação que fornece a procura de aquecimento ou de arrefecimento do próprio dataset (ver [AVAC e a versão da baseline](#avac-e-a-versão-da-baseline)). O CityLearn 3.6.0 pedia zero, pelo que nos edifícios com dinâmica de temperatura o seu BAU não aquecia nem arrefecia. |
 | Outras ações ativas | Pede zero, limitado aos limites da ação. Não é uma política dedicada de armazenamento térmico ou de escadas rolantes; o efeito de zero segue o contrato de ação de cada equipamento. |
 
 ### Escolher o alvo de carregamento do BAU
@@ -33,7 +33,7 @@ restrições elétricas. Não é um cenário com todos os equipamentos desligado
 | `ev_charge_target` | Definição | Comportamento dos VE |
 |---|---|---|
 | `'full'` (predefinido) | `immediate-full-charge-v4` | Carrega até 100%, como o BAU do CityLearn 3.1–3.3. |
-| `'requested'` | `immediate-user-target-v3` | Carrega até ao SOC de partida pedido pelo utilizador. O último comando é limitado à energia em falta; se esse comando ficasse abaixo da potência mínima do carregador, o VE para ligeiramente abaixo do alvo em vez de o ultrapassar. A sua diferença face ao predefinido exclui a energia extra entregue acima do SOC pedido. |
+| `'requested'` | `immediate-user-target-v3` | Carrega até ao SOC de partida pedido pelo utilizador. O último comando é limitado à energia em falta; se esse comando ficasse abaixo da potência mínima do carregador, o último passo carrega à potência mínima e ultrapassa ligeiramente o alvo, como os baselines por regras, para que o VE não saia abaixo dele. A sua diferença face ao predefinido exclui a energia extra entregue acima do SOC pedido. |
 
 Tudo o resto é igual. Selecione o BAU usado como referência dos KPIs por
 `evaluate_v2()` com a definição do ambiente
@@ -57,9 +57,21 @@ Com eventos de observação de [robustez](robustness_reference.md), uma referên
 executada como controlador lê as observações corrompidas em ambas as interfaces e
 toma as mesmas ações. Na interface flat, o ambiente corrompe apenas os vetores
 flat, pelo que `predict(observations)` aplica os eventos do passo às observações
-de entidades que a referência lê, como faz a interface de entidades.
-`predict([])`, que a referência BAU nativa de `evaluate_v2()` usa, lê-as sem
-corrupção.
+de entidades que a referência lê, como faz a interface de entidades. A
+referência BAU nativa de `evaluate_v2()` recebe a mesma vista de observações com
+robustez quando a robustez está ativa, coincidindo com uma execução externa de
+`BusinessAsUsualAgent(env)` no mesmo cenário sob falhas de observação, previsão,
+ação e ativos.
+
+Quando a robustez está desativada e uma referência constrói ela própria estas
+observações de entidades (na interface flat, ou na referência BAU nativa através
+de `predict([])`), o `BusinessAsUsualAgent` deixa de fora os grupos que o seu
+motor de regras não lê: as previsões derivadas, as características temporais, as
+capacidades flexíveis dos edifícios e da comunidade e o feedback das ações dos
+carregadores e dos aparelhos flexíveis. As suas colunas ficam a zero, os nomes
+das observações e todos os outros valores não mudam, e as suas ações também não.
+Com a robustez ativa, constrói as observações por completo para que os eventos
+de observação e previsão sejam aplicados como na interface de entidades.
 
 ### AVAC e a versão da baseline
 
@@ -73,8 +85,7 @@ fica disponível. Os datasets incluídos com uma ação de AVAC ativa são
 `ca_alameda_county_neighborhood`, `baeda_3dem` e os datasets
 `citylearn_challenge_2023_*`.
 
-Com `baseline_version=2`, a predefinida, o BAU funciona com o AVAC como um
-edifício sem otimização. Em cada passo pede a ação que fornece a procura de
+O BAU funciona com o AVAC como um edifício sem otimização. Em cada passo pede a ação que fornece a procura de
 aquecimento ou de arrefecimento do próprio dataset, a `heating_demand` e a
 `cooling_demand` simuladas do ficheiro do edifício (as séries
 `*_demand_without_control` da simulação energética):
@@ -89,17 +100,16 @@ a maior das duas procuras define o sinal. O BAU não pré-aquece, não
 pré-arrefece, não segue preços nem usa o armazenamento térmico, que continua a
 receber zero.
 
-`baseline_version=1` reproduz o CityLearn 3.6.0: o BAU pede zero nessas ações,
-pelo que, terminado o aquecimento inicial do LSTM, os seus edifícios não são
-aquecidos nem arrefecidos. As temperaturas interiores afastam-se dos set points
-e todas as linhas `*_business_as_usual` comparam o controlador com casas sem
-aquecimento (ou sem arrefecimento)
-([#362](https://github.com/citylearn-project/CityLearn/issues/362)).
+O CityLearn 3.6.0 pedia zero nessas ações, pelo que, terminado o aquecimento
+inicial do LSTM, os edifícios do seu BAU não eram aquecidos nem arrefecidos. As
+temperaturas interiores afastavam-se dos set points e todas as linhas
+`*_business_as_usual` comparavam o controlador com casas sem aquecimento (ou sem
+arrefecimento) ([#362](https://github.com/citylearn-project/CityLearn/issues/362)).
+A `baseline_version` 1, que mantinha esse BAU, foi removida no CityLearn 3.8.1.
 
 | `baseline_version` | Baseline dos KPIs | AVAC do BAU | Definição do BAU |
 |---|---|---|---|
-| `1` | 3.6.0: sem carregamento de VE reposto | zero | `immediate-full-charge-v4` |
-| `2` (predefinida) | repõe o carregamento de VE do BAU `'full'` | fornece a procura de aquecimento e de arrefecimento do dataset | `immediate-full-charge-v4+hvac-dataset-demand-v1` nos datasets com ações de AVAC, `immediate-full-charge-v4` nos outros |
+| `2` | repõe o carregamento de VE do BAU `'full'` | fornece a procura de aquecimento e de arrefecimento do dataset | `immediate-full-charge-v4+hvac-dataset-demand-v1` nos datasets com ações de AVAC, `immediate-full-charge-v4` nos outros |
 
 (Com `business_as_usual_ev_charge_target='requested'`, a definição começa por
 `immediate-user-target-v3`.)
@@ -109,7 +119,8 @@ A regra do AVAC muda as linhas `*_business_as_usual` e os valores
 datasets com ações de AVAC. Nos datasets sem ações de AVAC, o BAU, a sua
 definição e identidade, e todos os KPIs são iguais, bit a bit, aos de antes da
 regra do AVAC. As comparações dão como
-incompatíveis execuções com versões da baseline diferentes.
+incompatíveis execuções com versões da baseline diferentes, como uma exportação
+de uma versão anterior feita com a versão 1.
 
 No Quebec (`quebec_neighborhood_without_demand_response_set_points`, passos
 0–335), o BAU predefinido passa a aquecer as casas:
@@ -125,19 +136,18 @@ No Quebec (`quebec_neighborhood_without_demand_response_set_points`, passos
 ```python
 env = CityLearnEnv('quebec_neighborhood_without_demand_response_set_points')
 agent = BusinessAsUsualAgent(env)  # hvac='dataset_demand', a partir do env
-
-legacy = CityLearnEnv('quebec_neighborhood_without_demand_response_set_points', baseline_version=1)
+off = BusinessAsUsualAgent(env, hvac='off')  # AVAC a zero
 ```
 
-`BusinessAsUsualAgent(env, hvac=...)` substitui a definição do ambiente para esse
+`BusinessAsUsualAgent(env, hvac=...)` substitui a predefinição para esse
 agente: `'off'` envia zero, `'dataset_demand'` fornece a procura do dataset. O
-BAU nativo do `evaluate_v2()` segue sempre a `baseline_version` do ambiente.
+BAU nativo do `evaluate_v2()` fornece sempre a procura do dataset nos datasets
+com ações de AVAC.
 
 **As referências baseadas em regras usam o AVAC da mesma forma.**
 `RBCBasicPolicy`, `RBCSmartPolicy` e `RBCCommunityPolicy` fornecem a procura de
-aquecimento e de arrefecimento do dataset com a mesma regra do BAU, qualquer que
-seja a `baseline_version` (ver [AVAC das referências baseadas em
-regras](#avac-das-referências-baseadas-em-regras)). Com a versão predefinida, os
+aquecimento e de arrefecimento do dataset com a mesma regra do BAU (ver [AVAC das
+referências baseadas em regras](#avac-das-referências-baseadas-em-regras)). Os
 seus rácios face ao BAU comparam, por isso, casas aquecidas e arrefecidas da
 mesma forma. O `ZeroActionAgent` continua a enviar zero, tal como qualquer
 controlador próprio que não comande o AVAC: os seus valores
@@ -150,21 +160,15 @@ seus KPIs de conforto.
 
 ### Limitações conhecidas
 
-O BAU estima o orçamento inicial de despacho da bateria com a procura não
-deslocável observada, o FV e a carga dos aparelhos já em funcionamento no passo
-a planear. Se faltar uma entrada necessária, usa a estimativa existente baseada
-nas observações já liquidadas. A eletricidade dos equipamentos térmicos é
-determinada quando o passo é aplicado. Usar a carga térmica anterior como
-procura atual introduziria outro desfasamento temporal. O excedente FV real pode
-por isso ser menor do que o estimado num passo com procura térmica, e um pedido
-de carregamento pode aumentar a importação da rede. O simulador continua a
-impor os limites elétricos configurados.
+Desde o CityLearn 3.9.0 ([#523](https://github.com/citylearn-project/CityLearn/issues/523)), o `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` e `RBCCommunityPolicy` (assim como o sidecar BAU de `evaluate_v2()`) operam todos estritamente sobre as mesmas observações causais liquidadas em `t - 1` que os controladores aprendidos (`_use_current_step_load = False`). Em `t = 0`, as observações liquidadas de carga e FV são `0.0`, pelo que o despacho depende das entradas disponíveis no momento da decisão (SOC, preços, previsões, pedidos dos VE ligados e aparelhos diferíveis anunciados) até o primeiro intervalo liquidar. Como a carga e a produção FV liquidadas em `t - 1` podem diferir das realizações do passo `t` (sobretudo em datasets horários ou em passos com rampas súbitas térmicas ou de FV), o excedente FV real pode ser menor do que a estimativa causal e um pedido de carregamento pode aumentar a importação da rede; o simulador continua a impor todos os limites elétricos configurados. (Entre o CityLearn 3.7.0 e a 3.8.5, [#400](https://github.com/citylearn-project/CityLearn/issues/400) usou temporariamente a carga não deslocável e o FV do passo `t` antes de [#523](https://github.com/citylearn-project/CityLearn/issues/523) impor causalidade estrita em `t - 1`.)
 
 A bateria do BAU serve apenas a potência que o VE ainda consegue aceitar: a
 observação `available_charge_power_kw` do grupo `entity_core_electrical` ou, sem
 esse grupo, uma estimativa a partir do SOC observado, da capacidade da bateria,
-da potência e da eficiência do carregador e da duração do passo, calculada como o
-simulador calcula essa observação. Nenhuma das duas inclui a curva
+da potência e da eficiência do carregador e da duração do passo. A observação
+divide também pela eficiência num sentido da bateria do VE, que não é observável
+sem o grupo, pelo que a estimativa reserva um pouco menos de potência do que a
+observação. Nenhuma das duas inclui a curva
 capacidade-potência da bateria do VE, pelo que, em passos de poucos segundos
 perto de 100% de SOC, a bateria ainda pode descarregar mais do que o VE recebe.
 A estimativa omite também o limite de importação do serviço elétrico, que o
@@ -227,6 +231,8 @@ membros, ficheiros, janelas, sementes e condições de mercado que o candidato.
 | `RBCSmartPolicy` | Usa previsões de preço e o excedente FV local previsto para agendar o carregamento dos VE e os arranques dos aparelhos. A bateria combina autoconsumo, arbitragem de preços e uma reserva de serviço. Usa apenas observações locais do edifício e públicas. |
 | `RBCCommunityPolicy` | Acrescenta a energia partilhável entre membros da comunidade. Com o mercado comunitário ativo, as baterias podem apoiar os períodos caros quando a importação da comunidade atinge `community_import_threshold_kw` (15 kW por omissão). Este valor desencadeia uma ação; o pico observado pode excedê-lo. Sem mercado comunitário, não partilha energia e segue as regras económicas da Smart mas, ao contrário da Smart, não está restrita a observações locais do edifício. |
 
+Os três param de carregar um VE 0,001 de SOC abaixo do alvo. No último intervalo antes da partida podem pedir até mais 25% de energia AC do que a energia em falta do lado da bateria (`EV_LAST_INTERVAL_LOSS_ALLOWANCE`), para cobrir as perdas do carregador e da bateria que não observam, e pelo menos a potência mínima do carregador. A sua própria taxa de carregamento necessária é do lado da bateria, com uma folga de prazo e uma margem de serviço para essas perdas; com as observações de `entity_core_electrical` usam também `min_required_action_normalized`, do lado AC, que já inclui as perdas à potência máxima do carregador, e usam a maior das duas sem lhe somar a margem.
+
 ### AVAC das referências baseadas em regras
 
 Os motores despacham as baterias, os carregadores de VE e os aparelhos flexíveis.
@@ -251,9 +257,8 @@ de 17,2 °C em vez de −12,8 °C, e
 `district_comfort_resilience_discomfort_overall_ratio` passa de 0,183 para
 0,026. O Quebec não tem baterias nem VE, pelo que funcionam então exatamente como
 o BAU: custo de 4403,8 EUR e rácio de custo de 1,000. Com `hvac='off'` custam
-631,8 EUR, um rácio de 0,143. Com `baseline_version=1`, cujo BAU não aquece, o
-seu rácio de custo é de 6,970; para reproduzir o rácio anterior de 1,000 com essa
-versão, passe também `hvac='off'`.
+631,8 EUR, um rácio de 0,143. Face ao BAU do CityLearn 3.6.0, que não aquecia, o
+seu rácio de custo era de 6,970.
 
 ```python
 smart = RBCSmartPolicy(env)               # AVAC satisfaz a procura do dataset
@@ -274,6 +279,18 @@ os grupos de previsões, a Smart e a Community recorrem ao preço e ao FV atuais
 Ative-os no schema, por exemplo
 `"observation_bundles": {"entity_community_operational": true}`.
 
+A Smart e a Community só carregam a bateria a partir da rede a preço baixo
+quando não há excedente FV local previsto. Com `entity_forecasts_derived`, essa
+previsão é `forecast_net_next_*_kw`. Sem ela, a previsão solar faz as suas vezes:
+um edifício com FV não carrega a partir da rede a preço baixo enquanto a sua
+previsão FV, ou uma previsão de irradiância (`*_solar_irradiance_predicted_*`)
+acima de 100 W/m², indicar que vem aí produção FV. Sem nenhuma previsão solar, o
+carregamento a preço baixo funciona como antes. Até `smart-local-v3` e
+`community-v3`, a previsão de excedente em falta era lida como zero; em datasets
+como `citylearn_challenge_2022_phase_all`, as baterias enchiam a partir da rede
+antes do nascer do sol e depois exportavam o FV que já não conseguiam guardar
+([#400](https://github.com/citylearn-project/CityLearn/issues/400)).
+
 `RBCBasicPolicy` compara o preço atual com limiares fixos,
 `basic_cheap_price_eur_kwh=0.0765` e `basic_expensive_price_eur_kwh=0.1078`.
 São os tercis do preço diário português de 2023 usado para calibrar a política.
@@ -289,11 +306,20 @@ community = RBCCommunityPolicy(env, community_import_threshold_kw=10.0)
 ```
 
 Estas políticas foram portadas das referências dos Soft-CPS Algorithms (commit
-`725a72a`). Com os mesmos valores predefinidos e as mesmas observações, pedem as
-mesmas ações de armazenamento, VE e aparelhos em todos os passos; a regra de
-AVAC acima é própria do CityLearn (`hvac='off'` dá o AVAC a zero da versão
-portada). `agent.comparison_identity()` regista a classe, a versão da definição
-e os parâmetros resolvidos para os manifestos das experiências.
+`725a72a`) e mantêm as suas regras e valores predefinidos, com duas extensões
+do CityLearn. A regra de AVAC acima é própria do CityLearn (`hvac='off'` dá o
+AVAC a zero da versão portada). Desde o CityLearn 3.9.0
+([#523](https://github.com/citylearn-project/CityLearn/issues/523)), `basic-v4`,
+`smart-local-v4` e `community-v4` planeiam estritamente a partir das observações
+causais liquidadas em `t - 1` (`_use_current_step_load = False`), tal como o BAU
+e a versão portada dos Soft-CPS Algorithms (entre a 3.7.0 e a 3.8.5 usaram
+temporariamente a carga e o FV do passo `t` em
+[#400](https://github.com/citylearn-project/CityLearn/issues/400)). A previsão
+solar que substitui uma previsão de excedente FV em falta também é própria do
+CityLearn; nunca atua quando `entity_forecasts_derived` está ativo, como em
+`pt_rec_*` e `citylearn_challenge_2022_phase_all_plus_evs`.
+`agent.comparison_identity()` regista a classe, a versão da definição e os
+parâmetros resolvidos para os manifestos das experiências.
 
 As referências baseadas em regras também podem orientar a exploração de `SACRBC`
 e `MARLISARBC`. Passe como `rbc` uma instância construída sobre o mesmo
@@ -383,22 +409,34 @@ nativo com o alvo `'full'`: cada carro é carregado quando chega, à potência
 máxima, até ficar cheio, e nunca é descarregado. Os carros recebem a energia de
 que precisam, sem V2G, e a baseline não depende de como o controlador os
 carregou, pelo que um controlador que deixa os carros com menos carga não baixa
-a sua própria baseline. Os aparelhos diferíveis e o AVAC ficam como o
-controlador os operou. As linhas `baseline` creditam assim ao controlador o
+a sua própria baseline. Os aparelhos diferíveis ficam como o controlador os
+operou. O AVAC também, exceto nos edifícios com dinâmica de temperatura (LSTM):
+aí a condição predefinida usa a procura de aquecimento e de arrefecimento de
+carga ideal do dataset, em vez do AVAC que o controlador operou. As linhas `baseline` creditam assim ao controlador o
 despacho do armazenamento, o carregamento dos VE e o V2G, face a carregar à
-chegada. Com `baseline_version=1` nada é somado, como no CityLearn 3.6.0, pelo
-que nos datasets com VE a baseline é uma comunidade cujos carros nunca
-carregam.
+chegada, e nos edifícios com dinâmica de temperatura também o controlo do AVAC.
+O CityLearn 3.6.0 não somava nada, pelo que nos datasets com VE a sua
+baseline era uma comunidade cujos carros nunca carregavam.
 
 Fora esse carregamento dos VE, trata-se de um cálculo contrafactual a partir
 das séries da própria execução, não de uma segunda execução de
 `BusinessAsUsualAgent`. Nos datasets com carregadores de VE o carregamento vem
 do sidecar do BAU, que cada avaliação passa então a executar, também o
 `evaluate()` antigo e `evaluate_v2(include_business_as_usual=False)`, com o alvo
-`'full'` qualquer que seja `business_as_usual_ev_charge_target`. Tal como as
-linhas do BAU, não pode ser construído quando as entradas, os edifícios ou os
-equipamentos mudam depois do carregamento; avalie essas execuções com
-`baseline_version=1`. `EvaluationCondition` expõe também alternativas,
+`'full'` qualquer que seja `business_as_usual_ev_charge_target`. Sem as linhas
+do BAU, o sidecar carrega apenas os membros com carregadores e os VE que os
+visitam (todos com topologia dinâmica, resposta da procura, eventos de
+robustez, transporte do SOC dos VE ou argumentos do construtor por membro) e
+corre sem as verificações de invariantes físicos, sem o
+registo de proveniência da energia e sem os grupos de observações de previsão e
+temporais, que não mudam as suas ações; guardam-se apenas as séries dos
+carregadores, até ao `reset()` seguinte, e o sidecar é libertado. Com
+`include_business_as_usual=True`, as linhas do BAU e o carregamento dos VE vêm
+da mesma execução do sidecar. A execução reporta o seu progresso ao
+`progress_callback` de `evaluate_v2()` como a etapa `business_as_usual_sidecar`.
+Tal como as linhas do BAU, não pode ser construído quando as entradas, os
+edifícios ou os equipamentos mudam depois do carregamento, e a avaliação lança
+então `ValueError`. `EvaluationCondition` expõe também alternativas,
 incluindo a remoção do FV. Escolha a mesma condição de avaliação ao comparar
 controladores. Durante um corte de energia simulado, o contrafactual, tal como a
 execução controlada, não troca energia com a rede: os seus valores de net, custo

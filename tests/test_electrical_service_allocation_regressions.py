@@ -159,3 +159,50 @@ def test_two_ev_chargers_receive_available_power_and_keep_charging_above_targets
         assert all(ev.battery.soc[3] > .8 for ev in vehicles)
     finally:
         env.close()
+
+
+@pytest.mark.parametrize('direction', [1., -1.], ids=['import', 'export'])
+def test_deadband_redistribution_in_runtime_allocation(direction):
+    """Regression test for #521: runtime passes charger min power and redistributes freed headroom."""
+    building = allocation_case(
+        {'a': 11.04, 'b': 11.04}, {'a': 'all_phases', 'b': 'all_phases'}, 0.0,
+        {'import_kw': 6.0, 'export_kw': 6.0},
+        {phase: {'import_kw': 2.0, 'export_kw': 2.0} for phase in PHASES},
+    )
+    actions, _ = allocate('runtime', building, {'a': direction * (5.0 / 11.04), 'b': direction * (5.0 / 11.04)})
+    delivered = {name: actions[name] * 11.04 for name in ('a', 'b')}
+    assert delivered['a'] == pytest.approx(direction * 5.0)
+    assert delivered['b'] == pytest.approx(0.0)
+
+
+def test_deadband_redistribution_end_to_end_two_chargers(tmp_path):
+    """Regression test for #521: two 11.04 kW chargers (min 4.14 kW) into 6.0 kW headroom charge one EV."""
+    schema = two_charger_schema(tmp_path, 0.2)
+    building_cfg = schema['buildings']['Building_1']
+    # Base load is 2.321312 kW; set site import limit to 8.321312 kW -> 6.0 kW headroom for the two chargers.
+    limit_kw = 2.321312 + 6.0
+    building_cfg['electrical_service'] = {
+        'mode': 'three_phase',
+        'default_split': 'balanced',
+        'limits': {
+            'total': {'import_kw': limit_kw, 'export_kw': limit_kw},
+            'per_phase': {p: {'import_kw': limit_kw / 3.0, 'export_kw': limit_kw / 3.0} for p in PHASES},
+        },
+    }
+    env = CityLearnEnv(
+        schema, central_agent=True, episode_time_steps=5, random_seed=0,
+        physics_invariant_checks=True, render_mode='none', export_kpis_on_episode_end=False,
+    )
+    try:
+        env.reset(seed=0)
+        building = env.buildings[0]
+        chargers = list(building.electric_vehicle_chargers)
+        # Both chargers request 8.0 kW -> proportional would assign 3.0 kW (< 4.14 kW) and drop both to 0.
+        req_action = 8.0 / 11.04
+        env.step([[req_action, req_action]])
+        powers_kw = sorted(float(c.electricity_consumption[0]) * 4.0 for c in chargers)
+        assert powers_kw[0] == pytest.approx(0.0, abs=1e-5)
+        assert powers_kw[1] == pytest.approx(6.0, abs=1e-4)
+        assert float(building.net_electricity_consumption[0]) * 4.0 == pytest.approx(limit_kw, abs=1e-4)
+    finally:
+        env.close()

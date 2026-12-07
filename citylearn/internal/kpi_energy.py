@@ -187,6 +187,12 @@ def building_records(kpi: "CityLearnKPIService", building, t_start, t_end,
         ),
     }])
     legacy_building_frame['name'] = building.name
+    if (
+        getattr(kpi.env, 'topology_mode', 'static') == 'dynamic'
+        and int(max(getattr(kpi.env, 'time_step', 0), 0)) > 0
+        and not kpi._building_has_executed_steps(building)
+    ):
+        legacy_building_frame['value'] = np.nan
 
     extended_building_rows.extend([
         kpi._metric('electricity_consumption_control_total_kwh', ec_c, building.name, 'building'),
@@ -233,9 +239,9 @@ def district_records(kpi: "CityLearnKPIService", legacy_building, control_condit
     district totals instead.
     """
     env = kpi.env
-    get_net_electricity_consumption = lambda x, c: kpi._energy_values(x, getattr(x, f'net_electricity_consumption{c.value}'))
-    get_net_electricity_consumption_cost = lambda x, c: kpi._energy_values(x, getattr(x, f'net_electricity_consumption_cost{c.value}'))
-    get_net_electricity_consumption_emission = lambda x, c: kpi._energy_values(x, getattr(x, f'net_electricity_consumption_emission{c.value}'))
+    get_net_electricity_consumption = lambda x, c: kpi._energy_values(x, kpi._series_array(x, 'net_electricity_consumption', c.value))
+    get_net_electricity_consumption_cost = lambda x, c: kpi._energy_values(x, kpi._series_array(x, 'net_electricity_consumption_cost', c.value))
+    get_net_electricity_consumption_emission = lambda x, c: kpi._energy_values(x, kpi._series_array(x, 'net_electricity_consumption_emission', c.value))
     daily_steps = kpi._window_steps(24.0 * 3600.0, env.seconds_per_time_step)
     monthly_steps = kpi._window_steps(730.0 * 3600.0, env.seconds_per_time_step)
     env_control_condition = (
@@ -249,28 +255,31 @@ def district_records(kpi: "CityLearnKPIService", legacy_building, control_condit
 
     net_c_env_series = np.array(get_net_electricity_consumption(env, env_control_condition), dtype='float64')
     net_b_env_series = np.array(get_net_electricity_consumption(env, env_baseline_condition), dtype='float64')
-    ramp_c = kpi._ramping_final(net_c_env_series)
-    ramp_b = kpi._ramping_final(net_b_env_series)
+    step_hours = max(float(env.seconds_per_time_step) / 3600.0, 1.0e-12)
+    net_c_env_power = net_c_env_series / step_hours
+    net_b_env_power = net_b_env_series / step_hours
+    ramp_c = kpi._ramping_final(net_c_env_power)
+    ramp_b = kpi._ramping_final(net_b_env_power)
     # The legacy rows keep the signed-net load factor of 3.6.0; the v2 rows use import.
-    dlf_daily_c = kpi._one_minus_load_factor_final(net_c_env_series, window=daily_steps, signed_net=True)
-    dlf_daily_b = kpi._one_minus_load_factor_final(net_b_env_series, window=daily_steps, signed_net=True)
-    dlf_monthly_c = kpi._one_minus_load_factor_final(net_c_env_series, window=monthly_steps, signed_net=True)
-    dlf_monthly_b = kpi._one_minus_load_factor_final(net_b_env_series, window=monthly_steps, signed_net=True)
+    dlf_daily_c = kpi._one_minus_load_factor_final(net_c_env_power, window=daily_steps, signed_net=True)
+    dlf_daily_b = kpi._one_minus_load_factor_final(net_b_env_power, window=daily_steps, signed_net=True)
+    dlf_monthly_c = kpi._one_minus_load_factor_final(net_c_env_power, window=monthly_steps, signed_net=True)
+    dlf_monthly_b = kpi._one_minus_load_factor_final(net_b_env_power, window=monthly_steps, signed_net=True)
     import_lf_ratios = {
         name: kpi._safe_div(
-            kpi._one_minus_load_factor_final(net_c_env_series, window=window),
-            kpi._one_minus_load_factor_final(net_b_env_series, window=window),
+            kpi._one_minus_load_factor_final(net_c_env_power, window=window),
+            kpi._one_minus_load_factor_final(net_b_env_power, window=window),
         )
         for name, window in (('daily', daily_steps), ('monthly', monthly_steps))
     }
-    peak_daily_c = kpi._peak_final(net_c_env_series, window=daily_steps)
-    peak_daily_b = kpi._peak_final(net_b_env_series, window=daily_steps)
-    peak_all_c = kpi._peak_final(net_c_env_series, window=env.time_steps)
-    peak_all_b = kpi._peak_final(net_b_env_series, window=env.time_steps)
+    peak_daily_c = kpi._peak_final(net_c_env_power, window=daily_steps)
+    peak_daily_b = kpi._peak_final(net_b_env_power, window=daily_steps)
+    peak_all_c = kpi._peak_final(net_c_env_power, window=env.time_steps)
+    peak_all_b = kpi._peak_final(net_b_env_power, window=env.time_steps)
 
     legacy_district_base = pd.DataFrame([{
         'cost_function': 'ramping_average',
-        'value': kpi._safe_div(ramp_c, ramp_b),
+        'value': float('nan') if (net_c_env_series.size == 0 or net_b_env_series.size == 0) else kpi._safe_div(ramp_c, ramp_b),
     }, {
         'cost_function': 'daily_one_minus_load_factor_average',
         'value': kpi._safe_div(dlf_daily_c, dlf_daily_b),
@@ -349,6 +358,10 @@ def district_records(kpi: "CityLearnKPIService", legacy_building, control_condit
         kpi._metric('carbon_emissions_baseline_member_sum_total_kgco2', ce_b_member_sum, 'District', 'district'),
         kpi._metric('load_factor_penalty_daily_average_to_baseline_ratio', import_lf_ratios['daily'], 'District', 'district'),
         kpi._metric('load_factor_penalty_monthly_average_to_baseline_ratio', import_lf_ratios['monthly'], 'District', 'district'),
+        # Peaks of signed net power are negative for an exporting district; the v2 ratios use the signed rule,
+        # the legacy rows above keep the plain ratio of 3.6.0.
+        kpi._metric('peak_daily_average_to_baseline_signed_ratio', kpi._signed_ratio(peak_daily_c, peak_daily_b), 'District', 'district'),
+        kpi._metric('peak_all_time_average_to_baseline_signed_ratio', kpi._signed_ratio(peak_all_c, peak_all_b), 'District', 'district'),
         kpi._metric('cost_control_total_eur', cost_c_env_raw, 'District', 'district'),
         kpi._metric('cost_baseline_total_eur', cost_b_env_raw, 'District', 'district'),
         kpi._metric('cost_delta_total_eur', cost_c_env_raw - cost_b_env_raw, 'District', 'district'),

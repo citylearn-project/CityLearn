@@ -15,7 +15,7 @@ CSV and Parquet are interchangeable when the schema path is updated and columns,
 
 ## Public datasets and local data
 
-Resolve available names with `DataSet().get_dataset_names()` or use the CLI after
+Resolve all 36 packaged public dataset names with `DataSet().get_dataset_names()` (the authoritative catalogue of bundled challenge, neighbourhood, three-phase, DR, robustness and Portugal REC datasets) or use the CLI after
 installing its dependencies. Pass a dataset name to `CityLearnEnv` for automatic
 download and caching, or pass your own local `schema.json` path. Use
 `offline=True` with locally available files to disable network fallbacks.
@@ -69,8 +69,8 @@ For 15 seconds:
 | Column | Required | Unit | Meaning |
 |---|---:|---:|---|
 | `month` | yes | 1-12 | Month. |
-| `hour` | yes | 1-24 | Hour. |
-| `day_type` | yes | 1-8 | Day of week or special day. |
+| `hour` | yes | 1-24 | Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window and the calendar observations read it this way ([Exported timestamps](running_simulations.md#exported-timestamps)). |
+| `day_type` | yes | 1-8 | Day of week, 1 Monday to 7 Sunday, or 8 for a holiday or special day. |
 | `minutes` | recommended sub-hour | 0-59 | Minute. |
 | `seconds` | recommended sub-minute | 0-59 | Second. |
 | `indoor_dry_bulb_temperature` | yes | C | Indoor temperature. |
@@ -109,10 +109,17 @@ Cooling and heating demand cannot both be positive in the same timestep.
 | `electric_vehicle_departure_time` | steps | Steps until departure. Internal default `-1`. |
 | `electric_vehicle_required_soc_departure` | percent or ratio | Required departure SOC. Converted to ratio. |
 | `electric_vehicle_estimated_arrival_time` | steps | Steps until arrival. Internal default `-1`. |
-| `electric_vehicle_estimated_soc_arrival` | percent or ratio | Estimated arrival SOC on the incoming (state 2) rows. Converted to ratio. At connection the EV starts from the latest estimate on the row just before it and the contiguous incoming rows of the same EV and session before that row, usually the last incoming row. The lookup does not pass an away (state 3) row, another EV or a change of `electric_vehicle_session_id`. Without such an estimate the EV starts from the estimate on its connection row, if any, and otherwise keeps its simulated SOC. The KPI and departure-audit arrival references use the same value. |
+| `electric_vehicle_estimated_soc_arrival` | percent or ratio | Estimated arrival SOC on the incoming (state 2) rows. Converted to ratio. At connection the EV starts from the latest estimate on the row just before it and the contiguous incoming rows of the same EV and session before that row, usually the last incoming row. The lookup does not pass an away (state 3) row, another EV or a change of `electric_vehicle_session_id`. Without such an estimate the EV starts from the estimate on its connection row, if any, and otherwise keeps its simulated SOC. The KPI and departure-audit arrival references use the same value. The SOC is a fraction of the nominal capacity; after degradation the EV stores at most its degraded capacity. |
 | `electric_vehicle_current_soc` | percent or ratio | Optional current-SOC telemetry. In the annual REC suite this is a neutral constant-rate boundary-initialization reference, used only when an episode starts inside an occupied session; it does not override SOC during an uninterrupted rollout. |
+| `electric_vehicle_trip_energy_kwh` | signed kWh | Optional net battery energy used before a session. Enter it on the first connected row of the session. Positive values consume battery energy and negative values add it. Blank cells use the ordinary arrival SOC fields. |
 
 For sub-hourly datasets, countdown fields must be expressed in timesteps at the dataset resolution. Example: 1 hour at 15s is 240 steps.
+
+### Fixed mobility trace replay
+
+Fixed mobility trace replay loads a pre-generated vehicle and charger schedule through the standard `charger_simulation` file on whole CityLearn steps, placing each finite `electric_vehicle_trip_energy_kwh` value on the first connected row of its session. At connection, CityLearn deducts that signed trip energy from the EV's simulated battery stock within `[0, min(max_soc, degraded_capacity / capacity)]`, clamping arrival SOC at `0.0` on depleted arrivals and reporting `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count`. An independent episode starting after dataset step zero initializes each traced EV's first visit from `electric_vehicle_current_soc` or `electric_vehicle_estimated_soc_arrival`, including contiguous incoming (state `2`) rows within the loaded simulation before the episode slice. When neither arrival reference is recorded for that first visit, CityLearn deducts the trip energy from the configured initial SOC, and subsequent visits use the simulated stock. Traced EVs skip random away-state SOC drift while still incurring standby loss, and consecutive episodes with `ev_soc_carryover=True` carry the simulated battery stock forward while counting each recorded trip once.
+
+Fixed mobility trace replay holds routes and parking visits constant across charging policies so departure SOC changes propagate into subsequent visits. Incoming (state `2`) observations report the CSV arrival estimate when present, whereas the realized arrival SOC is computed at connection (see [EV mobility modes](mobility_modes.md) for the SUMO workflow).
 
 ### SOC unit
 
@@ -125,14 +132,13 @@ may be in ratio while the targets are in percent. A column whose values are all 
 read as ratio; declare `"soc_unit": "percent"` on the charger in the schema if such a file is in
 percent (the declared unit applies to all its SOC columns). A column read as percent that also
 holds values between 0 and 1 gives a warning, since one stray value above 1 in a ratio column would
-turn 0.3 into 0.3 %. Physics version 1
-keeps the rule of CityLearn 3.6.0, value by value: a value in [0, 1] is a ratio and a value above 1 a
-percentage, so 1 (1 %) in a percent file was read as 100 %, unless the charger declares `soc_unit`
+turn 0.3 into 0.3 %. CityLearn 3.6.0 decided the unit value by value: a value in [0, 1] was a ratio and
+a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 ([#368](https://github.com/citylearn-project/CityLearn/issues/368)).
 
 ## Entity Observation Bundles in Packaged Datasets
 
-The packaged 15-second entity datasets and `citylearn_challenge_2022_phase_all_plus_evs` opt in to all entity observation bundles:
+The packaged 15-second entity demos and `citylearn_challenge_2022_phase_all_plus_evs` enable the six core operational, forecast, temporal and action-feedback bundles (`entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived` and `entity_action_feedback`). Optional service bundles are enabled only in matching scenarios (`entity_demand_response` in `*_demand_response` and `pt_rec_{30,100}`; `entity_robustness` in `*_robustness`; `citylearn_three_phase_electrical_service_demo` declares no `observation_bundles`):
 
 | Bundle | Purpose |
 |---|---|
@@ -140,9 +146,9 @@ The packaged 15-second entity datasets and `citylearn_challenge_2022_phase_all_p
 | `entity_community_operational` | Community power, headroom and flexible capacity aggregates. |
 | `entity_forecasts_existing` | Existing dataset `*_predicted_*` observations. |
 | `entity_forecasts_derived` | Compact point forecasts; the annual REC suite uses causal daily persistence for load/PV and publication-aware OMIE prices. |
-| `entity_temporal_derived` | Robust calendar and short lag features. |
+| `entity_temporal_derived` | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar features (`district` only). |
 | `entity_action_feedback` | Requested, limited and applied action feedback with clipping reasons. |
-| `entity_demand_response` | Current district demand-response request, baseline and previous delivery/shortfall. |
+| `entity_demand_response` | Current district demand-response request, baseline (`dr_baseline_power_kw` with `dr_baseline_valid`) and previous delivery/shortfall. |
 | `entity_robustness` | Active robustness state and previous-step corruption counters. |
 
 Other schemas keep the default-compatible behavior unless they declare `observation_bundles`.
@@ -207,11 +213,12 @@ Validation:
 |---|---:|---|
 | `cycle_id` | string | Unique request/cycle ID. |
 | `profile_id` | string | Reference to the profile catalog. |
+| `announced_time_step` | global timestep | Optional. Step at which the request becomes visible in observations (defaults to `earliest_start_time_step`; must satisfy `0 <= announced_time_step <= earliest_start_time_step`). |
 | `earliest_start_time_step` | global timestep | First allowed start. |
 | `latest_start_time_step` | global timestep | Last allowed start. |
 | `deadline_time_step` | global timestep | Completion deadline. |
-| `priority` | ratio | Priority 0-1, clipped. |
-| `must_run` | bool | Mandatory request flag. |
+| `priority` | ratio | Priority 0-1, clipped (observational-only; not enforced by the simulator). |
+| `must_run` | bool | Mandatory request flag (observational-only; not enforced by the simulator). |
 
 Validation:
 

@@ -59,10 +59,13 @@ class InventoryBattery(Battery):
                    headroom/self.charging_efficiency*3600/self.seconds_per_time_step)
 
     def get_max_output_power(self, energy_init=None):
-        if self.legacy_discharge_power_limit:
-            # Physics version 1: the charging curve, without this class's charge power and headroom limits.
-            return min(self.max_discharge_kw, Battery.get_max_input_power(self, energy_init))
         return min(self.max_discharge_kw, Battery.get_max_output_power(self, energy_init))
+
+    def _step_share_power(self, charging, energy_init):
+        if charging:
+            # The charge power limits only: the SOC headroom limits the energy, not the transfer rate.
+            return min(self.max_charge_kw, Battery.get_max_input_power(self, energy_init))
+        return super()._step_share_power(charging, energy_init)
 
     def get_current_efficiency(self, power):
         return (self.charging_efficiency if self._charging else self.discharging_efficiency)**2
@@ -79,6 +82,14 @@ class InventoryBattery(Battery):
         finally:
             self._charging = charging
 
+    def force_set_soc(self, soc):
+        if np.isfinite(soc) and 0.0 <= soc <= 1.0 and float(soc) > self.max_soc:
+            limit = np.float32(self.max_soc)
+            if float(limit) > self.max_soc:
+                limit = np.nextafter(limit, np.float32(0.0))
+            soc = float(limit)
+        super().force_set_soc(soc)
+
     def get_metadata(self):
         return {**super().get_metadata(), 'max_charge_kw': self.max_charge_kw,
                 'max_discharge_kw': self.max_discharge_kw, 'max_soc': self.max_soc,
@@ -89,7 +100,7 @@ class InventoryBattery(Battery):
 def configure_tariffs(env, config):
     """Load portable per-building tariffs once; invalid explicit data fails closed."""
     env.community_tariffs = {}
-    root = Path(env.schema.get('root_directory') or '.').resolve()
+    root = Path(getattr(env, 'root_directory', None) or env.schema.get('root_directory') or '.').resolve()
     for name, filename in (config.get('tariff_files') or {}).items():
         path = (root/filename).resolve()
         if root not in path.parents:

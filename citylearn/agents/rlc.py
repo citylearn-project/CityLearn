@@ -1,5 +1,4 @@
 from typing import Any, List
-import warnings
 import numpy as np
 from citylearn.citylearn import CityLearnEnv
 from citylearn.preprocessing import Encoder, PeriodicNormalization, Normalize, OnehotEncoding
@@ -39,7 +38,10 @@ class RLC(Agent):
     end_exploration_time_step : int, optional
         Time step to stop random or RBC-guided exploration. Defaults to the agent's ``episode_time_steps``.
     action_scaling_coefficient : float, default: 0.5
-        Action scaling coefficient.
+        Factor applied to every action: the policy outputs ``action_scaling_coefficient * [low, high]`` and random
+        exploration samples ``action_scaling_coefficient * action_space.sample()``. With the default 0.5, SAC and
+        MARLISA command at most half of each action's range, including HVAC and EV charging actions, where half the
+        power may not meet the heating load or a departure target. Set it to 1.0 to use the full range.
     reward_scaling : float, default: 5.0
         Reward scaling.
     update_per_time_step : int, default: 2
@@ -58,20 +60,11 @@ class RLC(Agent):
         action_scaling_coefficient: float = None, reward_scaling: float = None,
         update_per_time_step: int = None, **kwargs: Any
     ):
-        # Earlier releases only accepted the misspelled keyword, so the documented
-        # spelling was swallowed by **kwargs and the 0.5 default always applied.
-        misspelled = kwargs.pop('action_scaling_coefficienct', None)
-        if misspelled is not None:
-            warnings.warn(
-                '`action_scaling_coefficienct` is deprecated; use `action_scaling_coefficient`.',
-                DeprecationWarning,
-                stacklevel=2,
+        # Agents ignore unknown keyword arguments, so the misspelling removed in 3.8.1 would be dropped silently.
+        if 'action_scaling_coefficienct' in kwargs:
+            raise TypeError(
+                '`action_scaling_coefficienct` was removed in CityLearn 3.8.1; use `action_scaling_coefficient`.'
             )
-            if action_scaling_coefficient is not None and action_scaling_coefficient != misspelled:
-                raise TypeError(
-                    'Got conflicting `action_scaling_coefficient` and deprecated `action_scaling_coefficienct` values.'
-                )
-            action_scaling_coefficient = misspelled
 
         require_flat_interface(env, type(self).__name__)
         super().__init__(env, **kwargs)
@@ -151,7 +144,7 @@ class RLC(Agent):
 
     @property
     def action_scaling_coefficient(self) -> float:
-        """Action scaling coefficient."""
+        """Factor applied to every action of the policy and of random exploration (see the class parameters)."""
 
         return self.__action_scaling_coefficient
 

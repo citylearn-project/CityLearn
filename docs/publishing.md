@@ -14,7 +14,8 @@ Portuguese version: [pt/publishing.md](pt/publishing.md).
    dataset/schema impact, validation scope and migration instructions.
 3. Update the affected guides and [migration notes](migration.md).
 4. Run the tests and auditors in the [developer guide](developer_guide.md),
-   build the Sphinx site and check its links and examples.
+   build the Sphinx site and check its links and examples. Re-record the
+   performance baseline with `python scripts/ci/perf_smoke.py --write-baseline`.
 5. Build and validate wheel/source distributions, then verify the installed wheel
    outside the checkout. The workflow's installed-export check demonstrates this.
 
@@ -36,7 +37,7 @@ on the current page.
 2. Tag the approved commit as `vX.Y.Z` and push the tag (`git push origin vX.Y.Z`).
    - **PyPI publication:** A tag push by itself does not publish to PyPI. The
      [publication workflow](https://github.com/citylearn-project/CityLearn/blob/master/.github/workflows/pypi_deploy.yml)
-     runs when a GitHub Release is published or when explicitly dispatched; choose one
+     runs when a GitHub Release is published or when explicitly dispatched from the release tag, and its build job fails unless that tag is `v` + `__version__`; choose one
      trigger per release. Confirm the build, installed-export check and `pypi` publish
      jobs succeeded for the intended commit, then verify the pinned package from PyPI
      in a clean environment.

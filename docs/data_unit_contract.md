@@ -29,7 +29,7 @@ With that conversion, simulated electricity series are control-step kWh. This in
 | `energy_simulation.cooling_demand` | `kWh/step` | Thermal demand in the step. |
 | `energy_simulation.heating_demand` | `kWh/step` | Thermal demand in the step. |
 | `energy_simulation.dhw_demand` | `kWh/step` | Thermal demand in the step. |
-| `energy_simulation.solar_generation` | PV profile per installed kW or `kWh/step` | Depends on `pv.attributes.generation_mode`; see PV section. |
+| `energy_simulation.solar_generation` | average power per installed kW (W/kW) or `kWh/step` | Depends on `pv.attributes.generation_mode`; see PV section. |
 | `pricing.electricity_pricing` | currency/`kWh` | Not scaled by step size. |
 | `carbon_intensity.carbon_intensity` | CO2/`kWh` | Not scaled by step size. |
 | `weather` | physical unit of each variable | Temperature, irradiance and humidity are not energy. |
@@ -76,9 +76,9 @@ Practical rules:
 | EV timestamps | Convert absolute times to integer timesteps used by charger schedules. |
 | Deferrable timestamps | Use global dataset timesteps for `earliest_start_time_step`, `latest_start_time_step` and `deadline_time_step`. |
 | EV charger countdowns | `electric_vehicle_departure_time` and `electric_vehicle_estimated_arrival_time` are step counts, not clock hours. |
-| Entity derived forecasts | Computed from future dataset values in simulator time, with horizons converted from seconds using `seconds_per_time_step`. |
+| Entity derived forecasts | Load and PV forecasts default to causal daily persistence (`load_pv_method="daily_persistence"`, with opt-in `actual_future` oracle mode); price forecasts follow `price_source` (`known_future_market_input` default, `publication_aware_day_ahead_market_input`, or `daily_persistence`), with horizons `>= seconds_per_time_step` converted from seconds using `seconds_per_time_step`. |
 | Entity action feedback | Requested/limited actions are normalized commands; requested/limited/applied power fields are `kW`; short-window energy fields are `kWh`. |
-| Entity BESS energy capacity | `max_*_energy_kwh_step` is nominal power converted by step duration; `available_*_energy_kwh_step` is the constrained SOC/headroom/outage capacity for the same step. |
+| Entity BESS power and energy capacity | Canonical power features `max_{charge,discharge}_power_kw` and `available_{charge,discharge}_power_kw` are in `kW` (incorporating SOC/headroom/outage limits), alongside stored energy headroom `energy_to_full_kwh` and `energy_available_kwh` in `kWh`. |
 | Sub-minute datasets | Include optional `seconds` in `energy_simulation` whenever possible. |
 | Quality flags like `generated` | Keep them in the ingestion/conversion pipeline; they are not native physical CityLearn fields. |
 
@@ -140,11 +140,12 @@ The official format for deferrable loads uses two files per appliance:
 |---|---|---|
 | `cycle_id` | identifier | Unique request/occurrence. |
 | `profile_id` | identifier | Reference to the catalog. |
+| `announced_time_step` | global timestep (optional) | First timestep at which the pending cycle becomes visible to the agent (defaults to `earliest_start_time_step` when omitted). |
 | `earliest_start_time_step` | global timestep | First timestep where the cycle may start. |
 | `latest_start_time_step` | global timestep | Last timestep where the agent may start. |
 | `deadline_time_step` | global timestep | Last timestep by which the cycle must be complete. |
-| `priority` | ratio `[0, 1]` | External request priority/urgency. |
-| `must_run` | bool | Service contract flag. |
+| `priority` | ratio `[0, 1]` | External request priority/urgency (observational-only; not enforced by the simulator). |
+| `must_run` | bool | Service contract flag (observational-only; not enforced by the simulator). |
 
 The RL action is simple: `start`. If the action exceeds the threshold, the simulator tries to start the next pending cycle. The cycle starts only inside `[earliest_start_time_step, latest_start_time_step]` and only if it fits before `deadline_time_step`. If `latest_start_time_step` passes without a valid start, the cycle is marked missed.
 
@@ -158,20 +159,27 @@ Do not repeat `load_profile` per timestep in the dataset. Temporal repetition be
 
 ## EV Flexibility Features
 
-In the entity interface, EV flexibility should preferably be consumed through physical/normalized derived features:
+In the entity interface, EV flexibility should preferably be consumed through physical/normalized derived features.
+Energies are stored EV battery energy; powers are AC-side, at the charger terminals. The conversion between them is
+`eta = charger efficiency × EV battery one-way efficiency`, both read at full charger power: the charger
+`charge_efficiency_curve` (or `efficiency`) at 1.0, and the square root of the EV battery's round-trip
+`power_efficiency_curve` at the battery power that full charger power delivers.
 
 | Feature | Meaning |
 |---|---|
 | `hours_until_departure` | Physical time until departure. |
 | `time_until_departure_ratio` | `hours_until_departure / 24`, clipped to `[0, 1]`. |
-| `energy_to_required_soc_kwh` | Energy still required to reach target SOC. |
-| `required_average_power_kw` | Average power required until departure. |
-| `charging_slack_kw` | Margin between charger max power and required average power. |
-| `charging_priority_ratio` | Urgency in `[0, 1]`, derived from required average power versus charger max power. |
-| `max_deliverable_energy_until_departure_kwh` | Energy that can still be delivered by departure under current feasible charge power. |
+| `energy_to_required_soc_kwh` | Stored energy still required to reach target SOC. |
+| `required_average_power_kw` | Average AC charger power required until departure: `energy_to_required_soc_kwh / (hours_until_departure × eta)`. |
+| `charging_slack_kw` | Charger max power minus `required_average_power_kw`. |
+| `charging_priority_ratio` | Urgency in `[0, 1]`: `required_average_power_kw` divided by charger max power. |
+| `max_deliverable_energy_until_departure_kwh` | Stored energy that can still be delivered by departure: current feasible AC charge power × `hours_until_departure` × `eta`, at most the energy to full. |
 | `departure_energy_margin_kwh` | `max_deliverable_energy_until_departure_kwh - energy_to_required_soc_kwh`; negative means the target is currently infeasible. |
 | `departure_feasibility_ratio` | `energy_to_required_soc_kwh / max_deliverable_energy_until_departure_kwh`; values above `1` indicate infeasibility under current limits. |
-| `min_required_action_normalized` | Required average charger power divided by charger max charging power; values above `1` indicate a power deadline conflict. |
+| `min_required_action_normalized` | `required_average_power_kw` divided by charger max charging power; values above `1` indicate a power deadline conflict. |
+
+Until CityLearn 3.8.0 `required_average_power_kw` was the stored energy per hour, compared with the AC charger power
+without any efficiency, and `max_deliverable_energy_until_departure_kwh` used the charger efficiency only.
 
 ## PV
 
@@ -180,8 +188,13 @@ In the entity interface, EV flexibility should preferably be consumed through ph
 Default `per_kw` mode:
 
 ```text
-pv_generation_kwh_step = pv.nominal_power_kw * solar_generation / 1000
+pv_generation_kwh_step = pv.nominal_power_kw * solar_generation / 1000 * step_hours
 ```
+
+`solar_generation` is the average AC power per installed kW over the step, in W/kW, and `step_hours` is the step
+length in hours (`seconds_per_time_step / 3600`). At hourly resolution the step factor is 1, so a value in Wh/kW
+gives the same result; at 15 minutes, a profile stored as energy per step instead of average power is 4 times too
+small.
 
 For real absolute data, declare:
 

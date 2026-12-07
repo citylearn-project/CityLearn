@@ -75,6 +75,16 @@ def _cell(table: np.ndarray, row: Optional[int], col: Optional[int]) -> float:
     return _safe_scalar(table[row, col], 0.0)
 
 
+class _FlattenedFeatureNames(list):
+    """List of flattened feature names carrying explicit alias provenance."""
+
+    __slots__ = ('aliased_features',)
+
+    def __init__(self, items=(), *, aliased_features=()):
+        super().__init__(items)
+        self.aliased_features = frozenset(aliased_features)
+
+
 class EntityObservationFlattener:
     """Flatten an entity payload into per-building ``(names, values)``."""
 
@@ -87,6 +97,7 @@ class EntityObservationFlattener:
         }
         self.ids = {name: list((tables.get(name) or {}).get('ids', [])) for name in _ASSET_TABLES}
         self._charger_col = {name: i for i, name in enumerate(self.features['charger'])}
+        self.aliased_features: List[frozenset] = []
 
     def flatten(self, payload: Mapping[str, Any]) -> Tuple[List[List[str]], List[np.ndarray]]:
         """Return names and values per building.
@@ -113,8 +124,11 @@ class EntityObservationFlattener:
         connected = _charger_ev_rows(edges.get('charger_to_ev_connected', []), edges.get('charger_to_ev_connected_mask', []))
         incoming = _charger_ev_rows(edges.get('charger_to_ev_incoming', []), edges.get('charger_to_ev_incoming_mask', []))
         ev_offset, (ev_rows_n, ev_cols) = self._offsets['ev'], shapes[-1]
+        meta = payload.get('meta', {}) or {}
+        step_seconds = _safe_scalar(meta.get('seconds_per_time_step', 3600.0), 3600.0)
+        step_hours = step_seconds / 3600.0 if step_seconds > 0.0 else 1.0
         values = []
-        for index, ev_slots in self._plans:
+        for index, ev_slots, solar_alias_slot in self._plans:
             if ev_slots:
                 index = index.copy()
                 for start, charger_row, is_connected in ev_slots:
@@ -127,8 +141,13 @@ class EntityObservationFlattener:
                         index[start:start + width] = np.where(cols < ev_cols, ev_offset + ev_row * ev_cols + cols, self._zero)
             vector = source[index]
             vector[~np.isfinite(vector)] = 0.0
+            if solar_alias_slot is not None:
+                vector[solar_alias_slot] *= step_hours
             values.append(vector)
-        return [list(names) for names in self._names], values
+        return [
+            _FlattenedFeatureNames(names, aliased_features=aliased)
+            for names, aliased in zip(self._names, self.aliased_features)
+        ], values
 
     def _build_layout(self, asset_rows, shapes, order):
         offsets, position = {}, 0
@@ -150,7 +169,7 @@ class EntityObservationFlattener:
             return base + len(constants) - 1
 
         rows_by = dict(zip(_ASSET_TABLES, asset_rows))
-        self._names, self._plans = [], []
+        self._names, self._plans, self.aliased_features = [], [], []
         for b in range(len(self.building_ids)):
             names: List[str] = []
             index: List[int] = []
@@ -189,10 +208,15 @@ class EntityObservationFlattener:
             names.append('electric_vehicle_is_flexible'); index.append(one)
             if 'minute' not in names and 'minutes' in names:
                 index.append(index[names.index('minutes')]); names.append('minute')
+            solar_alias_slot: Optional[int] = None
+            aliased: List[str] = []
             if 'solar_generation' not in names and 'pv_power_kw' in names:
+                solar_alias_slot = len(index)
                 index.append(index[names.index('pv_power_kw')]); names.append('solar_generation')
+                aliased.append('solar_generation')
             self._names.append(names)
-            self._plans.append((np.asarray(index, dtype=np.int64), ev_slots))
+            self._plans.append((np.asarray(index, dtype=np.int64), ev_slots, solar_alias_slot))
+            self.aliased_features.append(frozenset(aliased))
         self._constants = np.asarray(constants, dtype=np.float64)
 
     def flatten_reference(self, payload: Mapping[str, Any]) -> Tuple[List[List[str]], List[np.ndarray]]:
@@ -206,6 +230,9 @@ class EntityObservationFlattener:
         }
         connected = _charger_ev_rows(edges.get('charger_to_ev_connected', []), edges.get('charger_to_ev_connected_mask', []))
         incoming = _charger_ev_rows(edges.get('charger_to_ev_incoming', []), edges.get('charger_to_ev_incoming_mask', []))
+        meta = payload.get('meta', {}) or {}
+        step_seconds = _safe_scalar(meta.get('seconds_per_time_step', 3600.0), 3600.0)
+        step_hours = step_seconds / 3600.0 if step_seconds > 0.0 else 1.0
         all_names: List[List[str]] = []
         all_values: List[np.ndarray] = []
 
@@ -263,10 +290,12 @@ class EntityObservationFlattener:
             add('electric_vehicle_is_flexible', 1.0)
             if 'minute' not in names and 'minutes' in names:
                 add('minute', values[names.index('minutes')])
+            aliased: List[str] = []
             if 'solar_generation' not in names and 'pv_power_kw' in names:
-                add('solar_generation', values[names.index('pv_power_kw')])
+                add('solar_generation', values[names.index('pv_power_kw')] * step_hours)
+                aliased.append('solar_generation')
 
-            all_names.append(names)
+            all_names.append(_FlattenedFeatureNames(names, aliased_features=aliased))
             all_values.append(np.asarray(values, dtype=np.float64))
 
         return all_names, all_values

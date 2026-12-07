@@ -34,7 +34,7 @@ is not a zero measurement; keep it missing when exporting or comparing.
 |---|---|
 | `eur` | Monetary cost, in the currency of the dataset's prices. |
 | `kwh` | Energy accumulated over the evaluated steps. |
-| `kgco2` | Emissions accumulated over the evaluated steps. |
+| `kgco2` | Carbon emissions in `kgCO2` (kilograms of CO2) accumulated over the evaluated steps (reported as `unit="kgCO2"`). |
 | `kw` | Power. |
 | `ratio` | Dimensionless ratio. |
 | `percent` | Percentage. |
@@ -70,14 +70,17 @@ aggregated by the first rule that applies:
    pooled numerator and denominator. The family sections name each pooled row
    and its weight; the BAU deltas and ratios of pooled rows are taken between the
    pooled values.
-3. **Names ending in `_kwh`, `_eur`, `_kgco2` or `_count`** are summed.
+3. **Names ending in `_kwh`, `_eur`, `_kgco2` or `_count`** are summed, except the
+   ledger's `*_max_residual_kwh` diagnostics, which take the largest community value.
 4. **Other `_ratio` and `_percent` names** are means weighted by the community
    `weight`.
 5. **Everything else** (`_kw`, `_c`, `_hours` and other point values) has no
-   portfolio row.
+   portfolio row, except `energy_grid_window_average_power_*_kw`, which sums the
+   synchronized community window averages when `evaluation_window` is enabled.
 
 A pooled rate keeps its portfolio row whatever its unit, so the pooled
-flexible-appliance start delay (`_hours`) has one. The
+flexible-appliance start delay (`_hours`) has one. The `description` of a
+portfolio row states its rule before the district definition. The
 [multi-community reference](multi_community_reference.md#kpi-aggregation) explains the
 portfolio itself.
 
@@ -113,7 +116,7 @@ explained in its own section below:
 - [Community market](kpis_reference.md#community-market): Local energy trading between the members of a community and its settlement. The rows appear in every run (zero, or undefined shares, when `community_market.enabled` is false), except `local_traded` and `import_share`, which need the market and their KPI switches.
 - [Batteries](kpis_reference.md#batteries): Activity and wear of the stationary batteries; the rows appear in every run, with zero energy and undefined cycles and fade for members without a battery.
 - [Electrical service and phases](kpis_reference.md#electrical-service-and-phases): Compliance with the declared total and per-phase power limits of the electrical service, and the balance and peaks of the phases; the values are zero or undefined unless the schema configures an electrical service.
-- [Electric vehicles](kpis_reference.md#electric-vehicles): Departure service, charging and V2G energy of electric vehicles at the members' chargers. Every member emits these rows; without chargers, counts and energies are 0 and rates are undefined.
+- [Electric vehicles](kpis_reference.md#electric-vehicles): Departure service, charging and V2G energy of electric vehicles at the members' chargers, and opt-in EV battery health and wear (`evaluate_v2(include_battery_health_audit=True)`). Every member emits the departure and energy rows; without chargers, counts and energies are 0 and rates are undefined.
 - [EV departure audit](kpis_reference.md#ev-departure-audit): Audited EV departure service, with an explicit population, a three-way feasibility status and the reason for each unknown case. Every member emits these rows.
 - [Flexible appliances](kpis_reference.md#flexible-appliances): Cycle service of deferrable (flexible) appliances from their cycle states and nominal cycle energies. Every member emits these rows; without appliances, counts and energies are 0 and rates are undefined.
 - [Flexible-appliance audit](kpis_reference.md#flexible-appliance-audit): Audited cycle service of flexible appliances from metered energy in executed intervals, with an explicit population and exclusive states. Every member emits these rows.
@@ -149,8 +152,8 @@ a step. With dynamic topology a member counts only while it is active.
 | Variant | Meaning |
 |---|---|
 | `control` | The run being evaluated. |
-| `baseline` | The conventional counterfactual of the same run: the members without their battery and thermal storage (and without partial-load control for buildings with LSTM dynamics), PV retained, read from the simulator's own series. The EV charging of the run is replaced by that of the native BAU with the `'full'` target (charged on arrival until full, no V2G), the same for every controller; the deferrable appliances and the HVAC stay as the controller ran them. `baseline_version=1` adds no EV charging back, as in CityLearn 3.6.0. `evaluate_v2(baseline_condition=...)` selects another condition. At power-outage steps its net, cost and emission series are zero, like those of the controlled run. |
-| `business_as_usual` | The native business-as-usual rollout of the same scenario and window (see [Baselines](baselines.md)). Under `baseline_version=2` (default) its HVAC delivers the dataset heating and cooling demand; under `baseline_version=1` it requests zero, as in CityLearn 3.6.0 ([HVAC and the baseline version](baselines.md#hvac-and-the-baseline-version)). |
+| `baseline` | The conventional counterfactual of the same run: the members without their battery and thermal storage (and without partial-load control for buildings with LSTM dynamics), PV retained, read from the simulator's own series. The EV charging of the run is replaced by that of the native BAU with the `'full'` target (charged on arrival until full, no V2G), the same for every controller; the deferrable appliances stay as the controller ran them, and so does the HVAC except in buildings with LSTM dynamics, which use the dataset's ideal-load heating and cooling demand. CityLearn 3.6.0 added no EV charging back. `evaluate_v2(baseline_condition=...)` selects another condition. At power-outage steps its net, cost and emission series are zero, like those of the controlled run. |
+| `business_as_usual` | The native business-as-usual rollout of the same scenario and window (see [Baselines](baselines.md)). Its HVAC delivers the dataset heating and cooling demand; in CityLearn 3.6.0 it requested zero ([HVAC and the baseline version](baselines.md#hvac-and-the-baseline-version)). |
 | `delta` | `control - baseline`. |
 | `delta_to_business_as_usual` | `control - business_as_usual`. |
 
@@ -158,6 +161,8 @@ a step. With dynamic topology a member counts only while it is active.
 ratio_to_baseline_x          = control_x / baseline_x
 ratio_to_business_as_usual_x = control_x / business_as_usual_x
 ```
+
+**Sign convention:** all `*_delta*` rows compute `control - reference`, so for lower-is-better quantities (cost, emissions, grid import, violations, wear) a negative delta is an improvement. Two savings metrics use the opposite sign (`reference - control`), where positive is better: `cost_community_market_savings_*_eur` (`counterfactual - settled`) and `equity_benefit_relative_percent` (`100 * (B - C) / B`).
 
 District ratios divide district totals; a mean of building ratios is not a
 district ratio. Where a 3.6.0 value was a mean of building ratios, it is kept as
@@ -180,6 +185,35 @@ Every ratio uses safe division:
   undefined when both totals are zero. Nothing was priced or emitted, as on a
   dataset with zero carbon intensity, so there is nothing to compare. The
   `*_building_mean_ratio` variants keep their 3.6.0 value.
+- **negligible reference:** a total ratio (`*_ratio_to_baseline_*_total_ratio`,
+  `*_ratio_to_business_as_usual_*_ratio` of an additive total: cost, emissions,
+  grid import, export and net exchange, solar generation and export, EV charge
+  and V2G export, battery charge, discharge, throughput, equivalent full cycles
+  and capacity fade, deferrable-appliance cycles and energy) is undefined when
+  its reference total is negligible but not both totals are zero:
+
+  ```text
+  |reference_x| <= 0.01 * scale_x
+  scale_x = mean of |reference_x| over the building rows of the env
+  ```
+
+  `scale_x` is the size of that reference for a typical member of the
+  community, in the unit of the total. Below 1% of it, the ratio measures how
+  small the member's reference is rather than what the controller did: on
+  `citylearn_challenge_2022_phase_all_plus_evs`, a building whose BAU barely
+  cycles its battery had a throughput ratio to the BAU of about 2,400, and a building
+  whose baseline imports and exports almost cancel had a net-exchange ratio of
+  -720. In the runs measured for #403 (plus_evs, `pt_rec_4` and the three-phase
+  demo) every ratio above 100 had a reference below 0.5% of the scale, and
+  every reference above 1% gave a ratio below 75. The control and reference
+  totals and their delta stay in the table. The district row uses the same scale, so a district ratio is undefined only when
+  the district reference is itself below 1% of a member's, which can happen
+  only for a signed total whose members cancel. A one-building env, or a
+  reference that is zero for every member, has only the 0/0 rule above. Equal
+  control and reference totals (within the zero tolerance) keep the ratio 1.0,
+  however small they are: the controller changed nothing. The
+  `MultiCommunityEnv` portfolio ratios divide pooled totals and do not use this
+  rule.
 
 Ratios stay lower-is-better when the reference total is negative. Net exchange
 and cost totals can be negative, for a net exporter or after community-market
@@ -205,7 +239,8 @@ daily_average_x = total_x / days
 At building level, `days` is the length of the member's active window in days:
 the whole episode for a static community, the time the member was present with
 dynamic topology. At district level it is the length of the evaluated episode,
-`steps * seconds_per_time_step / 86400`.
+`steps * seconds_per_time_step / 86400`. When no step has executed (`t = 0`,
+`days = 0`), every daily average is undefined (`NaN`).
 
 ## Cost
 
@@ -223,7 +258,7 @@ Without a community market only imports are charged: exported energy earns nothi
 Ratios to the baseline and to the BAU use the signed ratio:
 
 ```text
-ratio = control / reference                       if reference ≥ 0
+ratio = control / reference                       if reference > 0
 ratio = 1 + (control − reference) / |reference|   if reference < 0
 ```
 
@@ -269,8 +304,8 @@ penalty   L = mean over windows w of (1 − mean_{t∈w} x_t / max_{t∈w} x_t)
 
 - Non-finite steps are left out of each window. A peak window with no finite value is skipped.
 - A load-factor window whose maximum is ≤ 1e-6 has no penalty and is skipped. `L` is undefined when no window is defined. With `_signed_net`, a negative window mean gives a penalty above 1.
-- `R_avg` is undefined when there is no finite transition.
-- A net exporter can have a negative peak, so peak ratios can be negative or undefined.
+- `R_avg` is undefined when there is no finite transition (including `t = 0`, before any step executes). At `t = 0`, `ramping_average_to_baseline_ratio` is also undefined (`NaN`).
+- A net exporter can have a negative peak. The `evaluate_v2()` peak ratios to the baseline and to the BAU therefore use the signed ratio of the [cost section](#cost), `1 + (control − reference) / |reference|` when the reference peak is negative, so a higher control peak never reads as below 1; the legacy `evaluate()` rows keep the plain ratio.
 
 Two sets of rows use different series:
 
@@ -279,7 +314,7 @@ Two sets of rows use different series:
 
 Note the word order of the signed-net names: `load_factor_penalty_daily_average_to_baseline_signed_net_ratio`, but `load_factor_penalty_daily_average_signed_net_to_business_as_usual_ratio`.
 
-**Portfolio.** Energy totals and daily averages are summed over communities. Import, export and net-exchange ratios are ratios of the summed totals (signed for net exchange). The shape ratios and the `building_mean` ratios are means weighted by community `weight`. The shape rows in kW are not carried over.
+**Portfolio.** Energy totals and daily averages are summed over communities. Import, export and net-exchange ratios are ratios of the summed totals (signed for net exchange). The shape ratios and the `building_mean` ratios are means weighted by community `weight`. The shape rows in kW are not carried over. Feeder exceedance energies (`_kwh`) and step counts (`_count`) are summed over communities, while feeder exceedance peaks (`_kw`) are not carried over ([district feeder limit exceedances](kpis_reference.md#district-feeder-limit-exceedances)). When `evaluation_window` is enabled, `energy_grid_window_average_power_*_kw` is summed signed across communities sharing that window and is undefined when any community value is undefined ([recurring evaluation window](kpis_reference.md#recurring-evaluation-window)).
 
 **Which KPI.**
 - Use the district ratio `ratio_to_baseline_import_total_ratio`. `*_building_mean_ratio` is the mean of the building ratios, kept only to compare with results up to 3.6.0.
@@ -292,6 +327,80 @@ Note the word order of the signed-net names: `load_factor_penalty_daily_average_
 - `ramping_average_to_baseline_ratio` is a ratio of total ramps, despite its name.
 - No monthly peak is computed.
 - The shape windows are counted from the episode start, not from midnight or the start of a month.
+
+### District feeder limit exceedances
+
+When `district_electrical_service.enabled` is true (see the [schema reference](schema_reference.md#district-electrical-service)), `evaluate_v2()` measures and reports settled district feeder limit exceedances at district level without enforcing or curtailing device dispatch:
+
+```text
+Δh = step length in hours
+P_t = N_t / Δh                             settled district net power at executed step t, in kW
+import exceedance_t = max(P_t − limit_import,t, 0)
+export exceedance_t = max(−P_t − limit_export,t, 0)
+exceedance ≤ 1e-5 kW is set to 0
+
+exceedance_energy_total_control_kwh = Σ_t Δh · exceedance_t
+exceedance_peak_control_kw          = max_t exceedance_t
+exceedance_step_control_count       = number of executed steps with Δh · exceedance_t > 1e-9 kWh
+```
+
+Per-step exceedance series are exposed on `env.feeder_import_exceedance_kw` and `env.feeder_export_exceedance_kw` (empty right after `reset()` until `step()` executes, and `0.0` at steps without a limit in that direction). Each metric publishes `_control`, `_business_as_usual` and `_delta_to_business_as_usual` (`control − business_as_usual`); when `evaluate_v2(include_business_as_usual=False)` is called, only `_control` is emitted. If `district_electrical_service` is enabled with only one direction configured, the unconfigured direction is undefined (`NaN`); enabling it with no limit at all raises `ValueError`. When `district_electrical_service` is disabled, no feeder exceedance KPI rows are emitted.
+
+### Recurring evaluation window
+
+When `evaluation_window.enabled` is true (see the [schema reference](schema_reference.md#evaluation-window)), `evaluate_v2()` and KPI exports include recurring local-window power rows at building, district and portfolio levels:
+
+```text
+w_t = τ_t / Δt                                overlap fraction of step t in [0, 1]
+H_W = Σ_t w_t · Δh                            effective window hours over finite steps
+energy_grid_window_average_power_control_kw            = (Σ_t w_t · net_t) / H_W
+energy_grid_window_average_power_business_as_usual_kw  = (Σ_t w_t · net_bau,t) / H_W
+energy_grid_window_average_power_delta_to_business_as_usual_kw = control − business_as_usual
+```
+
+`τ_t` is the overlap in seconds between executed step `[s_t, s_t + Δt)` in local time and the configured daily window (`16:00:00` to `19:00:00` when enabled without explicit bounds). With a canonical `time_axis` calendar, `s_t` is converted from `timestamp_utc` to `evaluation_window.timezone`; without a calendar file, dataset `hour` runs from `1` to `24` and `s_t` uses `(hour − 1) mod 24` (`hour = 1, minutes = 0` starts at `00:00:00`), matching the entity temporal features. Windows with `start > end` wrap across midnight into `[start, 24:00)` and `[00:00, end)`. Steps straddling a boundary receive partial weight `0 < w_t < 1`. When `H_W = 0`, all window rows are undefined (`NaN`). When `evaluate_v2(include_business_as_usual=False)` is called, only `_control_kw` is emitted.
+
+To inspect additional post-run windows without rerunning the simulation, weight the exported step series from a rendered session (`exported_data_community_ep0.csv` writes `timestamp` from `time_axis`, or from the dataset's `hour`, `minutes` and `seconds` columns as the window reads them; see [Exported timestamps](running_simulations.md#exported-timestamps)):
+
+```python
+from pathlib import Path
+import json
+import numpy as np
+import pandas as pd
+
+
+def step_weight(t0: float, dt: float, segments: list[tuple[float, float]]) -> float:
+    parts = [(t0, min(t0 + dt, 86400.0))] + ([(0.0, t0 + dt - 86400.0)] if t0 + dt > 86400.0 else [])
+    return sum(max(0.0, min(s1, w1) - max(s0, w0)) for s0, s1 in parts for w0, w1 in segments) / dt
+
+
+export_dir = Path("render_logs/my_session")
+manifest = json.loads((export_dir / "exported_kpis.manifest.json").read_text(encoding="utf-8"))
+dt = float(manifest["effective_schema"]["seconds_per_time_step"])
+
+community = pd.read_csv(export_dir / "exported_data_community_ep0.csv")
+ts = pd.to_datetime(community["timestamp"].str[:19])  # local time of day, with or without an offset
+sec_of_day = (ts.dt.hour * 3600 + ts.dt.minute * 60 + ts.dt.second).to_numpy(dtype=float)
+
+start_s, end_s = 16 * 3600, 19 * 3600
+segments = [(start_s, end_s)] if start_s < end_s else [(start_s, 86400.0), (0.0, end_s)]
+weights = np.array([step_weight(float(t0), dt, segments) for t0 in sec_of_day], dtype=float)
+hours = float(weights.sum() * (dt / 3600.0))
+
+control_kw = float((weights * community["Net Electricity Consumption-kWh"]).sum() / hours)
+bau = pd.read_csv(export_dir / "exported_data_business_as_usual_ep0.csv")
+bau_net = bau.loc[bau["level"] == "district", "net_electricity_consumption_kwh"].to_numpy(dtype=float)
+bau_kw = float((weights * bau_net).sum() / hours)
+delta_kw = control_kw - bau_kw
+
+ev_net_kwh = 0.0
+for path in sorted(export_dir.glob("exported_data_*_ep0.csv")):
+    cols = pd.read_csv(path, nrows=0).columns
+    if {"Charger Consumption-kWh", "Charger Production-kWh"} <= set(cols):
+        df = pd.read_csv(path)
+        ac = np.maximum(df["Charger Consumption-kWh"], 0.0) - np.maximum(df["Charger Production-kWh"], 0.0)
+        ev_net_kwh += float((weights * ac).sum())
+```
 
 ## Emissions
 
@@ -441,25 +550,28 @@ The activity and wear of the stationary batteries; electric-vehicle batteries ar
 charge     = Σ_t charge_t        energy entering the battery terminals, in kWh
 discharge  = Σ_t discharge_t     energy leaving the battery terminals, in kWh
 T          = charge + discharge  (throughput)
-EFC        = T / (2 · capacity)              undefined when capacity ≤ 0
-fade       = clip((capacity − capacity_deg) / capacity, 0, 1)    undefined when capacity ≤ 0
-capacity      = nominal capacity, summed over the member's batteries with capacity > 0
-capacity_deg  = degraded capacity at the time of evaluation
+EFC        = T / (2 · capacity)              undefined when capacity ≤ 0 or t = 0
+fade       = clip((capacity_start − capacity_end) / capacity, 0, 1)    undefined when capacity ≤ 0 or t = 0
+capacity        = nominal capacity, summed over the member's batteries with capacity > 0
+capacity_start  = capacity before the first step of the evaluated window (`capacity_before_step`, equal to nominal `capacity` at step 0)
+capacity_end    = degraded capacity at the end of the evaluated window
 ```
 
 **District.** The energies are sums over members. Cycles and fade are pooled over capacity:
 
 ```text
 EFC_district  = Σ_b T_b / (2 · Σ_b capacity_b)
-fade_district = Σ_b max(capacity_b − capacity_deg_b, 0) / Σ_b capacity_b
+fade_district = Σ_b max(capacity_start,b − capacity_end,b, 0) / Σ_b capacity_b
 ```
 
-**Portfolio.** Charge, discharge and throughput are summed, and their ratios to the BAU are ratios of the summed totals. Equivalent full cycles are total throughput divided by twice the total nominal battery capacity, independently for the control and BAU runs. The result is undefined when the total nominal capacity is zero. The BAU delta and ratio compare these two portfolio values. Capacity fade and its ratio to the BAU are means weighted by community `weight`.
+**Portfolio.** Charge, discharge and throughput are summed, and their ratios to the BAU are ratios of the summed totals. Equivalent full cycles are total throughput divided by twice the total nominal battery capacity, independently for the control and BAU runs. The result is undefined when the total nominal capacity is zero. The BAU delta and ratio compare these two portfolio values. Capacity fade, control and BAU, is pooled the same way: the mean of the community values weighted by their nominal capacity, which is the capacity lost over the total nominal capacity; its BAU delta and ratio compare the two pooled values.
+
+**Shared rules.** The BAU ratios for charge, discharge, throughput, equivalent full cycles and capacity fade follow the `#403` negligible-reference rule in [Safe division and undefined values](#safe-division-and-undefined-values). Before any step executes (`t = 0`), `EFC` and `fade` are undefined (`NaN`), while `charge`, `discharge` and `throughput` are `0.0`.
 
 **Which KPI.** Use throughput for energy moved and equivalent full cycles for battery activity relative to nominal capacity. Report battery activity alongside cost and service.
 
 **Known limits.**
-- The degraded capacity is read at evaluation time, not at the end of a member's active window.
+- Window-sliced evaluations compute `fade` from `capacity_before_step` across the evaluated window `[t_start, t_final]`; for full-episode evaluations starting at step `0`, `capacity_start` equals nominal `capacity`.
 
 ## Electrical service and phases
 
@@ -471,13 +583,15 @@ P_t = applied power on the checked quantity (total, or one phase), in kW
 import excess_t = max(P_t − limit_import, 0)
 export excess_t = max(−P_t − limit_export, 0)
 excess ≤ 1e-5 kW is set to 0
-v_t = sum of the excesses over all declared limits (total import, total export, each phase's import and export)
+v_total,t = total import excess_t + total export excess_t
+v_phases,t = Σ_ph (phase import excess_ph,t + phase export excess_ph,t)
+v_t = max(v_total,t, v_phases,t)
 
 violation energy = Σ_t Δh · v_t
 violation count  = number of steps with Δh · v_t > 1e-9 kWh
 ```
 
-The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. Requested pressure `r_t` is the energy by which the controller's request, before it is projected onto the limits, would have exceeded them:
+Taking `max(v_total,t, v_phases,t)` ensures that a single physical overload crossing both a phase limit and the site total limit is not counted twice. The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. During a `power_outage`, grid connection limits do not apply and both grid power and grid exceedance are recorded as 0. Requested pressure `r_t` uses the same `max(total, sum of phases)` rule on the controller's request before projection onto the limits:
 
 ```text
 requested pressure energy = Σ_t max(r_t, 0)
@@ -508,7 +622,7 @@ The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)
 
 ## Electric vehicles
 
-These rows measure the state of charge (SOC) EVs have when they leave, and the energy the chargers exchange with them. Every member emits the rows. A member without chargers reports 0 for counts and energies, and undefined rates. All values cover the member's active window. Units, naming and the BAU variants follow the [shared rules](kpis_reference.md#shared-rules).
+These rows measure the state of charge (SOC) EVs have when they leave, the energy the chargers exchange with them, and (when `evaluate_v2(include_battery_health_audit=True)` is passed) EV battery state of health, capacity fade and equivalent full cycles. Every member emits the departure and energy rows. A member without chargers reports 0 for counts and energies, and undefined rates. All values cover the member's active window. Units, naming and the BAU variants follow the [shared rules](kpis_reference.md#shared-rules).
 
 ### Departures
 
@@ -520,7 +634,7 @@ A departure is recorded at step `t` when an EV is connected at `t` and any of th
 
 Each session is counted once over consecutive episodes. A departure at step 0 of an episode is not counted when the same session was already connected on the row before step 0: the same session or EV id there, and, without ids, no countdown reset from [0, 1]. Between consecutive episodes that row is the last control step of the episode before under `'shared'`, and the row between the two episodes under `'disjoint'`, so the episode before has already counted the session at its last step, and step 0 would only score the SOC set at reset. The rule looks only at that row, so it also applies with `rolling_episode_split` or an explicit list of `episode_time_steps`, where the row before step 0 may belong to no simulated episode and the session is then not counted. The first episode of a simulation has no row before step 0.
 
-With `ev_soc_carryover=True`, an episode that continues the previous one in time starts each EV from the SOC it reached at the end of that episode, so a session connected across the boundary keeps its charge and is scored where it really leaves. Which splits carry depends on the split mode. Sequential splits carry. Random and rolling splits never carry, even when a random pick happens to follow the previous episode, and the env warns once that the setting has no effect there. An explicit list of `episode_time_steps` carries only when a window starts exactly on the previous window's last row under `'shared'`, or on the row after it under `'disjoint'`. So under the default `'shared'` a list without a gap, such as `[(1900, 1949), (1950, 1999)]`, does not carry, while `[(1900, 1949), (1949, 1999)]` does; under `'disjoint'` the list without a gap carries. Only the session connected across the boundary takes the carried SOC in place of the schedule's, at the new episode's first step. Every later arrival in the episode, the same EV arriving again included, takes the arrival SOC of the file. An arrival with no arrival SOC in the file keeps the EV's simulated SOC, as in one run, and at step 0 of a carried episode that is the carried SOC. Only the EV SOC is carried: batteries, thermal storage and indoor temperatures still start every episode from their initial state. The setting is a trade-off. Off, every episode is independent of the ones before it, but a session that crosses a boundary loses the charge it received. On, that charge is kept, but an episode that continues the previous one depends on what the previous controller did, so its KPIs are no longer those of an independent episode. The two rules above change accordingly. When the next episode starts on this episode's last row (consecutive `'shared'` splits), the last step only counts a countdown of 0, and a session still connected on that row is counted by the next episode. When it starts on the row after (consecutive `'disjoint'` splits), the last step counts a countdown in [0, 1]. Step 0 of an episode that started from carried SOC does not skip a session connected on the row before it. The carried SOC, or the simulated SOC of a step-0 arrival without a file SOC, is the session's start SOC in the new episode for every EV KPI: met departures, feasibility and the connected SOC gain of the energy accounting all start from it, so the charge of the previous episode is not counted again. Summed over the episodes, the departures, the met departures and the feasibility classes then match one run, except for a session whose arrival SOC one run cannot resolve and reports as unknown, which the split resolves from the carried SOC. The connected SOC gain is each episode's own gain: a session that charges before the boundary and leaves after it has that charge in neither episode, so the sum over the episodes is lower than in one run (2,412 against 6,120 kWh for 30 × 24 `'shared'` splits on the dataset below) and is not comparable with it. Under `'shared'` a session reaches the boundary row with the same SOC as in one run; the controller can still act differently at step 0 than one run does at that row, so energy totals can differ slightly. Under `'disjoint'` the row between two episodes is never controlled, so a session connected across it reaches step 0 up to one charging step behind one run (between 0 and 0.086 SOC on this dataset). On `citylearn_challenge_2022_phase_all_plus_evs` with the BAU from step 1900, the met departures of 2 × 100 and 30 × 24 `'disjoint'` splits are 70 and 224, the same as one run, while without carry-over they are 70 and 168.
+With `ev_soc_carryover=True`, an episode that continues the previous one in time starts each EV from the SOC it reached at the end of that episode, so a session connected across the boundary keeps its charge and is scored where it really leaves. Which splits carry depends on the split mode. Sequential splits carry. Random and rolling splits never carry, even when a random pick happens to follow the previous episode, and the env warns once that the setting has no effect there. An explicit list of `episode_time_steps` carries only when a window starts exactly on the previous window's last row under `'shared'`, or on the row after it under `'disjoint'`. So under the default `'shared'` a list without a gap, such as `[(1900, 1949), (1950, 1999)]`, does not carry, while `[(1900, 1949), (1949, 1999)]` does; under `'disjoint'` the list without a gap carries. Only the session connected across the boundary takes the carried SOC in place of the schedule's, at the new episode's first step. Every later arrival in the episode, the same EV arriving again included, takes the arrival SOC of the file. An arrival with no arrival SOC in the file keeps the EV's simulated SOC, as in one run, and at step 0 of a carried episode that is the carried SOC. Only the EV battery state (connected SOC with exact gap standby decay across `'disjoint'` boundaries, plus degraded capacity / SOH) is carried: stationary batteries, thermal storage, indoor temperatures and deferrable appliances still start every episode from their initial state. The setting is a trade-off. Off, every episode is independent of the ones before it, but a session that crosses a boundary loses the charge it received. On, that charge is kept, but an episode that continues the previous one depends on what the previous controller did, so its KPIs are no longer those of an independent episode. The two rules above change accordingly. When the next episode starts on this episode's last row (consecutive `'shared'` splits), the last step only counts a countdown of 0, and a session still connected on that row is counted by the next episode. When it starts on the row after (consecutive `'disjoint'` splits), the last step counts a countdown in [0, 1]. Step 0 of an episode that started from carried SOC does not skip a session connected on the row before it. The carried SOC, or the simulated SOC of a step-0 arrival without a file SOC, is the session's start SOC in the new episode for every EV KPI: met departures, feasibility and the connected SOC gain of the energy accounting all start from it, so the charge of the previous episode is not counted again. Summed over the episodes, the departures, the met departures and the feasibility classes then match one run, except for a session whose arrival SOC one run cannot resolve and reports as unknown, which the split resolves from the carried SOC. The connected SOC gain is each episode's own gain: a session that charges before the boundary and leaves after it has that charge in neither episode, so the sum over the episodes is lower than in one run (2,412 against 6,120 kWh for 30 × 24 `'shared'` splits on the dataset below) and is not comparable with it. Under `'shared'` a session reaches the boundary row with the same SOC as in one run; the controller can still act differently at step 0 than one run does at that row, so energy totals can differ slightly. Under `'disjoint'` the row between two episodes is never controlled, so a session connected across it reaches step 0 up to one charging step behind one run (between 0 and 0.086 SOC on this dataset). On `citylearn_challenge_2022_phase_all_plus_evs` with the BAU from step 1900, the met departures of 2 × 100 and 30 × 24 `'disjoint'` splits are 70 and 224, the same as one run, while without carry-over they are 70 and 168.
 
 The target SOC is read at `t`. A target in (1, 100] is taken as a percentage and divided by 100. A target outside [0, 1] after that, or a missing one, is invalid.
 
@@ -562,20 +676,24 @@ The counts are ordered: met ≤ min_acceptable ≤ departures, and within_tolera
 
 ### Legacy feasibility
 
-The `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` rows say whether each threshold could be reached. A threshold is feasible when an isolated replay reaches it. The thresholds are:
+The `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` rows say whether each threshold could be reached. A threshold is feasible when an isolated single-charger replay reaches it (not a joint multi-EV feasibility check). `target` and `min_acceptable` are lower-bound tests, while `within_tolerance` is two-sided:
 
 ```text
 threshold_target         = max(s* - tol_t, 0)
 threshold_min_acceptable = max(s* - tol_s, 0)
-threshold_within         = max(s* - tol_w, 0)
-feasible                 : s_replay + eps >= threshold
+within_lower             = max(s* - tol_w, 0)
+within_upper             = min(s* + tol_w, 1)
+
+feasible (target, min_acceptable) : s_max_replay + eps >= threshold
+feasible (within_tolerance)       : (s_max_replay + eps >= within_lower) and (s_min_replay - eps <= within_upper)
 ```
 
 The replay works as follows:
 - **Start.** It starts from the EV's arrival SOC at the beginning of the connected session. That SOC is the dataset value, or else the simulated SOC at the session start.
-- **Charging.** It charges at the charger's maximum power at every connected step, through the charger efficiency and a copy of the battery model.
-- **Power limits.** When the building enforces charging constraints, the power is capped by the import headroom of the building and of the charger's phase, and it is zero at power-outage steps. The charger's minimum-power deadband always applies.
-- **Permissive cases.** A threshold of 0 counts as feasible. So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.
+- **Maximum charge (`s_max_replay`).** It charges at the charger's maximum power at every connected step, through the charger efficiency and a copy of the battery model.
+- **Minimum reachable SOC (`s_min_replay`).** Used for the `within_tolerance` upper bound `within_upper`. When `s_arrival <= within_upper + eps`, no discharging is needed and `s_min_replay = s_arrival`; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and limits.
+- **Power limits (single-charger).** Each charger session is replayed independently against the building and phase headroom (non-joint across multiple EVs). When the building enforces charging constraints, the power is capped by the import/export headroom of the building and of the charger's phase. Power is set to zero at power-outage steps unconditionally (even when charging constraints are disabled), and the charger's minimum-power deadband always applies.
+- **Permissive cases.** A lower-bound threshold of 0 counts as feasible (and `within_tolerance` also checks the upper bound when `s_arrival > within_upper + eps`). So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.
 - **Identity.** As a result, feasible + infeasible = `ev_events_departure_count` for every threshold.
 
 The `ev_performance_*_feasible_ratio` rows divide the departures that met the threshold among the feasible ones by the feasible count. They are undefined when the feasible count is 0.
@@ -602,6 +720,16 @@ ev_total_v2g_export_kwh = sum_t max(-ac_t, 0)
 - **Not grid export:** the V2G total is the energy the EVs deliver through the charger, wherever it is used. It is not grid export: a member can use V2G energy itself, and only the member's net exchange shows what crosses the grid boundary.
 - **Fallback:** a charger without gross records uses the positive and negative parts of its electricity consumption instead.
 
+### Window net exchange
+
+When `evaluation_window.enabled` is true, `ev_window_net_exchange_control_kwh` reports the signed net AC energy across the chargers inside the recurring local window:
+
+```text
+ev_window_net_exchange_control_kwh = Σ_t w_t · ac_net,t
+```
+
+`w_t` is the step overlap weight from [Grid energy and load shape](kpis_reference.md#recurring-evaluation-window), and `ac_net,t` is the signed AC electricity consumption of the active chargers at step `t` (positive when charging EVs, negative when delivering V2X energy to the building or grid). Members without EV chargers report `0.0` when `H_W > 0`. When `H_W = 0`, the value is undefined (`NaN`). District and portfolio values sum the signed member and community values, and the portfolio value is undefined if any community value is undefined.
+
 ### Energy accounting
 
 ```text
@@ -613,17 +741,53 @@ shortfall_kwh (member) = max(connected_soc_gain_kwh - ev_total_charge_kwh, 0)
 - **Meaning:** the shortfall flags SOC gain that metered charging does not explain.
 - **Coverage:** the charge total covers every step in the window, including sessions with no counted departure, so the check is one-sided.
 
+When fixed-trip replay (`electric_vehicle_trip_energy_kwh`) is active on at least one charger schedule, `evaluate_v2()` also emits two district-level accounting rows for arrivals whose recorded trip energy exceeds the simulated battery stock before arrival:
+
+```text
+tol_i      = max(1e-9, 1e-6 · C_i)
+deficit_k  = trip_k − max(s_before,k, 0) · C_i
+district_ev_energy_accounting_unserved_trip_energy_kwh = Σ_{k : deficit_k > tol_i} deficit_k
+district_ev_energy_accounting_depleted_trips_count     = count of realized fixed-trip arrivals k with deficit_k > tol_i
+```
+
+Here `C_i` is the nominal capacity of EV battery `i` in `kWh`, and `s_before,k` is the simulated pre-trip battery SOC fraction before deducting `trip_k`. The tolerance `tol_i` matches `float32` battery SOC resolution so exact-capacity trips record zero deficit while the physical arrival SOC clamps at `0.0`. Both rows cover realized arrivals over the executed control window (`0 ≤ t < time_step`), including a skipped `disjoint` boundary trip carried into episode step `0` once step `0` executes.
+
+### Battery health and wear
+
+Every `Battery` instance (stationary storage and `ElectricVehicle.battery`) exposes four read-only health and wear properties: `current_state_of_health` (dimensionless ratio in `[0, 1]`, `clip(degraded_capacity / capacity, 0, 1)`, returning `1.0` when `capacity <= 0` or before the first step), `state_of_health` (`float64` array of dimensionless ratios in `[0, 1]` up to `time_step + 1`, returning ones when `capacity <= 0` and `[1.0]` before the first step), `equivalent_full_cycles` (dimensionless cycle count `(Σ charge + Σ discharge) / (2 · capacity)`, returning `0.0` before the first step and `0.0` when `capacity <= 0`, whereas the cycle KPIs `*_battery_health_equivalent_full_cycles_count` and `*_ev_battery_health_equivalent_full_cycles_count` are undefined when nominal capacity is zero), and `capacity_fade_kwh` (cumulative capacity lost to degradation in `kWh`, `max(0, capacity − degraded_capacity)`, returning `0.0` when `capacity <= 0` or before the first step). Stationary battery wear KPIs are reported by the [Batteries](kpis_reference.md#batteries) family.
+
+Passing `evaluate_v2(include_battery_health_audit=True)` (default `False`) emits four opt-in `ev_battery_health_*` rows for EV batteries:
+
+```text
+C_i      = nominal capacity of EV battery i (> 0), in kWh
+T_i      = Σ_t (charge_i,t + discharge_i,t), accepted gross battery-terminal energy in kWh
+C_deg,i  = clip(degraded capacity of EV battery i, 0, C_i), in kWh
+fade_i   = max(0, C_i − C_deg,i), in kWh
+
+ev_battery_health_terminal_soh_ratio             = clip(Σ_i C_deg,i / Σ_i C_i, 0, 1)      undefined when Σ_i C_i ≤ 0
+ev_battery_health_capacity_fade_kwh              = Σ_i fade_i                             0 when Σ_i C_i ≤ 0
+ev_battery_health_capacity_fade_ratio            = clip(Σ_i fade_i / Σ_i C_i, 0, 1)       undefined when Σ_i C_i ≤ 0
+ev_battery_health_equivalent_full_cycles_count   = Σ_i T_i / (2 · Σ_i C_i)                undefined when Σ_i C_i ≤ 0
+```
+
+At building level, `building_ev_battery_health_*` uses only realized connections (`past_connected_evs[t]`) and executed transfers during the member's active executed steps (`0 ≤ t < time_step`). Throughput and capacity loss are attributed strictly to the building whose charger executed each transfer, `Σ C_i` counts once each unique EV (`capacity > 0`) that actually connected at that building, and `building_ev_battery_health_terminal_soh_ratio` reads each connected EV's degraded capacity at the end of its last actual connection at that building. EVs listed only in disconnected charger schedules (or only on unexecuted steps) are excluded (`capacity_fade_kwh = 0`, ratios and cycles undefined when no EV actually connects).
+
+Because `building_ev_battery_health_terminal_soh_ratio` reflects cumulative battery state at the EV's last connection at that building (including wear received at other buildings), while `building_ev_battery_health_capacity_fade_ratio` counts only wear from transfers executed at that building, building SOH can be below `1 − building_ev_battery_health_capacity_fade_ratio` (whereas at district and portfolio levels SOH equals `1 − capacity_fade_ratio`). For example, when a `60 kWh` EV (`capacity_loss_coefficient = 1e-3`) charges `6 kWh` at `Building_1` in step `0` (`0.05` equivalent full cycles, `0.003 kWh` fade, fade ratio `0.00005`, terminal SOH `59.997 / 60 = 0.99995`) and then connects at `Building_2` in step `1` with `0 kWh` exchanged, `Building_2` reports `0.0` equivalent full cycles, `0.0 kWh` fade, `0.0` fade ratio, and `0.99995` terminal SOH from the cumulative wear carried into `Building_2`. If the same EV then charges another `6 kWh` at `Building_2` in step `2` (degrading further to `59.994 kWh`), `Building_1` keeps terminal SOH `0.99995` from its last actual connection in step `0`, while `Building_2` updates to `59.994 / 60 = 0.99990`.
+
 ### District and portfolio
 
 **District:**
 - counts, energies and the SOC gain are sums over members;
 - rates and means are recomputed from the summed numerators and denominators;
 - the shortfall is the sum of the member shortfalls, each already clipped at 0, not the clip of the district totals;
-- the tolerance row is the configured value.
+- `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count` are accumulated directly across the district EV fleet when fixed-trip replay is active;
+- the tolerance row is the configured value;
+- the opt-in `ev_battery_health_*` rows pool the district EV fleet population, defined as the unique eligible EVs with `capacity > 0` (`electric_vehicles` in static topology, or the EVs that entered participation during the episode, `electric_vehicles` union suspended EVs, in dynamic topology), counting each eligible EV once regardless of how many buildings it visits (eligible fleet EVs that never connect contribute their nominal capacity with zero throughput, zero fade and terminal SOH `1.0`).
 
 **Portfolio:**
-- counts and energies are summed;
-- the rates and means are pooled: weighted by `ev_events_departure_count`, or by the matching `*_feasible_count` for the feasible rates;
+- counts, energies and `portfolio_ev_battery_health_capacity_fade_kwh` are summed;
+- the departure rates and means are pooled: weighted by `ev_events_departure_count`, or by the matching `*_feasible_count` for the feasible rates;
+- `portfolio_ev_battery_health_terminal_soh_ratio`, `portfolio_ev_battery_health_capacity_fade_ratio` and `portfolio_ev_battery_health_equivalent_full_cycles_count` are pooled by nominal EV battery capacity from the communities' capacity and fade/cycle totals (undefined when total nominal EV capacity is zero);
 - the ratios to the BAU are ratios of the summed totals;
 - the tolerance row is the mean of the communities' settings weighted by community `weight`.
 
@@ -632,6 +796,8 @@ shortfall_kwh (member) = max(connected_soc_gain_kwh - ev_total_charge_kwh, 0)
 To compare controllers on departure service, use the [EV departure audit](kpis_reference.md#ev-departure-audit) ratios, which the default scorecard reports:
 - `ev_departure_audit_min_acceptable_service_feasible_ratio` for service;
 - `ev_departure_audit_within_tolerance_service_feasible_ratio` for target accuracy.
+
+To evaluate EV battery wear from charging and V2G dispatch, pass `include_battery_health_audit=True` and report `ev_battery_health_terminal_soh_ratio` and `ev_battery_health_capacity_fade_kwh` alongside `ev_battery_health_equivalent_full_cycles_count`.
 
 The legacy feasible rates count departures with missing data as feasible, and they do not report how many departures could be judged. Keep the `ev_performance` rows for continuity with earlier results.
 
@@ -679,18 +845,22 @@ The audit gives each threshold a status of feasible, infeasible or unknown, so f
 9. unsupported_battery_model (not the native battery model);
 10. invalid_battery_parameters (nominal power < 0, or efficiency, loss coefficient or maximum SOC outside [0, 1]).
 
-**Replay.** When every prerequisite holds, one replay judges all three thresholds:
+**Replay.** When every prerequisite holds, isolated single-charger replays (evaluated per charger session independently, not jointly across multiple EVs) judge all three thresholds:
 - **Start.** The connected interval starts at the session start and moves forward past any step at which this EV was not actually connected. The arrival SOC is the topology connection SOC, else the dataset current SOC at the start, else the dataset estimated arrival SOC, else the initial SOC at step 0. It never uses the simulated SOC history.
-- **Charging.** The replay charges a copy of the battery at the charger's maximum power, with the same headroom limits and deadband as the legacy rule.
+- **Maximum charge (`s_max_replay`).** Charges a copy of the battery at the charger's maximum charging power, with the same headroom limits and deadband as the legacy rule.
+- **Minimum reachable SOC (`s_min_replay`).** Evaluates the `within_tolerance` upper bound `within_upper = min(s* + tol_w, 1)`. When `s_arrival <= within_upper + eps`, `s_min_replay = s_arrival`; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and headroom limits.
 - **Outages.** Power is zero at every power-outage step.
 
 ```text
-feasible : s_replay + eps >= max(s* - tolerance, 0)
+feasible (target, min_acceptable) : s_max_replay + eps >= max(s* - tolerance, 0)
+feasible (within_tolerance)       : (s_max_replay + eps >= max(s* - tol_w, 0)) and (s_min_replay - eps <= min(s* + tol_w, 1))
 ```
 
 **Unknown after the replay.** Two further cases make a threshold unknown:
-- invalid_battery_parameters, when the replay SOC is not finite;
-- outage_supply_not_replayed, when the threshold is not reached and any step of the interval had an outage. Zero outage charging is only a sufficient test: local PV or storage might have supplied the EV.
+- `invalid_battery_parameters`, when the replay SOC is not finite;
+- `outage_supply_not_replayed`, when a threshold is not reached and any step of the interval had an outage:
+  - for a lower-bound failure (`target`, `min_acceptable`, or `within_tolerance` lower bound), zero outage charging is only a sufficient test because local PV or stationary storage might have supplied the EV, so the status becomes `unknown (outage_supply_not_replayed)`;
+  - for a `within_tolerance` upper-bound failure (when the lower bound passes), **both** unidirectional chargers (`max_discharging_power <= eps`) **and** bidirectional chargers with `outage_vehicle_to_building=False` remain `infeasible` even during an outage (an outage cannot add discharge capability or allow V2B discharge); only bidirectional chargers with `outage_vehicle_to_building=True` become `unknown (outage_supply_not_replayed)` because V2B discharge might have lowered SOC during the outage.
 
 The reason counts of a threshold sum to its unknown count.
 
@@ -712,7 +882,7 @@ service_feasible_ratio  = feasible_service_met / feasible_service_observed
 |---|---|---|
 | Population | Departures with EV, battery, valid target and finite SOC | All detected departures at active chargers |
 | Missing data | Counted as feasible | Unknown, with a reason |
-| Outage steps | Zero power only under charging constraints | Zero power always; infeasible with an outage becomes unknown |
+| Outage steps | Zero power always; stays infeasible | Zero power always; infeasible with an outage becomes unknown (except unidirectional or non-V2B upper-bound failures) |
 | Feasible-rate denominator | All feasible counted departures | Feasible departures with observed service |
 | Coverage | Not reported | Service and feasibility coverage ratios |
 
@@ -722,8 +892,7 @@ service_feasible_ratio  = feasible_service_met / feasible_service_observed
 
 **Portfolio:**
 - counts are summed;
-- the ratios are means of the district ratios weighted by community `weight`;
-- the ratios are not pooled from the counts, even though their denominators are counts.
+- the ratios are pooled from the summed counts (#428): the coverage ratios over `departures_count`, the `service_observed_ratio` rows over `service_observed_count` and the `service_feasible_ratio` rows over the threshold's `feasible_service_observed_count`. Community weights are not used.
 
 ### Which KPI to use
 
@@ -737,7 +906,6 @@ Always report `ev_departure_audit_service_coverage_ratio`, the threshold's `cove
 
 - Each departure is replayed on its own, without the other EVs that share the same limits, so joint feasibility is not tested.
 - The headroom uses the run's own base load, so with electrical limits the feasible population can differ between controllers on the same scenario.
-- The portfolio ratios are weighted by community `weight`, not pooled from the counts.
 
 ## Flexible appliances
 
@@ -865,8 +1033,7 @@ service_balance_residual  = requested - served - final_unserved - outstanding
 
 **Portfolio:**
 - counts and energies are summed;
-- the ratios are means of the district ratios weighted by community `weight`;
-- the ratios are not pooled from the counts.
+- the ratios are pooled from the summed counts (#428): observed completion and resolved coverage over `offered_count`, resolved completion over `resolved_count`.
 
 ### Which KPI to use
 
@@ -879,7 +1046,6 @@ The service rows of [Flexible appliances](kpis_reference.md#flexible-appliances)
 ### Known limits
 
 - Terminal-step energy is not recorded: the terminal observation is not an executed interval.
-- The portfolio ratios are weighted by community `weight`, not pooled from the counts.
 
 ## Escalators
 
@@ -1090,10 +1256,9 @@ district discomfort_ratio = sum_b discomfort intervals_b / sum_b evaluated occup
 ```
 
 This is a rate weighted by occupied exposure. In the portfolio, `_count` and `_kwh` rows are summed over
-communities. The `_hours` and `_degree_hours` rows are not carried over. The ratios are means of the
-community ratios weighted by the community `weight`; they are not recomputed from the summed portfolio
-counts. A pooled portfolio rate can be obtained by dividing the summed counts, for example
-`portfolio_thermal_service_audit_discomfort_intervals_count / portfolio_thermal_service_audit_evaluated_occupied_intervals_count`.
+communities. The `_hours` and `_degree_hours` rows are not carried over. The ratios are recomputed from the
+summed portfolio counts and energies in the same way (#428), for example
+`portfolio_thermal_service_audit_discomfort_ratio = portfolio_thermal_service_audit_discomfort_intervals_count / portfolio_thermal_service_audit_evaluated_occupied_intervals_count`.
 
 **Canonical choice.** `district_thermal_service_audit_discomfort_ratio` is the canonical discomfort KPI for
 comparing controllers, for four reasons:
@@ -1107,7 +1272,6 @@ degree-hours for severity. For the same reasons, `outage_discomfort_ratio` is pr
 `resilience_one_minus_thermal_ratio`, and `unserved_service_ratio` to the legacy unserved-energy ratios.
 
 Known limits:
-- Portfolio ratios are weight-means of community ratios, not ratios of the summed portfolio counts.
 - Degree-hours and comfort conditions do not consider whether heating or cooling was available (HVAC mode).
 
 ## Equity
@@ -1191,8 +1355,10 @@ pairwise formula of [Equity](kpis_reference.md#equity). The Gini coefficient and
 sum of x is 0. The evaluation conditions used for each building are stored in the `kpi_family_audit`
 metadata of the returned table.
 
-**Portfolio.** The `_count` rows are summed over communities. The ratio and the percentage are means
-weighted by the community `weight`; they are not recomputed from the summed counts.
+**Portfolio.** The `_count` rows are summed over communities. The coverage ratio is pooled over
+`population_members_count` and the losers percentage over `eligible_members_count`, so both are those of the
+summed counts (#428). The Gini and top-20 % share are distributions over the members and stay means weighted by
+the community `weight`.
 
 **Canonical choice.** `district_equity_audit_positive_benefit_gini_ratio` is the canonical Gini KPI for
 comparing controllers. It has the same value as `equity_distribution_gini_benefit_ratio`. Its name states
@@ -1202,7 +1368,7 @@ buildings can be recognised. Report it with `losers_percent`, `eligible_members_
 
 Known limits:
 - Step costs that are not finite are summed as 0, so `excluded_unknown_cost_count` is always 0.
-- Portfolio coverage and Gini are weight-means of community values.
+- The portfolio Gini and top-20 % share are weight-means of community values, not the distribution of all members of the portfolio.
 
 ## Demand response
 
@@ -1516,8 +1682,8 @@ The rows below exist **only at district level**. They check or summarise the who
 **Portfolio.**
 
 - The `_kwh` and `_kgco2` rows, including their BAU and delta rows, are summed over communities.
-- The `pv_useful_*` ratios, with their BAU and delta rows, are the **mean weighted by community `weight`** over communities with a defined value. They are not rebuilt from the summed `pv_load`, `pv_mobility` and `pv_generated`.
-- `bus_max_residual_kwh` and `storage_max_residual_kwh` are **summed** over communities like any `_kwh` row. They are therefore a sum of community maxima, not a maximum.
+- The `pv_useful_*` ratios, control and BAU, are pooled over `pv_generated_kwh` (#428), so they equal the summed `pv_load` (plus `pv_mobility`) over the summed `pv_generated`; the delta is the difference of the two pooled values.
+- `bus_max_residual_kwh` and `storage_max_residual_kwh`, control and BAU, are the **largest** community value, and their delta is the difference of the two portfolio maxima.
 
 ### Reading the default scorecard rows
 
@@ -1545,7 +1711,6 @@ The default scorecard includes six provenance rows:
 - The energy of an EV at connection, and any imposed state of charge, is unknown and carbon-free in the ledger. The `carbon_*` rows therefore undercount; the `carbon_unknown_*` rows show by how much energy.
 - Building rows are counted by the receiving member and do not balance per member. Only the district balances.
 - The ledger has no evaluation window: it covers every interval simulated since reset.
-- At portfolio level, the `pv_useful_*` ratios are community-weight means, and the two max-residual diagnostics are sums of community maxima.
 
 ## Dynamic topology
 
@@ -1567,7 +1732,7 @@ The KPI definition version (`kpi_definition_version` in the
 `evaluate_v2()` changed definition. Where a 3.6.0 value may have been used in
 published comparisons, it is kept under a distinct name, and the legacy
 `evaluate()` rows keep their own 3.6.0 definitions, apart from the baseline of
-datasets with EV chargers (the EV charger row), which `baseline_version=1` restores.
+datasets with EV chargers (the EV charger row).
 
 | KPI | New definition | 3.6.0 value kept as |
 |---|---|---|
@@ -1584,16 +1749,35 @@ datasets with EV chargers (the EV charger row), which `baseline_version=1` resto
 | `*_ev_events_departure_met_count` (legacy `ev_departure_met_events_count`), `*_ev_performance_departure_success_ratio`, `*_ev_performance_departure_success_feasible_ratio`, `*_ev_events_departure_target_{feasible,infeasible}_count`, `*_ev_departure_audit_target_*` | A departure meets its target within 0.005 SOC (was 1e-6), so a car that the rule-based baselines stop 0.001 short of its target counts as served. | none |
 | Comfort rows (`*_comfort_resilience_*`, `*_thermal_service_audit_*` discomfort rows, legacy `discomfort_*` and `one_minus_thermal_resilience_proportion`) of a building without set-point columns | Undefined (was judged against a 0 °C cooling set point). | none |
 | `*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio` with both totals zero, and their portfolio values | Undefined (was 1). | none |
+| Total ratios to the baseline or the BAU whose reference total is below 1% of the mean \|reference\| of the members (#403) | Undefined (was the finite, arbitrarily large quotient). | none; the control and reference totals stay in the table |
 | `building_demand_response_{shortfall_total_kwh,compliance_ratio}` | Allocated from the district settlement. | `building_demand_response_uncapped_contribution_total_kwh` (diagnostic) |
 | Portfolio EV departure rates and means, deferrable and escalator service levels, start delay and solar self-consumption (`MultiCommunityEnv`) | Pooled from their additive denominators. | none |
 | Portfolio community-market local shares, demand-response compliance and demand-response audit coverage ratios (`MultiCommunityEnv`, #285) | Pooled from local plus grid energy, valid requested energy, requested energy and active intervals. | none |
 | Portfolio stationary-battery equivalent full cycles and their BAU comparisons (`MultiCommunityEnv`, #330) | Total throughput over twice the total nominal capacity, with BAU delta and ratio derived from the two portfolio values. | none |
-| On datasets with EV chargers: every `*_baseline_*`, `*_delta_*` (not `*_delta_to_business_as_usual_*`) and `*_ratio_to_baseline_*` row, the equity KPIs built on them, and the whole legacy `evaluate()` table (#365) | The baseline charges the EVs as the native BAU with the `'full'` target does, instead of not charging them (`baseline_version=2`). | `baseline_version=1` |
-| On datasets with HVAC actions: every `*_business_as_usual` row and every `*_delta_to_business_as_usual_*` and `*_ratio_to_business_as_usual_*` value (#362) | The native BAU delivers the dataset heating and cooling demand instead of sending zero to the HVAC actions (`baseline_version=2`). | `baseline_version=1` |
+| Portfolio EV departure audit, thermal-service audit and flexible-appliance audit ratios, equity audit coverage and losers percentage, useful PV ratios and stationary-battery capacity fade, with their BAU comparisons (`MultiCommunityEnv`, #428) | Pooled from the counts, energies and nominal capacities the audits report, instead of means weighted by community `weight`. | none |
+| Portfolio `energy_provenance_{storage,bus}_max_residual_kwh` and their BAU and delta rows (`MultiCommunityEnv`, #428) | Largest community value instead of the sum. | none |
+| On datasets with EV chargers: every `*_baseline_*`, `*_delta_*` (not `*_delta_to_business_as_usual_*`) and `*_ratio_to_baseline_*` row, the equity KPIs built on them, and the whole legacy `evaluate()` table (#365) | The baseline charges the EVs as the native BAU with the `'full'` target does, instead of not charging them (`baseline_version=2`). | none (`baseline_version=1` was removed in 3.8.1) |
+| On datasets with HVAC actions: every `*_business_as_usual` row and every `*_delta_to_business_as_usual_*` and `*_ratio_to_business_as_usual_*` value (#362) | The native BAU delivers the dataset heating and cooling demand instead of sending zero to the HVAC actions (`baseline_version=2`). | none (`baseline_version=1` was removed in 3.8.1) |
 
 In the legacy rows, a load-factor window whose signed peak is not positive is
 now undefined; it used to give an infinite or negative penalty, which safe
 division reported as a perfect 0.
+
+## Outage Event Resilience Audit
+
+For event-by-event inspection of grid interruptions on static-topology scenarios without changing `evaluate_v2()`, call `env.evaluate_outage_events()` (returns `(events_df, summary_df)`) or `env.get_outage_resilience_audit()` (returns a JSON-ready dictionary including `district_windows`).
+
+A building outage event is a maximal run of consecutive executed timesteps where `building.simulate_power_outage` is enabled and `building.power_outage_signal` is finite and nonzero, matching the simulator and `citylearn/internal/service_energy.py` (when `simulate_power_outage` is enabled, non-finite `power_outage` inputs such as blank cells, `NaN`, `inf`, or `-inf` raise `ValueError` before simulation; when disabled, the column is ignored). A district outage window (`district_windows`) is a maximal run of consecutive executed timesteps where at least one member building has an active outage. Expected, served and unserved service energy are built from `citylearn/internal/service_energy.py` (`cooling`, `heating`, `dhw` and `non_shiftable` end uses capped individually so surpluses in one end use never offset shortfalls in another), matching the numerator and denominator of `..._resilience_unserved_energy_outage_normalized_ratio`.
+
+| Field | Scope | Unit | Meaning |
+|---|---|---:|---|
+| `start_time_step`, `end_time_step` | event, district window | step | Inclusive 0-based episode step boundaries of the interruption. |
+| `duration_steps`, `duration_hours` | event, district window | count / hours | Interruption length in steps and hours (`duration_steps * seconds_per_time_step / 3600`). |
+| `expected_energy_kwh`, `served_energy_kwh`, `unserved_energy_kwh` | event, district window, building, district | kWh | Total service energy expected, served and left unserved during outages, plus `<end_use>_*_energy_kwh` splits. |
+| `peak_unserved_power_kw` | event, district window, building, district | kW | Worst single-step unserved power (`max_step_unserved_kwh * 3600 / seconds_per_time_step`); at district level, coincident across simultaneously affected buildings. |
+| `fully_served` | event, district window | bool | Whether unserved energy is zero within tolerance (`<= 1e-9` kWh). |
+| `building_events_count`, `building_outage_steps_count`, `building_outage_hours`, `worst_building_event_unserved_energy_kwh`, `fully_served_building_events_ratio` | building, district | count / steps / hours / kWh / ratio | Building outage event count, building-step duration, largest single-building event shortfall and share of fully served building events (`None` when `building_events_count == 0`). On the `District` row these aggregate member-building events. |
+| `district_windows_count`, `district_window_steps_count`, `district_window_hours`, `worst_district_window_unserved_energy_kwh`, `fully_served_district_windows_ratio` | district (`NaN` on building rows) | count / steps / hours / kWh / ratio | Count, contiguous step/hour duration, worst window shortfall and fully served share of district outage windows spanning contiguous steps with at least one affected building (`None` when `district_windows_count == 0`). |
 
 ## Export
 
@@ -1604,10 +1788,18 @@ division reported as a perfect 0.
 | With render | `render_mode="end"` or `render_mode="during"` |
 
 The long table starts with `cost_function`, `value`, `name` and `level`, followed
-by `unit` and a short English `description` from the KPI catalogue.
+by `unit`, a short English `description`, `status` and `replacement` from the KPI
+catalogue. `status` is `canonical` for the row to report for its question, `legacy`
+for an older definition kept so earlier results stay comparable, `deprecated` for an
+alias that returns the value of its canonical row, and `current` otherwise; legacy and
+deprecated rows name their canonical row in `replacement` (#433). The
+[KPI catalogue](KPI_V2_TREE.md) marks the same rows.
 
 The long multi-community CSV includes the metadata columns. For a wide single-community
 export in CSV or Parquet, the adjacent `exported_kpis.manifest.json` holds
-`kpi_definitions` keyed by KPI name. The KPI file continues to contain one numeric column per scope.
+`kpi_definitions` keyed by KPI name, with the unit, description, status and replacement,
+and `kpi_export`, which records `include_business_as_usual`, `include_battery_health_audit`
+and `kpi_round_decimals`. `export_final_kpis(include_battery_health_audit=True)` adds the
+opt-in EV battery-health rows. The KPI file continues to contain one numeric column per scope.
 
 A new KPI must be added to `citylearn/misc/kpi_catalogue.yml`, which generates the [KPI catalogue](KPI_V2_TREE.md) (`python scripts/docs/kpi_catalogue.py`), and its equations to the family section of this page; `tests/test_kpi_catalogue.py` fails while an emitted name is missing from the catalogue. Changes of definition are recorded in [releases.md](releases.md).

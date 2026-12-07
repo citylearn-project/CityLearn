@@ -241,6 +241,7 @@ def test_outage_blocks_ev_charge_and_deferrable_without_local_surplus(tmp_path: 
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     schema["physics_invariant_checks"] = True
     schema["buildings"]["Building_1"]["power_outage"] = {"simulate_power_outage": True}
+    schema["buildings"]["Building_1"]["electrical_storage"]["attributes"]["initial_soc"] = 0.0
     schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
 
     env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
@@ -329,42 +330,6 @@ def test_initial_outage_load_is_clipped_instead_of_asserting(tmp_path: Path):
         env.close()
 
 
-def test_deferrable_start_is_blocked_when_cycle_crosses_future_outage_without_surplus(tmp_path: Path):
-    """Physics version 1 checks the realised future outage (#232); version 2 is covered in test_physics_version_service_deferrable."""
-    schema_path = _schema_with_deferrable_appliance(tmp_path, earliest=0, latest=0)
-    dataset_dir = schema_path.parent
-    building_csv = dataset_dir / "Building_1.csv"
-    df = pd.read_csv(building_csv)
-    df["power_outage"] = 0
-    df.loc[1, "power_outage"] = 1
-    df["solar_generation"] = 0.0
-    df["non_shiftable_load"] = 0.0
-    df["cooling_demand"] = 0.0
-    df["heating_demand"] = 0.0
-    df["dhw_demand"] = 0.0
-    df.to_csv(building_csv, index=False)
-
-    schema = json.loads(schema_path.read_text(encoding="utf-8"))
-    schema["buildings"]["Building_1"]["power_outage"] = {"simulate_power_outage": True}
-    schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
-
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0, physics_version=1)
-
-    try:
-        env.reset(seed=0)
-        action_names = env.action_names[0]
-        actions = np.zeros(len(action_names), dtype="float32")
-        actions[action_names.index("deferrable_appliance_washer_1")] = 1.0
-
-        env.step([actions])
-
-        building = env.buildings[0]
-        assert building.deferrable_appliances_electricity_consumption[0] == pytest.approx(0.0)
-        assert building.deferrable_appliances_electricity_consumption[1] == pytest.approx(0.0)
-    finally:
-        env.close()
-
-
 def test_flat_deferrable_power_bounds_scale_to_subhour_steps(tmp_path: Path):
     schema_path = _schema_with_deferrable_appliance(tmp_path, earliest=0, latest=0, profile=[0.1])
     env = CityLearnEnv(
@@ -399,7 +364,7 @@ def test_entity_absolute_time_bounds_cover_deferrable_and_ev_schedules(tmp_path:
         observations, _ = env.reset(seed=0)
         deferrable_features = env.entity_specs["tables"]["deferrable_appliance"]["features"]
         deferrable_space = env.observation_space["tables"]["deferrable_appliance"]
-        deadline_ix = deferrable_features.index("deadline_time_step")
+        deadline_ix = deferrable_features.index("hours_until_deadline")
         assert deferrable_space.high[0, deadline_ix] >= observations["tables"]["deferrable_appliance"][0, deadline_ix]
 
         charger_features = env.entity_specs["tables"]["charger"]["features"]
@@ -463,11 +428,10 @@ def test_entity_table_action_edge_and_start(tmp_path: Path):
         features = specs["tables"]["deferrable_appliance"]["features"]
         assert observations["tables"]["deferrable_appliance"].shape == (1, len(features))
         for feature in [
-            "remaining_duration_hours",
-            "cycle_remaining_fraction_ratio",
             "hours_until_earliest_start",
+            "hours_until_latest_start",
+            "hours_until_deadline",
             "start_window_width_hours",
-            "start_energy_kwh_step",
             "start_power_kw",
             "must_start_now",
         ]:
@@ -480,17 +444,11 @@ def test_entity_table_action_edge_and_start(tmp_path: Path):
         assert value("must_run") == 1.0
         assert value("cycle_average_power_kw") == pytest.approx(0.3 / (2 * step_hours))
         assert value("cycle_peak_power_kw") == pytest.approx(0.2 / step_hours)
-        assert value("cycle_load_factor_ratio") == pytest.approx(0.75)
-        assert value("cycle_peak_step_offset_ratio") == pytest.approx(1.0)
         assert value("remaining_duration_steps") == pytest.approx(2.0)
-        assert value("remaining_duration_hours") == pytest.approx(2 * step_hours)
-        assert value("cycle_remaining_fraction_ratio") == pytest.approx(1.0)
         assert value("hours_until_earliest_start") == pytest.approx(0.0)
         assert value("start_window_width_hours") == pytest.approx(0.0)
-        assert value("start_energy_kwh_step") == pytest.approx(0.1)
         assert value("start_power_kw") == pytest.approx(0.1 / step_hours)
         assert value("must_start_now") == pytest.approx(1.0)
-        assert value("remaining_average_power_kw") == pytest.approx(0.3 / (2 * step_hours))
         assert value("current_step_power_kw") == pytest.approx(0.0)
 
         payload = {

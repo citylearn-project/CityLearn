@@ -20,7 +20,8 @@ def test_hidden_payload_contains_only_declared_measurements_and_no_labels(tmp_pa
         obs,_=env.reset()
         specs=env.entity_specs['tables']
         b=specs['building']['features'];i=b.index('non_shiftable_load')
-        assert obs['tables']['building'][0,i]==pytest.approx(env.buildings[0].energy_simulation.non_shiftable_load[0]+.2)
+        # At t=0 realized non_shiftable_load emits 0.0, plus the 0.2 bias fault (#523).
+        assert obs['tables']['building'][0,i]==pytest.approx(0.2)
         assert 'robustness' not in obs['meta'] and 'runtime_status' not in obs['meta']
         assert 'secret-fault-id' not in json.dumps(obs['meta'])
         for table,values in obs['tables'].items():
@@ -114,7 +115,7 @@ def test_alias_check_uses_actual_episode_window(tmp_path):
 def test_wildcard_pv_fault_cannot_be_bypassed_through_building_alias(tmp_path):
     import pandas as pd
     from pathlib import Path
-    schema=schema_with_contract(tmp_path,selected={'building':['pv_energy_kwh_step']})
+    schema=schema_with_contract(tmp_path,selected={'building':['pv_power_kw']})
     p=Path(schema['root_directory'])/schema['robustness']['events_file']
     pd.DataFrame([_event(target_type='pv',target_feature='*',mode='missing')]).to_csv(p,index=False)
     with pytest.raises(ValueError,match='uncorrupted alternate'):

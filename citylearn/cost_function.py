@@ -1,7 +1,7 @@
 from typing import List, Tuple, Union
 import numpy as np
 import pandas as pd
-from citylearn.data import EnergySimulation
+from citylearn.data import EnergySimulation, ZERO_DIVISION_PLACEHOLDER
 
 class CostFunction:
     r"""Cost and energy flexibility functions that may be used to evaluate environment performance."""
@@ -40,21 +40,22 @@ class CostFunction:
         net_export = True if net_export is None else net_export
 
         data = pd.DataFrame({'net_electricity_consumption':net_electricity_consumption})
-        data['ramping'] = data['net_electricity_consumption'] - data['net_electricity_consumption'].shift(1)
+        if data.empty:
+            return []
+        series = (
+            data['net_electricity_consumption']
+            if net_export
+            else data['net_electricity_consumption'].clip(lower=0.0)
+        )
+        data['ramping'] = series - series.shift(1)
 
         if down_ramp:
             data['ramping'] = data['ramping'].abs()
 
         else:
-            data['ramping'] = data['ramping'].clip(lower=0)
- 
-        if not net_export:
-            data.loc[data['net_electricity_consumption']<0, 'ramping'] = 0
-        
-        else:
-            pass
+            data['ramping'] = data['ramping'].clip(lower=0.0)
 
-        data['ramping'] = data['ramping'].rolling(window=data.shape[0],min_periods=1).sum()
+        data['ramping'] = data['ramping'].fillna(0.0).rolling(window=data.shape[0],min_periods=1).sum()
         
         return data['ramping'].tolist()
 
@@ -78,9 +79,15 @@ class CostFunction:
 
         window = 730 if window is None else window
         data = pd.DataFrame({'net_electricity_consumption':net_electricity_consumption})
+        if data.empty:
+            return []
         data['group'] = (data.index/window).astype(int)
         data = data.groupby(['group'])[['net_electricity_consumption']].agg(['mean','max'])
-        data['load_factor'] = 1 - (data[('net_electricity_consumption','mean')]/data[('net_electricity_consumption','max')])
+        means = data[('net_electricity_consumption', 'mean')]
+        peaks = data[('net_electricity_consumption', 'max')]
+        valid = peaks > float(ZERO_DIVISION_PLACEHOLDER)
+        safe_peaks = np.where(valid, peaks, 1.0)
+        data['load_factor'] = np.where(valid, 1.0 - (means / safe_peaks), np.nan)
         data['load_factor'] = data['load_factor'].rolling(window=data.shape[0],min_periods=1).mean()
         
         return data['load_factor'].tolist()
@@ -102,6 +109,8 @@ class CostFunction:
             Average daily peak cost.
         """
 
+        if len(net_electricity_consumption) == 0:
+            return []
         window = 24 if window is None else window
         data = pd.DataFrame({'net_electricity_consumption':net_electricity_consumption})
         data['group'] = (data.index/window).astype(int)
@@ -345,15 +354,19 @@ class CostFunction:
         })
         data['expected_energy'] = data['expected_energy'].where(np.isfinite(data['expected_energy']), 0.0).clip(lower=0.0)
         data['served_energy'] = data['served_energy'].where(np.isfinite(data['served_energy']), 0.0).clip(lower=0.0)
-        data['power_outage'] = pd.to_numeric(data['power_outage'], errors='coerce').fillna(0.0)
+        outage_num = pd.to_numeric(data['power_outage'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
         data['unserved_energy'] = (data['expected_energy'] - data['served_energy']).clip(lower=0.0)
-        data.loc[data['power_outage'] == 0, ['unserved_energy', 'expected_energy']] = 0.0
+        data.loc[~np.isfinite(outage_num) | (outage_num == 0.0), ['unserved_energy', 'expected_energy']] = 0.0
         data['unserved_energy'] = data['unserved_energy'].rolling(window=data.shape[0], min_periods=1).sum()
-        expected_energy = data['expected_energy'].sum()
-
-        if expected_energy <= 0.0:
+        cum_expected = data['expected_energy'].rolling(window=data.shape[0], min_periods=1).sum()
+        if float(cum_expected.iloc[-1]) <= 0.0:
             return [0.0]*data.shape[0]
-
-        data['unserved_energy'] = data['unserved_energy']/expected_energy
-
-        return data['unserved_energy'].tolist()
+        unserved_arr = data['unserved_energy'].to_numpy(dtype='float64')
+        expected_arr = cum_expected.to_numpy(dtype='float64')
+        ratio = np.divide(
+            unserved_arr,
+            expected_arr,
+            out=np.zeros_like(unserved_arr, dtype='float64'),
+            where=expected_arr > 0.0,
+        )
+        return ratio.tolist()

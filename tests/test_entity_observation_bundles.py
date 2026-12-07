@@ -128,9 +128,9 @@ def test_core_bundle_adds_canonical_features_and_metadata():
         env.reset(seed=0)
         building_features = env.entity_specs["tables"]["building"]["features"]
         assert "net_power_kw" in building_features
-        assert "net_energy_kwh_step" in building_features
         assert "load_power_kw" in building_features
-        assert "load_energy_kwh_step" in building_features
+        assert "net_energy_kwh_step" not in building_features
+        assert "load_energy_kwh_step" not in building_features
 
         building_meta = env.entity_specs["tables"]["building"]["feature_metadata"]["net_power_kw"]
         assert building_meta["unit"] == "kw"
@@ -155,12 +155,9 @@ def test_core_bundle_adds_ev_charging_flexibility_features():
             "time_until_departure_ratio",
             "energy_to_required_soc_kwh",
             "required_average_power_kw",
-            "avg_power_to_departure_kw",
             "charging_slack_kw",
             "charging_priority_ratio",
             "connected_ev_soc_min_ratio",
-            "connected_ev_energy_available_kwh",
-            "connected_ev_energy_to_full_kwh",
             "can_charge",
             "can_discharge",
             "available_charge_power_kw",
@@ -208,11 +205,16 @@ def test_core_bundle_adds_ev_charging_flexibility_features():
         capacity = value("connected_ev_battery_capacity_kwh")
         max_charging_power = value("max_charging_power_kw")
         charge_efficiency = value("charge_efficiency_at_max_ratio")
+        # Powers are AC-side: stored energy divided by the charger efficiency times the EV battery's one-way
+        # efficiency at full charger power (#421).
+        ref = env._entity_service._charger_refs[row]
+        battery = env.buildings[ref.building_index]._charger_lookup[ref.charger_id].connected_electric_vehicle.battery
+        conversion = charge_efficiency * battery.get_current_efficiency(max_charging_power * charge_efficiency) ** 0.5
         expected_energy = max((required_soc - current_soc) * max(capacity, 0.0), 0.0)
-        expected_required_power = expected_energy / max(hours, 1.0e-6) if expected_energy > 0.0 else 0.0
+        expected_required_power = expected_energy / (max(hours, 1.0e-6) * conversion) if expected_energy > 0.0 else 0.0
         expected_energy_to_full = max((1.0 - current_soc) * max(capacity, 0.0), 0.0)
         expected_max_deliverable = min(
-            value("available_charge_power_kw") * max(hours, 0.0) * max(charge_efficiency, 1.0e-6),
+            value("available_charge_power_kw") * max(hours, 0.0) * conversion,
             expected_energy_to_full,
         )
         if expected_energy <= 0.0:
@@ -222,14 +224,14 @@ def test_core_bundle_adds_ev_charging_flexibility_features():
         else:
             expected_priority = np.clip(expected_required_power / max(max_charging_power, 1.0e-6), 0.0, 1.0)
 
-        assert hours == pytest.approx(departure_steps * step_hours)
+        # plus_evs uses 0-based departure countdowns (0 on the last connected step), so usable remaining
+        # charging steps include the current step (departure_steps + 1).
+        assert hours == pytest.approx((departure_steps + 1.0) * step_hours)
         assert value("time_until_departure_ratio") == pytest.approx(np.clip(hours / 24.0, 0.0, 1.0))
         assert value("energy_to_required_soc_kwh") == pytest.approx(expected_energy)
         assert value("required_average_power_kw") == pytest.approx(expected_required_power)
-        assert value("avg_power_to_departure_kw") == pytest.approx(expected_required_power)
         assert value("charging_slack_kw") == pytest.approx(max_charging_power - expected_required_power)
         assert value("charging_priority_ratio") == pytest.approx(expected_priority)
-        assert value("connected_ev_energy_to_full_kwh") == pytest.approx(expected_energy_to_full)
         assert value("max_deliverable_energy_until_departure_kwh") == pytest.approx(expected_max_deliverable)
         assert value("departure_energy_margin_kwh") == pytest.approx(expected_max_deliverable - expected_energy)
         expected_feasibility = expected_energy / max(expected_max_deliverable, 1.0e-6) if expected_energy > 0.0 else 0.0
@@ -286,10 +288,12 @@ def test_base_entity_features_add_static_asset_capabilities_without_core_bundle(
 
         storage_features = env.entity_specs["tables"]["storage"]["features"]
         storage_meta = env.entity_specs["tables"]["storage"]["feature_metadata"]
-        for feature in ["min_charge_power_kw", "min_discharge_power_kw", "efficiency_ratio", "round_trip_efficiency_ratio"]:
+        for feature in ["efficiency_ratio"]:
             assert feature in storage_features
             assert storage_meta[feature]["bundle"] == "entity_base"
             assert storage_meta[feature]["legacy"] is False
+        for removed in ["min_charge_power_kw", "min_discharge_power_kw", "one_way_efficiency_ratio"]:
+            assert removed not in storage_features
     finally:
         env.close()
 
@@ -318,12 +322,14 @@ def test_core_bundle_exposes_incoming_ev_departure_requirements():
         required_soc = value("incoming_ev_required_soc_departure")
         departure_steps = value("incoming_ev_departure_time_step")
         hours = value("incoming_ev_hours_until_departure")
-        assert required_soc == pytest.approx(-0.1) or 0.0 <= required_soc <= 1.0
+        assert required_soc == pytest.approx(-1.0) or 0.0 <= required_soc <= 1.0
         if departure_steps < 0.0:
             assert hours == pytest.approx(-1.0)
             assert value("incoming_ev_time_until_departure_ratio") == pytest.approx(-1.0)
         else:
-            assert hours == pytest.approx(departure_steps * step_hours)
+            # plus_evs uses 0-based departure countdowns (0 on the last connected step), so usable remaining
+            # charging steps include the current step (departure_steps + 1).
+            assert hours == pytest.approx((departure_steps + 1.0) * step_hours)
             assert value("incoming_ev_time_until_departure_ratio") == pytest.approx(np.clip(hours / 24.0, 0.0, 1.0))
     finally:
         env.close()
@@ -354,16 +360,17 @@ def test_temporal_bundle_toggle_changes_presence_of_temporal_features():
         on_env.reset(seed=0)
         off_features = set(off_env.entity_specs["tables"]["building"]["features"])
         on_features = set(on_env.entity_specs["tables"]["building"]["features"])
-        assert "net_energy_prev_1_kwh_step" not in off_features
-        assert "net_energy_prev_1_kwh_step" in on_features
+        on_district = set(on_env.entity_specs["tables"]["district"]["features"])
+        assert "net_energy_prev_3_mean_kwh_step" not in off_features
         assert "net_energy_prev_3_mean_kwh_step" in on_features
-        for feature in ["hour_sin", "hour_cos", "seconds_of_day_sin", "seconds_of_day_cos", "is_weekend"]:
-            assert feature in on_features
+        for feature in ["hour_sin", "hour_cos", "day_type_sin", "day_type_cos", "month_sin", "month_cos", "is_weekend"]:
+            assert feature in on_district
+            assert feature not in on_features
         assert "time_step" not in on_features
-        assert "time_step" not in set(on_env.entity_specs["tables"]["district"]["features"])
-        temporal_meta = on_env.entity_specs["tables"]["building"]["feature_metadata"]["net_energy_prev_1_kwh_step"]
+        assert "time_step" not in on_district
+        temporal_meta = on_env.entity_specs["tables"]["building"]["feature_metadata"]["net_energy_prev_3_mean_kwh_step"]
         assert temporal_meta["unit"] == "kwh_step"
-        district_temporal_meta = on_env.entity_specs["tables"]["district"]["feature_metadata"]["community_net_prev_1_kwh_step"]
+        district_temporal_meta = on_env.entity_specs["tables"]["district"]["feature_metadata"]["community_net_prev_3_mean_kwh_step"]
         assert district_temporal_meta["unit"] == "kwh_step"
         obs, _ = on_env.reset(seed=0)
         assert obs["meta"]["time_step"] == 0
@@ -387,24 +394,14 @@ def test_temporal_bundle_prev_1_uses_latest_settled_step():
         district_features = env.entity_specs["tables"]["district"]["features"]
         building = env.buildings[0]
 
-        assert obs["tables"]["building"][0, building_features.index("net_energy_prev_1_kwh_step")] == pytest.approx(
-            building.net_electricity_consumption[latest_settled_step]
-        )
         assert obs["tables"]["building"][0, building_features.index("net_energy_prev_3_mean_kwh_step")] == pytest.approx(
             float(np.mean([building.net_electricity_consumption[i] for i in window]))
         )
 
-        expected_community_prev_1 = sum(
-            b.net_electricity_consumption[latest_settled_step]
-            for b in env.buildings
-        )
         expected_community_prev_3 = float(np.mean([
             sum(b.net_electricity_consumption[i] for b in env.buildings)
             for i in window
         ]))
-        assert obs["tables"]["district"][0, district_features.index("community_net_prev_1_kwh_step")] == pytest.approx(
-            expected_community_prev_1
-        )
         assert obs["tables"]["district"][0, district_features.index("community_net_prev_3_mean_kwh_step")] == pytest.approx(
             expected_community_prev_3
         )
@@ -414,6 +411,9 @@ def test_temporal_bundle_prev_1_uses_latest_settled_step():
 
 def test_derived_forecast_bundle_uses_physical_horizons(tmp_path: Path):
     schema_path = _minute_schema_with_bundles(tmp_path, derived_forecast=True)
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema["derived_forecasts"] = {"load_pv_method": "actual_future"}
+    schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
     env = CityLearnEnv(str(schema_path), interface="entity", central_agent=True, episode_time_steps=8, random_seed=0)
 
     try:
@@ -471,11 +471,13 @@ def test_daily_persistence_derived_forecast_never_reads_future_truth():
     }
 
     # At t=100, a 15-minute forecast uses the corresponding point on the
-    # previous day: (100 + 1) - 96 = 5.
+    # previous day: (100 + 1) - 96 = 5, and a 24h forecast uses t - 96 = 4 (never t=100).
     assert service._derived_forecast_point_index_from_steps(100, 1, 1000) == 5
-    # During the first day no causal daily reference exists, so cold start is
-    # the current observation, never the future target.
-    assert service._derived_forecast_point_index_from_steps(10, 24, 1000) == 10
+    assert service._derived_forecast_point_index_from_steps(100, 96, 1000) == 4
+    # During the first day no causal daily reference exists, so cold start uses
+    # the last settled interval (t - 1), or -1 (emitting 0.0) at t = 0 (#524).
+    assert service._derived_forecast_point_index_from_steps(10, 24, 1000) == 9
+    assert service._derived_forecast_point_index_from_steps(0, 1, 1000) == -1
     metadata = service._forecast_config_meta()
     assert metadata["source"] == "mixed_causal"
     assert metadata["load_pv_method"] == "daily_persistence"
@@ -530,15 +532,15 @@ def test_storage_available_energy_scales_with_step_seconds(seconds_per_time_step
         energy_available=10.0,
         max_charge_power=4.0,
         max_discharge_power=4.0,
-        efficiency=1.0,
+        one_way_efficiency=1.0,
         step_hours=step_hours,
         include_headroom=False,
     )
 
-    assert metrics["available_charge_energy_kwh_step"] == pytest.approx(metrics["available_charge_power_kw"] * step_hours)
-    assert metrics["available_discharge_energy_kwh_step"] == pytest.approx(
-        metrics["available_discharge_power_kw"] * step_hours
-    )
+    assert metrics["available_charge_power_kw"] == pytest.approx(min(4.0, 10.0 / step_hours))
+    assert metrics["available_discharge_power_kw"] == pytest.approx(min(4.0, 10.0 / step_hours))
+    assert "available_charge_energy_kwh_step" not in metrics
+    assert "available_discharge_energy_kwh_step" not in metrics
 
 
 def test_action_feedback_bundle_distinguishes_requested_limited_and_applied(tmp_path: Path):
@@ -567,11 +569,11 @@ def test_action_feedback_bundle_distinguishes_requested_limited_and_applied(tmp_
         assert 0.0 < charger_value("last_limited_action_normalized") < 1.0
         assert charger_value("last_requested_power_kw") == pytest.approx(7.2)
         assert charger_value("last_limited_power_kw") == pytest.approx(1.0, abs=1.0e-5)
-        assert 0.0 < charger_value("last_applied_power_kw") <= charger_value("last_limited_power_kw")
+        assert 0.0 < charger_value("applied_power_kw") <= charger_value("last_limited_power_kw")
         assert charger_value("clip_reason_building_headroom") == pytest.approx(1.0)
         assert charger_value("can_charge") == pytest.approx(1.0)
         assert charger_value("available_charge_power_kw") == pytest.approx(
-            charger_value("last_applied_power_kw"),
+            charger_value("applied_power_kw"),
             abs=1.0e-5,
         )
         assert charger_value("available_charge_action_normalized") > 0.0
@@ -583,7 +585,7 @@ def test_action_feedback_bundle_distinguishes_requested_limited_and_applied(tmp_
         env.close()
 
 
-@pytest.mark.parametrize('headroom', [10.0, 0.5])
+@pytest.mark.parametrize('headroom', [10.0, 0.5, 0.05])
 def test_near_full_ev_availability_allows_viable_command_only_inside_headroom(tmp_path, headroom):
     schema_path = _minute_schema_with_bundles(tmp_path, action_feedback=True)
     env = CityLearnEnv(str(schema_path), interface='entity', central_agent=True, random_seed=0)
@@ -600,11 +602,14 @@ def test_near_full_ev_availability_allows_viable_command_only_inside_headroom(tm
         row = obs['tables']['charger'][0]
         available_kw = row[names.index('available_charge_power_kw')]
         action = row[names.index('available_charge_action_normalized')]
-        assert 0.0 < available_kw < charger.min_charging_power
-        if headroom < charger.min_charging_power:
+        # At SOC=0.999, top-off requires ~0.087 kW AC: non_scalable top-off fits inside 0.5 kW
+        # headroom even below min_charging_power (1.38 kW), while 0.05 kW cannot fit the top-off.
+        if headroom < 0.08:
+            assert available_kw == 0.0
             assert action == 0.0
             assert row[names.index('can_charge')] == 0.0
         else:
+            assert 0.0 < available_kw < charger.min_charging_power
             assert action * charger.max_charging_power == pytest.approx(charger.min_charging_power)
             charger.update_connected_electric_vehicle_soc(float(action))
             assert ev.battery.soc[0] == pytest.approx(1.0, abs=1e-6)
@@ -637,13 +642,14 @@ def test_faded_ev_reports_the_energy_its_battery_accepts(tmp_path, soc):
             return _payload_value(env, payload, table, name)
 
         energy_before = battery.energy_init
+        degraded_before = battery.degraded_capacity
         battery.charge(charger.max_charging_power * 0.25)
         accepted = battery.energy_init - energy_before
+        step_fade = degraded_before - battery.degraded_capacity
 
-        assert value("charger", "connected_ev_energy_to_full_kwh") == pytest.approx(accepted, abs=1.0e-5)
-        assert value("ev", "energy_to_full_kwh") == pytest.approx(accepted, abs=1.0e-5)
+        assert value("ev", "energy_to_full_kwh") == pytest.approx(accepted + step_fade, abs=1.0e-5)
         assert value("building", "flexible_energy_to_full_kwh") == pytest.approx(
-            value("storage", "energy_to_full_kwh") + accepted, abs=1.0e-5
+            value("storage", "energy_to_full_kwh") + accepted + step_fade, abs=1.0e-5
         )
         if soc == 0.995:
             assert accepted == 0.0
@@ -661,24 +667,6 @@ def test_faded_ev_reports_the_energy_its_battery_accepts(tmp_path, soc):
         env.close()
 
 
-def test_physics_version_1_keeps_the_nominal_energy_to_full_of_a_faded_ev(tmp_path):
-    schema_path = _minute_schema_with_bundles(tmp_path)
-    env = CityLearnEnv(str(schema_path), interface="entity", central_agent=True, random_seed=0, physics_version=1)
-    try:
-        env.reset(seed=0)
-        battery = env.buildings[0].electric_vehicle_chargers[0].connected_electric_vehicle.battery
-        battery._capacity_history.append(0.99 * battery.capacity)
-        battery.soc[0] = 0.995
-        payload = entity_service(env).observation_payload()
-
-        assert _payload_value(env, payload, "charger", "connected_ev_energy_to_full_kwh") == pytest.approx(
-            0.005 * battery.capacity, rel=1.0e-5
-        )
-        assert _payload_value(env, payload, "charger", "can_charge") == 1.0
-    finally:
-        env.close()
-
-
 def test_faded_storage_battery_reports_no_charge_headroom_when_full(tmp_path):
     schema_path = _minute_schema_with_bundles(tmp_path)
     env = CityLearnEnv(str(schema_path), interface="entity", central_agent=True, random_seed=0)
@@ -691,7 +679,7 @@ def test_faded_storage_battery_reports_no_charge_headroom_when_full(tmp_path):
         payload = entity_service(env).observation_payload()
 
         assert storage.preview_charge(1.0) == 0.0
-        assert _payload_value(env, payload, "storage", "degraded_capacity_kwh") == pytest.approx(0.98 * storage.capacity)
+        assert "degraded_capacity_kwh" not in env.entity_specs["tables"]["storage"]["features"]
         for name in (
             "energy_to_full_kwh",
             "available_charge_power_kw",
@@ -769,30 +757,15 @@ def test_power_energy_kwh_step_consistency_for_core_metrics():
         step_hours = env.seconds_per_time_step / 3600.0
 
         building_features = env.entity_specs["tables"]["building"]["features"]
-        pairs = [
-            ("net_power_kw", "net_energy_kwh_step"),
-            ("import_power_kw", "import_energy_kwh_step"),
-            ("export_power_kw", "export_energy_kwh_step"),
-            ("pv_power_kw", "pv_energy_kwh_step"),
-            ("pv_surplus_power_kw", "pv_surplus_energy_kwh_step"),
-            ("flexible_charge_power_capacity_kw", "flexible_charge_energy_capacity_kwh_step"),
-            ("flexible_discharge_power_capacity_kw", "flexible_discharge_energy_capacity_kwh_step"),
-        ]
-
-        for power_name, energy_name in pairs:
-            p_ix = building_features.index(power_name)
-            e_ix = building_features.index(energy_name)
-            power = float(obs["tables"]["building"][0, p_ix])
-            energy = float(obs["tables"]["building"][0, e_ix])
-            assert energy == pytest.approx(power * step_hours, rel=1.0e-5, abs=1.0e-5)
-
         obs, *_ = env.step(_zero_entity_actions(env))
+        net_power = float(obs["tables"]["building"][0, building_features.index("net_power_kw")])
+        net_energy = float(obs["tables"]["building"][0, building_features.index("net_electricity_consumption")])
+        assert net_energy == pytest.approx(net_power * step_hours, rel=1.0e-5, abs=1.0e-5)
+
         district_features = env.entity_specs["tables"]["district"]["features"]
-        p_ix = district_features.index("community_net_power_kw")
-        e_ix = district_features.index("community_net_energy_kwh_step")
-        power = float(obs["tables"]["district"][0, p_ix])
-        energy = float(obs["tables"]["district"][0, e_ix])
-        assert energy == pytest.approx(power * step_hours, rel=1.0e-5, abs=1.0e-5)
+        comm_net = float(obs["tables"]["district"][0, district_features.index("community_net_power_kw")])
+        expected_comm_net = float(np.sum(obs["tables"]["building"][:, building_features.index("net_power_kw")]))
+        assert comm_net == pytest.approx(expected_comm_net, rel=1.0e-5, abs=1.0e-5)
         for feature in [
             "building_import_headroom_kw",
             "building_export_headroom_kw",
@@ -820,8 +793,6 @@ def test_core_bundle_exposes_storage_pv_and_phase_power_descriptors():
         storage_features = env.entity_specs["tables"]["storage"]["features"]
         storage_meta = env.entity_specs["tables"]["storage"]["feature_metadata"]
         for feature in [
-            "current_efficiency_ratio",
-            "degraded_capacity_kwh",
             "soc_min_ratio",
             "can_charge",
             "can_discharge",
@@ -829,10 +800,6 @@ def test_core_bundle_exposes_storage_pv_and_phase_power_descriptors():
             "available_discharge_power_kw",
             "available_charge_action_normalized",
             "available_discharge_action_normalized",
-            "available_charge_energy_kwh_step",
-            "available_discharge_energy_kwh_step",
-            "max_charge_energy_kwh_step",
-            "max_discharge_energy_kwh_step",
             "charge_headroom_ratio",
             "discharge_available_ratio",
             "usable_soc_ratio",
@@ -854,18 +821,6 @@ def test_core_bundle_exposes_storage_pv_and_phase_power_descriptors():
             )
             assert storage_value("available_discharge_action_normalized") == pytest.approx(
                 storage_value("available_discharge_power_kw") / max(nominal_power, 1.0e-6)
-            )
-            assert storage_value("available_charge_energy_kwh_step") == pytest.approx(
-                storage_value("available_charge_power_kw") * env.seconds_per_time_step / 3600.0
-            )
-            assert storage_value("available_discharge_energy_kwh_step") == pytest.approx(
-                storage_value("available_discharge_power_kw") * env.seconds_per_time_step / 3600.0
-            )
-            assert storage_value("max_charge_energy_kwh_step") == pytest.approx(
-                storage_value("max_charge_power_kw") * env.seconds_per_time_step / 3600.0
-            )
-            assert storage_value("max_discharge_energy_kwh_step") == pytest.approx(
-                storage_value("max_discharge_power_kw") * env.seconds_per_time_step / 3600.0
             )
             assert 0.0 <= storage_value("charge_headroom_ratio") <= 1.0
             assert 0.0 <= storage_value("discharge_available_ratio") <= 1.0

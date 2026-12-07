@@ -2,21 +2,11 @@ import logging
 from typing import Any, List, Mapping
 from gymnasium import spaces
 import numpy as np
-from citylearn import random_streams
 from citylearn.base import Environment
 from citylearn.citylearn import CityLearnEnv
 
 LOGGER = logging.getLogger(__name__)
 
-
-def __getattr__(name: str):
-    # Deprecated names of renamed classes resolve to the same class, also for unpickling and import paths.
-    if name == 'BaselineAgent':
-        from citylearn.agents._renamed import renamed
-
-        return renamed(__name__, 'BaselineAgent', 'NoControlAgent', NoControlAgent)
-
-    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 def get_env_attr(env, name: str):
     """Read an attribute from the outermost wrapper that defines it, else from the base environment.
@@ -89,12 +79,9 @@ class Agent(Environment):
             episode_tracker=self.env.unwrapped.episode_tracker,
             time_step_ratio=self.env.unwrapped.time_step_ratio
         )
-        # The agent's own random streams follow the derivation of its environment's streams. The default is not
-        # stored, so agents saved before the setting existed load with the same attributes as new ones.
-        random_stream_version = getattr(self.env.unwrapped, 'random_stream_version', None)
-
-        if random_stream_version != random_streams.DEFAULT_RANDOM_STREAM_VERSION:
-            self._set_random_stream(random_stream_version=random_stream_version)
+        # Random actions follow `random_seed`; a space the caller has already seeded keeps its stream. The layout
+        # generation is stored only once a dynamic topology changes it, so agents load as saved by older releases.
+        self._seed_action_spaces()
         self.reset()
 
     @property
@@ -141,7 +128,7 @@ class Agent(Environment):
     def action_dimension(self) -> List[int]:
         """Number of returned actions."""
 
-        return [s.shape[0] for s in self.action_space]
+        return [1 if len(s.shape) == 0 else int(s.shape[0]) for s in self.action_space]
 
     @property
     def actions(self) -> List[List[List[Any]]]:
@@ -236,8 +223,7 @@ class Agent(Environment):
                 deterministic = deterministic or (deterministic_finish and episode >= episodes - 1)
                 observations, _ = self.env.reset()
                 self.episode_time_steps = self.episode_tracker.episode_time_steps
-                terminated = env.terminated
-                truncated = env.truncated
+                terminated, truncated = env._episode_end_flags()
                 time_step = 0
                 rewards_list = []
                 rewards_by_member = {}
@@ -329,8 +315,13 @@ class Agent(Environment):
 
         env = self.env.unwrapped
         if is_entity_interface(env) and getattr(env, 'topology_mode', 'static') == 'dynamic':
-            self.action_space = env.flat_action_space
+            action_space = env.flat_action_space
+            if any(new is not old for new, old in zip(action_space, self.action_space)) or len(action_space) != len(self.action_space):
+                # A new layout gets new spaces, seeded from a stream of their own so they do not repeat earlier draws.
+                self._action_space_generation = getattr(self, '_action_space_generation', 0) + 1
+            self.action_space = action_space
             self.action_names = env.action_names
+            self._seed_action_spaces()
 
     def __set_logger(self, logging_level: int = None):
         """Set logging level."""
@@ -354,7 +345,8 @@ class Agent(Environment):
     def _get_seed(self, *key: int) -> int:
         """Seed of one of the agent's random streams, derived from :attr:`random_seed` and `key`.
 
-        Keys in use: ``(0, i)`` for action space ``i`` (see :meth:`_seed_action_spaces`), ``(1, i)`` for the SAC
+        Keys in use: ``(0, i)`` for action space ``i`` (``(0, i, g)`` after the ``g``-th dynamic-topology layout
+        change, see :meth:`_seed_action_spaces`), ``(1, i)`` for the SAC
         replay buffer of action space ``i``, ``(2,)`` for the SAC policy noise and ``(3, i)`` for the MARLISA PCA of
         action space ``i``.
         """
@@ -369,12 +361,15 @@ class Agent(Environment):
         caller has seeded keep their stream.
         """
 
+        generation = int(getattr(self, '_action_space_generation', 0) or 0)
+
         for i, space in enumerate(self.action_space):
             if getattr(space, '_np_random', None) is None:
-                space.seed(self._get_seed(0, i))
+                key = (0, i) if generation == 0 else (0, i, generation)
+                space.seed(self._get_seed(*key))
 
     def episode_random_generator(self, purpose: str) -> np.random.Generator:
-        """Generator of `purpose` for the current episode (``random_stream_version='v2'``).
+        """Generator of `purpose` for the current episode.
 
         The generator is derived from :py:attr:`random_seed`, `purpose` and the episode key of the shared
         episode tracker, and persists for the rest of the episode, so draws within an episode come from one
@@ -407,9 +402,9 @@ class Agent(Environment):
 class NoControlAgent(Agent):
     r"""Passive no-control agent: every active control action is disabled.
 
-    Up to CityLearn 3.6.0 this class was called ``BaselineAgent``. That name is a deprecated alias that will be
-    removed in a later release: in CityLearn, "baseline" names the KPI counterfactual (the same buildings without
-    storage, with PV), while this agent controls nothing.
+    Up to CityLearn 3.6.0 this class was called ``BaselineAgent``; that alias was removed in CityLearn 3.8.1. In
+    CityLearn, "baseline" names the KPI counterfactual (the same buildings without storage, with PV), while this
+    agent controls nothing.
 
     This agent will provide results for when there is no storage for load shifting and no heat pump partial load. 
     The storage actions prescribed will be 0.0 and the heat pump will have no action, i.e. `None`, causing it to 
