@@ -9,6 +9,7 @@ O [guia de publicação](publishing.md) descreve o procedimento para mantenedore
 
 ## Por publicar
 
+- **Ambientes virtuais em shells POSIX.** `run_work_order()` consegue ativar um ambiente virtual quando `/bin/sh` não disponibiliza `source`, como acontece com `dash`. Os resultados das simulações e os KPIs não mudam ([#398](https://github.com/citylearn-project/CityLearn/pull/398)).
 - Os horários de carregamento aceitam energia de viagem fixa opcional (`electric_vehicle_trip_energy_kwh`) nas primeiras linhas das sessões, deduzindo a energia de viagem com sinal à carga simulada na bateria do VE entre visitas e fronteiras `ev_soc_carryover`, inicializando as primeiras visitas em janelas independentes a meio do ano a partir das referências registadas de SOC à chegada e reportando chegadas esgotadas através de `district_ev_energy_accounting_unserved_trip_energy_kwh` e `district_ev_energy_accounting_depleted_trips_count` ([#553](https://github.com/citylearn-project/CityLearn/pull/553)).
 
 ## v3.9.3 - 2026-12-03
