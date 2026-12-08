@@ -118,17 +118,20 @@ across open pull requests.
 ## Pull requests
 
 1. Target `master`, link the related issue when applicable, and fill in the pull
-   request template clearly.
+   request template clearly: explain the goal and motivation of the change,
+   what was modified, and the exact validations you ran locally (including any
+   checks you could not run).
 2. Sign off every commit (`git commit -s`): the Developer Certificate of Origin
    (DCO) check fails without a `Signed-off-by` line from the commit author.
-3. Add tests for new behaviour and a regression test for every bug fix.
+3. Add tests for new behaviour and a regression test for every bug fix, and run
+   the matching validations before opening the pull request.
 4. State plainly in the pull request description whether simulated results,
    KPIs, observation/action spaces or schemas change on bundled datasets.
 5. Leave `docs/releases.md` and `docs/pt/releases.md` untouched; update user
    guides and migration notes only when the change alters user-facing behaviour
    or contracts.
 6. Keep each pull request scoped to one standalone topic so it can be reviewed
-   and reverted cleanly.
+   and reverted cleanly, and avoid reformatting unrelated code or data files.
 
 CI runs linting, the test suite on Python 3.10 to 3.14 (including NumPy 1.x on
 Python 3.10), installation checks on macOS and Windows, strict runtime audits
