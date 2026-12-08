@@ -8,6 +8,7 @@ reward and KPIs read, does not depend on the placeholder held for the next step.
 """
 
 import numpy as np
+import pytest
 
 from citylearn.citylearn import CityLearnEnv
 
@@ -88,6 +89,106 @@ def _quebec_temperatures(monkeypatch, steps=30):
 
     assert all(not b.dynamics.training for b in env.buildings), 'dynamics must run in inference mode'
     return np.concatenate([b.energy_simulation.indoor_dry_bulb_temperature[:b.time_step].copy() for b in env.buildings])
+
+
+def test_lstm_input_preprocessing_versions_keep_legacy_behavior_available():
+    from citylearn.building import LSTMDynamicsBuilding
+    from citylearn.dynamics import LSTMDynamics
+
+    def dynamics(**kwargs):
+        return LSTMDynamics(
+            filepath='unused.pth', input_observation_names=['direct_solar_irradiance'],
+            input_normalization_minimum=[0.0], input_normalization_maximum=[100.0],
+            hidden_size=1, num_layers=1, lookback=1, **kwargs,
+        )
+
+    building = object.__new__(LSTMDynamicsBuilding)
+    legacy = dynamics()
+    building.dynamics = legacy
+    assert legacy.input_preprocessing_version == 1
+    assert building._normalize_dynamics_input('direct_solar_irradiance', -999.0, 0.0, 100.0) == pytest.approx(-9.99)
+
+    current = dynamics(input_preprocessing_version='2')
+    building.dynamics = current
+    assert current.input_preprocessing_version == 2
+    assert building._normalize_dynamics_input('direct_solar_irradiance', -999.0, 0.0, 100.0) == 0.0
+    assert building._normalize_dynamics_input('direct_solar_irradiance', 50.0, 0.0, 100.0) == 0.5
+
+
+def test_quebec_lstm_maps_missing_solar_sentinel_to_zero(monkeypatch):
+    """Quebec LSTM v2 must not normalize its -999 irradiance sentinel as physical weather.
+
+    This covers the row-4475 crash in #486. The separate 75252 underprediction at row 4394
+    uses valid in-range inputs and is not fixed by this sentinel correction.
+    """
+    import torch
+
+    import citylearn.utilities as utilities
+    from citylearn.agents.baseline import RBCSmartPolicy
+
+    original = utilities.FileHandler.read_pickle
+    monkeypatch.setattr(
+        utilities.FileHandler, 'read_pickle',
+        staticmethod(lambda path, **kwargs: _NoInteraction() if str(path).endswith('.pkl') else original(path, **kwargs)),
+    )
+
+    original_thread_count = torch.get_num_threads()
+    torch.set_num_threads(1)
+    env = None
+
+    try:
+        env = CityLearnEnv('quebec_neighborhood_without_demand_response_set_points', central_agent=True, random_seed=0)
+        observations, _ = env.reset(options={'episode_index': 2})
+        agent = RBCSmartPolicy(env, hvac='dataset_demand')
+        building = next(b for b in env.buildings if b.name == 'resstock-amy2018-2021-release-1-430942')
+        dynamics = building.dynamics
+        assert dynamics.input_preprocessing_version == 2
+
+        direct_index = dynamics.input_observation_names.index('direct_solar_irradiance')
+        diffuse_index = dynamics.input_observation_names.index('diffuse_solar_irradiance')
+        start = env.episode_tracker.episode_start_time_step
+        samples = {}
+
+        for _ in range(156):
+            observations, _, _, _, _ = env.step(agent.predict(observations))
+            row = start + building.time_step - 1
+
+            if row in (4455, 4475):
+                time_step = building.time_step - 1
+                samples[row] = {
+                    'direct': float(building.weather.direct_solar_irradiance[time_step]),
+                    'diffuse': float(building.weather.diffuse_solar_irradiance[time_step]),
+                    'direct_input': float(dynamics._model_input[direct_index][-1]),
+                    'diffuse_input': float(dynamics._model_input[diffuse_index][-1]),
+                    'temperature': float(building.energy_simulation.indoor_dry_bulb_temperature[time_step]),
+                    'source_temperature': float(building.energy_simulation.indoor_dry_bulb_temperature_without_control[time_step]),
+                    'heating_demand': float(building.energy_simulation.heating_demand[time_step]),
+                    'source_heating_demand': float(building.energy_simulation.heating_demand_without_control[time_step]),
+                }
+
+        assert set(samples) == {4455, 4475}
+        valid = samples[4455]
+        for name, value, index in (
+            ('direct', valid['direct'], direct_index),
+            ('diffuse', valid['diffuse'], diffuse_index),
+        ):
+            expected = (value - dynamics.input_normalization_minimum[index]) / (
+                dynamics.input_normalization_maximum[index] - dynamics.input_normalization_minimum[index]
+            )
+            assert valid[f'{name}_input'] == pytest.approx(expected)
+
+        missing = samples[4475]
+        assert missing['direct'] == -999.0
+        assert missing['diffuse'] == -999.0
+        assert missing['direct_input'] == 0.0
+        assert missing['diffuse_input'] == 0.0
+        assert missing['heating_demand'] == pytest.approx(missing['source_heating_demand'], abs=1.0e-6)
+        assert missing['temperature'] > 15.0
+        assert abs(missing['temperature'] - missing['source_temperature']) < 1.0
+    finally:
+        if env is not None:
+            env.close()
+        torch.set_num_threads(original_thread_count)
 
 
 def test_lstm_dynamics_with_dropout_are_deterministic(monkeypatch):

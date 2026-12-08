@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import List, Union
+
+from citylearn.internal.versions import parse_version
+
 try:
     import torch
     import torch.nn
@@ -50,12 +53,15 @@ class LSTMDynamics(Dynamics, (torch.nn if torch is not None else _TorchNNPlaceho
         Probability of excluding input and recurrent connections to LSTM units from activation 
         and weight updates while training a network. This has the effect of reducing overfitting 
         and improving model performance.
+    input_preprocessing_version: int, optional
+        Input preprocessing contract. Version 1 preserves legacy values; version 2 maps the
+        weather missing-value sentinel for solar irradiance to zero before normalization.
     """
 
     def __init__(
             self, filepath: Union[Path, str], input_observation_names: List[str], input_normalization_minimum: List[float], 
             input_normalization_maximum: List[float], hidden_size: int, num_layers: int, lookback: int, input_size: int = None,
-            dropout: float = None
+            dropout: float = None, input_preprocessing_version: int = None
     ):
         if torch is None:
             from citylearn.internal.optional_dependencies import missing_dependency
@@ -70,6 +76,9 @@ class LSTMDynamics(Dynamics, (torch.nn if torch is not None else _TorchNNPlaceho
         self.input_observation_names = input_observation_names
         self.input_normalization_minimum = input_normalization_minimum
         self.input_normalization_maximum = input_normalization_maximum
+        self.input_preprocessing_version = parse_version(
+            input_preprocessing_version, (1, 2), 'dynamics.input_preprocessing_version', default=1,
+        )
         self.input_size = input_size
         self.hidden_size = hidden_size
         self.num_layers = num_layers

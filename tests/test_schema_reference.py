@@ -85,7 +85,7 @@ INVENTORY = {
     "dynamics": {"type", "attributes"},
     "dynamics.attributes": {"filename", "input_observation_names", "input_normalization_minimum",
                             "input_normalization_maximum", "hidden_size", "num_layers", "lookback", "input_size",
-                            "dropout"},
+                            "dropout", "input_preprocessing_version"},
     "occupant": {"type", "parameters_filename", "attributes"},
     "occupant.attributes": {"setpoint_increase_model_filename", "setpoint_decrease_model_filename",
                             "delta_output_map"},

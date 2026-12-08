@@ -4492,6 +4492,23 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
 
         return cached[1]
 
+    def _normalize_dynamics_input(self, name: str, value: Any, minimum: float, maximum: float) -> float:
+        """Normalize one dynamics observation under the model's input contract."""
+
+        value = as_float(value)
+
+        if (
+            getattr(self.dynamics, 'input_preprocessing_version', 1) >= 2
+            and name in ('direct_solar_irradiance', 'diffuse_solar_irradiance')
+            and value == -999.0
+        ):
+            # The bundled Quebec weather files use -999 for missing irradiance. Solar irradiance is
+            # nonnegative, and the LSTM was trained with a minimum of 0, so pass physical zero to
+            # this model input without changing the weather series seen by other consumers.
+            value = 0.0
+
+        return 0.0 if maximum == minimum else (value - minimum) / (maximum - minimum)
+
     def _update_dynamics_input(self):
         """Updates and returns the input time series for the dynmaics prediction model.
 
@@ -4509,9 +4526,7 @@ class LSTMDynamicsBuilding(DynamicsBuilding):
         # leave out the oldest set of observations and keep only the previous n
         # where n is the lookback + 1 (to include current time step observations)
         self.dynamics._model_input = [
-            l[-self.dynamics.lookback:] + [
-                0.0 if max_ == min_ else (as_float(observations[k]) - min_) / (max_ - min_)
-            ]
+            l[-self.dynamics.lookback:] + [self._normalize_dynamics_input(k, observations[k], min_, max_)]
             for l, k, min_, max_ in zip(
                 self.dynamics._model_input,
                 self.dynamics.input_observation_names,

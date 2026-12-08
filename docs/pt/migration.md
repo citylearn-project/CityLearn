@@ -6,6 +6,19 @@ usar uma cópia do repositório.
 
 Versão em inglês: [../migration.md](../migration.md).
 
+## Entradas de irradiância da LSTM do Quebec
+
+Os esquemas dos bairros do Quebec usam `dynamics.attributes.input_preprocessing_version: 2`.
+Esta versão converte um valor exato `-999.0` em `direct_solar_irradiance` ou
+`diffuse_solar_irradiance` em zero físico antes da normalização da entrada da LSTM.
+Não altera a série meteorológica nem os valores válidos de irradiância. A versão 1
+preserva as entradas anteriores do modelo; defina-a em cada bloco de dinâmica LSTM
+para reproduzir os resultados antigos do Quebec. Esquemas sem esta opção continuam
+a usar a versão 1.
+
+Esta correção trata a incompatibilidade da entrada de irradiância em falta. Não
+reajusta a LSTM nem corrige outros erros de ajuste do modelo com entradas válidas.
+
 ## Mantenha explícito o ciclo do controlador
 
 ```python

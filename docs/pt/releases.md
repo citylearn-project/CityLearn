@@ -12,6 +12,8 @@ O [guia de publicação](publishing.md) descreve o procedimento para mantenedore
 - **Ambientes virtuais em shells POSIX.** `run_work_order()` consegue ativar um ambiente virtual quando `/bin/sh` não disponibiliza `source`, como acontece com `dash`. Os resultados das simulações e os KPIs não mudam ([#398](https://github.com/citylearn-project/CityLearn/pull/398)).
 - Os horários de carregamento aceitam energia de viagem fixa opcional (`electric_vehicle_trip_energy_kwh`) nas primeiras linhas das sessões, deduzindo a energia de viagem com sinal à carga simulada na bateria do VE entre visitas e fronteiras `ev_soc_carryover`, inicializando as primeiras visitas em janelas independentes a meio do ano a partir das referências registadas de SOC à chegada e reportando chegadas esgotadas através de `district_ev_energy_accounting_unserved_trip_energy_kwh` e `district_ev_energy_accounting_depleted_trips_count` ([#553](https://github.com/citylearn-project/CityLearn/pull/553)).
 
+- **Pré-processamento de irradiância da LSTM do Quebec, versão 2.** Os dois esquemas de bairros do Quebec convertem valores ausentes exatos `-999.0` de irradiância solar direta e difusa em zero físico na entrada da LSTM. A versão 1 continua disponível para reproduzir resultados anteriores. Numa execução integral do terceiro episódio com o HVAC na procura do dataset, o número de edifícios abaixo de 15 °C caiu de 7 para 1; permanece um erro de ajuste distinto com entradas válidas no edifício `resstock-amy2018-2021-release-1-75252`, na linha 4394, pelo que esta correção não resolve todos os erros dos modelos LSTM ([#486](https://github.com/citylearn-project/CityLearn/issues/486)).
+
 ## v3.9.3 - 2026-12-03
 
 ### Novidades

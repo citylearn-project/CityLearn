@@ -307,6 +307,7 @@
           "hidden_size": 24,
           "num_layers": 2,
           "dropout": 0.3,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-247942.pth",
           "input_normalization_minimum": [
@@ -407,6 +408,7 @@
           "hidden_size": 32,
           "num_layers": 1,
           "dropout": 0.0,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-20199.pth",
           "input_normalization_minimum": [
@@ -507,6 +509,7 @@
           "hidden_size": 32,
           "num_layers": 3,
           "dropout": 0.4,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-481052.pth",
           "input_normalization_minimum": [
@@ -607,6 +610,7 @@
           "hidden_size": 56,
           "num_layers": 3,
           "dropout": 0.4,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-498771.pth",
           "input_normalization_minimum": [
@@ -707,6 +711,7 @@
           "hidden_size": 64,
           "num_layers": 3,
           "dropout": 0.4,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-199613.pth",
           "input_normalization_minimum": [
@@ -807,6 +812,7 @@
           "hidden_size": 16,
           "num_layers": 3,
           "dropout": 0.0,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-75252.pth",
           "input_normalization_minimum": [
@@ -907,6 +913,7 @@
           "hidden_size": 16,
           "num_layers": 2,
           "dropout": 0.1,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-546814.pth",
           "input_normalization_minimum": [
@@ -1007,6 +1014,7 @@
           "hidden_size": 48,
           "num_layers": 2,
           "dropout": 0.0,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-4421.pth",
           "input_normalization_minimum": [
@@ -1107,6 +1115,7 @@
           "hidden_size": 16,
           "num_layers": 2,
           "dropout": 0.1,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-508889.pth",
           "input_normalization_minimum": [
@@ -1207,6 +1216,7 @@
           "hidden_size": 40,
           "num_layers": 2,
           "dropout": 0.1,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-79194.pth",
           "input_normalization_minimum": [
@@ -1307,6 +1317,7 @@
           "hidden_size": 56,
           "num_layers": 3,
           "dropout": 0.3,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-430942.pth",
           "input_normalization_minimum": [
@@ -1407,6 +1418,7 @@
           "hidden_size": 24,
           "num_layers": 3,
           "dropout": 0.0,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-450491.pth",
           "input_normalization_minimum": [
@@ -1507,6 +1519,7 @@
           "hidden_size": 40,
           "num_layers": 3,
           "dropout": 0.2,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-391597.pth",
           "input_normalization_minimum": [
@@ -1607,6 +1620,7 @@
           "hidden_size": 24,
           "num_layers": 3,
           "dropout": 0.4,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-245723.pth",
           "input_normalization_minimum": [
@@ -1707,6 +1721,7 @@
           "hidden_size": 32,
           "num_layers": 2,
           "dropout": 0.4,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-525859.pth",
           "input_normalization_minimum": [
@@ -1807,6 +1822,7 @@
           "hidden_size": 56,
           "num_layers": 2,
           "dropout": 0.0,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-376570.pth",
           "input_normalization_minimum": [
@@ -1907,6 +1923,7 @@
           "hidden_size": 24,
           "num_layers": 3,
           "dropout": 0.5,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-373117.pth",
           "input_normalization_minimum": [
@@ -2007,6 +2024,7 @@
           "hidden_size": 56,
           "num_layers": 3,
           "dropout": 0.0,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-411001.pth",
           "input_normalization_minimum": [
@@ -2107,6 +2125,7 @@
           "hidden_size": 64,
           "num_layers": 3,
           "dropout": 0.2,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-387179.pth",
           "input_normalization_minimum": [
@@ -2207,6 +2226,7 @@
           "hidden_size": 64,
           "num_layers": 3,
           "dropout": 0.2,
+          "input_preprocessing_version": 2,
           "lookback": 12,
           "filename": "resstock-amy2018-2021-release-1-425540.pth",
           "input_normalization_minimum": [
