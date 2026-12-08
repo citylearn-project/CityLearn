@@ -9,8 +9,10 @@ Versão inglesa: [Publishing CityLearn](../publishing.md).
 1. Atualizar a versão em `citylearn/__init__.py`. O `pyproject.toml` contém os
    restantes metadados do pacote e lê a versão desse ficheiro e as dependências
    de `requirements.txt`.
-2. Acrescentar às [notas da versão](releases.md) as alterações para utilizadores,
-   compatibilidade, impacto nos dados, validação e instruções de migração.
+2. Compilar a partir dos pull requests integrados as entradas para utilizadores em
+   [notas da versão](releases.md) e [../releases.md](../releases.md), incluindo
+   compatibilidade, impacto nos dados, validação e instruções de migração (os pull
+   requests de contribuidores deixam as notas de versão intactas).
 3. Atualizar os guias afetados e as [instruções de migração](migration.md).
 4. Executar os testes e auditores do [guia de desenvolvimento](developer_guide.md).
    Construir também o site Sphinx e verificar ligações e exemplos. Gravar de novo a

@@ -10,8 +10,10 @@ Portuguese version: [pt/publishing.md](pt/publishing.md).
 1. Update the version in `citylearn/__init__.py`. `pyproject.toml` holds the rest of
    the package metadata; it reads the version from that file and the runtime
    dependencies from `requirements.txt`.
-2. Add a user-facing entry to [releases.md](releases.md), including compatibility,
-   dataset/schema impact, validation scope and migration instructions.
+2. Compile user-facing entries from merged pull requests into [releases.md](releases.md)
+   and [pt/releases.md](pt/releases.md), including compatibility, dataset/schema
+   impact, validation scope and migration instructions (contributor pull requests
+   leave release notes untouched).
 3. Update the affected guides and [migration notes](migration.md).
 4. Run the tests and auditors in the [developer guide](developer_guide.md),
    build the Sphinx site and check its links and examples. Re-record the
