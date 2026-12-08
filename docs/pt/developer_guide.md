@@ -82,6 +82,7 @@ e não um par.
 |---|---|
 | Subconjunto rápido (cerca de um minuto) | `.venv/bin/pytest -q tests/unit` |
 | Suite de testes completa (vários minutos; `-n 4` com pytest-xdist) | `.venv/bin/pytest -q` |
+| Contratos de schema, opções versionadas e documentação | `.venv/bin/pytest -q tests/test_schema_reference.py tests/test_versioned_settings.py tests/test_documentation_examples.py` |
 | Notebooks de exemplo | `.venv/bin/python scripts/ci/run_notebooks.py` |
 | Lint (regras em `pyproject.toml`, como no CI) | `.venv/bin/python -m ruff check citylearn tests scripts/manual scripts/ci` |
 | Auditoria do contrato de entidades | `.venv/bin/python scripts/audit/audit_entity_contract.py --strict` |
@@ -188,6 +189,8 @@ páginas mostram apenas o código.
 | Regra | Motivo |
 |---|---|
 | Documente as alterações de schema/API na mesma alteração. | Os algoritmos e os datasets dependem de contratos explícitos. |
+| Registe novas chaves de schema e opções versionadas nos testes de contrato. | `tests/test_schema_reference.py`, `tests/test_versioned_settings.py` e os guias EN/PT evitam desvios silenciosos. |
+| Deixe `docs/releases.md` e `docs/pt/releases.md` para os mantenedores. | As notas de versão são compiladas ao preparar cada versão, evitando conflitos de merge entre pull requests. |
 | Acrescente testes para física ou observações novas. | O comportamento sub-horário e das entidades regride facilmente sem dar sinal. |
 | Prefira observações aditivas em versões de patch. | Evita quebrar algoritmos treinados e wrappers. |
 | Execute as auditorias antes de criar a tag. | Apanham desvios de contrato fora dos testes unitários normais. |
