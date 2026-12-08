@@ -5,18 +5,6 @@ use the [developer guide](developer_guide.md) for a repository checkout.
 
 Portuguese version: [pt/migration.md](pt/migration.md).
 
-## Quebec LSTM irradiance inputs
-
-The Quebec neighborhood schemas use `dynamics.attributes.input_preprocessing_version: 2`.
-This version maps an exact `-999.0` value in `direct_solar_irradiance` or
-`diffuse_solar_irradiance` to physical zero before the LSTM normalizes its input.
-It does not change the weather series or valid irradiance values. Version 1
-preserves the previous model inputs; set it on each LSTM dynamics block to
-reproduce older Quebec results. Schemas that omit the setting keep version 1.
-
-This correction addresses the missing-irradiance input mismatch. It does not
-retrain the LSTM or correct other model-fit errors under valid inputs.
-
 ## Keep the controller loop explicit
 
 ```python
@@ -59,6 +47,20 @@ repository-relative path is not created by `pip install`.
 
 The [release history](releases.md) retains version-specific changes and the
 development-line history.
+
+## Unreleased
+
+### Quebec LSTM irradiance inputs
+
+The Quebec neighborhood schemas use `dynamics.attributes.input_preprocessing_version: 2`.
+This version maps an exact `-999.0` value in `direct_solar_irradiance` or
+`diffuse_solar_irradiance` to physical zero before the LSTM normalizes its input.
+It does not change the weather series or valid irradiance values. Version 1
+preserves the previous model inputs; set it on each LSTM dynamics block to
+reproduce older Quebec results. Schemas that omit the setting keep version 1.
+
+This correction addresses the missing-irradiance input mismatch. It does not
+retrain the LSTM or correct other model-fit errors under valid inputs.
 
 ## Upgrade from 3.6.0 to 3.7.0
 

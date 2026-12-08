@@ -21,6 +21,10 @@ def _settlement(value):
     return parse_community_market({'settlement_version': value})['settlement_version']
 
 
+def _input_preprocessing(value):
+    return parse_version(value, (1, 2), 'dynamics.input_preprocessing_version', default=1)
+
+
 # Each setting, the canonical result of version 2, and the path its error names.
 SETTINGS = {
     'physics_version': (resolve_physics_version, 2, 'physics_version'),
@@ -34,6 +38,7 @@ SETTINGS = {
         lambda v: SolarPenaltyAndComfortReward(None, version=v).version, 2, 'ComfortReward version',
     ),
     'settlement_version': (_settlement, 2, 'community_market.settlement_version'),
+    'input_preprocessing_version': (_input_preprocessing, 2, 'dynamics.input_preprocessing_version'),
 }
 
 
@@ -55,15 +60,17 @@ def test_every_setting_rejects_floats_booleans_and_other_values(setting, value):
 @pytest.mark.parametrize('setting', SETTINGS)
 def test_every_setting_defaults_when_omitted(setting):
     parse, expected, _ = SETTINGS[setting]
-    assert parse(None) == (1 if setting == 'settlement_version' else expected)
+    assert parse(None) == (1 if setting in ('settlement_version', 'input_preprocessing_version') else expected)
 
 
-def test_settlement_version_1_is_still_supported():
-    assert _settlement(1) == 1
-    assert _settlement('1') == 1
+@pytest.mark.parametrize('setting', ['settlement_version', 'input_preprocessing_version'])
+def test_settings_with_version_1_default_still_support_version_1(setting):
+    parse, _, _ = SETTINGS[setting]
+    assert parse(1) == 1
+    assert parse('1') == 1
 
 
-@pytest.mark.parametrize('setting', [s for s in SETTINGS if s != 'settlement_version'])
+@pytest.mark.parametrize('setting', [s for s in SETTINGS if s not in ('settlement_version', 'input_preprocessing_version')])
 def test_version_1_of_the_3_6_0_settings_was_removed(setting):
     parse, _, path = SETTINGS[setting]
     removed = 'v1' if setting == 'random_stream_version' else 1

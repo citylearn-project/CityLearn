@@ -13,8 +13,6 @@ For package publication, version policy and the release checklist, see the
 - **Work-order virtual environments on POSIX.** `run_work_order()` can activate a virtual environment when `/bin/sh` does not provide `source`, as with `dash`. Simulation results and KPIs are unchanged ([#398](https://github.com/citylearn-project/CityLearn/pull/398)).
 - Charger schedules accept optional fixed trip energy (`electric_vehicle_trip_energy_kwh`) on session-start rows, deducting signed trip energy from the simulated EV battery stock across visits and `ev_soc_carryover` boundaries, initializing first visits in independent mid-year windows from recorded arrival SOC references, and reporting depleted arrivals through `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count` ([#553](https://github.com/citylearn-project/CityLearn/pull/553)).
 
-- **Quebec LSTM irradiance preprocessing, version 2.** The two bundled Quebec neighborhood schemas map exact `-999.0` missing values for direct and diffuse solar irradiance to physical zero at the LSTM input boundary. Version 1 remains available for earlier results. In a full third-episode replay under dataset-demand HVAC, the number of buildings below 15°C fell from 7 to 1; a separate valid-input miss remains for building `resstock-amy2018-2021-release-1-75252` at row 4394, so this does not claim to fix all LSTM fit issues ([#486](https://github.com/citylearn-project/CityLearn/issues/486)).
-
 ## v3.9.3 - 2026-12-03
 
 ### What's new
