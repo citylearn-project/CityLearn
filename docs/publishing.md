@@ -11,7 +11,7 @@ Portuguese version: [pt/publishing.md](pt/publishing.md).
    the package metadata; it reads the version from that file and the runtime
    dependencies from `requirements.txt`.
 2. Compile user-facing entries from merged pull requests into [releases.md](releases.md)
-   and [pt/releases.md](pt/releases.md), including compatibility, dataset/schema
+   and `docs/pt/releases.md`, including compatibility, dataset/schema
    impact, validation scope and migration instructions (contributor pull requests
    leave release notes untouched).
 3. Update the affected guides and [migration notes](migration.md).
