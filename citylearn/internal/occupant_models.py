@@ -18,7 +18,9 @@ class counts in the leaves and normalise them per tree; later releases store cla
 use them as stored. Releases before 1.3 reject missing (NaN) inputs; later ones store at each
 split which child receives them (``missing_go_to_left``), and NaN inputs follow it as in
 ``Tree.apply`` (only 1.3's forests still rejected NaN on input). Infinite inputs are rejected, as
-in scikit-learn. Trees whose nodes hold other fields are left to the installed scikit-learn.
+in scikit-learn. Releases from 1.10 add ``split_kind`` and ``left_cat_bitset`` to tree nodes; trees
+whose internal nodes all use numeric splits (``split_kind == 0``) are evaluated here, while trees
+with categorical splits or other node fields are left to the installed scikit-learn.
 """
 from __future__ import annotations
 
@@ -115,8 +117,12 @@ class _RestrictedUnpickler(pickle.Unpickler):
 
 
 _NODE_FIELDS = ('left_child', 'right_child', 'feature', 'threshold', 'impurity', 'n_node_samples', 'weighted_n_node_samples')
-# Node layouts evaluated here: scikit-learn < 1.3, and >= 1.3 with missing-value routing.
-_NODE_LAYOUTS = (frozenset(_NODE_FIELDS), frozenset(_NODE_FIELDS + ('missing_go_to_left',)))
+_NODE_FIELDS_1_3 = _NODE_FIELDS + ('missing_go_to_left',)
+_NODE_FIELDS_1_10 = _NODE_FIELDS_1_3 + ('left_cat_bitset', 'split_kind')
+# Node layouts evaluated here: scikit-learn < 1.3, 1.3 to 1.9 (missing-value routing),
+# and >= 1.10 (numeric splits only; categorical splits fall back to scikit-learn).
+_NODE_LAYOUTS = (frozenset(_NODE_FIELDS), frozenset(_NODE_FIELDS_1_3), frozenset(_NODE_FIELDS_1_10))
+_SPLIT_NUMERIC = 0
 
 
 def _sklearn_release(state: Mapping[str, Any]) -> tuple:
@@ -141,6 +147,11 @@ class _TreeArrays:
         self.right = np.asarray(nodes['right_child'], dtype='int64')
         self.feature = np.asarray(nodes['feature'], dtype='int64')
         self.threshold = np.asarray(nodes['threshold'], dtype='float64')
+        if 'split_kind' in fields:
+            split_kind = np.asarray(nodes['split_kind'], dtype='int8')
+            internal = self.left != -1
+            if np.any(split_kind[internal] != _SPLIT_NUMERIC):
+                raise UnsupportedModelError('Trees with categorical or non-numeric splits are not supported.')
         # The child that receives a missing (NaN) input; None before scikit-learn 1.3.
         self.missing_go_to_left = (
             np.asarray(nodes['missing_go_to_left'], dtype=bool) if 'missing_go_to_left' in fields else None
