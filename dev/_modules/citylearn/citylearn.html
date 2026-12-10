@@ -216,7 +216,8 @@
 <span class="sd">    Used in `citylearn.CityLearnEnv.calculate` method.</span>
 <span class="sd">    """</span>
 
-    <span class="c1"># general (soft private)</span>
+    <span class="c1"># general (soft private): building blocks for the values below, not conditions themselves</span>
+    <span class="n">_ignore_</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'_DEFAULT'</span><span class="p">,</span> <span class="s1">'_STORAGE_SUFFIX'</span><span class="p">,</span> <span class="s1">'_PARTIAL_LOAD_SUFFIX'</span><span class="p">,</span> <span class="s1">'_PV_SUFFIX'</span><span class="p">]</span>
     <span class="n">_DEFAULT</span> <span class="o">=</span> <span class="s1">''</span>
     <span class="n">_STORAGE_SUFFIX</span> <span class="o">=</span> <span class="s1">'_without_storage'</span>
     <span class="n">_PARTIAL_LOAD_SUFFIX</span> <span class="o">=</span> <span class="s1">'_and_partial_load'</span>
