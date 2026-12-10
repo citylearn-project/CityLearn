@@ -564,6 +564,7 @@ A [referência dos datasets](dataset_reference.md) lista todas as colunas. Em re
 | `hidden_size`, `num_layers`, `lookback` | sim | Forma da LSTM; as ações AVAC só têm efeito ao fim de `lookback` passos. |
 | `input_size` | não | Número de entradas (predefinição: o número de nomes). |
 | `dropout` | não | `0.0`; inativo durante a simulação. |
+| `input_preprocessing_version` | não | `1`; a versão 2 converte o valor sentinela exato `-999.0` de irradiância direta/difusa em `0.0` antes da normalização. A versão 1 preserva as entradas antigas. |
 
 ### Modelo de ocupantes
 

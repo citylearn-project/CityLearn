@@ -557,6 +557,7 @@ The [dataset reference](dataset_reference.md) lists every column. In short:
 | `hidden_size`, `num_layers`, `lookback` | yes | LSTM shape; HVAC actions take effect after `lookback` steps. |
 | `input_size` | no | Number of inputs (default: the length of the names). |
 | `dropout` | no | `0.0`; inactive during simulation. |
+| `input_preprocessing_version` | no | `1`; version 2 maps the exact `-999.0` direct/diffuse irradiance missing-value sentinel to `0.0` before normalization. Version 1 preserves legacy inputs. |
 
 ### Occupant model
 
