@@ -272,3 +272,54 @@ def test_forest_walk_matches_tree_by_tree_sum_on_fixtures(name):
         x = x[~np.isnan(x).any(axis=1)]
 
     assert model.predict_proba(x).tobytes() == _tree_by_tree_proba(model, x).tobytes()
+
+
+def _make_sklearn_1_10_tree(split_kind_internal: int = 0):
+    from citylearn.internal.occupant_models import _Tree, _TreeArrays
+
+    # Match the scikit-learn 1.10 Node dtype (sklearn/tree/_tree.pyx).
+    dtype_1_10 = np.dtype([
+        ('left_child', np.intp),
+        ('right_child', np.intp),
+        ('feature', np.intp),
+        ('threshold', np.float64),
+        ('left_cat_bitset', (np.uint32, 8)),
+        ('impurity', np.float64),
+        ('n_node_samples', np.intp),
+        ('weighted_n_node_samples', np.float64),
+        ('missing_go_to_left', np.uint8),
+        ('split_kind', np.int8),
+    ], align=True)
+    nodes = np.zeros(3, dtype=dtype_1_10)
+    nodes[0]['left_child'] = 1
+    nodes[0]['right_child'] = 2
+    nodes[0]['feature'] = 0
+    nodes[0]['threshold'] = 0.5
+    nodes[0]['missing_go_to_left'] = 1
+    nodes[0]['split_kind'] = split_kind_internal
+    nodes[1]['left_child'] = -1
+    nodes[1]['right_child'] = -1
+    nodes[1]['split_kind'] = -1
+    nodes[2]['left_child'] = -1
+    nodes[2]['right_child'] = -1
+    nodes[2]['split_kind'] = -1
+
+    values = np.array([[[0.5, 0.5]], [[0.8, 0.2]], [[0.1, 0.9]]], dtype='float64')
+    tree = _Tree()
+    tree.state = {'nodes': nodes, 'values': values}
+    return _TreeArrays(tree, normalize=False)
+
+
+def test_sklearn_1_10_numeric_node_layout_is_evaluated():
+    tree = _make_sklearn_1_10_tree(split_kind_internal=0)
+    model = TreeClassifierModel(np.array([0, 1]), [tree], n_features=1, forest=False, accepts_missing=True)
+    x = np.array([[0.2], [0.5], [0.8], [np.nan]], dtype='float64')
+
+    np.testing.assert_array_equal(model.predict(x), [0, 0, 1, 0])
+    np.testing.assert_allclose(model.predict_proba(x), [[0.8, 0.2], [0.8, 0.2], [0.1, 0.9], [0.8, 0.2]])
+
+
+@pytest.mark.parametrize('split_kind', [1, 2])
+def test_sklearn_1_10_categorical_splits_are_rejected(split_kind):
+    with pytest.raises(UnsupportedModelError, match='categorical'):
+        _make_sklearn_1_10_tree(split_kind_internal=split_kind)
