@@ -64,7 +64,8 @@ class EvaluationCondition(Enum):
     Used in `citylearn.CityLearnEnv.calculate` method.
     """
 
-    # general (soft private)
+    # general (soft private): building blocks for the values below, not conditions themselves
+    _ignore_ = ['_DEFAULT', '_STORAGE_SUFFIX', '_PARTIAL_LOAD_SUFFIX', '_PV_SUFFIX']
     _DEFAULT = ''
     _STORAGE_SUFFIX = '_without_storage'
     _PARTIAL_LOAD_SUFFIX = '_and_partial_load'

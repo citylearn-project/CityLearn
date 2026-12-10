@@ -441,6 +441,26 @@ def test_equity_audit_uses_explicit_reference_condition(tmp_path):
         env.close()
 
 
+def test_equity_audit_names_default_conditions_by_their_public_names(tmp_path):
+    from citylearn.citylearn import EvaluationCondition
+
+    schema = _copy_minute_schema(tmp_path)
+    schema["demand_response"]["enabled"] = False
+    env = CityLearnEnv(_clean_schema(schema), random_seed=0, offline=True)
+    try:
+        env.reset()
+        for _ in range(3):
+            env.step(_zero_entity_actions(env))
+        conditions = env.get_kpi_family_audit()["equity_conditions"]
+        assert conditions
+        for names in conditions.values():
+            for name in (names["control"], names["reference"]):
+                assert not name.startswith("_")
+                assert EvaluationCondition[name].name == name
+    finally:
+        env.close()
+
+
 def test_public_audit_is_read_only_and_does_not_change_reward(tmp_path):
     schema = _copy_minute_schema(tmp_path)
     schema["demand_response"]["enabled"] = False
