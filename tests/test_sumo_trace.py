@@ -1,3 +1,4 @@
+import argparse
 import csv
 from decimal import Decimal
 import gzip
@@ -6,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from citylearn.sumo_converter import convert
+from citylearn.mobility.sumo_trace import configure_parser, convert
 
 
 def write_stops(path, stops):
-    xml = "".join(
-        f'<stopinfo id="{vehicle}" {kind}="{location}" started="{start}" ended="{end}"/>'
-        for vehicle, kind, location, start, end in stops
-    )
+    xml = ""
+    for vehicle, kind, location, start, end, *state in stops:
+        extra = f' state="{state[0]}"' if state else ""
+        xml += f'<stopinfo id="{vehicle}" {kind}="{location}" started="{start}" ended="{end}"{extra}/>'
     path.write_text(f"<stops>{xml}</stops>", encoding="utf-8")
 
 
@@ -215,3 +216,186 @@ def test_citylearn_loads_generated_charger_file(tmp_path):
         2,
         1,
     ]
+
+
+def test_ignores_waypoints_and_skipped_stops(tmp_path):
+    stops, battery, output = (
+        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "schedule.csv")
+    )
+    write_stops(
+        stops,
+        [
+            # A vehicle that halts at a waypoint does not park, so it does not connect.
+            ("1", "chargingStation", "home", 0, 30, "waypointStopped"),
+            ("1", "parkingArea", "home", 40, 70),
+            ("1", "chargingStation", "home", 80, 80, "skippedOnDemand"),
+            ("1", "chargingStation", "home", 90, 95, "waypoint"),
+        ],
+    )
+    write_battery(battery, [(40, "1", 1000, 0, 8000, 0)])
+
+    convert(
+        stops,
+        battery,
+        {"home": output},
+        initial_charge_wh={"1": 9000},
+        step_seconds=10,
+        steps=10,
+    )
+
+    rows = read_schedule(output)
+    assert [row["electric_vehicle_charger_state"] for row in rows] == list("3333111333")
+    assert float(rows[4]["electric_vehicle_trip_energy_kwh"]) == pytest.approx(1.0)
+
+
+def test_rejects_unfinished_stop_inside_the_schedule(tmp_path):
+    stops, battery, output = (
+        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "schedule.csv")
+    )
+    # SUMO writes ended="-1" for stops still active when the simulation ends.
+    write_stops(stops, [("1", "parkingArea", "home", 10, -1)])
+    write_battery(battery, [(10, "1", 1000, 0, 8000, 0)])
+
+    with pytest.raises(ValueError, match="unfinished"):
+        convert(
+            stops,
+            battery,
+            {"home": output},
+            initial_charge_wh={"1": 9000},
+            step_seconds=10,
+            steps=10,
+        )
+    assert not output.exists()
+
+
+def test_writes_required_soc_departure_on_connected_rows(tmp_path):
+    stops, battery, output = (
+        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "schedule.csv")
+    )
+    write_stops(stops, [("1", "parkingArea", "home", 10, 30)])
+    write_battery(battery, [(10, "1", 1000, 0, 8000, 0)])
+
+    convert(
+        stops,
+        battery,
+        {"home": output},
+        initial_charge_wh={"1": 9000},
+        step_seconds=10,
+        steps=4,
+        required_soc_departure=0.8,
+    )
+
+    rows = read_schedule(output)
+    assert [row["electric_vehicle_required_soc_departure"] for row in rows] == [
+        "",
+        "0.8",
+        "0.8",
+        "",
+    ]
+
+
+@pytest.mark.parametrize("required_soc_departure", [-0.1, 1.5, float("nan")])
+def test_rejects_required_soc_departure_outside_unit_interval(
+    tmp_path, required_soc_departure
+):
+    stops, battery, output = (
+        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "schedule.csv")
+    )
+    write_stops(stops, [("1", "parkingArea", "home", 10, 30)])
+    write_battery(battery, [(10, "1", 1000, 0, 8000, 0)])
+
+    with pytest.raises(ValueError, match="required_soc_departure"):
+        convert(
+            stops,
+            battery,
+            {"home": output},
+            initial_charge_wh={"1": 9000},
+            step_seconds=10,
+            steps=4,
+            required_soc_departure=required_soc_departure,
+        )
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("stops.xml", b"<stops><stopinfo"),
+        ("stops.xml.gz", gzip.compress(b"<stops></stops>")[:-8]),
+    ],
+)
+def test_rejects_truncated_or_malformed_xml(tmp_path, name, content):
+    stops, battery, output = (
+        tmp_path / item for item in (name, "battery.xml.gz", "schedule.csv")
+    )
+    stops.write_bytes(content)
+    write_battery(battery, [])
+
+    with pytest.raises(ValueError, match="Cannot read"):
+        convert(
+            stops,
+            battery,
+            {"home": output},
+            initial_charge_wh={},
+            step_seconds=10,
+            steps=4,
+        )
+    assert not output.exists()
+
+
+def run_cli(*arguments):
+    parser = argparse.ArgumentParser()
+    configure_parser(parser)
+    options = vars(parser.parse_args([str(argument) for argument in arguments]))
+    options.pop("func")(**options)
+
+
+def test_cli_converts_with_sub_second_sumo_steps(tmp_path):
+    stops, battery, charge, home, work = (
+        tmp_path / name
+        for name in ("stops.xml", "battery.xml.gz", "charge.json", "home.csv", "work.csv")
+    )
+    write_stops(
+        stops,
+        [("1", "parkingArea", "home", 10, 20.5), ("1", "parkingArea", "work", 30, 50)],
+    )
+    write_battery(
+        battery, [(10, "1", 1000, 0, 8000, 0), (20, "1", 1000, 0, 8000, 0), (30, "1", 1100, 0, 7900, 0)]
+    )
+    charge.write_text('{"1": 9000}', encoding="utf-8")
+
+    run_cli(
+        stops, battery, "--initial-charge-wh", charge, "--charger", "home", home,
+        "--charger", "work", work, "--step-seconds", 10, "--steps", 5,
+        "--sumo-step-seconds", "0.5", "--required-soc-departure", "0.9",
+    )
+
+    assert float(read_schedule(home)[1]["electric_vehicle_trip_energy_kwh"]) == pytest.approx(1.0)
+    rows = read_schedule(work)
+    assert [row["electric_vehicle_charger_state"] for row in rows] == list("33311")
+    # The departure reading is the last SUMO step before the stop at home ends at 20.5 s.
+    assert float(rows[3]["electric_vehicle_trip_energy_kwh"]) == pytest.approx(0.1)
+    assert rows[3]["electric_vehicle_required_soc_departure"] == "0.9"
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (("--charger", "home", "other.csv"), "Each SUMO stop ID may be mapped once."),
+        (("--sumo-step-seconds", "fast"), "sumo_step_seconds must be a positive number"),
+    ],
+)
+def test_cli_reports_invalid_input_without_traceback(tmp_path, extra, message):
+    stops, battery, charge = (
+        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "charge.json")
+    )
+    write_stops(stops, [("1", "parkingArea", "home", 10, 30)])
+    write_battery(battery, [(10, "1", 1000, 0, 8000, 0)])
+    charge.write_text('{"1": 9000}', encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="citylearn convert_sumo_trace: ") as error:
+        run_cli(
+            stops, battery, "--initial-charge-wh", charge, "--charger", "home",
+            tmp_path / "schedule.csv", "--step-seconds", 10, "--steps", 4, *extra,
+        )
+    assert message in str(error.value)

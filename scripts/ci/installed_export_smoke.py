@@ -31,7 +31,7 @@ def check_sumo_converter():
         )
         (path / "initial.json").write_text('{"ev": 8000}', encoding="utf-8")
         subprocess.run(
-            [sys.executable, "-I", "-m", "citylearn", "sumo-convert", "stops.xml", "battery.xml",
+            [sys.executable, "-I", "-m", "citylearn", "convert_sumo_trace", "stops.xml", "battery.xml",
              "--initial-charge-wh", "initial.json", "--charger", "depot", "schedule.csv",
              "--step-seconds", "60", "--steps", "3"],
             check=True,

@@ -1,4 +1,8 @@
-"""Convert a zero-power SUMO run's stop and battery XML to charger schedules."""
+"""Convert a zero-power SUMO run's stop and battery output to charger schedules.
+
+The schedules replay fixed trips through ``electric_vehicle_trip_energy_kwh``. Run the
+conversion with ``citylearn convert_sumo_trace`` or call :func:`convert`.
+"""
 
 from collections import defaultdict
 import csv
@@ -22,6 +26,9 @@ COLUMNS = (
     "electric_vehicle_trip_energy_kwh",
 )
 
+# SUMO marks waypoints, which vehicles pass without parking, and skipped on-demand stops.
+IGNORED_STOP_STATES = frozenset({"waypoint", "waypointStopped", "skippedOnDemand"})
+
 
 @dataclass(frozen=True)
 class Visit:
@@ -37,32 +44,67 @@ def elements(path, root_tag, item_tag):
     """Stream top-level XML elements with their children and release processed data."""
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rb") as stream:
-        events = ET.iterparse(stream, events=("start", "end"))
-        _, root = next(events)
-        if root.tag != root_tag:
-            raise ValueError(f"{path} must have a <{root_tag}> root element.")
-        for event, element in events:
-            if event == "end" and element.tag == item_tag:
-                yield element
-                root.clear()
+        try:
+            events = ET.iterparse(stream, events=("start", "end"))
+            _, root = next(events)
+            if root.tag != root_tag:
+                raise ValueError(f"{path} must have a <{root_tag}> root element.")
+            for event, element in events:
+                if event == "end" and element.tag == item_tag:
+                    yield element
+                    root.clear()
+        except (EOFError, ET.ParseError) as error:
+            # A truncated gzip stream raises EOFError, which is neither OSError nor ValueError.
+            raise ValueError(f"Cannot read {path}: {error}") from error
+
+
+def _attribute(element, name):
+    try:
+        return element.attrib[name]
+    except KeyError:
+        raise ValueError(f"A <{element.tag}> element has no {name!r} attribute.") from None
+
+
+def _number(element, name):
+    text = _attribute(element, name)
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        value = Decimal("NaN")
+    if not value.is_finite():
+        raise ValueError(f"A <{element.tag}> element has an invalid {name!r} value: {text!r}.")
+    return value
+
+
+def _positive(value, name):
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        number = Decimal("NaN")
+    if not number.is_finite() or number <= 0:
+        raise ValueError(f"{name} must be a positive number, got {value!r}.")
+    return number
 
 
 def read_visits(path, stop_ids, step_seconds, steps):
+    """Return the mapped stops that contain at least one whole CityLearn interval."""
     visits = []
     for item in elements(path, "stops", "stopinfo"):
+        if item.get("state") in IGNORED_STOP_STATES:
+            continue
         matches = stop_ids.intersection(
             (item.get("parkingArea"), item.get("chargingStation"))
         )
-        if not matches or item.get("state") in ("waypoint", "skippedOnDemand"):
+        if not matches:
             continue
         if len(matches) > 1:
             raise ValueError(
                 f"One SUMO stop matches multiple chargers: {sorted(matches)}."
             )
         stop_id = matches.pop()
-        vehicle_id = item.attrib["id"]
-        start, end = Decimal(item.attrib["started"]), Decimal(item.attrib["ended"])
-        if not start.is_finite() or not end.is_finite() or start < 0:
+        vehicle_id = _attribute(item, "id")
+        start, end = _number(item, "started"), _number(item, "ended")
+        if start < 0:
             raise ValueError(f"Invalid stop times for {vehicle_id!r} at {stop_id!r}.")
         if start >= steps * step_seconds:
             continue
@@ -83,27 +125,22 @@ def read_visits(path, stop_ids, step_seconds, steps):
 def read_battery(path, targets, vehicles):
     samples = {}
     for timestep in elements(path, "battery-export", "timestep"):
-        time = Decimal(timestep.attrib["time"])
+        time = _number(timestep, "time")
         selected = targets.get(time, ())
         for item in timestep.findall("vehicle"):
-            vehicle_id = item.attrib["id"]
+            vehicle_id = _attribute(item, "id")
             if vehicle_id not in vehicles:
                 continue
-            charged = Decimal(item.attrib["energyCharged"])
-            if not charged.is_finite() or charged != 0:
+            charged = _number(item, "energyCharged")
+            if charged != 0:
                 raise ValueError(
                     f"Expected zero SUMO charging for {vehicle_id!r} at {time} s, got {charged} Wh."
                 )
             if vehicle_id not in selected:
                 continue
-            charge = Decimal(item.attrib["actualBatteryCapacity"])
-            capacity = Decimal(item.attrib["maximumBatteryCapacity"])
-            if (
-                not charge.is_finite()
-                or not capacity.is_finite()
-                or not 0 <= charge <= capacity
-                or capacity == 0
-            ):
+            charge = _number(item, "actualBatteryCapacity")
+            capacity = _number(item, "maximumBatteryCapacity")
+            if not 0 <= charge <= capacity or capacity == 0:
                 raise ValueError(
                     f"Invalid battery readings for {vehicle_id!r} at {time} s."
                 )
@@ -125,15 +162,46 @@ def convert(
     step_seconds,
     steps,
     sumo_step_seconds=Decimal(1),
+    required_soc_departure=None,
 ):
-    """Write one CSV per mapped stop, with initial stored charge in Wh keyed by vehicle ID."""
-    if (
-        step_seconds <= 0
-        or steps <= 0
-        or not sumo_step_seconds.is_finite()
-        or sumo_step_seconds <= 0
-    ):
-        raise ValueError("Step lengths and row count must be positive.")
+    """Write one charger schedule per mapped SUMO parking area or charging station.
+
+    Parameters
+    ----------
+    stops : Path
+        SUMO ``--stop-output`` file, as XML or gzip-compressed XML.
+    battery : Path
+        SUMO ``--battery-output`` file of the same run, as XML or gzip-compressed XML.
+    destinations : Mapping[str, Path]
+        Output CSV path for each SUMO parking area or charging station ID.
+    initial_charge_wh : Mapping[str, float]
+        Stored charge in Wh of each participating vehicle at SUMO time zero.
+    step_seconds : int
+        CityLearn seconds per dataset row.
+    steps : int
+        Number of CSV data rows. Row zero starts at SUMO time zero.
+    sumo_step_seconds : Decimal, default: 1
+        SUMO step length in seconds.
+    required_soc_departure : float, optional
+        Departure SOC target as a ratio in [0, 1] on every connected row. Without it the
+        column stays blank, and the departure KPIs skip the sessions.
+
+    Raises
+    ------
+    ValueError
+        If the inputs are invalid or inconsistent. The check runs before any file is written.
+    """
+    step_seconds = _positive(step_seconds, "step_seconds")
+    sumo_step_seconds = _positive(sumo_step_seconds, "sumo_step_seconds")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps <= 0:
+        raise ValueError(f"steps must be a positive integer, got {steps!r}.")
+    target = ""
+    if required_soc_departure is not None:
+        target = float(required_soc_departure)
+        if not 0 <= target <= 1:
+            raise ValueError(
+                f"required_soc_departure must be a ratio within [0, 1], got {required_soc_departure!r}."
+            )
     paths = {path.resolve() for path in destinations.values()}
     if len(paths) != len(destinations) or paths.intersection(
         (stops.resolve(), battery.resolve())
@@ -214,7 +282,7 @@ def convert(
                             1,
                             visit.vehicle_id,
                             visit.next_step - step,
-                            "",
+                            target,
                             "",
                             arrival_soc if first else "",
                             session,
@@ -255,15 +323,27 @@ def configure_parser(parser):
     )
     parser.add_argument(
         "--sumo-step-seconds",
-        default=Decimal(1),
-        type=Decimal,
+        default="1",
         help="SUMO step length (default: 1 second)",
+    )
+    parser.add_argument(
+        "--required-soc-departure",
+        type=float,
+        metavar="RATIO",
+        help="Departure SOC target in [0, 1] on every connected row (default: no target)",
     )
     parser.set_defaults(func=convert_from_cli)
 
 
 def convert_from_cli(
-    stops, battery, initial_charge_wh, charger, step_seconds, steps, sumo_step_seconds
+    stops,
+    battery,
+    initial_charge_wh,
+    charger,
+    step_seconds,
+    steps,
+    sumo_step_seconds,
+    required_soc_departure,
 ):
     """Read the initial charge manifest and run the converter from the CLI."""
     try:
@@ -289,6 +369,7 @@ def convert_from_cli(
             step_seconds=step_seconds,
             steps=steps,
             sumo_step_seconds=sumo_step_seconds,
+            required_soc_departure=required_soc_departure,
         )
-    except (ET.ParseError, InvalidOperation, KeyError, OSError, ValueError) as error:
-        raise SystemExit(f"citylearn sumo-convert: {error}") from None
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"citylearn convert_sumo_trace: {error}") from None

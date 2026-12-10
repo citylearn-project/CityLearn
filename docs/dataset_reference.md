@@ -119,7 +119,7 @@ For sub-hourly datasets, countdown fields must be expressed in timesteps at the 
 
 Fixed mobility trace replay loads a pre-generated vehicle and charger schedule through the standard `charger_simulation` file on whole CityLearn steps, placing each finite `electric_vehicle_trip_energy_kwh` value on the first connected row of its session. At connection, CityLearn deducts that signed trip energy from the EV's simulated battery stock within `[0, min(max_soc, degraded_capacity / capacity)]`, clamping arrival SOC at `0.0` on depleted arrivals and reporting `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count`. An independent episode starting after dataset step zero initializes each traced EV's first visit from `electric_vehicle_current_soc` or `electric_vehicle_estimated_soc_arrival`, including contiguous incoming (state `2`) rows within the loaded simulation before the episode slice. When neither arrival reference is recorded for that first visit, CityLearn deducts the trip energy from the configured initial SOC, and subsequent visits use the simulated stock. Traced EVs skip random away-state SOC drift while still incurring standby loss, and consecutive episodes with `ev_soc_carryover=True` carry the simulated battery stock forward while counting each recorded trip once.
 
-Fixed mobility trace replay holds routes and parking visits constant across charging policies so departure SOC changes propagate into subsequent visits. Incoming (state `2`) observations report the CSV arrival estimate when present, whereas the realized arrival SOC is computed at connection (see [EV mobility modes](mobility_modes.md) for the SUMO workflow).
+Fixed mobility trace replay holds routes and parking visits constant across charging policies so departure SOC changes propagate into subsequent visits. Incoming (state `2`) observations report the CSV arrival estimate when present, whereas the realized arrival SOC is computed at connection. `citylearn convert_sumo_trace` generates these schedules from a SUMO run ([EV mobility modes](mobility_modes.md#pre-generated-sumo-trace)).
 
 ### SOC unit
 
@@ -135,27 +135,6 @@ holds values between 0 and 1 gives a warning, since one stray value above 1 in a
 turn 0.3 into 0.3 %. CityLearn 3.6.0 decided the unit value by value: a value in [0, 1] was a ratio and
 a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
 ([#368](https://github.com/citylearn-project/CityLearn/issues/368)).
-
-### Generate a charger schedule from SUMO
-
-Run SUMO with fixed EV routes and stops. Attach a battery device to each participating EV, select an electric emission class, and map one SUMO parking area or charging station ID to each CityLearn charger. Use zero SUMO charging power throughout the reference run and give each EV enough initial charge for its trips. Let SUMO run until the mapped stops have ended.
-
-Create `initial-charge.json` with the initial stored charge in Wh of each participating EV. Take each value from the configuration that sets its SUMO battery. The first battery output row may already reflect movement.
-
-```json
-{"ev_1": 20000}
-```
-
-```console
-sumo -c scenario.sumocfg --stop-output stops.xml --stop-output.write-unfinished true --battery-output battery.xml --battery-output.precision 6
-citylearn sumo-convert stops.xml battery.xml --initial-charge-wh initial-charge.json --charger depot charger_depot.csv --step-seconds 60 --steps 1440
-```
-
-Repeat `--charger SUMO_STOP_ID OUTPUT.csv` for each charger. Include only stops where the EV can connect to a CityLearn charger. Use CityLearn's dataset step length for `--step-seconds` and the number of dataset rows for `--steps`. Row zero starts at SUMO time zero. Set `--sumo-step-seconds` if SUMO uses a step length other than one second. The converter accepts compressed `.xml.gz` inputs. It rejects nonzero `energyCharged` readings for participating EVs, including charging while they are driving.
-
-In the CityLearn schema, point each `charger_simulation` to its generated file and define the EVs with the same IDs as in SUMO. Match their battery capacities and initial SOC to the reference run. The converter retains only whole CityLearn intervals inside each stop. It omits visits without a complete aligned interval. Use a finer dataset step when the omitted time matters. Each mapped stop can serve at most one EV per retained interval.
-
-The first row of each visit holds the recorded SUMO arrival SOC and `electric_vehicle_trip_energy_kwh`. The converter subtracts the arrival stored charge from the departure stored charge and divides by 1,000. It reads `actualBatteryCapacity` on the arrival step and on the last SUMO step before the previous mapped stop ends. For the first visit it uses the initial stored charge from the JSON file. A rise in stored charge gives a negative trip energy. The difference reflects battery capacity limits during the reference trip. CityLearn versions with trip-energy replay carry charging outcomes across visits. Earlier versions use the recorded arrival SOC at each visit. The trip schedule stays fixed for every training episode.
 
 ## Entity Observation Bundles in Packaged Datasets
 

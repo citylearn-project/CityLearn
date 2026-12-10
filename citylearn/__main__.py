@@ -19,7 +19,7 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.histories import default_history
 from citylearn.data import DataSet, get_settings
 from citylearn.__init__ import __version__
-from citylearn.sumo_converter import configure_parser as configure_sumo_converter_parser
+from citylearn.mobility.sumo_trace import configure_parser as configure_sumo_trace_parser
 from citylearn.utilities import FileHandler
 import numpy as np
 import pandas as pd
@@ -603,9 +603,9 @@ def main():
     parser.add_argument('--version', action='version', version='%(prog)s' + f' {__version__}')
     subparsers = parser.add_subparsers(title='subcommands', required=True, dest='subcommands')
 
-    configure_sumo_converter_parser(subparsers.add_parser(
-        'sumo-convert',
-        help='Convert zero-power SUMO stop and battery output to CityLearn charger schedules.',
+    configure_sumo_trace_parser(subparsers.add_parser(
+        'convert_sumo_trace',
+        help='Convert zero-power SUMO stop and battery output to charger schedules with fixed trip energy.',
     ))
 
     # run many simulations in parallel
