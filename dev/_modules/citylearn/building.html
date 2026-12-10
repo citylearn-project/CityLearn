@@ -4806,6 +4806,23 @@
 
         <span class="k">return</span> <span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_normalize_dynamics_input</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">minimum</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">maximum</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Normalize one dynamics observation under the model's input contract."""</span>
+
+        <span class="n">value</span> <span class="o">=</span> <span class="n">as_float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dynamics</span><span class="p">,</span> <span class="s1">'input_preprocessing_version'</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span>
+            <span class="ow">and</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'direct_solar_irradiance'</span><span class="p">,</span> <span class="s1">'diffuse_solar_irradiance'</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">value</span> <span class="o">==</span> <span class="o">-</span><span class="mf">999.0</span>
+        <span class="p">):</span>
+            <span class="c1"># The bundled Quebec weather files use -999 for missing irradiance. Solar irradiance is</span>
+            <span class="c1"># nonnegative, and the LSTM was trained with a minimum of 0, so pass physical zero to</span>
+            <span class="c1"># this model input without changing the weather series seen by other consumers.</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+        <span class="k">return</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="n">maximum</span> <span class="o">==</span> <span class="n">minimum</span> <span class="k">else</span> <span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">minimum</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">maximum</span> <span class="o">-</span> <span class="n">minimum</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_update_dynamics_input</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Updates and returns the input time series for the dynmaics prediction model.</span>
 
@@ -4823,9 +4840,7 @@
         <span class="c1"># leave out the oldest set of observations and keep only the previous n</span>
         <span class="c1"># where n is the lookback + 1 (to include current time step observations)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">_model_input</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">l</span><span class="p">[</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">lookback</span><span class="p">:]</span> <span class="o">+</span> <span class="p">[</span>
-                <span class="mf">0.0</span> <span class="k">if</span> <span class="n">max_</span> <span class="o">==</span> <span class="n">min_</span> <span class="k">else</span> <span class="p">(</span><span class="n">as_float</span><span class="p">(</span><span class="n">observations</span><span class="p">[</span><span class="n">k</span><span class="p">])</span> <span class="o">-</span> <span class="n">min_</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">max_</span> <span class="o">-</span> <span class="n">min_</span><span class="p">)</span>
-            <span class="p">]</span>
+            <span class="n">l</span><span class="p">[</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">lookback</span><span class="p">:]</span> <span class="o">+</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_normalize_dynamics_input</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">observations</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">min_</span><span class="p">,</span> <span class="n">max_</span><span class="p">)]</span>
             <span class="k">for</span> <span class="n">l</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">min_</span><span class="p">,</span> <span class="n">max_</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">_model_input</span><span class="p">,</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">input_observation_names</span><span class="p">,</span>
