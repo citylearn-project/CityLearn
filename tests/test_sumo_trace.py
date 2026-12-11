@@ -29,6 +29,11 @@ def write_battery(path, samples):
         stream.write(f"<battery-export>{xml}</battery-export>")
 
 
+_GZIP = gzip.compress(b"<stops>" + b'<stopinfo id="1"/>' * 50 + b"</stops>")
+# Inverted deflate bytes after the gzip header: zlib rejects the stream.
+CORRUPT_GZIP = _GZIP[:10] + bytes(byte ^ 0xFF for byte in _GZIP[10:30]) + _GZIP[30:]
+
+
 def read_schedule(path):
     with path.open(encoding="utf-8", newline="") as stream:
         return list(csv.DictReader(stream))
@@ -173,49 +178,107 @@ def test_requires_valid_initial_charge_from_configuration(tmp_path, initial_char
     assert not output.exists()
 
 
-def test_citylearn_loads_generated_charger_file(tmp_path):
+def citylearn_env(tmp_path, schedules, start=0):
+    """Build the 8-step, 900 s fixture with EV "01" and one charger per schedule."""
     from citylearn.citylearn import CityLearnEnv
 
     fixture = Path(__file__).resolve().parent / "data" / "minute_ev_demo"
     schema = json.loads((fixture / "schema.json").read_text(encoding="utf-8"))
     schema["root_directory"] = str(fixture)
-    charger_schema = schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]
-    stops, battery, output = (
-        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "schedule.csv")
+    ev = schema["electric_vehicles_def"]["Electric_Vehicle_1"]
+    # Matches the 12,000 Wh initial charge of a 20,000 Wh battery in the SUMO samples.
+    ev["battery"]["attributes"]["initial_soc"] = 0.6
+    # SUMO trip generators number their vehicles, so the ID looks like a number.
+    schema["electric_vehicles_def"] = {"01": ev}
+    chargers = schema["buildings"]["Building_1"]["chargers"]
+    template = chargers.pop("charger_1_1")
+    for index, path in enumerate(schedules, start=1):
+        chargers[f"charger_1_{index}"] = dict(template, charger_simulation=str(path))
+    schema["simulation_start_time_step"] = start
+    schema["episode_time_steps"] = 8 - start
+    return CityLearnEnv(schema)
+
+
+def two_visit_trace(tmp_path, incoming_steps=0):
+    stops, battery, home, work = (
+        tmp_path / name
+        for name in ("stops.xml", "battery.xml.gz", "home.csv", "work.csv")
     )
-    write_stops(stops, [("Electric_Vehicle_1", "parkingArea", "home", 0, 1800)])
-    write_battery(battery, [(0, "Electric_Vehicle_1", 1000, 0, 11000, 0)])
+    write_stops(
+        stops,
+        [
+            ("01", "parkingArea", "home", 0, 3600),
+            ("01", "parkingArea", "work", 4500, 6300),
+        ],
+    )
+    write_battery(
+        battery,
+        [
+            (0, "01", 1000, 0, 11000, 0),
+            (3599, "01", 1000, 0, 11000, 0),
+            (4500, "01", 2000, 0, 10000, 0),
+        ],
+    )
     convert(
         stops,
         battery,
-        {"home": output},
-        initial_charge_wh={"Electric_Vehicle_1": 12000},
+        {"home": home, "work": work},
+        initial_charge_wh={"01": 12000},
         step_seconds=900,
         steps=8,
+        incoming_steps=incoming_steps,
     )
-    charger_schema["charger_simulation"] = str(output)
+    return home, work
 
-    env = CityLearnEnv(schema)
+
+def run_zero_actions(env):
     env.reset()
+    zero = [[0.0] * env.action_space[0].shape[0]]
+    while not env.terminated:
+        env.step(zero)
+    return [float(soc) for soc in env.electric_vehicles[0].battery.soc]
+
+
+@pytest.mark.parametrize("incoming_steps", [0, 1])
+def test_citylearn_replays_numeric_vehicle_ids(tmp_path, incoming_steps):
+    home, work = two_visit_trace(tmp_path, incoming_steps)
+    env = citylearn_env(tmp_path, [home, work])
+
+    soc = run_zero_actions(env)
+
     charger = env.buildings[0].electric_vehicle_chargers[0]
-    assert charger.connected_electric_vehicle.name == "Electric_Vehicle_1"
-    assert charger.charger_simulation.electric_vehicle_estimated_soc_arrival[
-        0
-    ] == pytest.approx(0.55)
     assert list(charger.charger_simulation.electric_vehicle_charger_state) == [
         1,
         1,
-        3,
-        3,
+        1,
+        1,
         3,
         3,
         3,
         3,
     ]
-    assert list(charger.charger_simulation.electric_vehicle_departure_time[:2]) == [
+    assert list(charger.charger_simulation.electric_vehicle_departure_time[:4]) == [
+        4,
+        3,
         2,
         1,
     ]
+    # 12 kWh minus the 1 kWh first trip, then minus the 1 kWh second trip without charging.
+    assert soc[0] == pytest.approx(0.55)
+    assert soc[5] == pytest.approx(0.5)
+
+
+def test_independent_episode_starting_mid_visit_uses_recorded_soc(tmp_path):
+    home, work = two_visit_trace(tmp_path)
+    rows = read_schedule(home)
+    assert [row["electric_vehicle_current_soc"] for row in rows[:4]] == ["0.55"] * 4
+    assert rows[4]["electric_vehicle_current_soc"] == ""
+
+    soc = run_zero_actions(citylearn_env(tmp_path, [home, work], start=2))
+
+    # Without the current SOC, the EV would start from initial_soc (0.6) and arrive at 0.55.
+    assert soc[0] == pytest.approx(0.55)
+    assert soc[3] == pytest.approx(0.5)
 
 
 def test_ignores_waypoints_and_skipped_stops(tmp_path):
@@ -322,6 +385,7 @@ def test_rejects_required_soc_departure_outside_unit_interval(
     [
         ("stops.xml", b"<stops><stopinfo"),
         ("stops.xml.gz", gzip.compress(b"<stops></stops>")[:-8]),
+        ("stops.xml.gz", CORRUPT_GZIP),
     ],
 )
 def test_rejects_truncated_or_malformed_xml(tmp_path, name, content):
@@ -353,24 +417,52 @@ def run_cli(*arguments):
 def test_cli_converts_with_sub_second_sumo_steps(tmp_path):
     stops, battery, charge, home, work = (
         tmp_path / name
-        for name in ("stops.xml", "battery.xml.gz", "charge.json", "home.csv", "work.csv")
+        for name in (
+            "stops.xml",
+            "battery.xml.gz",
+            "charge.json",
+            "home.csv",
+            "work.csv",
+        )
     )
     write_stops(
         stops,
         [("1", "parkingArea", "home", 10, 20.5), ("1", "parkingArea", "work", 30, 50)],
     )
     write_battery(
-        battery, [(10, "1", 1000, 0, 8000, 0), (20, "1", 1000, 0, 8000, 0), (30, "1", 1100, 0, 7900, 0)]
+        battery,
+        [
+            (10, "1", 1000, 0, 8000, 0),
+            (20, "1", 1000, 0, 8000, 0),
+            (30, "1", 1100, 0, 7900, 0),
+        ],
     )
     charge.write_text('{"1": 9000}', encoding="utf-8")
 
     run_cli(
-        stops, battery, "--initial-charge-wh", charge, "--charger", "home", home,
-        "--charger", "work", work, "--step-seconds", 10, "--steps", 5,
-        "--sumo-step-seconds", "0.5", "--required-soc-departure", "0.9",
+        stops,
+        battery,
+        "--initial-charge-wh",
+        charge,
+        "--charger",
+        "home",
+        home,
+        "--charger",
+        "work",
+        work,
+        "--step-seconds",
+        10,
+        "--steps",
+        5,
+        "--sumo-step-seconds",
+        "0.5",
+        "--required-soc-departure",
+        "0.9",
     )
 
-    assert float(read_schedule(home)[1]["electric_vehicle_trip_energy_kwh"]) == pytest.approx(1.0)
+    assert float(
+        read_schedule(home)[1]["electric_vehicle_trip_energy_kwh"]
+    ) == pytest.approx(1.0)
     rows = read_schedule(work)
     assert [row["electric_vehicle_charger_state"] for row in rows] == list("33311")
     # The departure reading is the last SUMO step before the stop at home ends at 20.5 s.
@@ -382,7 +474,10 @@ def test_cli_converts_with_sub_second_sumo_steps(tmp_path):
     ("extra", "message"),
     [
         (("--charger", "home", "other.csv"), "Each SUMO stop ID may be mapped once."),
-        (("--sumo-step-seconds", "fast"), "sumo_step_seconds must be a positive number"),
+        (
+            ("--sumo-step-seconds", "fast"),
+            "sumo_step_seconds must be a positive number",
+        ),
     ],
 )
 def test_cli_reports_invalid_input_without_traceback(tmp_path, extra, message):
@@ -395,7 +490,282 @@ def test_cli_reports_invalid_input_without_traceback(tmp_path, extra, message):
 
     with pytest.raises(SystemExit, match="citylearn convert_sumo_trace: ") as error:
         run_cli(
-            stops, battery, "--initial-charge-wh", charge, "--charger", "home",
-            tmp_path / "schedule.csv", "--step-seconds", 10, "--steps", 4, *extra,
+            stops,
+            battery,
+            "--initial-charge-wh",
+            charge,
+            "--charger",
+            "home",
+            tmp_path / "schedule.csv",
+            "--step-seconds",
+            10,
+            "--steps",
+            4,
+            *extra,
         )
     assert message in str(error.value)
+
+
+@pytest.mark.parametrize("vehicle_id", ["", " 1", "NA", "nan", "None"])
+def test_rejects_vehicle_ids_that_citylearn_reads_as_missing(tmp_path, vehicle_id):
+    stops, battery, output = (
+        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "schedule.csv")
+    )
+    write_stops(stops, [(vehicle_id, "parkingArea", "home", 10, 30)])
+    write_battery(battery, [])
+
+    with pytest.raises(ValueError, match="cannot read the SUMO vehicle ID"):
+        convert(
+            stops,
+            battery,
+            {"home": output},
+            initial_charge_wh={},
+            step_seconds=10,
+            steps=4,
+        )
+    assert not output.exists()
+
+
+def test_rejects_a_battery_depleted_before_a_needed_sample(tmp_path):
+    stops, battery, home, work = (
+        tmp_path / name
+        for name in ("stops.xml", "battery.xml.gz", "home.csv", "work.csv")
+    )
+    write_stops(
+        stops,
+        [("1", "parkingArea", "home", 10, 30), ("1", "parkingArea", "work", 50, 70)],
+    )
+    # SUMO holds an empty battery at 0 Wh while the vehicle drives on, so the next trip would read 0 kWh.
+    samples = [
+        (10, "1", 0, 0, 8000, 0),
+        (29, "1", 0, 0, 8000, 0),
+        (40, "1", 8000, 0, 0, 0),
+        (50, "1", 9000, 0, 0, 0),
+    ]
+    write_battery(battery, samples)
+    kwargs = dict(initial_charge_wh={"1": 9000}, step_seconds=10, steps=10)
+
+    with pytest.raises(ValueError, match="battery of '1' is empty at 40 s"):
+        convert(stops, battery, {"home": home, "work": work}, **kwargs)
+    assert not home.exists()
+
+    # A battery that empties after the last arrival does not affect the schedule.
+    write_battery(
+        battery,
+        [samples[0], samples[1], (50, "1", 1000, 0, 7000, 0), (80, "1", 8000, 0, 0, 0)],
+    )
+    convert(stops, battery, {"home": home, "work": work}, **kwargs)
+    assert float(
+        read_schedule(work)[5]["electric_vehicle_trip_energy_kwh"]
+    ) == pytest.approx(1.0)
+
+
+def test_incoming_rows_respect_previous_departure_and_previous_session(tmp_path):
+    stops, battery, home, work = (
+        tmp_path / name
+        for name in ("stops.xml", "battery.xml.gz", "home.csv", "work.csv")
+    )
+    write_stops(
+        stops,
+        [
+            ("a", "parkingArea", "home", 0, 30),
+            ("a", "parkingArea", "work", 60, 80),
+            ("b", "parkingArea", "work", 100, 110),
+        ],
+    )
+    write_battery(
+        battery,
+        [
+            (0, "a", 0, 0, 9000, 0),
+            (29, "a", 0, 0, 9000, 0),
+            (60, "a", 0, 0, 8000, 0),
+            (100, "b", 0, 0, 5000, 0),
+        ],
+    )
+
+    convert(
+        stops,
+        battery,
+        {"home": home, "work": work},
+        initial_charge_wh={"a": 10000, "b": 6000},
+        step_seconds=10,
+        steps=12,
+        incoming_steps=5,
+    )
+
+    rows = read_schedule(work)
+    # Vehicle a leaves home in row 3; vehicle b waits for the end of a's session in row 8.
+    assert (
+        "".join(row["electric_vehicle_charger_state"] for row in rows) == "333222112213"
+    )
+    assert [row["electric_vehicle_estimated_arrival_time"] for row in rows[3:6]] == [
+        "3",
+        "2",
+        "1",
+    ]
+    assert [row["electric_vehicle_id"] for row in rows[3:10]] == ["a"] * 5 + ["b"] * 2
+    assert (
+        rows[3]["electric_vehicle_session_id"] == rows[6]["electric_vehicle_session_id"]
+    )
+    assert float(rows[3]["electric_vehicle_estimated_soc_arrival"]) == pytest.approx(
+        0.4
+    )
+    assert float(rows[8]["electric_vehicle_estimated_soc_arrival"]) == pytest.approx(
+        0.25
+    )
+    assert (
+        rows[3]["electric_vehicle_trip_energy_kwh"]
+        == rows[3]["electric_vehicle_current_soc"]
+        == ""
+    )
+    assert (
+        "".join(row["electric_vehicle_charger_state"] for row in read_schedule(home))
+        == "111333333333"
+    )
+
+
+def test_writes_per_vehicle_departure_targets(tmp_path):
+    stops, battery, output = (
+        tmp_path / name for name in ("stops.xml", "battery.XML.GZ", "schedule.csv")
+    )
+    write_stops(
+        stops,
+        [("1", "parkingArea", "home", 10, 30), ("2", "parkingArea", "home", 30, 50)],
+    )
+    write_battery(battery, [(10, "1", 0, 0, 8000, 0), (30, "2", 0, 0, 8000, 0)])
+    arguments = (str(stops), str(battery), {"home": str(output)})
+    kwargs = dict(initial_charge_wh={"1": 9000, "2": 9000}, step_seconds=10, steps=6)
+
+    convert(*arguments, required_soc_departure={"1": 0.7, "2": None, "3": 1}, **kwargs)
+
+    targets = [
+        row["electric_vehicle_required_soc_departure"] for row in read_schedule(output)
+    ]
+    assert targets == ["", "0.7", "0.7", "", "", ""]
+    with pytest.raises(ValueError, match="no entry for '2'"):
+        convert(*arguments, required_soc_departure={"1": 0.7}, **kwargs)
+    with pytest.raises(ValueError, match="required_soc_departure"):
+        convert(*arguments, required_soc_departure=True, **kwargs)
+
+
+def test_skips_open_stop_after_the_last_whole_interval(tmp_path):
+    stops, battery, output = (
+        tmp_path / name for name in ("stops.xml", "battery.xml.gz", "schedule.csv")
+    )
+    write_stops(stops, [("1", "parkingArea", "home", 95, -1)])
+    write_battery(battery, [])
+
+    convert(
+        stops,
+        battery,
+        {"home": output},
+        initial_charge_wh={},
+        step_seconds=10,
+        steps=10,
+    )
+
+    assert {row["electric_vehicle_charger_state"] for row in read_schedule(output)} == {
+        "3"
+    }
+
+
+@pytest.mark.parametrize(
+    ("stop_rows", "kwargs", "message"),
+    [
+        # A stop too short for a whole interval still cannot overlap another stop of the vehicle.
+        (
+            [
+                ("1", "parkingArea", "home", 10, 30),
+                ("1", "parkingArea", "work", 25, 28),
+            ],
+            {},
+            "Overlapping stops for '1'",
+        ),
+        (
+            [("1", "parkingArea", "home", 10, 30)],
+            {"sumo_step_seconds": Decimal(20)},
+            "must not exceed step_seconds",
+        ),
+        (
+            [("1", "parkingArea", "home", 10, 30)],
+            {"incoming_steps": -1},
+            "incoming_steps",
+        ),
+    ],
+)
+def test_rejects_inconsistent_stops_and_steps(tmp_path, stop_rows, kwargs, message):
+    stops, battery, home, work = (
+        tmp_path / name
+        for name in ("stops.xml", "battery.xml.gz", "home.csv", "work.csv")
+    )
+    write_stops(stops, stop_rows)
+    write_battery(battery, [(10, "1", 0, 0, 8000, 0)])
+
+    with pytest.raises(ValueError, match=message):
+        convert(
+            stops,
+            battery,
+            {"home": home, "work": work},
+            initial_charge_wh={"1": 9000},
+            step_seconds=10,
+            steps=10,
+            **kwargs,
+        )
+    assert not home.exists()
+
+
+def test_rejects_empty_mapping_and_warns_about_unmatched_stop_ids(tmp_path):
+    stops, battery, home, typo = (
+        tmp_path / name
+        for name in ("stops.xml", "battery.xml.gz", "home.csv", "typo.csv")
+    )
+    write_stops(stops, [("1", "parkingArea", "home", 10, 30)])
+    write_battery(battery, [(10, "1", 0, 0, 8000, 0)])
+    kwargs = dict(initial_charge_wh={"1": 9000}, step_seconds=10, steps=4)
+
+    with pytest.raises(ValueError, match="at least one SUMO stop ID"):
+        convert(stops, battery, {}, **kwargs)
+    with pytest.warns(UserWarning, match="'hmoe' matches no stop"):
+        convert(stops, battery, {"home": home, "hmoe": typo}, **kwargs)
+    assert {row["electric_vehicle_charger_state"] for row in read_schedule(typo)} == {
+        "3"
+    }
+
+
+def test_cli_reads_per_vehicle_targets_and_incoming_steps(tmp_path):
+    stops, battery, charge, targets, output = (
+        tmp_path / name
+        for name in (
+            "stops.xml",
+            "battery.xml.gz",
+            "charge.json",
+            "targets.json",
+            "schedule.csv",
+        )
+    )
+    write_stops(stops, [("1", "parkingArea", "home", 20, 40)])
+    write_battery(battery, [(20, "1", 0, 0, 8000, 0)])
+    charge.write_text('{"1": 9000}', encoding="utf-8")
+    targets.write_text('{"1": 0.85}', encoding="utf-8")
+
+    run_cli(
+        stops,
+        battery,
+        "--initial-charge-wh",
+        charge,
+        "--charger",
+        "home",
+        output,
+        "--step-seconds",
+        10,
+        "--steps",
+        5,
+        "--required-soc-departure",
+        targets,
+        "--incoming-steps",
+        1,
+    )
+
+    rows = read_schedule(output)
+    assert "".join(row["electric_vehicle_charger_state"] for row in rows) == "32113"
+    assert rows[2]["electric_vehicle_required_soc_departure"] == "0.85"
