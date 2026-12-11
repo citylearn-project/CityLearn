@@ -4,13 +4,43 @@ Run with ``python -I`` so the source tree cannot hide missing packaged modules.
 """
 
 import argparse
+import csv
 import json
 from importlib.metadata import version
 from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 
 import citylearn
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.ev_departure_audit import DEFINITION_VERSION
+
+
+def check_sumo_converter():
+    with TemporaryDirectory(prefix="citylearn-sumo-") as directory:
+        path = Path(directory)
+        (path / "stops.xml").write_text(
+            '<stops><stopinfo id="ev" parkingArea="depot" started="60" ended="120"/></stops>',
+            encoding="utf-8",
+        )
+        (path / "battery.xml").write_text(
+            '<battery-export><timestep time="60"><vehicle id="ev" actualBatteryCapacity="7500" '
+            'maximumBatteryCapacity="20000" energyCharged="0"/></timestep></battery-export>',
+            encoding="utf-8",
+        )
+        (path / "initial.json").write_text('{"ev": 8000}', encoding="utf-8")
+        subprocess.run(
+            [sys.executable, "-I", "-m", "citylearn", "convert_sumo_trace", "stops.xml", "battery.xml",
+             "--initial-charge-wh", "initial.json", "--charger", "depot", "schedule.csv",
+             "--step-seconds", "60", "--steps", "3"],
+            check=True,
+            cwd=path,
+        )
+        with (path / "schedule.csv").open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        assert [row["electric_vehicle_charger_state"] for row in rows] == ["3", "1", "3"]
+        assert float(rows[1]["electric_vehicle_trip_energy_kwh"]) == 0.5
 
 
 def main():
@@ -23,6 +53,7 @@ def main():
     assert installed_module.parent != source_root / "citylearn", installed_module
     # pyproject.toml reads the version from citylearn/__init__.py; the built metadata must agree.
     assert version("citylearn") == citylearn.__version__, (version("citylearn"), citylearn.__version__)
+    check_sumo_converter()
 
     env = CityLearnEnv(
         str(args.schema.resolve()),
