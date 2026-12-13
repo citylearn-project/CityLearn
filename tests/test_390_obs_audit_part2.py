@@ -23,6 +23,7 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.data import ChargerSimulation, DataSet
 from citylearn.internal import observation_contract
 from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
+from private_access import citylearn_env
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MINUTE_DATASET = REPO_ROOT / "tests" / "data" / "minute_ev_demo"
@@ -129,7 +130,7 @@ def test_item1_dedup_all_entity_tables_and_headroom(tmp_path: Path):
     }
     _add_deferrable(ds, schema)
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         tables = env.entity_specs["tables"]
@@ -307,7 +308,7 @@ def test_item1_dedup_all_entity_tables_and_headroom(tmp_path: Path):
         # Verify flat headroom names are untouched!
         flat_schema = copy.deepcopy(schema)
         flat_schema["interface"] = "flat"
-        flat_env = CityLearnEnv(flat_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+        flat_env = citylearn_env(flat_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
         try:
             flat_env.reset(seed=0)
             flat_names = set(flat_env.observation_names[0])
@@ -327,7 +328,7 @@ def test_item1_hourly_derived_forecasts_omit_15m_horizon_while_subhourly_keeps_i
     hourly_schema["root_directory"] = str(SCHEMA_2022.parent)
     hourly_schema["interface"] = "entity"
     hourly_schema["observation_bundles"] = {"entity_forecasts_derived": {"active": True}}
-    hourly_env = CityLearnEnv(hourly_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    hourly_env = citylearn_env(hourly_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs, _ = hourly_env.reset(seed=0)
         b_feats = hourly_env.entity_specs["tables"]["building"]["features"]
@@ -343,7 +344,7 @@ def test_item1_hourly_derived_forecasts_omit_15m_horizon_while_subhourly_keeps_i
     # 15-minute schema (seconds_per_time_step=900) must include 15m derived forecast features
     ds = _copy_minute_dataset(tmp_path, "subhourly_fc")
     sub_schema = _load_schema(ds, interface="entity", bundles={"entity_forecasts_derived": True})
-    sub_env = CityLearnEnv(sub_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    sub_env = citylearn_env(sub_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs, _ = sub_env.reset(seed=0)
         b_feats = sub_env.entity_specs["tables"]["building"]["features"]
@@ -449,7 +450,7 @@ def test_item2_unified_unavailable_sentinel_flat_entity_and_specs(tmp_path: Path
         "active": True, "shared_in_central_agent": False,
     }
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         checked = PassiveEnvChecker(env)
         obs0, _ = checked.reset(seed=0)
@@ -473,7 +474,7 @@ def test_item2_unified_unavailable_sentinel_flat_entity_and_specs(tmp_path: Path
     # Flat interface check
     flat_schema = copy.deepcopy(schema)
     flat_schema["interface"] = "flat"
-    flat_env = CityLearnEnv(flat_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    flat_env = citylearn_env(flat_schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = flat_env.reset(seed=0)
         obs_map = dict(zip(flat_env.observation_names[0], obs0[0]))
@@ -507,8 +508,8 @@ def test_item3_holiday_day_type_8_and_flat_entity_cyclic_phase_parity(tmp_path: 
     ent_schema["dataset_seconds_per_time_step"] = 900
     flat_schema["dataset_seconds_per_time_step"] = 900
 
-    ent_env = CityLearnEnv(ent_schema, episode_time_steps=7, random_seed=0, export_kpis_on_episode_end=False)
-    flat_env = CityLearnEnv(flat_schema, episode_time_steps=7, random_seed=0, export_kpis_on_episode_end=False)
+    ent_env = citylearn_env(ent_schema, episode_time_steps=7, random_seed=0, export_kpis_on_episode_end=False)
+    flat_env = citylearn_env(flat_schema, episode_time_steps=7, random_seed=0, export_kpis_on_episode_end=False)
     try:
         ent_obs, _ = ent_env.reset(seed=0)
         flat_env.reset(seed=0)
@@ -574,7 +575,7 @@ def test_item4_without_control_excluded_from_observation_sources(tmp_path: Path)
     ):
         schema["observations"][key] = {"active": True, "shared_in_central_agent": False}
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         b = env.buildings[0]
@@ -601,7 +602,7 @@ def test_item5_pv_table_non_empty_by_default_and_respects_solar_active_false(tmp
         "autosize": False,
         "attributes": {"nominal_power": 4.0},
     }
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         pv_spec = env.entity_specs["tables"]["pv"]
@@ -618,7 +619,7 @@ def test_item5_pv_table_non_empty_by_default_and_respects_solar_active_false(tmp
     # Explicitly disabling solar_generation removes dynamic PV telemetry while preserving nameplate
     schema_off = copy.deepcopy(schema)
     schema_off["observations"]["solar_generation"] = {"active": False, "shared_in_central_agent": False}
-    env_off = CityLearnEnv(schema_off, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env_off = citylearn_env(schema_off, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env_off.reset(seed=0)
         assert env_off.entity_specs["tables"]["pv"]["features"] == ["installed_power_kw"]
@@ -692,7 +693,7 @@ def test_item6_explicit_unit_map_physical_units_and_zero_unknown():
         schema = DataSet().get_schema(dataset_name)
         schema["interface"] = "entity"
         schema["observation_bundles"] = {k: {"active": True} for k in ALL_BUNDLES}
-        env = CityLearnEnv(schema, episode_time_steps=3, random_seed=0, export_kpis_on_episode_end=False)
+        env = citylearn_env(schema, episode_time_steps=3, random_seed=0, export_kpis_on_episode_end=False)
         try:
             env.reset(seed=0)
             for table_name, table_spec in env.entity_specs["tables"].items():
@@ -717,7 +718,7 @@ def test_item7_endogenous_time_step_minus_one_at_t0(tmp_path: Path):
     ds = _copy_minute_dataset(tmp_path, "endo_t0")
     schema = _load_schema(ds, interface="entity", bundles={"entity_core_electrical": True})
     schema["buildings"]["Building_1"]["electrical_storage"]["attributes"]["initial_soc"] = 0.65
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         assert obs0["meta"]["time_step"] == 0

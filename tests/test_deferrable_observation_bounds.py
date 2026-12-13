@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.wrappers import NormalizedObservationWrapper
+from private_access import citylearn_env
 
 DATASETS = Path(__file__).resolve().parents[1] / 'data' / 'datasets'
 PT_REC_4 = str(DATASETS / 'pt_rec_4' / 'schema.json')
@@ -21,7 +21,7 @@ ENERGY_FEATURES = ('cycle_energy_kwh', 'remaining_energy_kwh', 'current_step_ene
 
 
 def _env(schema, start, steps, **kwargs):
-    return CityLearnEnv(
+    return citylearn_env(
         schema,
         simulation_start_time_step=start,
         simulation_end_time_step=start + steps - 1,

@@ -7,16 +7,16 @@ import pytest
 
 import citylearn.utilities as utilities
 from citylearn.building import Building
-from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DataSet
 from citylearn.preprocessing import PeriodicNormalization
+from private_access import citylearn_env
 
 
 def test_net_consumption_stays_within_limits_with_evs_and_deferrable_loads():
     logging.disable(logging.WARNING)
 
     try:
-        env = CityLearnEnv('citylearn_challenge_2022_phase_all_plus_evs', central_agent=False, random_seed=0)
+        env = citylearn_env('citylearn_challenge_2022_phase_all_plus_evs', central_agent=False, random_seed=0)
     finally:
         logging.disable(logging.NOTSET)
 
@@ -46,7 +46,7 @@ def test_minute_encoding_distinguishes_last_minute_and_matches_space_limits():
     assert not np.allclose(first, last)
 
     # Start at minute 59 without loading the full year of 15-second inputs.
-    env = CityLearnEnv(
+    env = citylearn_env(
         'citylearn_three_phase_electrical_service_demo_15s_parquet',
         central_agent=False,
         simulation_start_time_step=236,
@@ -84,7 +84,7 @@ def test_occupant_set_point_delta_observation_is_delivered(monkeypatch):
     for name in names[1:]:
         schema['buildings'][name]['include'] = False
 
-    env = CityLearnEnv(schema, central_agent=False)
+    env = citylearn_env(schema, central_agent=False)
     observations, _ = env.reset()
     building = env.buildings[0]
     live = building.occupant.parameters.occupant_interaction_indoor_dry_bulb_temperature_set_point_delta.copy()
@@ -111,7 +111,7 @@ def test_partial_load_baseline_uses_heating_device_and_per_step_temperature():
         'type': 'citylearn.energy_model.PV', 'autosize': False, 'attributes': {'nominal_power': 2.0},
     }
     schema.update(simulation_start_time_step=0, simulation_end_time_step=199, episode_time_steps=None)
-    env = CityLearnEnv(schema, central_agent=True)
+    env = citylearn_env(schema, central_agent=True)
     env.reset()
     building = env.buildings[0]
     index = env.action_names[0].index('cooling_or_heating_device')

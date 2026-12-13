@@ -15,7 +15,7 @@ pytest.importorskip('sklearn')
 
 from citylearn.agents.marlisa import MARLISA
 from citylearn.agents.sac import SAC
-from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
 from citylearn.utilities import FileHandler
 
 DATASET = Path(__file__).resolve().parents[1] / 'data' / 'datasets' / 'citylearn_challenge_2022_phase_all'
@@ -43,8 +43,8 @@ def _schema():
 
 
 def _env(episode_time_steps=24, buildings=(0,), random_seed=0):
-    return CityLearnEnv(
-        _schema(), central_agent=False, episode_time_steps=episode_time_steps, buildings=list(buildings),
+    return CityLearnParallelEnv(
+        _schema(), episode_time_steps=episode_time_steps, buildings=list(buildings),
         random_seed=random_seed,
     )
 
@@ -59,8 +59,9 @@ def _observation(base, names, month, hour):
 def _feed_constant_month_warm_up(agent, env, steps):
     """Learn from `steps` January transitions with a constant reward; returns a builder for further observations."""
 
-    observations, _ = env.reset()
-    names = env.observation_names[0]
+    # The simulation's unrounded lists, which the agents' learning loop also uses.
+    observations, _ = env.simulation.reset()
+    names = env.simulation.observation_names[0]
     observation = lambda month, hour: _observation(observations[0], names, month, hour)
 
     for t in range(steps):
@@ -223,7 +224,7 @@ def test_sac_exploration_honours_explicitly_seeded_action_spaces():
 
     actions = agent.predict(observations)
 
-    np.testing.assert_array_equal(actions[0], agent.action_scaling_coefficient*reference.sample())
+    np.testing.assert_array_equal(actions[env.possible_agents[0]], agent.action_scaling_coefficient*reference.sample())
 
 
 # --- MARLISA coordination variables and state-estimator schedule -------------------------------------------------

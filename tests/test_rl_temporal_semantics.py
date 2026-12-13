@@ -6,6 +6,7 @@ import pytest
 pytest.importorskip("gymnasium")
 
 from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 
 SCHEMA = Path(__file__).resolve().parents[1] / "data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schema.json"
@@ -16,7 +17,7 @@ def _zero_actions(env: CityLearnEnv):
 
 
 def test_agent_observations_use_lagged_endogenous_values():
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         observations, _ = env.reset()
@@ -37,7 +38,7 @@ def test_agent_observations_use_lagged_endogenous_values():
 
 
 def test_include_all_observations_remain_on_current_transition_time():
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -72,7 +73,7 @@ def _run_to_terminal(env: CityLearnEnv):
 
 
 def test_flat_terminal_observation_reads_terminal_row_and_last_interval():
-    env = CityLearnEnv(str(SCHEMA), central_agent=False, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=False, episode_time_steps=4, random_seed=0)
 
     try:
         observations = dict(zip(env.observation_names[0], _run_to_terminal(env)[0]))
@@ -93,7 +94,7 @@ def test_flat_terminal_observation_reads_terminal_row_and_last_interval():
 
 def test_entity_terminal_observation_does_not_mix_rows():
     # The dataset opts in to all entity bundles, including core electrical and derived calendar features.
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0, interface='entity')
+    env = citylearn_env(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0, interface='entity')
 
     try:
         observations = _run_to_terminal(env)
@@ -116,7 +117,7 @@ def test_entity_terminal_observation_does_not_mix_rows():
 
 
 def test_step_after_terminal_raises_runtime_error():
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         env.reset()
@@ -132,7 +133,7 @@ def test_step_after_terminal_raises_runtime_error():
 
 
 def test_step_raises_for_invalid_central_action_count():
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -146,7 +147,7 @@ def test_step_raises_for_invalid_central_action_count():
 
 
 def test_step_accepts_central_numpy_action_vector():
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -159,7 +160,7 @@ def test_step_accepts_central_numpy_action_vector():
 
 
 def test_step_accepts_central_single_row_numpy_action_vector():
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -172,7 +173,7 @@ def test_step_accepts_central_single_row_numpy_action_vector():
 
 
 def test_step_raises_for_missing_decentralized_action_vector():
-    env = CityLearnEnv(str(SCHEMA), central_agent=False, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=False, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -188,7 +189,7 @@ def test_step_raises_for_missing_decentralized_action_vector():
 
 
 def test_step_accepts_valid_decentralized_action_vectors():
-    env = CityLearnEnv(str(SCHEMA), central_agent=False, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SCHEMA), central_agent=False, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()

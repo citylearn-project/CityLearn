@@ -76,3 +76,52 @@ def charging_constraints_state(building):
 
 def charging_constraint_last_penalty_kwh(building):
     return building._charging_constraint_last_penalty_kwh
+
+
+def per_building_env(*args, **kwargs):
+    """The per-building simulation that CityLearnParallelEnv runs, which `CityLearnEnv(central_agent=False)`
+    returned up to CityLearn 3.x: one observation list, action space and reward per building."""
+    from citylearn.parallel_env import _PerBuildingCityLearnEnv
+
+    return _PerBuildingCityLearnEnv(*args, **kwargs)
+
+
+def citylearn_env(*args, central_agent=None, **kwargs):
+    """A `CityLearnEnv`, or its per-building simulation when `central_agent` is false, chosen as CityLearn 3.x did.
+
+    Without `central_agent`, the schema's `central_agent` key decides, as it did before CityLearn 4.0 made
+    `CityLearnEnv` central-only. Tests of the simulation that index observations, actions or rewards per building
+    use it to keep the layout they were written for; tests of the multi-agent API use CityLearnParallelEnv.
+    """
+    from citylearn.citylearn import CityLearnEnv
+
+    schema = args[0] if args else kwargs.get('schema')
+
+    if central_agent is None:
+        central_agent = _schema_central_agent(schema)
+
+    return CityLearnEnv(*args, **kwargs) if central_agent else per_building_env(*args, **kwargs)
+
+
+def _schema_central_agent(schema) -> bool:
+    import json
+    from collections.abc import Mapping
+    from pathlib import Path
+
+    if isinstance(schema, Mapping):
+        return bool(schema.get('central_agent', True))
+
+    if schema is None:
+        return True
+
+    path = Path(schema).expanduser()
+
+    if not path.exists():
+        path = Path(__file__).resolve().parents[1] / 'data' / 'datasets' / str(schema)
+
+    path = path / 'schema.json' if path.is_dir() else path
+
+    if not path.is_file():
+        return True
+
+    return bool(json.loads(path.read_text(encoding='utf-8')).get('central_agent', True))

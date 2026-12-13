@@ -22,6 +22,7 @@ from citylearn.agents.rbc import (
 from citylearn.base import EpisodeTracker
 from citylearn.building import Building
 from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
 from citylearn.cost_function import CostFunction
 from citylearn.data import CarbonIntensity, EnergySimulation, Pricing, Weather
 from citylearn.dynamics import LSTMDynamics
@@ -40,9 +41,6 @@ from citylearn.reward_function import (
 )
 from citylearn.wrappers import (
     NormalizedSpaceWrapper,
-    RLlibMultiAgentActionWrapper,
-    RLlibMultiAgentObservationWrapper,
-    RLlibMultiAgentRewardWrapper,
     StableBaselines3Wrapper,
     TabularQLearningWrapper,
 )
@@ -1367,29 +1365,22 @@ def test_r2_m11_m12_m13_and_m14_entity_map_ev_action_validation_inactive_obs_and
     finally:
         sb3_tab.close()
 
-    rllib_env = RLlibMultiAgentObservationWrapper(
-        RLlibMultiAgentActionWrapper(
-            RLlibMultiAgentRewardWrapper(
-                CityLearnEnv(
-                    _dataset_schema("citylearn_challenge_2022_phase_1"),
-                    buildings=["Building_1", "Building_2"],
-                    central_agent=False,
-                    episode_time_steps=4,
-                    export_kpis_on_episode_end=False,
-                )
-            )
-        )
+    parallel_env = CityLearnParallelEnv(
+        _dataset_schema("citylearn_challenge_2022_phase_1"),
+        buildings=["Building_1", "Building_2"],
+        episode_time_steps=4,
+        export_kpis_on_episode_end=False,
     )
     try:
-        rllib_env.reset(seed=0)
-        obs_r, rew_r, term_r, trunc_r, _ = rllib_env.step_many(
-            {"agent_0": np.array([0.2], dtype="float32")}, repeat_steps=2
+        parallel_env.reset(seed=0)
+        obs_r, rew_r, term_r, trunc_r, _ = parallel_env.step_many(
+            {"Building_1": np.array([0.2], dtype="float32"), "Building_2": np.array([0.0], dtype="float32")},
+            repeat_steps=2,
         )
-        assert set(obs_r) == {"agent_0", "agent_1"}
-        assert set(rew_r) == {"agent_0", "agent_1"}
-        assert not (term_r or trunc_r)
+        assert set(obs_r) == set(rew_r) == {"Building_1", "Building_2"}
+        assert not any(term_r.values()) and not any(trunc_r.values())
     finally:
-        rllib_env.close()
+        parallel_env.close()
 
 
 def test_r2_m16_m17_m18_m19_and_l1_l2_l5_l6_l7_l8_utilities_agents_simulator_validators_and_docs(tmp_path: Path):
@@ -1398,16 +1389,15 @@ def test_r2_m16_m17_m18_m19_and_l1_l2_l5_l6_l7_l8_utilities_agents_simulator_val
     assert nue == pytest.approx([0.5, 0.25, 5.0 / 30.0, 0.05], rel=1e-6)
     assert CostFunction.peak([]) == []
 
-    # R2-M17: MARLISA guards (central_agent=True, missing net_electricity_consumption, zero annual demand).
+    # R2-M17: MARLISA guards (one central agent, missing net_electricity_consumption, zero annual demand).
     e_ca = CityLearnEnv(
         _dataset_schema("citylearn_challenge_2022_phase_1"),
         buildings=["Building_1", "Building_2"],
-        central_agent=True,
         episode_time_steps=3,
         export_kpis_on_episode_end=False,
     )
     try:
-        with pytest.raises(ValueError, match="central_agent=False"):
+        with pytest.raises(ValueError, match="CityLearnParallelEnv"):
             MARLISA(e_ca)
     finally:
         e_ca.close()
@@ -1415,7 +1405,6 @@ def test_r2_m16_m17_m18_m19_and_l1_l2_l5_l6_l7_l8_utilities_agents_simulator_val
     _write_basic_csvs(tmp_path, 4, nsl=0.0, building_filename="b_zero1.csv")
     _write_basic_csvs(tmp_path, 4, nsl=0.0, building_filename="b_zero2.csv")
     s_mar = _minimal_schema(tmp_path, 4)
-    s_mar["central_agent"] = False
     s_mar["actions"] = {"electrical_storage": {"active": True}}
     s_mar["buildings"] = {
         f"Building_{i}": {
@@ -1431,7 +1420,7 @@ def test_r2_m16_m17_m18_m19_and_l1_l2_l5_l6_l7_l8_utilities_agents_simulator_val
         }
         for i in (1, 2)
     }
-    e_mar = CityLearnEnv(copy.deepcopy(s_mar), export_kpis_on_episode_end=False)
+    e_mar = CityLearnParallelEnv(copy.deepcopy(s_mar), export_kpis_on_episode_end=False)
     try:
         ag_mar = MARLISA(e_mar)
         assert len(ag_mar.energy_size_coefficient) == 2
@@ -1440,7 +1429,7 @@ def test_r2_m16_m17_m18_m19_and_l1_l2_l5_l6_l7_l8_utilities_agents_simulator_val
 
     s_mar_no_net = copy.deepcopy(s_mar)
     s_mar_no_net["observations"]["net_electricity_consumption"]["active"] = False
-    e_mar_no_net = CityLearnEnv(s_mar_no_net, export_kpis_on_episode_end=False)
+    e_mar_no_net = CityLearnParallelEnv(s_mar_no_net, export_kpis_on_episode_end=False)
     try:
         with pytest.raises(ValueError, match="net_electricity_consumption"):
             MARLISA(e_mar_no_net)

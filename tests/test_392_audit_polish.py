@@ -37,7 +37,7 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DataSet
 from citylearn.energy_model import DeferrableAppliance
 from citylearn.reward_function import Electric_Vehicles_Reward_Function
-from private_access import entity_service
+from private_access import citylearn_env, entity_service
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MINUTE_DATASET = REPO_ROOT / "tests" / "data" / "minute_ev_demo"
@@ -136,7 +136,7 @@ def _add_deferrable(
 
 def test_item1_1based_ev_departure_fires_reward_penalty(tmp_path: Path):
     # Verify on real 1-based pt_rec_4 (dt = 900s) and verify departure penalty fires.
-    env = CityLearnEnv(
+    env = citylearn_env(
         SCHEMA_PT_REC_4,
         interface="entity",
         reward_function=Electric_Vehicles_Reward_Function,
@@ -210,7 +210,7 @@ def test_item2_deferrable_appliance_id_not_mangled_in_entity_action_execution(tm
         "limits": {"total": {"import_kw": 0.1}},
         "observations": {"headroom": True},
     }
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         act = _zero_entity_actions(env)
@@ -301,7 +301,7 @@ def test_item3_deferrable_update_cycle_states_semantics_and_o1_latency(tmp_path:
             "flexibility_schedule_file": "future_schedule.csv",
         },
     }
-    env_var = CityLearnEnv(schema, episode_time_steps=6, random_seed=0, export_kpis_on_episode_end=False)
+    env_var = citylearn_env(schema, episode_time_steps=6, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env_var.reset(seed=0)
         washer, dryer = env_var.buildings[0].deferrable_appliances
@@ -321,7 +321,7 @@ def test_item3_deferrable_update_cycle_states_semantics_and_o1_latency(tmp_path:
         env_var.close()
 
     # Part B: pt_rec_4 [0..48] short-slice O(1) complexity & latency
-    env = CityLearnEnv(
+    env = citylearn_env(
         SCHEMA_PT_REC_4,
         interface="entity",
         episode_time_steps=48,
@@ -385,7 +385,7 @@ def test_item4_charging_constraint_violation_penalized_when_observation_hidden(t
         "limits": {"total": {"import_kw": 2.0}},
         "observations": {"headroom": True, "violation": False},
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         reward_function=Electric_Vehicles_Reward_Function,
         reward_function_kwargs={"charging_constraint_penalty_coefficient": 10.0},
@@ -470,13 +470,13 @@ def test_item5_flat_headroom_zeroed_during_outage_matches_entity(tmp_path: Path)
         ("charging_phase_L3_export_headroom_kw", "charging_phase_L3_export_headroom_kw"),
     ]
     for use_agp in (False, True):
-        env_flat = CityLearnEnv(
+        env_flat = citylearn_env(
             _make_schema("flat", use_agp=use_agp),
             episode_time_steps=4,
             random_seed=0,
             export_kpis_on_episode_end=False,
         )
-        env_ent = CityLearnEnv(
+        env_ent = citylearn_env(
             _make_schema("entity", use_agp=use_agp),
             episode_time_steps=4,
             random_seed=0,
@@ -536,7 +536,7 @@ def test_item6_deferrable_excludes_export_headroom_and_reports_valid_clip_reason
         "limits": {"total": {"import_kw": 100.0, "export_kw": 0.1}},
         "observations": {"headroom": True, "headroom_export": True},
     }
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         def_spec = env.entity_specs["tables"]["deferrable_appliance"]
@@ -570,7 +570,7 @@ def test_item6_deferrable_excludes_export_headroom_and_reports_valid_clip_reason
         },
         "observations": {"headroom": True},
     }
-    env_p = CityLearnEnv(schema_p, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env_p = citylearn_env(schema_p, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env_p.reset(seed=0)
         act_p = _zero_entity_actions(env_p)
@@ -607,7 +607,7 @@ def test_item7_outage_charger_clip_reasons_without_electrical_service(tmp_path: 
     schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]["attributes"]["min_charging_power"] = 0.0
     schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]["attributes"]["max_charging_power"] = 10.0
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         assert env.buildings[0]._electrical_service_enabled is False
@@ -753,7 +753,7 @@ def test_item8_hidden_faults_closes_all_secondary_leak_families(
     }
 
     with pytest.raises(ValueError, match="uncorrupted alternate|equivalent measurement"):
-        CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+        citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
 
 
 # ---------------------------------------------------------------------------
@@ -802,7 +802,7 @@ def test_item9_outage_top_off_and_v2b_bottom_off_align_obs_and_runtime(tmp_path:
             "capacity_power_curve": [[0.0, 1.0], [1.0, 1.0]],
         }
     )
-    env_a = CityLearnEnv(
+    env_a = citylearn_env(
         schema_a,
         episode_time_steps=4,
         random_seed=0,
@@ -871,7 +871,7 @@ def test_item9_outage_top_off_and_v2b_bottom_off_align_obs_and_runtime(tmp_path:
             "capacity_power_curve": [[0.0, 1.0], [1.0, 1.0]],
         }
     )
-    env_b = CityLearnEnv(
+    env_b = citylearn_env(
         schema_b,
         episode_time_steps=4,
         random_seed=0,
@@ -908,7 +908,7 @@ def test_item10_ev_soc_carryover_dynamic_topology_skips_not_yet_joined_evs():
     for ev_cfg in schema.get("electric_vehicles_def", {}).values():
         ev_cfg["battery"]["attributes"]["loss_coefficient"] = 0.01
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         topology_mode="dynamic",
@@ -957,7 +957,7 @@ def test_item11_unassigned_phase_headroom_respects_default_split(tmp_path: Path)
         },
         "observations": {"headroom": True},
     }
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         svc = entity_service(env)
@@ -1005,7 +1005,7 @@ def test_item12_secondary_explicit_filter_pruning(tmp_path: Path):
             },
             "observations": {"headroom": True, "headroom_export": True},
         }
-        env = CityLearnEnv(
+        env = citylearn_env(
             schema,
             inactive_observations=[disable_key],
             episode_time_steps=4,

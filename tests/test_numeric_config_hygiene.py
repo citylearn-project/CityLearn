@@ -19,12 +19,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from private_access import physics_invariant_service
+from private_access import citylearn_env, physics_invariant_service
 
 pytest.importorskip("gymnasium")
 
 from citylearn.base import EpisodeTracker
-from citylearn.citylearn import CityLearnEnv
 from citylearn.energy_model import Battery
 from citylearn.internal.physics_invariants import PhysicsInvariantError
 
@@ -53,7 +52,7 @@ def _run_python(code: str, *args: str) -> subprocess.CompletedProcess:
 @pytest.mark.parametrize("interface", ["flat", "entity"])
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
 def test_non_finite_storage_action_is_rejected(interface, bad):
-    env = CityLearnEnv(str(MINUTE_EV_DEMO), interface=interface, central_agent=False, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(MINUTE_EV_DEMO), interface=interface, central_agent=False, episode_time_steps=4, random_seed=0)
     env.reset()
     soc_before = float(env.buildings[0].electrical_storage.soc[0])
 
@@ -88,7 +87,7 @@ def test_storage_charge_rejects_non_finite_energy():
 
 
 def _checked_env():
-    env = CityLearnEnv(str(MINUTE_EV_DEMO), central_agent=False, episode_time_steps=4, random_seed=0, physics_invariant_checks=True)
+    env = citylearn_env(str(MINUTE_EV_DEMO), central_agent=False, episode_time_steps=4, random_seed=0, physics_invariant_checks=True)
     env.reset()
     env.step([[0.0] * len(env.action_names[0])])
     return env
@@ -115,10 +114,10 @@ def test_invariant_errors_remain_assertion_errors():
 
 def test_invariant_checks_still_run_under_python_optimize():
     code = f"""
-        from citylearn.citylearn import CityLearnEnv
+        from citylearn.parallel_env import CityLearnParallelEnv
         from citylearn.internal.physics_invariants import PhysicsInvariantError
-        env = CityLearnEnv({str(MINUTE_EV_DEMO)!r}, central_agent=False, episode_time_steps=4, random_seed=0,
-                           physics_invariant_checks=True, offline=True)
+        env = CityLearnParallelEnv({str(MINUTE_EV_DEMO)!r}, episode_time_steps=4, random_seed=0,
+                                   physics_invariant_checks=True, offline=True).simulation
         env.reset()
         env.step([[0.0] * len(env.action_names[0])])
         env.buildings[0].electrical_storage.soc[0] = 1.5
@@ -136,7 +135,7 @@ def test_invariant_checks_still_run_under_python_optimize():
 
 
 def test_ev_deadline_features_stay_within_their_observation_bounds():
-    env = CityLearnEnv(str(PLUS_EVS), interface="entity", central_agent=True, episode_time_steps=41, random_seed=0)
+    env = citylearn_env(str(PLUS_EVS), interface="entity", central_agent=True, episode_time_steps=41, random_seed=0)
     observations, _ = env.reset()
     space = env.observation_space["tables"]["charger"]
     features = env.entity_specs["tables"]["charger"]["features"]
@@ -166,7 +165,7 @@ def test_ev_deadline_features_stay_within_their_observation_bounds():
 
 
 def test_departure_now_with_missing_energy_still_reads_as_more_than_full_power():
-    env = CityLearnEnv(str(PLUS_EVS), interface="entity", central_agent=True, episode_time_steps=41, random_seed=0)
+    env = citylearn_env(str(PLUS_EVS), interface="entity", central_agent=True, episode_time_steps=41, random_seed=0)
     observations, _ = env.reset()
     features = env.entity_specs["tables"]["charger"]["features"]
     if "hours_until_departure" not in features:
@@ -225,7 +224,7 @@ def test_building_an_env_keeps_the_applications_citylearn_log_level():
     previous = logger.level
     try:
         logger.setLevel(logging.WARNING)
-        CityLearnEnv(str(MINUTE_EV_DEMO), episode_time_steps=4).reset()
+        citylearn_env(str(MINUTE_EV_DEMO), episode_time_steps=4).reset()
         assert logger.level == logging.WARNING
     finally:
         logger.setLevel(previous)
@@ -270,13 +269,13 @@ def test_cli_exit_code_helper():
 
 def test_unknown_constructor_argument_is_rejected_with_a_suggestion():
     with pytest.raises(TypeError, match=r"physics_invariants_checks.*did you mean 'physics_invariant_checks'"):
-        CityLearnEnv(str(MINUTE_EV_DEMO), physics_invariants_checks=True)
+        citylearn_env(str(MINUTE_EV_DEMO), physics_invariants_checks=True)
 
 
 @pytest.mark.parametrize("window", [[(5, 2)], [(-3, 3)], [(1, 2, 3)], [("a", 2)]])
 def test_invalid_episode_windows_are_rejected(window):
     with pytest.raises(ValueError, match="[Ee]pisode window"):
-        CityLearnEnv(str(MINUTE_EV_DEMO), episode_time_steps=window)
+        citylearn_env(str(MINUTE_EV_DEMO), episode_time_steps=window)
 
 
 @pytest.mark.parametrize("value, expected", [(False, False), ("false", False), ("no", False), ("0", False), ("true", True), (True, True)])
@@ -285,7 +284,7 @@ def test_local_trading_flag_parses_strings(value, expected):
     schema.setdefault("community_market", {})
     schema["community_market"]["enabled"] = True
     schema["community_market"]["local_trading_enabled"] = value
-    env = CityLearnEnv(schema, episode_time_steps=4)
+    env = citylearn_env(schema, episode_time_steps=4)
     assert env.community_market_local_enabled is expected
 
 
@@ -301,12 +300,12 @@ def test_topology_event_with_unknown_member_fails_at_construction():
         events.append({"id": "bad_remove", "time_step": events[-1]["time_step"], "operation": "remove_member", "target_member_id": "Building_999"})
 
     with pytest.raises(ValueError, match="Unknown target_member_id 'Building_999'.*bad_remove"):
-        CityLearnEnv(_dynamic_schema_with(change), interface="entity", topology_mode="dynamic", episode_time_steps=4)
+        citylearn_env(_dynamic_schema_with(change), interface="entity", topology_mode="dynamic", episode_time_steps=4)
 
 
 def test_topology_events_for_members_not_loaded_are_still_accepted():
     schema = ROOT / "data" / "datasets" / "pt_rec_30" / "evaluation" / "rec_30_topology.json"
-    env = CityLearnEnv(str(schema), buildings=["Member_002", "Member_003"], simulation_end_time_step=95, episode_time_steps=96)
+    env = citylearn_env(str(schema), buildings=["Member_002", "Member_003"], simulation_end_time_step=95, episode_time_steps=96)
     env.reset()
     assert [b.name for b in env.buildings] == ["Member_002", "Member_003"]
 
@@ -317,7 +316,7 @@ def test_invalid_topology_override_value_fails_at_construction():
         event.setdefault("overrides", {})["capacity"] = -5.0
 
     with pytest.raises(ValueError, match="Invalid override capacity"):
-        CityLearnEnv(_dynamic_schema_with(change), interface="entity", topology_mode="dynamic", episode_time_steps=4)
+        citylearn_env(_dynamic_schema_with(change), interface="entity", topology_mode="dynamic", episode_time_steps=4)
 
 
 def test_topology_override_with_unknown_key_fails_at_construction():
@@ -326,7 +325,7 @@ def test_topology_override_with_unknown_key_fails_at_construction():
         event.setdefault("overrides", {})["nominal_powr"] = 99.0
 
     with pytest.raises(ValueError, match="Unknown override.*nominal_powr"):
-        CityLearnEnv(_dynamic_schema_with(change), interface="entity", topology_mode="dynamic", episode_time_steps=4)
+        citylearn_env(_dynamic_schema_with(change), interface="entity", topology_mode="dynamic", episode_time_steps=4)
 
 
 def test_invalid_override_value_raises_instead_of_being_ignored():
@@ -347,7 +346,7 @@ def test_balance_audit_reads_the_parsed_local_trading_flag():
     schema.setdefault("community_market", {})
     schema["community_market"]["enabled"] = True
     schema["community_market"]["local_trading_enabled"] = "false"
-    env = CityLearnEnv(schema, episode_time_steps=6, central_agent=False, random_seed=0)
+    env = citylearn_env(schema, episode_time_steps=6, central_agent=False, random_seed=0)
     env.reset()
     with IndependentBalanceAudit(env) as audit:
         while not env.terminated:
@@ -360,12 +359,12 @@ def test_null_local_trading_flag_keeps_its_previous_meaning():
     schema.setdefault("community_market", {})
     schema["community_market"]["enabled"] = True
     schema["community_market"]["local_trading_enabled"] = None
-    assert CityLearnEnv(schema, episode_time_steps=4).community_market_local_enabled is False
+    assert citylearn_env(schema, episode_time_steps=4).community_market_local_enabled is False
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
 def test_non_finite_entity_map_override_is_rejected(bad):
-    env = CityLearnEnv(str(MINUTE_EV_DEMO), interface="entity", central_agent=False, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(MINUTE_EV_DEMO), interface="entity", central_agent=False, episode_time_steps=4, random_seed=0)
     env.reset()
 
     with pytest.raises(ValueError, match="must be finite"):
@@ -377,10 +376,10 @@ def test_non_finite_entity_map_override_is_rejected(bad):
 
 def test_render_output_defaults_to_the_working_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    env = CityLearnEnv(str(MINUTE_EV_DEMO), episode_time_steps=4)
+    env = citylearn_env(str(MINUTE_EV_DEMO), episode_time_steps=4)
     assert Path(env.render_output_root) == (tmp_path / "render_logs").resolve()
 
-    env = CityLearnEnv(str(MINUTE_EV_DEMO), episode_time_steps=4, render_directory="my_runs")
+    env = citylearn_env(str(MINUTE_EV_DEMO), episode_time_steps=4, render_directory="my_runs")
     assert Path(env.render_output_root) == (tmp_path / "my_runs").resolve()
 
 

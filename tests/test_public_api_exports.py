@@ -14,6 +14,7 @@ def test_top_level_exports_and_all():
     import citylearn
     from citylearn import (
         CityLearnEnv,
+        CityLearnParallelEnv,
         MultiCommunityEnv,
         __version__,
         compare_exports,
@@ -23,9 +24,11 @@ def test_top_level_exports_and_all():
     import citylearn.comparison
     import citylearn.internal.comparison
     import citylearn.multi_community
+    import citylearn.parallel_env
 
     assert {
         "CityLearnEnv",
+        "CityLearnParallelEnv",
         "MultiCommunityEnv",
         "__version__",
         "compare_exports",
@@ -33,6 +36,7 @@ def test_top_level_exports_and_all():
     } <= set(citylearn.__all__)
     assert isinstance(__version__, str) and __version__
     assert CityLearnEnv is citylearn.citylearn.CityLearnEnv
+    assert CityLearnParallelEnv is citylearn.parallel_env.CityLearnParallelEnv
     assert MultiCommunityEnv is citylearn.multi_community.MultiCommunityEnv
     assert compare_exports is citylearn.comparison.compare_exports
     assert compare_exports is citylearn.internal.comparison.compare_exports

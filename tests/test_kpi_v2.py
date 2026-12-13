@@ -12,6 +12,7 @@ pytest.importorskip("gymnasium")
 from citylearn.citylearn import CityLearnEnv, EvaluationCondition
 from citylearn.cost_function import CostFunction
 from citylearn.internal.kpi import CityLearnKPIService
+from private_access import citylearn_env
 
 
 SCHEMA = Path(__file__).resolve().parents[1] / "data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schema.json"
@@ -43,7 +44,7 @@ LEGACY_KPI_KEYS = {
 
 
 def _run_episode(schema: Path, seconds_per_time_step: int, episode_steps: int = 24) -> CityLearnEnv:
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema),
         interface="flat",
         central_agent=True,
@@ -581,7 +582,7 @@ def test_daily_and_monthly_kpis_use_time_aware_windows(seconds_per_time_step: in
 
 def test_cost_baseline_total_eur_not_forced_to_zero_when_price_sum_is_zero(tmp_path: Path):
     schema_path = _build_zero_sum_pricing_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=3, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=3, random_seed=0)
 
     try:
         env.reset()
@@ -617,7 +618,7 @@ def test_cost_baseline_total_eur_not_forced_to_zero_when_price_sum_is_zero(tmp_p
 
 def test_kpi_v2_adds_domain_and_market_metrics(tmp_path: Path):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         env.reset()
@@ -664,7 +665,7 @@ def test_kpi_v2_adds_domain_and_market_metrics(tmp_path: Path):
 
 def test_evaluate_v2_exports_default_scorecard_kpis(tmp_path: Path):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         env.reset()
@@ -881,7 +882,7 @@ def test_ev_departure_service_tolerance_is_configurable_from_schema_and_kwargs(t
     with open(schema_path, "w", encoding="utf-8") as f:
         json.dump(schema, f, indent=2)
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         episode_time_steps=2,
@@ -901,7 +902,7 @@ def test_ev_departure_service_tolerance_is_configurable_from_schema_and_kwargs(t
 
 def test_ev_departure_min_acceptable_aggregates_by_building_and_district(tmp_path: Path):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         _step_once(env)
@@ -929,7 +930,7 @@ def test_ev_departure_min_acceptable_aggregates_by_building_and_district(tmp_pat
 
 def test_ev_departure_new_rates_are_empty_with_zero_departures(tmp_path: Path):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         _step_once(env)
@@ -946,7 +947,7 @@ def test_ev_departure_new_rates_are_empty_with_zero_departures(tmp_path: Path):
 
 def test_exported_kpis_csv_contains_ev_departure_service_metrics(tmp_path: Path):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         episode_time_steps=2,
@@ -976,7 +977,7 @@ def test_exported_kpis_csv_contains_ev_departure_service_metrics(tmp_path: Path)
 
 def test_exported_kpis_csv_preserves_small_unrounded_values(tmp_path: Path, monkeypatch):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         episode_time_steps=2,
@@ -1056,7 +1057,7 @@ def test_ev_within_tolerance_kpis_are_consistent():
 
 def test_daily_average_kpis_match_total_over_simulated_days(tmp_path: Path):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         env.reset()
@@ -1134,7 +1135,7 @@ def test_equity_kpis_are_exported_and_bpr_is_none_when_groups_are_incomplete(tmp
 
 def test_equity_group_is_loaded_from_schema(tmp_path: Path):
     schema_path = _build_schema_with_manual_equity_groups(tmp_path, SCHEMA, missing_first_group=False)
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         episode_time_steps=2,
@@ -1156,7 +1157,7 @@ def test_extended_cost_and_equity_use_raw_cost_series(tmp_path: Path):
     schema["community_market"]["enabled"] = False
     with open(schema_path, "w", encoding="utf-8") as f:
         json.dump(schema, f, indent=2)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         env.reset()

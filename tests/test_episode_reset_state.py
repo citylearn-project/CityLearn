@@ -3,9 +3,8 @@
 import numpy as np
 
 import citylearn.utilities as utilities
-from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DataSet
-from private_access import charging_constraint_last_penalty_kwh
+from private_access import citylearn_env, charging_constraint_last_penalty_kwh
 
 
 def _full_series(data, name):
@@ -39,7 +38,7 @@ def test_storage_action_feedback_is_recorded_after_reset():
         building['power_outage'] = {'simulate_power_outage': False}
         building['include'] = name == names[0]
 
-    env = CityLearnEnv(schema, central_agent=False)
+    env = citylearn_env(schema, central_agent=False)
     building = env.buildings[0]
     index = env.action_names[0].index('electrical_storage')
     attribute = 'action_feedback_electrical_storage_requested_action_normalized'
@@ -65,7 +64,7 @@ def test_charging_constraint_violation_observation_resets():
     # A 1 kW import limit is exceeded by the building's own load, so every step records a violation.
     schema['buildings']['Building_15']['electrical_service']['limits']['total']['import_kw'] = 1.0
     schema.update(simulation_start_time_step=0, simulation_end_time_step=23, episode_time_steps=None)
-    env = CityLearnEnv(schema, central_agent=False)
+    env = citylearn_env(schema, central_agent=False)
     building = env.buildings[0]
     env.reset()
     _run(env, lambda env: [[1.0 if 'storage' in name else 0.0 for name in env.action_names[0]]])
@@ -89,7 +88,7 @@ def test_dynamic_variables_restored_when_episode_lengths_differ():
         simulation_start_time_step=0, simulation_end_time_step=149, episode_time_steps=[[0, 99], [100, 149]],
         rolling_episode_split=False, random_episode_split=False,
     )
-    env = CityLearnEnv(schema, central_agent=True)
+    env = citylearn_env(schema, central_agent=True)
     building = env.buildings[0]
     index = env.action_names[0].index('cooling_or_heating_device')
 
@@ -122,7 +121,7 @@ def test_occupant_buildings_restore_simulated_series_between_episodes(monkeypatc
         utilities.FileHandler, 'read_pickle',
         staticmethod(lambda path, **kwargs: _NoInteraction() if str(path).endswith('.pkl') else original(path, **kwargs)),
     )
-    env = CityLearnEnv('quebec_neighborhood_without_demand_response_set_points', central_agent=True, random_seed=0)
+    env = citylearn_env('quebec_neighborhood_without_demand_response_set_points', central_agent=True, random_seed=0)
     env.reset()
     building = env.buildings[0]
     _run(env, lambda env: [[0.5] * env.action_space[0].shape[0]], steps=30)

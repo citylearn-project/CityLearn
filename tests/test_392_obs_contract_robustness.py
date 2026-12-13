@@ -33,7 +33,7 @@ from citylearn.agents._baseline_engine import _OperationalBaselinePolicy
 from citylearn.agents._entity_observations import EntityObservationFlattener
 from citylearn.agents.baseline import RBCBasicPolicy
 from citylearn.citylearn import CityLearnEnv
-from private_access import entity_service
+from private_access import citylearn_env, entity_service
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MINUTE_DATASET = REPO_ROOT / "tests" / "data" / "minute_ev_demo"
@@ -126,7 +126,7 @@ def test_h1_time_since_last_nonzero_action_hours_records_step0_action(tmp_path: 
         ds,
         bundles={"entity_core_electrical": True, "entity_action_feedback": True},
     )
-    env = CityLearnEnv(schema, episode_time_steps=6, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=6, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         step_hours = env.seconds_per_time_step / 3600.0
@@ -174,7 +174,7 @@ def test_h2_entity_action_execution_includes_post_allocation_clip_reasons(tmp_pa
     )
     schema_a["buildings"]["Building_1"]["electrical_storage"]["attributes"]["initial_soc"] = 0.995
     schema_a["buildings"]["Building_1"]["chargers"]["charger_1_1"]["attributes"]["min_charging_power"] = 2.0
-    env_a = CityLearnEnv(schema_a, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env_a = citylearn_env(schema_a, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env_a.reset(seed=0)
         act = _zero_entity_actions(env_a)
@@ -206,7 +206,7 @@ def test_h2_entity_action_execution_includes_post_allocation_clip_reasons(tmp_pa
         bundles={"entity_core_electrical": True, "entity_action_feedback": True},
     )
     schema_b["buildings"]["Building_1"]["power_outage"] = {"simulate_power_outage": True}
-    env_b = CityLearnEnv(schema_b, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env_b = citylearn_env(schema_b, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env_b.reset(seed=0)
         act = _zero_entity_actions(env_b)
@@ -491,7 +491,7 @@ def test_h6_h7_hidden_faults_closes_all_leak_vectors_and_named_phase_targets(
     }
 
     with pytest.raises(ValueError, match="uncorrupted alternate|equivalent measurement"):
-        env = CityLearnEnv(
+        env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -562,7 +562,7 @@ def test_h7_named_phase_observation_robustness_event_matches_and_perturbs(tmp_pa
     ).to_csv(ds / "events.csv", index=False)
     schema["robustness"] = {"enabled": True, "events_file": "events.csv"}
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -625,7 +625,7 @@ def test_m2_post_standby_ev_soc_in_entity_observations_and_flexible_capacity(
         }
     )
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -676,7 +676,7 @@ def test_m3_m8_partial_per_phase_and_negative_headroom_limits(tmp_path: Path):
         },
         "observations": {"headroom": True, "headroom_export": True, "violation": True, "phase_encoding": True},
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -720,7 +720,7 @@ def test_m3_m8_partial_per_phase_and_negative_headroom_limits(tmp_path: Path):
 
 def test_m7_env_level_zero_based_ev_departure_countdown_and_rbc():
     # Truncated [0..10] slice of plus_evs must classify ALL chargers as 0-based consistently.
-    env_slice = CityLearnEnv(
+    env_slice = citylearn_env(
         str(SCHEMA_PLUS_EVS),
         interface="entity",
         central_agent=True,
@@ -743,7 +743,7 @@ def test_m7_env_level_zero_based_ev_departure_countdown_and_rbc():
         env_slice.close()
 
     # RulePolicyBase on flat plus_evs and entity without entity_core_electrical returns 1.0h at t=12 (raw_dep=0).
-    env_flat = CityLearnEnv(
+    env_flat = citylearn_env(
         str(SCHEMA_PLUS_EVS),
         interface="flat",
         central_agent=False,
@@ -789,7 +789,7 @@ def test_m7_env_level_zero_based_ev_departure_countdown_and_rbc():
     schema_nocore["root_directory"] = str(SCHEMA_PLUS_EVS.parent)
     schema_nocore["interface"] = "entity"
     schema_nocore["observation_bundles"] = {"entity_core_electrical": False}
-    env_ent = CityLearnEnv(
+    env_ent = citylearn_env(
         schema_nocore,
         central_agent=True,
         simulation_start_time_step=0,
@@ -829,7 +829,7 @@ def test_m10_prev_15m_action_feedback_gated_on_coarse_timesteps(tmp_path: Path):
     schema_hourly["root_directory"] = str(SCHEMA_PLUS_EVS.parent)
     schema_hourly["interface"] = "entity"
     schema_hourly["observation_bundles"] = {"entity_core_electrical": True, "entity_action_feedback": True}
-    env_h = CityLearnEnv(
+    env_h = citylearn_env(
         schema_hourly,
         episode_time_steps=4,
         random_seed=0,
@@ -849,7 +849,7 @@ def test_m10_prev_15m_action_feedback_gated_on_coarse_timesteps(tmp_path: Path):
     # 15-minute (900s) retains both and reports exact 15-minute energy.
     ds_15m = _copy_minute(tmp_path, "m10_900s")
     schema_15m = _load_schema(ds_15m, bundles={"entity_core_electrical": True, "entity_action_feedback": True})
-    env_15m = CityLearnEnv(schema_15m, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env_15m = citylearn_env(schema_15m, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env_15m.reset(seed=0)
         act = _zero_entity_actions(env_15m)
@@ -889,7 +889,7 @@ def test_m11_complete_derived_feature_pruning_under_disabled_observations(tmp_pa
             kwargs["inactive_observations"] = [disable_key]
         else:
             schema["observations"][disable_key] = {"active": False, "shared_in_central_agent": False}
-        env = CityLearnEnv(schema, **kwargs)
+        env = citylearn_env(schema, **kwargs)
         try:
             env.reset(seed=0)
             return {t: set(spec["features"]) for t, spec in env.entity_specs["tables"].items()}
@@ -1000,7 +1000,7 @@ def test_m14_escalator_actions_recorded_in_entity_action_execution(tmp_path: Pat
             },
         }
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -1048,7 +1048,7 @@ def test_m19_simulate_unconnected_ev_soc_does_not_premutate_step_t(tmp_path: Pat
 
     schema = _load_schema(ds, bundles={"entity_core_electrical": True})
     schema["electric_vehicles_def"]["Electric_Vehicle_1"]["battery"]["attributes"]["initial_soc"] = 0.35
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=6,
         random_seed=0,
@@ -1111,7 +1111,7 @@ def test_low_a1_l2_charger_topoff_and_bottomoff_under_tight_headroom(tmp_path: P
             "capacity_power_curve": [[0.0, 1.0], [1.0, 1.0]],
         }
     )
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -1187,7 +1187,7 @@ def test_low_a3_l2_robustness_dropout_holds_post_clip_action(tmp_path: Path):
     ).to_csv(ds / "events.csv", index=False)
     schema["robustness"] = {"enabled": True, "events_file": "events.csv"}
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -1236,7 +1236,7 @@ def test_low_a3_l4_blackout_reports_zero_grid_headroom(tmp_path: Path):
         },
         "observations": {"headroom": True, "headroom_export": True, "phase_encoding": True},
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -1265,7 +1265,7 @@ def test_low_a4_l1_aliased_solar_generation_detected_in_current_step_passive_net
         "autosize": False,
         "attributes": {"generation_mode": "absolute", "nominal_power": 5.0},
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         episode_time_steps=4,
         random_seed=0,
@@ -1308,7 +1308,7 @@ def test_low_a5_l4_rec_30_robustness_omits_disabled_dr_meta_while_keeping_unifor
     schema = json.loads(SCHEMA_REC_30_ROB.read_text(encoding="utf-8"))
     # Uniform district column layout across pt_rec_30 evaluation scenarios is preserved.
     assert schema["observation_bundles"]["entity_demand_response"] is True
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(SCHEMA_REC_30_ROB),
         interface="entity",
         central_agent=True,
@@ -1373,7 +1373,7 @@ def test_m14_escalator_availability_and_dwell_during_outage_reasons(tmp_path: Pa
             },
         }
     }
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         b_feats = env.entity_specs["actions"]["building"]["features"]

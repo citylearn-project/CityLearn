@@ -6,11 +6,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from private_access import demand_response_service
+from private_access import citylearn_env, demand_response_service
 
 pytest.importorskip("gymnasium")
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.kpi import CityLearnKPIService
 from citylearn.multi_community import MultiCommunityEnv
 
@@ -34,7 +33,7 @@ def _building_values(kpis: pd.DataFrame, cost_function: str) -> pd.Series:
 @pytest.fixture(scope="module")
 def random_plus_evs():
     """The #237 and #238 repro: 49 steps of random actions, decentralized."""
-    env = CityLearnEnv(str(PLUS_EVS), episode_time_steps=49, central_agent=False, random_seed=0, render_mode="none")
+    env = citylearn_env(str(PLUS_EVS), episode_time_steps=49, central_agent=False, random_seed=0, render_mode="none")
     try:
         env.reset()
         rng = np.random.default_rng(0)
@@ -108,7 +107,7 @@ def test_district_emissions_with_member_specific_carbon_intensity_match_the_ledg
     schema = json.loads((dataset / "schema.json").read_text(encoding="utf-8"))
     schema["root_directory"] = str(dataset)
     schema["buildings"]["Building_1"]["carbon_intensity"] = "carbon_intensity_building_1.csv"
-    env = CityLearnEnv(schema, episode_time_steps=24, central_agent=True, random_seed=0, render_mode="none")
+    env = citylearn_env(schema, episode_time_steps=24, central_agent=True, random_seed=0, render_mode="none")
     try:
         env.reset()
         assert env.buildings[0].carbon_intensity.carbon_intensity[0] != env.buildings[1].carbon_intensity.carbon_intensity[0]
@@ -124,7 +123,7 @@ def test_district_emissions_with_member_specific_carbon_intensity_match_the_ledg
 
 def test_building_demand_response_settlement_adds_up_to_the_district():
     """#240: building credit and shortfall respect the district tolerance and cap."""
-    env = CityLearnEnv(str(DEMAND_RESPONSE), episode_time_steps=30, render_mode="none")
+    env = citylearn_env(str(DEMAND_RESPONSE), episode_time_steps=30, render_mode="none")
 
     def actions(value):
         return {"tables": {name: np.full(space.shape, value, dtype="float32") for name, space in env.action_space["tables"].items()}}
@@ -198,7 +197,7 @@ def test_undefined_values_propagate_through_safe_division():
 @pytest.fixture(scope="module")
 def short_plus_evs_with_bau():
     """The #243 and #245 repro: 2 steps of zero actions (before first deferrable window at step 1), with BAU."""
-    env = CityLearnEnv(str(PLUS_EVS), episode_time_steps=2, central_agent=True, random_seed=0, render_mode="none")
+    env = citylearn_env(str(PLUS_EVS), episode_time_steps=2, central_agent=True, random_seed=0, render_mode="none")
     try:
         env.reset()
         while not env.terminated:
@@ -228,7 +227,7 @@ def test_undefined_deferrable_service_kpis_are_missing(short_plus_evs_with_bau):
 
 def test_business_as_usual_ramping_average_is_a_mean_per_step():
     """#245: the average divides the episode sum by the step transitions; the sum keeps its own name."""
-    env = CityLearnEnv(str(PLUS_EVS), episode_time_steps=24, central_agent=True, random_seed=0, render_mode="none")
+    env = citylearn_env(str(PLUS_EVS), episode_time_steps=24, central_agent=True, random_seed=0, render_mode="none")
     try:
         env.reset()
         while not env.terminated:
@@ -413,7 +412,7 @@ def _residual_market_kpis(tmp_path, *, local_trading, ratio=0.8):
     schema = json.loads(path.read_text(encoding="utf-8"))
     schema["root_directory"] = str(path.parent)
     schema["community_market"].update(local_trading_enabled=local_trading, intra_community_sell_ratio=ratio)
-    env = CityLearnEnv(schema, central_agent=True, random_seed=0)
+    env = citylearn_env(schema, central_agent=True, random_seed=0)
     try:
         _rollout_zero_actions(env)
         imports = [

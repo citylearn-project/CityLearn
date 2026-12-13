@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from private_access import charging_constraint_last_penalty_kwh, charging_constraints_state
+from private_access import citylearn_env, charging_constraint_last_penalty_kwh, charging_constraints_state
 
 pytest.importorskip("gymnasium")
 
@@ -173,8 +173,8 @@ def test_disabled_community_market_keeps_legacy_costs(tmp_path: Path):
         ),
     )
 
-    env_baseline = CityLearnEnv(str(baseline_schema), central_agent=True, episode_time_steps=4, random_seed=0)
-    env_disabled = CityLearnEnv(str(disabled_schema), central_agent=True, episode_time_steps=4, random_seed=0)
+    env_baseline = citylearn_env(str(baseline_schema), central_agent=True, episode_time_steps=4, random_seed=0)
+    env_disabled = citylearn_env(str(disabled_schema), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         _rollout_zero_actions(env_baseline)
@@ -208,8 +208,8 @@ def test_disabled_community_market_with_string_false_keeps_legacy_costs(tmp_path
         ),
     )
 
-    env_baseline = CityLearnEnv(str(baseline_schema), central_agent=True, episode_time_steps=4, random_seed=0)
-    env_disabled = CityLearnEnv(str(disabled_schema), central_agent=True, episode_time_steps=4, random_seed=0)
+    env_baseline = citylearn_env(str(baseline_schema), central_agent=True, episode_time_steps=4, random_seed=0)
+    env_disabled = citylearn_env(str(disabled_schema), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         _rollout_zero_actions(env_baseline)
@@ -237,7 +237,7 @@ def test_disabled_community_market_does_not_credit_building_exports(tmp_path: Pa
     with open(schema_path, "w", encoding="utf-8") as f:
         json.dump(schema, f, indent=2)
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         env.reset()
@@ -276,7 +276,7 @@ def test_single_phase_rejects_non_l1_assets(tmp_path: Path):
     )
 
     with pytest.raises(ValueError, match="single_phase"):
-        CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+        citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
 
 def test_three_phase_rejects_invalid_per_phase_keys(tmp_path: Path):
@@ -297,7 +297,7 @@ def test_three_phase_rejects_invalid_per_phase_keys(tmp_path: Path):
     )
 
     with pytest.raises(ValueError, match="L1/L2/L3"):
-        CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+        citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
 
 def test_electrical_service_rejects_nan_limits(tmp_path: Path):
@@ -314,7 +314,7 @@ def test_electrical_service_rejects_nan_limits(tmp_path: Path):
     schema_path = _clone_minute_schema(tmp_path, "electrical_service_nan_limit", mutator=_mutate)
 
     with pytest.raises(ValueError, match="cannot be NaN"):
-        CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+        citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
 
 def test_electrical_service_positive_infinite_limits_are_treated_as_unbounded(tmp_path: Path):
@@ -335,7 +335,7 @@ def test_electrical_service_positive_infinite_limits_are_treated_as_unbounded(tm
         building["electrical_storage"]["attributes"]["phase_connection"] = "all_phases"
 
     schema_path = _clone_minute_schema(tmp_path, "electrical_service_infinite_limit", mutator=_mutate)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -387,7 +387,7 @@ def test_three_phase_limits_clip_controllable_actions(tmp_path: Path):
         building["electrical_storage"]["attributes"]["phase_connection"] = "all_phases"
 
     schema_path = _clone_minute_schema(tmp_path, "three_phase_clip", mutator=_mutate)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=1)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=1)
 
     try:
         env.reset()
@@ -436,7 +436,7 @@ def test_residual_violation_when_non_controllable_exceeds_limit(tmp_path: Path):
         building["electrical_storage"]["attributes"]["phase_connection"] = "all_phases"
 
     schema_path = _clone_minute_schema(tmp_path, "residual_violation", mutator=_mutate)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=2)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=2)
 
     try:
         env.reset()
@@ -469,7 +469,7 @@ def test_electrical_service_headroom_observations_stay_inside_space_bounds(tmp_p
         }
 
     schema_path = _clone_minute_schema(tmp_path, "electrical_service_headroom_bounds", mutator=_mutate)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -512,7 +512,7 @@ def test_headroom_bounds_include_zero_base_power_when_outages_are_simulated(tmp_
 
     highs = {}
     for outage in (False, True):
-        env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
+        env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
                            simulate_power_outage=outage)
         try:
             _, high = env.buildings[0].estimate_observation_space_limits(include_all=True, periodic_normalization=False)
@@ -528,7 +528,7 @@ def test_headroom_bounds_include_zero_base_power_when_outages_are_simulated(tmp_
 
 def test_community_market_settlement_matches_expected_values(tmp_path: Path):
     schema_path = _build_two_building_market_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
 
     try:
         env.reset()
@@ -620,7 +620,7 @@ def test_single_phase_in_three_phase_kpi_exceedance_not_double_counted(tmp_path:
     data["dhw_demand"] = 0.0
     data.to_csv(schema_path.parent / "Building_1.csv", index=False)
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=2, random_seed=0)
     try:
         env.reset()
         actions = np.zeros(len(env.action_names[0]), dtype="float32")

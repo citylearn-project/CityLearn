@@ -8,12 +8,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.balance_audit import IndependentBalanceAudit
 from test_deferrable_appliance_integration import _schema_with_deferrable_appliance
 from test_independent_balances import commands, scenario
 from test_robustness import _copy_schema, _clean_schema, _event, _write_events, _zero_actions
 from private_access import (
+    citylearn_env,
     entity_service,
     member_pool,
     provenance_service,
@@ -23,7 +23,7 @@ from private_access import (
 
 
 def _load(schema, *, steps=8, central_agent=True):
-    return CityLearnEnv(
+    return citylearn_env(
         _clean_schema(schema), central_agent=central_agent, random_seed=7,
         simulation_end_time_step=steps - 1, episode_time_steps=steps,
         physics_invariant_checks=True, render_mode="none", export_kpis_on_episode_end=False,
@@ -447,7 +447,7 @@ def test_feature_only_exposed_by_a_future_member_is_valid_across_its_lifecycle(t
 def test_export_preserves_legacy_kpis_and_writes_versioned_robustness_audit(tmp_path, file_format):
     schema = _copy_schema(tmp_path, interface="entity")
     _write_events(schema, [_event(start=1, end=1)])
-    env = CityLearnEnv(
+    env = citylearn_env(
         _clean_schema(schema), simulation_end_time_step=1, episode_time_steps=2,
         render_directory=tmp_path / "exports", render_session_name="audit",
         render_file_format=file_format, physics_invariant_checks=True,

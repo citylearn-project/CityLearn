@@ -7,16 +7,16 @@ import numpy as np
 import pytest
 
 import citylearn.utilities as utilities
-from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DataSet
 from citylearn.wrappers import NormalizedObservationWrapper
+from private_access import citylearn_env
 
 DATASET = 'citylearn_challenge_2023_phase_2_local_evaluation'
 
 
 @pytest.mark.parametrize('central_agent', [False, True])
 def test_normalized_observation_wrapper_matches_building_normalization(central_agent):
-    env = CityLearnEnv(DATASET, central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=10)
+    env = citylearn_env(DATASET, central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=10)
     wrapper = NormalizedObservationWrapper(env)
     observations, _ = wrapper.reset()
     observations, *_ = wrapper.step([[0.0] * space.shape[0] for space in env.action_space])
@@ -33,7 +33,7 @@ def test_normalized_observation_wrapper_matches_building_normalization(central_a
 
 @pytest.mark.parametrize('central_agent', [False, True])
 def test_normalized_observation_wrapper_keeps_upstream_observation_changes(central_agent):
-    env = CityLearnEnv(DATASET, central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=10)
+    env = citylearn_env(DATASET, central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=10)
     wrapper = NormalizedObservationWrapper(env)
     wrapper.reset()
     names = env.observation_names
@@ -75,7 +75,7 @@ def test_occupant_set_points_with_hvac_off(monkeypatch):
     for name in names[1:]:
         schema['buildings'][name]['include'] = False
 
-    env = CityLearnEnv(schema, central_agent=True, simulation_start_time_step=0, simulation_end_time_step=40)
+    env = citylearn_env(schema, central_agent=True, simulation_start_time_step=0, simulation_end_time_step=40)
     env.reset()
     building = env.buildings[0]
     building.energy_simulation.hvac_mode[:] = 0

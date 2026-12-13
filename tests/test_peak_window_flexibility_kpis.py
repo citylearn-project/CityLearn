@@ -22,6 +22,7 @@ from citylearn.internal.comparison import compare_exports, compare_manifests
 from citylearn.internal.evaluation_window import step_overlap_weights
 from citylearn.internal.temporal import TimeAxis
 from citylearn.multi_community import MultiCommunityEnv
+from private_access import citylearn_env
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -330,7 +331,7 @@ def test_default_disabled_leaves_kpi_and_export_contracts_unchanged(tmp_path: Pa
         }
         if win_arg is not None:
             kwargs["evaluation_window"] = win_arg
-        env = CityLearnEnv(str(schema_path), **kwargs)
+        env = citylearn_env(str(schema_path), **kwargs)
         try:
             _run_episode(env)
             env.set_experiment_identity(f"ctrl-{label}", "1.0", {})
@@ -377,7 +378,7 @@ def test_starter_window_and_custom_window_shift_without_daily_peak_change(tmp_pa
     )
 
     # Starter window enabled via True and {"enabled": True} resolves to 16:00:00..19:00:00.
-    env_starter = CityLearnEnv(str(schema_path), evaluation_window=True)
+    env_starter = citylearn_env(str(schema_path), evaluation_window=True)
     try:
         assert env_starter.get_metadata()["evaluation_window"] == {
             "enabled": True,
@@ -400,7 +401,7 @@ def test_starter_window_and_custom_window_shift_without_daily_peak_change(tmp_pa
     for h in (17, 18, 19):
         actions[h] = [-0.15]  # -3 kWh from 20 kWh battery -> net load drops from 4 kW to 1 kW
 
-    env_custom = CityLearnEnv(
+    env_custom = citylearn_env(
         str(schema_path),
         evaluation_window={"enabled": True, "start": "17:00", "end": "20:00"},
     )
@@ -444,7 +445,7 @@ def test_subhour_boundaries_15min_and_15sec_with_and_without_seconds_column(tmp_
         ev_required_soc_pct=50.0,
     )
     # Action on EV charger: step 0 charges (+0.5 -> 4 kW = 1.0 kWh), step 1 discharges V2G (-0.5 -> -4 kW = -1.0 kWh).
-    env_15m = CityLearnEnv(str(schema_15m), evaluation_window={"start": "16:15", "end": "16:30"})
+    env_15m = citylearn_env(str(schema_15m), evaluation_window={"start": "16:15", "end": "16:30"})
     try:
         _run_episode(env_15m, [[0.5], [-0.5], [0.0], [0.0]])
         d_15m = _kpi_map(env_15m.evaluate_v2())
@@ -476,7 +477,7 @@ def test_subhour_boundaries_15min_and_15sec_with_and_without_seconds_column(tmp_
         )
         # Charge at full 12 kW (0.05 kWh per 15-s step -> 3.0 kWh across 60 window steps) inside [16:15, 16:30).
         acts_15s = [[1.0] if 4 <= idx < 64 else [0.0] for idx in range(68)]
-        env_15s = CityLearnEnv(str(schema_15s), evaluation_window={"start": "16:15", "end": "16:30"})
+        env_15s = citylearn_env(str(schema_15s), evaluation_window={"start": "16:15", "end": "16:30"})
         try:
             _run_episode(env_15s, acts_15s)
             d_15s = _kpi_map(env_15s.evaluate_v2())
@@ -512,7 +513,7 @@ def test_midnight_wrap_and_1_to_24_hour_convention(tmp_path: Path):
         assert int(b_df.loc[3, "hour"]) == 1                                # 00:00 local
         # Charge +2 kW during indices 1..4 (+8 kWh) and discharge -1 kW during indices 5..8 (-4 kWh) -> net +4 kWh.
         acts = [[0.0]] + [[0.4]] * 4 + [[-0.2]] * 4 + [[0.0]]
-        env = CityLearnEnv(str(schema_wrap), evaluation_window={"start": "22:00", "end": "06:00"})
+        env = citylearn_env(str(schema_wrap), evaluation_window={"start": "22:00", "end": "06:00"})
         try:
             _run_episode(env, acts)
             d_kpis = _kpi_map(env.evaluate_v2())
@@ -536,7 +537,7 @@ def test_bundled_portugal_datasets_match_timestamp_local_and_time_axis(tmp_path:
 
     # Winter slice 4080..4112 (2023-02-12 12:00 to 20:00 local, 32 quarter-hour steps):
     # 16:00..18:45 local is 4h..6h45m after 12:00 -> offsets 16..27 (global steps 4096..4107, hour=17..19).
-    env_winter = CityLearnEnv(
+    env_winter = citylearn_env(
         str(rec30_schema_path),
         simulation_start_time_step=4080,
         simulation_end_time_step=4112,
@@ -556,7 +557,7 @@ def test_bundled_portugal_datasets_match_timestamp_local_and_time_axis(tmp_path:
 
     # Summer DST slice 12824..12844 (2023-05-14 15:00 to 20:00+01:00, 20 quarter-hour steps):
     # step 12840 (offset 16) has timestamp_local 2023-05-14 19:00:00+01:00, so 16:00..18:45 is offsets 4..15.
-    env_summer = CityLearnEnv(
+    env_summer = citylearn_env(
         str(rec30_schema_path),
         simulation_start_time_step=12824,
         simulation_end_time_step=12844,
@@ -576,7 +577,7 @@ def test_bundled_portugal_datasets_match_timestamp_local_and_time_axis(tmp_path:
     # 2) pt_rec_4: run 1 full day (96 steps, 2023-01-01 00:00 to 24:00 Europe/Lisbon), verify steps 64..75
     # (16:00..18:45 local, hour=17..19) are selected, and confirm exact parity with a canonical TimeAxis calendar.
     rec4_schema_path = ROOT / "data" / "datasets" / "pt_rec_4" / "schema.json"
-    env_rec4 = CityLearnEnv(
+    env_rec4 = citylearn_env(
         str(rec4_schema_path),
         simulation_start_time_step=0,
         simulation_end_time_step=96,
@@ -639,7 +640,7 @@ def test_steps_straddling_window_boundaries_and_utc_time_axis_timezone(tmp_path:
     # Charger kWh per step: [0, +8, -2, +4, 0] -> weighted = 0.5*8 + 1.0*(-2) + 0.5*4 = +4.0 kWh.
     # Net grid kWh per step: [50, 18, 2, 10, 50] -> weighted = 0.5*18 + 1.0*2 + 0.5*10 = 16.0 kWh -> 8.0 kW.
     acts = [[0.0], [1.0], [-0.25], [0.5], [0.0]]
-    env = CityLearnEnv(str(schema_straddle), evaluation_window={"start": "16:30", "end": "18:30"})
+    env = citylearn_env(str(schema_straddle), evaluation_window={"start": "16:30", "end": "18:30"})
     try:
         _run_episode(env, acts)
         d_kpis = _kpi_map(env.evaluate_v2())
@@ -662,7 +663,7 @@ def test_steps_straddling_window_boundaries_and_utc_time_axis_timezone(tmp_path:
         calendar_start_utc="2024-07-01T15:00:00Z",
         timezone="Europe/Lisbon",
     )
-    env_lisbon = CityLearnEnv(str(schema_tz), evaluation_window=True)
+    env_lisbon = citylearn_env(str(schema_tz), evaluation_window=True)
     try:
         assert env_lisbon.get_metadata()["evaluation_window"]["timezone"] == "Europe/Lisbon"
         _run_episode(env_lisbon)
@@ -725,7 +726,7 @@ def test_bau_disabled_and_zero_ev_scenarios(tmp_path: Path):
         battery_initial_soc=0.5,
         include_ev=False,
     )
-    env = CityLearnEnv(str(schema_no_ev), evaluation_window=True)
+    env = citylearn_env(str(schema_no_ev), evaluation_window=True)
     try:
         # Discharge stationary battery at -3 kWh/step (-0.15) inside 16:00-19:00 -> control 3 kW vs BAU 4 kW, EV stays 0 kWh.
         _run_episode(env, [[-0.15], [-0.15], [-0.15]])
@@ -830,7 +831,7 @@ def test_manifest_provenance_and_compare_manifests_window_mismatch(tmp_path: Pat
     )
 
     def _export(session: str, win_cfg: Any, identity: str) -> Path:
-        env = CityLearnEnv(
+        env = citylearn_env(
             str(schema_path),
             render_directory=tmp_path / "runs",
             render_session_name=session,
@@ -995,4 +996,4 @@ def test_cli_simulate_export_and_post_run_csv_exploration_snippet(tmp_path: Path
 def test_invalid_evaluation_window_configs_fail_early(tmp_path: Path, bad_config: Any):
     schema_path = _write_synthetic_scenario(tmp_path / "invalid_cfg", num_steps=2)
     with pytest.raises(ValueError):
-        CityLearnEnv(str(schema_path), evaluation_window=bad_config)
+        citylearn_env(str(schema_path), evaluation_window=bad_config)

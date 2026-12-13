@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 DATASET = 'citylearn_challenge_2023_phase_2_local_evaluation'
 OBSERVATION = 'indoor_dry_bulb_temperature'
@@ -28,7 +28,7 @@ def _actions(env, level):
 
 
 def _run(level, restore_dataset_placeholder=False):
-    env = CityLearnEnv(DATASET, central_agent=False, random_seed=0)
+    env = citylearn_env(DATASET, central_agent=False, random_seed=0)
     env.reset()
     observed, simulated = [], []
 
@@ -84,7 +84,7 @@ def _quebec_temperatures(monkeypatch, steps=30):
         utilities.FileHandler, 'read_pickle',
         staticmethod(lambda path, **kwargs: _NoInteraction() if str(path).endswith('.pkl') else original(path, **kwargs)),
     )
-    env = CityLearnEnv('quebec_neighborhood_without_demand_response_set_points', central_agent=True, random_seed=0)
+    env = citylearn_env('quebec_neighborhood_without_demand_response_set_points', central_agent=True, random_seed=0)
     env.reset()
 
     for _ in range(steps):
@@ -160,7 +160,7 @@ def test_quebec_lstm_maps_missing_solar_sentinel_to_zero(monkeypatch):
     env = None
 
     try:
-        env = CityLearnEnv('quebec_neighborhood_without_demand_response_set_points', central_agent=True, random_seed=0)
+        env = citylearn_env('quebec_neighborhood_without_demand_response_set_points', central_agent=True, random_seed=0)
         observations, _ = env.reset(options={'episode_index': 2})
         agent = RBCSmartPolicy(env, hvac='dataset_demand')
         building = next(b for b in env.buildings if b.name == 'resstock-amy2018-2021-release-1-430942')
@@ -226,7 +226,7 @@ def test_quebec_with_demand_response_episode_3_has_v2_and_no_observation_violati
     env = None
 
     try:
-        env = CityLearnEnv('quebec_neighborhood_with_demand_response_set_points', central_agent=True, random_seed=0)
+        env = citylearn_env('quebec_neighborhood_with_demand_response_set_points', central_agent=True, random_seed=0)
         observations, _ = env.reset(options={'episode_index': 2})
         agent = RBCSmartPolicy(env, hvac='dataset_demand')
         assert len(env.buildings) == 20
@@ -289,7 +289,7 @@ def test_quebec_episode_2_temperatures_match_under_preprocessing_versions_1_and_
 
     try:
         for version in (1, 2):
-            env = CityLearnEnv(_quebec_schema('quebec_neighborhood_without_demand_response_set_points', version),
+            env = citylearn_env(_quebec_schema('quebec_neighborhood_without_demand_response_set_points', version),
                                central_agent=True, random_seed=0)
 
             try:
@@ -319,7 +319,7 @@ def test_quebec_preprocessing_versions_make_manifests_incompatible():
     from citylearn.internal.experiment import experiment_manifest
 
     envs = [
-        CityLearnEnv(_quebec_schema('quebec_neighborhood_without_demand_response_set_points', version),
+        citylearn_env(_quebec_schema('quebec_neighborhood_without_demand_response_set_points', version),
                      central_agent=True, random_seed=0)
         for version in (1, 2)
     ]

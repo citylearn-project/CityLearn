@@ -16,6 +16,8 @@ from citylearn.agents.marlisa import MARLISA, MARLISARBC
 from citylearn.agents.q_learning import TabularQLearning
 from citylearn.agents.rbc import BasicRBC
 from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
+from private_access import citylearn_env
 from citylearn.preprocessing import OnehotEncoding
 from citylearn.wrappers import (
     ClippedObservationWrapper,
@@ -46,7 +48,7 @@ def _schema(observations=None, actions=None):
 
 
 def test_marlisa_learns_with_pca_compression_below_one():
-    env = CityLearnEnv(_schema(), central_agent=False, episode_time_steps=24, buildings=[0, 1], random_seed=0)
+    env = CityLearnParallelEnv(_schema(), episode_time_steps=24, buildings=[0, 1], random_seed=0)
     agent = MARLISA(
         env, hidden_dimension=[8, 8], pca_compression=0.5, information_sharing=True, batch_size=8,
         start_regression_time_step=2, standardize_start_time_step=30, end_exploration_time_step=31,
@@ -66,7 +68,7 @@ def test_marlisa_learns_with_pca_compression_below_one():
 
 def test_marlisa_rbc_explores_with_its_rbc():
     def make_env():
-        return CityLearnEnv(_schema(), central_agent=False, episode_time_steps=8, buildings=[0, 1], random_seed=3)
+        return CityLearnParallelEnv(_schema(), episode_time_steps=8, buildings=[0, 1], random_seed=3)
 
     env = make_env()
     agent = MARLISARBC(env, rbc=BasicRBC, hidden_dimension=[8, 8])
@@ -76,7 +78,8 @@ def test_marlisa_rbc_explores_with_its_rbc():
     for _ in range(3):
         expected = reference.predict(observations)
         actions = agent.predict(observations)
-        np.testing.assert_allclose(actions, expected)
+        assert list(actions) == list(expected) == env.possible_agents
+        np.testing.assert_allclose(list(actions.values()), list(expected.values()))
         observations, _, _, _, _ = env.step(actions)
 
 
@@ -139,7 +142,7 @@ def test_discrete_observation_wrapper_bins_the_wrapped_observations():
 
 
 def test_discrete_observation_wrapper_puts_values_above_the_space_in_the_top_bin():
-    env = CityLearnEnv(_schema(), central_agent=False, episode_time_steps=4, buildings=[0])
+    env = citylearn_env(_schema(), central_agent=False, episode_time_steps=4, buildings=[0])
     wrapper = DiscreteObservationWrapper(env, default_bin_size=5)
     above = [list(env.observation_space[0].high + 1.0)]
 

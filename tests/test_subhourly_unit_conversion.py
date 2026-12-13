@@ -9,9 +9,9 @@ import logging
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DataSet
 from citylearn.energy_model import HeatPump
+from private_access import citylearn_env
 
 HOURLY_2021 = 'data/datasets/citylearn_challenge_2021/schema.json'
 
@@ -24,7 +24,7 @@ def _quiet_unit_conversion_notice():
 
 
 def _hourly_2021(seconds):
-    return CityLearnEnv(
+    return citylearn_env(
         HOURLY_2021, central_agent=True, episode_time_steps=12, seconds_per_time_step=seconds,
         random_seed=0, simulation_start_time_step=4000,
         time_step_ratio_mode='compress',
@@ -62,7 +62,7 @@ def test_thermal_storage_charging_electricity_matches_delivered_heat():
 
 
 def test_partial_load_baseline_top_up_is_control_step_energy():
-    env = CityLearnEnv(
+    env = citylearn_env(
         'data/datasets/citylearn_challenge_2023_phase_1/schema.json', central_agent=True,
         seconds_per_time_step=900, simulation_start_time_step=200, episode_time_steps=24, random_seed=0,
         time_step_ratio_mode='compress',
@@ -112,7 +112,7 @@ def test_thermal_storage_discharge_is_limited_by_control_step_demand():
         building['dhw_storage']['attributes']['initial_soc'] = 0.5
         building['include'] = name == names[0]
 
-    env = CityLearnEnv(schema, central_agent=False, time_step_ratio_mode='compress')
+    env = citylearn_env(schema, central_agent=False, time_step_ratio_mode='compress')
     env.reset()
     building = env.buildings[0]
     index = env.action_names[0].index('dhw_storage')
@@ -145,7 +145,7 @@ def test_heating_action_is_scaled_to_the_control_step_like_cooling():
         seconds_per_time_step=seconds, dataset_seconds_per_time_step=seconds,
         simulation_start_time_step=0, simulation_end_time_step=99,
     )
-    env = CityLearnEnv(schema, central_agent=True)
+    env = citylearn_env(schema, central_agent=True)
     env.reset()
     building = env.buildings[0]
 

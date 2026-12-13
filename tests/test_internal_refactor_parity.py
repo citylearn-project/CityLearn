@@ -7,14 +7,14 @@ import pytest
 
 pytest.importorskip("gymnasium")
 
-from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 
 SCHEMA = Path(__file__).resolve().parents[1] / "data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schema.json"
 
 
 def _run_fixed_episode(episode_time_steps: int = 12) -> pd.DataFrame:
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(SCHEMA),
         central_agent=True,
         episode_time_steps=episode_time_steps,
@@ -51,7 +51,7 @@ def test_loading_contract_shapes_and_counts_match_schema():
     expected_buildings = [name for name, cfg in schema["buildings"].items() if cfg.get("include", False)]
     expected_evs = [name for name, cfg in schema.get("electric_vehicles_def", {}).items() if cfg.get("include", False)]
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(SCHEMA),
         central_agent=False,
         episode_time_steps=6,

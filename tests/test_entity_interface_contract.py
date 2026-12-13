@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("gymnasium")
 
 from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 
 SCHEMA = Path(__file__).resolve().parents[1] / "data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schema.json"
@@ -40,7 +41,7 @@ def _entity_storage_action(env: CityLearnEnv, value: float):
 
 
 def test_entity_interface_shapes_and_specs_are_consistent():
-    env = CityLearnEnv(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
 
     try:
         observations, _ = env.reset()
@@ -77,7 +78,7 @@ def test_entity_interface_shapes_and_specs_are_consistent():
 
 
 def test_entity_interface_has_deterministic_id_and_edge_indexing():
-    env = CityLearnEnv(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
 
     try:
         first_obs, _ = env.reset(seed=0)
@@ -99,7 +100,7 @@ def test_entity_interface_has_deterministic_id_and_edge_indexing():
 
 
 def test_entity_interface_includes_ev_and_charger_tables_and_edges():
-    env = CityLearnEnv(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
 
     try:
         observations, _ = env.reset()
@@ -117,7 +118,7 @@ def test_entity_interface_includes_ev_and_charger_tables_and_edges():
 
 
 def test_entity_interface_keeps_charger_phase_connection_on_charger_table():
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(ELECTRICAL_SERVICE_SCHEMA),
         interface="entity",
         central_agent=False,
@@ -159,7 +160,7 @@ def test_entity_interface_marks_all_phase_charger_connections():
     schema["root_directory"] = str(ELECTRICAL_SERVICE_SCHEMA.parent)
     schema["buildings"]["Building_15"]["chargers"]["charger_15_1"]["attributes"]["phase_connection"] = "all_phases"
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         central_agent=False,
@@ -191,7 +192,7 @@ def test_entity_interface_exposes_three_phase_power_and_storage_phase_connection
     schema["root_directory"] = str(ELECTRICAL_SERVICE_SCHEMA.parent)
     schema["observation_bundles"] = {"entity_core_electrical": {"active": True}}
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         central_agent=False,
@@ -233,7 +234,7 @@ def test_entity_interface_exposes_three_phase_power_and_storage_phase_connection
 
 
 def test_entity_observations_use_latest_settled_endogenous_transition():
-    env = CityLearnEnv(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
 
     try:
         env.reset()
@@ -253,7 +254,7 @@ def test_entity_observations_use_latest_settled_endogenous_transition():
 
 
 def test_entity_observation_payload_returns_independent_arrays():
-    env = CityLearnEnv(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
 
     try:
         observations, _ = env.reset(seed=0)
@@ -275,7 +276,7 @@ def test_entity_observation_payload_returns_independent_arrays():
 
 
 def test_entity_soc_uses_settled_index_after_nonzero_storage_action():
-    env = CityLearnEnv(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), interface="entity", central_agent=True, episode_time_steps=6, random_seed=0)
 
     try:
         env.reset(seed=0)

@@ -33,6 +33,7 @@ from citylearn.internal.physics_invariants import PhysicsInvariantError
 from citylearn.multi_community import MultiCommunityEnv
 from citylearn.reward_function import ComfortReward, Electric_Vehicles_Reward_Function
 from citylearn.wrappers import TabularQLearningWrapper
+from private_access import citylearn_env
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = ROOT / "data" / "datasets"
@@ -132,7 +133,7 @@ def test_h1_dynamic_topology_rejoined_bess_preserves_fade_and_single_nominal_cap
         {"id": "rm_b3", "time_step": 5, "operation": "remove_member", "target_member_id": "Building_3"},
         {"id": "add_b3", "time_step": 9, "operation": "add_member", "target_member_id": "Building_3"},
     ]
-    env = CityLearnEnv(schema, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         while not env.terminated:
@@ -222,7 +223,7 @@ def test_h2_and_h3_disjoint_ev_carryover_boundary_departure_and_pre_window_arriv
             }
         },
     }
-    env = CityLearnEnv(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env = citylearn_env(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         while not env.terminated:
@@ -248,7 +249,7 @@ def test_h2_and_h3_disjoint_ev_carryover_boundary_departure_and_pre_window_arriv
             "electric_vehicle_estimated_soc_arrival": [-1.0] * 9 + [0.2] + [-1.0] * 10,
         }
     ).to_csv(tmp_path / "ch1.csv", index=False)
-    env2 = CityLearnEnv(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env2 = citylearn_env(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env2.reset(seed=0)
         while not env2.terminated:
@@ -309,8 +310,8 @@ def test_h5_lstm_dynamics_building_applies_hvac_action_on_lookback_step():
     for bname, bcfg in schema["buildings"].items():
         bcfg["include"] = bname == "Building_2"
 
-    e0 = CityLearnEnv(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
-    e1 = CityLearnEnv(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    e0 = citylearn_env(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    e1 = citylearn_env(copy.deepcopy(schema), physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         e0.reset(seed=0)
         e1.reset(seed=0)
@@ -443,7 +444,7 @@ def test_h6_and_l3_float32_available_nominal_power_and_reset_outage_thermal_clip
             }
         },
     }
-    env_out = CityLearnEnv(sc, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_out = citylearn_env(sc, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_out.reset(seed=0)
         assert float(env_out.buildings[0].cooling_device.electricity_consumption_at(0)) == 0.0
@@ -456,10 +457,10 @@ def test_h7_m8_and_m11_flat_robustness_asset_telemetry_space_and_decentralized_s
     s_rob = _dataset_schema("citylearn_challenge_2022_phase_all_robustness")
     s_rob["simulation_start_time_step"] = 0
     s_rob["simulation_end_time_step"] = 98
-    env_f = CityLearnEnv(
+    env_f = citylearn_env(
         copy.deepcopy(s_rob), interface="flat", physics_invariant_checks=True, export_kpis_on_episode_end=False
     )
-    env_e = CityLearnEnv(
+    env_e = citylearn_env(
         copy.deepcopy(s_rob), interface="entity", physics_invariant_checks=True, export_kpis_on_episode_end=False
     )
     try:
@@ -505,7 +506,7 @@ def test_h7_m8_and_m11_flat_robustness_asset_telemetry_space_and_decentralized_s
     sc_dec["central_agent"] = False
     sc_dec["simulation_start_time_step"] = 0
     sc_dec["simulation_end_time_step"] = 4
-    env_dec = CityLearnEnv(sc_dec, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_dec = citylearn_env(sc_dec, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         obs_dec, _ = env_dec.reset(seed=0)
         idx0 = env_dec.observation_names[0].index("outdoor_dry_bulb_temperature")
@@ -580,7 +581,7 @@ def test_h8_and_m7_terminal_power_outage_and_deferrable_must_start_now(tmp_path:
     sc_ent = copy.deepcopy(base_sc)
     sc_ent["interface"] = "entity"
     sc_ent["observation_bundles"] = {"entity_core_electrical": True}
-    env_e = CityLearnEnv(sc_ent, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_e = citylearn_env(sc_ent, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_e.reset(seed=0)
         while not env_e.terminated:
@@ -601,7 +602,7 @@ def test_h8_and_m7_terminal_power_outage_and_deferrable_must_start_now(tmp_path:
 
     sc_flt = copy.deepcopy(base_sc)
     sc_flt["interface"] = "flat"
-    env_f = CityLearnEnv(sc_flt, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_f = citylearn_env(sc_flt, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_f.reset(seed=0)
         while not env_f.terminated:
@@ -617,7 +618,7 @@ def test_h8_and_m7_terminal_power_outage_and_deferrable_must_start_now(tmp_path:
 @pytest.mark.parametrize("agent_cls", [BasicRBC, OptimizedRBC, BasicBatteryRBC])
 def test_h9_m14_and_l8_rbc_ev_safety_thermal_storage_and_hour_validation(agent_cls):
     schema = _dataset_schema("citylearn_challenge_2022_phase_all_plus_evs")
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         buildings=["Building_1", "Building_4"],
         episode_time_steps=24,
@@ -641,7 +642,7 @@ def test_h9_m14_and_l8_rbc_ev_safety_thermal_storage_and_hour_validation(agent_c
 
     if agent_cls is BasicRBC:
         s_2020 = _dataset_schema("citylearn_challenge_2020_climate_zone_1")
-        e_2020 = CityLearnEnv(
+        e_2020 = citylearn_env(
             s_2020, buildings=["Building_1"], episode_time_steps=4, export_kpis_on_episode_end=False
         )
         try:
@@ -771,7 +772,7 @@ def test_m1_physics_invariants_and_balance_audit_detect_tampered_standby_loss(tm
             }
         },
     }
-    env = CityLearnEnv(copy.deepcopy(sc), physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env = citylearn_env(copy.deepcopy(sc), physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         bat = env.buildings[0].electrical_storage
@@ -793,7 +794,7 @@ def test_m1_physics_invariants_and_balance_audit_detect_tampered_standby_loss(tm
     finally:
         env.close()
 
-    env2 = CityLearnEnv(copy.deepcopy(sc), physics_invariant_checks=False, export_kpis_on_episode_end=False)
+    env2 = citylearn_env(copy.deepcopy(sc), physics_invariant_checks=False, export_kpis_on_episode_end=False)
     try:
         env2.reset(seed=0)
         bat2 = env2.buildings[0].electrical_storage
@@ -885,7 +886,7 @@ def test_m2_m3_and_m4_ev_topoff_feasibility_escalator_headroom_and_double_bookin
             }
         },
     }
-    env_top = CityLearnEnv(sc_top, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_top = citylearn_env(sc_top, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_top.reset(seed=0)
         while not env_top.terminated:
@@ -927,7 +928,7 @@ def test_m2_m3_and_m4_ev_topoff_feasibility_escalator_headroom_and_double_bookin
             "attributes": {"standby_power": 1.0, "slow_power": 5.0, "normal_power": 10.0},
         }
     }
-    env_esc = CityLearnEnv(sc_esc, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_esc = citylearn_env(sc_esc, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_esc.reset(seed=0)
         obs_esc, *_ = env_esc.step([[0.0, 1.0]])
@@ -939,7 +940,7 @@ def test_m2_m3_and_m4_ev_topoff_feasibility_escalator_headroom_and_double_bookin
     s_db = _dataset_schema("citylearn_three_phase_dynamic_topology_demo")
     s_db["simulation_start_time_step"] = 1295
     s_db["simulation_end_time_step"] = 1314
-    env_db = CityLearnEnv(s_db, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_db = citylearn_env(s_db, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_db.reset(seed=0)
         while not env_db.terminated:
@@ -1003,7 +1004,7 @@ def test_m5_m6_l5_and_l6_deferrable_zero_first_step_and_observation_space_limits
         },
     }
     # M6: net_electricity_consumption omitted from schema['observations'] does not raise KeyError.
-    env = CityLearnEnv(sc, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env = citylearn_env(sc, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         obs, _ = env.reset(seed=0)
         # L5: deferrable_appliance_hours_until_earliest_start matches flat observation_space.
@@ -1028,7 +1029,7 @@ def test_m5_m6_l5_and_l6_deferrable_zero_first_step_and_observation_space_limits
 
 def test_m9_m10_and_l7_tabular_q_learning_overflow_validation_and_step_many_topology():
     s_p1 = _dataset_schema("citylearn_challenge_2022_phase_1")
-    raw_env = CityLearnEnv(
+    raw_env = citylearn_env(
         copy.deepcopy(s_p1), buildings=["Building_1"], episode_time_steps=4, export_kpis_on_episode_end=False
     )
     try:
@@ -1038,7 +1039,7 @@ def test_m9_m10_and_l7_tabular_q_learning_overflow_validation_and_step_many_topo
         raw_env.close()
 
     wrapped_full = TabularQLearningWrapper(
-        CityLearnEnv(
+        citylearn_env(
             copy.deepcopy(s_p1), buildings=["Building_1"], episode_time_steps=4, export_kpis_on_episode_end=False
         ),
         default_observation_bin_size=2,
@@ -1053,7 +1054,7 @@ def test_m9_m10_and_l7_tabular_q_learning_overflow_validation_and_step_many_topo
         wrapped_full.close()
 
     wrapped_huge = TabularQLearningWrapper(
-        CityLearnEnv(
+        citylearn_env(
             copy.deepcopy(s_p1), buildings=["Building_1"], episode_time_steps=4, export_kpis_on_episode_end=False
         ),
         default_observation_bin_size=10,
@@ -1070,7 +1071,7 @@ def test_m9_m10_and_l7_tabular_q_learning_overflow_validation_and_step_many_topo
     s_dyn = _dataset_schema("citylearn_three_phase_dynamic_topology_demo")
     s_dyn["simulation_start_time_step"] = 998
     s_dyn["simulation_end_time_step"] = 1005
-    env_sm = CityLearnEnv(s_dyn, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_sm = citylearn_env(s_dyn, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_sm.reset(seed=0)
         _, _, term, trunc, info = env_sm.step_many(_zero_entity_action(env_sm), repeat_steps=4)
@@ -1110,7 +1111,7 @@ def test_m12_m15_m16_l1_and_l4_kpis_cost_function_docs_mixed_portfolio_and_servi
             }
         },
     }
-    env_15 = CityLearnEnv(sc_15, physics_invariant_checks=True, export_kpis_on_episode_end=False)
+    env_15 = citylearn_env(sc_15, physics_invariant_checks=True, export_kpis_on_episode_end=False)
     try:
         env_15.reset(seed=0)
         while not env_15.terminated:

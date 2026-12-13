@@ -14,9 +14,9 @@ import pytest
 pytest.importorskip("gymnasium")
 
 from citylearn.agents.baseline import RBCSmartPolicy
-from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.comparison import compare_exports, compare_manifests
 from citylearn.multi_community import MultiCommunityEnv
+from private_access import citylearn_env
 
 ROOT = Path(__file__).resolve().parents[1]
 MINUTE_EV_SCHEMA = ROOT / "tests" / "data" / "minute_ev_demo" / "schema.json"
@@ -190,7 +190,7 @@ def test_default_disabled_parity_and_empty_post_reset_histories(tmp_path: Path):
         }
         if cfg is not None:
             kwargs["district_electrical_service"] = cfg
-        env = CityLearnEnv(str(MINUTE_EV_SCHEMA), **kwargs)
+        env = citylearn_env(str(MINUTE_EV_SCHEMA), **kwargs)
         try:
             env.reset(seed=0)
             assert env.feeder_import_exceedance_kw.shape == (0,)
@@ -232,7 +232,7 @@ def test_simulation_invariance_under_tight_scalar_and_schedule_feeder_limits(tmp
         }
         if feeder_cfg is not None:
             kwargs["district_electrical_service"] = feeder_cfg
-        env = CityLearnEnv(str(MINUTE_EV_SCHEMA), **kwargs)
+        env = citylearn_env(str(MINUTE_EV_SCHEMA), **kwargs)
         try:
             agent = RBCSmartPolicy(env)
             obs, _ = env.reset(seed=0)
@@ -318,7 +318,7 @@ def test_simulation_invariance_under_tight_scalar_and_schedule_feeder_limits(tmp
         }
         if feeder_cfg is not None:
             kwargs_rec4["district_electrical_service"] = feeder_cfg
-        env = CityLearnEnv(str(PT_REC_4_SCHEMA), **kwargs_rec4)
+        env = citylearn_env(str(PT_REC_4_SCHEMA), **kwargs_rec4)
         try:
             agent = RBCSmartPolicy(env)
             obs, _ = env.reset(seed=2023)
@@ -368,7 +368,7 @@ def test_per_step_exceedance_series_and_kpi_identities_with_bau_comparison(tmp_p
     # Step 3: 0.0                               -> net -3.0 kWh (-12 kW; export exc = 7 kW)
     actions = [[-0.20], [0.10], [0.0], [0.0]]
 
-    env = CityLearnEnv(str(schema_path), district_electrical_service=feeder_cfg)
+    env = citylearn_env(str(schema_path), district_electrical_service=feeder_cfg)
     try:
         env.reset(seed=0)
         assert env.feeder_import_exceedance_kw.shape == (0,)
@@ -425,7 +425,7 @@ def test_business_as_usual_feeder_exceedance_matches_sidecar_net_consumption(tmp
     import_kw, export_kw, step_hours = 2.0, 2.0, 0.25
     feeder_cfg = {"enabled": True, "limits": {"import_kw": import_kw, "export_kw": export_kw}}
 
-    env = CityLearnEnv(str(schema_path), district_electrical_service=feeder_cfg)
+    env = citylearn_env(str(schema_path), district_electrical_service=feeder_cfg)
     try:
         env.reset(seed=0)
 
@@ -455,7 +455,7 @@ def test_single_direction_configured_emits_nan_for_unconfigured_direction(tmp_pa
     schema_path = _write_synthetic_feeder_scenario(tmp_path / "one_dir")
 
     # Import limit only (via limits.total alias) -> export exceedance KPIs are NaN while time-series is 0.0.
-    env_imp = CityLearnEnv(
+    env_imp = citylearn_env(
         str(schema_path),
         district_electrical_service={"enabled": True, "limits": {"total": {"import_kw": 6.0}}},
     )
@@ -478,7 +478,7 @@ def test_single_direction_configured_emits_nan_for_unconfigured_direction(tmp_pa
         env_imp.close()
 
     # Export limit only -> import exceedance KPIs are NaN while export exceedance KPIs are finite.
-    env_exp = CityLearnEnv(
+    env_exp = citylearn_env(
         str(schema_path),
         district_electrical_service={"enabled": True, "limits": {"export_kw": 5.0}},
     )
@@ -519,7 +519,7 @@ def test_dataset_step_zero_anchored_schedules_episode_splits_and_validation(tmp_
             "import_kw": [100.0, 100.0, 7.0, 4.0, None, 8.0],
         },
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         episode_time_steps=4,
         district_electrical_service=schedule_cfg,
@@ -542,7 +542,7 @@ def test_dataset_step_zero_anchored_schedules_episode_splits_and_validation(tmp_
         env.close()
 
     with pytest.raises(TypeError, match="did you mean 'district_electrical_service'"):
-        CityLearnEnv(str(schema_path), district_electrical_services=schedule_cfg)
+        citylearn_env(str(schema_path), district_electrical_services=schedule_cfg)
 
     for bad_cfg in (
         "invalid",
@@ -555,7 +555,7 @@ def test_dataset_step_zero_anchored_schedules_episode_splits_and_validation(tmp_
         {"enabled": True, "limits": {"import_kw": [10.0, 10.0, 10.0]}},  # too short for 6 executed steps
     ):
         with pytest.raises(ValueError):
-            CityLearnEnv(str(schema_path), district_electrical_service=bad_cfg)
+            citylearn_env(str(schema_path), district_electrical_service=bad_cfg)
 
 
 def test_manifest_provenance_comparison_multi_community_and_deepcopy(tmp_path: Path):
@@ -569,7 +569,7 @@ def test_manifest_provenance_comparison_multi_community_and_deepcopy(tmp_path: P
         }
         if cfg is not None:
             kwargs["district_electrical_service"] = cfg
-        env = CityLearnEnv(str(schema_path), **kwargs)
+        env = citylearn_env(str(schema_path), **kwargs)
         try:
             env.reset(seed=0)
             while not env.terminated:
@@ -639,7 +639,7 @@ def test_manifest_provenance_comparison_multi_community_and_deepcopy(tmp_path: P
         portfolio.close()
 
     # copy.deepcopy mid-episode preserves independent feeder exceedance histories.
-    env_orig = CityLearnEnv(
+    env_orig = citylearn_env(
         str(schema_path),
         district_electrical_service={"enabled": True, "limits": {"import_kw": 6.0, "export_kw": 5.0}},
     )
@@ -673,12 +673,12 @@ def test_enabled_without_any_limit_is_rejected(tmp_path: Path, cfg):
     # Every feeder KPI would be NaN: an unconfigured direction is undefined.
     schema_path = _write_synthetic_feeder_scenario(tmp_path / "no_limit")
     with pytest.raises(ValueError, match="enabled but has no limit"):
-        CityLearnEnv(str(schema_path), district_electrical_service=cfg)
+        citylearn_env(str(schema_path), district_electrical_service=cfg)
 
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     schema["district_electrical_service"] = cfg
     with pytest.raises(ValueError, match="enabled but has no limit"):
-        CityLearnEnv(schema)
+        citylearn_env(schema)
 
 
 def test_disabled_or_single_direction_feeder_without_limits_is_still_accepted(tmp_path: Path):
@@ -689,7 +689,7 @@ def test_disabled_or_single_direction_feeder_without_limits_is_still_accepted(tm
         {"enabled": True, "limits": {"export_kw": 5.0}},
         {"enabled": True, "limits": {"import_kw": [None, None, None, None, None]}},
     ):
-        env = CityLearnEnv(str(schema_path), district_electrical_service=cfg)
+        env = citylearn_env(str(schema_path), district_electrical_service=cfg)
         env.close()
 
 
@@ -705,7 +705,7 @@ def test_one_sided_feeder_monitor_is_a_declared_difference(tmp_path: Path):
         }
         if cfg is not None:
             kwargs["district_electrical_service"] = cfg
-        env = CityLearnEnv(str(schema_path), **kwargs)
+        env = citylearn_env(str(schema_path), **kwargs)
         try:
             env.reset(seed=0)
             while not env.terminated:

@@ -10,9 +10,9 @@ import pytest
 pytest.importorskip("gymnasium")
 
 from citylearn.base import EpisodeTracker
-from citylearn.citylearn import CityLearnEnv
 from citylearn.data import EnergySimulation
 from citylearn.energy_model import Battery, ElectricDevice, StorageDevice, StorageTank
+from private_access import citylearn_env
 
 
 _MISSING = object()
@@ -544,7 +544,7 @@ def test_battery_power_efficiency_curve_uses_average_power():
 
 def test_env_supports_subhour_seconds_per_time_step():
     schema = EV_SCHEMA
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         episode_time_steps=2,
@@ -562,7 +562,7 @@ def test_env_supports_subhour_seconds_per_time_step():
 
 
 def test_subhour_ev_charger_reward_observation_uses_physical_hours():
-    env = CityLearnEnv(
+    env = citylearn_env(
         MINUTE_SCHEMA,
         central_agent=True,
         episode_time_steps=8,
@@ -581,7 +581,7 @@ def test_subhour_ev_charger_reward_observation_uses_physical_hours():
 
 
 def test_ev_charger_schedule_aligns_with_nonzero_episode_start():
-    env = CityLearnEnv(
+    env = citylearn_env(
         MINUTE_SCHEMA,
         central_agent=True,
         episode_time_steps=4,
@@ -607,7 +607,7 @@ def test_ev_charger_schedule_aligns_with_nonzero_episode_start():
 
 
 def test_ev_charger_schedule_alignment_respects_simulation_start_offset():
-    env = CityLearnEnv(
+    env = citylearn_env(
         MINUTE_SCHEMA,
         central_agent=True,
         simulation_start_time_step=2,
@@ -643,7 +643,7 @@ def test_ev_charger_schedule_alignment_respects_simulation_start_offset():
 )
 def test_ev_loader_defaults_missing_loss_coefficient_to_zero_for_subhour(tmp_path, loss_coefficient):
     schema_path = _write_15_second_ev_schema(tmp_path, steps=8, loss_coefficient=loss_coefficient)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=8, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=8, random_seed=0)
 
     try:
         assert env.seconds_per_time_step == 15
@@ -658,7 +658,7 @@ def test_ev_loader_defaults_missing_loss_coefficient_to_zero_for_subhour(tmp_pat
 def test_ev_loader_scales_explicit_hourly_loss_for_native_15_second_schema(tmp_path):
     hourly_loss = 0.0036
     schema_path = _write_15_second_ev_schema(tmp_path, steps=8, loss_coefficient=hourly_loss)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=8, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=8, random_seed=0)
 
     try:
         expected_step_loss = 1.0 - (1.0 - hourly_loss)**(15 / 3600.0)
@@ -683,7 +683,7 @@ def test_15_second_ev_time_observation_bounds_use_step_counts(tmp_path):
     }
     schema_path.write_text(json.dumps(schema), encoding="utf-8")
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=240, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=240, random_seed=0)
 
     try:
         building = env.buildings[0]
@@ -701,7 +701,7 @@ def test_15_second_ev_time_observation_bounds_use_step_counts(tmp_path):
 
 def test_zero_minute_is_inside_periodic_minute_bounds(tmp_path):
     schema_path = _write_15_second_ev_schema(tmp_path, steps=16)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=16, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=16, random_seed=0)
 
     try:
         metadata = env.buildings[0].get_periodic_observation_metadata()
@@ -721,7 +721,7 @@ def test_zero_minute_is_inside_periodic_minute_bounds(tmp_path):
 
 def test_15_second_connected_ev_zero_action_does_not_lose_soc_from_default_loss(tmp_path):
     schema_path = _write_15_second_ev_schema(tmp_path, steps=120, initial_soc=0.6, target_soc=0.8)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=120, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=120, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -747,7 +747,7 @@ def test_15_second_charge_immediately_meets_ev_departure_kpis(tmp_path):
         capacity=10.0,
         charger_power=7.2,
     )
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=362, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=362, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -781,7 +781,7 @@ def test_15_second_charge_immediately_meets_ev_departure_kpis(tmp_path):
 
 def test_env_prints_explicit_notice_when_dataset_resolution_is_converted(capsys):
     schema = EV_SCHEMA
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         episode_time_steps=2,
@@ -803,9 +803,9 @@ def test_env_prints_explicit_notice_when_dataset_resolution_is_converted(capsys)
 
 def test_subhour_env_scales_initial_and_step_energy_histories():
     schema = EV_SCHEMA
-    hourly = CityLearnEnv(schema, central_agent=True, episode_time_steps=24, seconds_per_time_step=3600, random_seed=0,
+    hourly = citylearn_env(schema, central_agent=True, episode_time_steps=24, seconds_per_time_step=3600, random_seed=0,
                           time_step_ratio_mode='compress')
-    quarter_hour = CityLearnEnv(schema, central_agent=True, episode_time_steps=24, seconds_per_time_step=900, random_seed=0,
+    quarter_hour = citylearn_env(schema, central_agent=True, episode_time_steps=24, seconds_per_time_step=900, random_seed=0,
                                 time_step_ratio_mode='compress')
 
     try:

@@ -14,7 +14,7 @@ import pytest
 
 from citylearn.internal import kpi_equipment, temporal
 from citylearn.wrappers import DiscreteCombinations
-from private_access import kpi_service, topology_service
+from private_access import citylearn_env, kpi_service, topology_service
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = ROOT / 'data' / 'datasets' / 'citylearn_challenge_2022_phase_all'
@@ -236,11 +236,10 @@ def test_lstm_dynamics_still_resolve_from_the_schema_path():
 
 
 def _wrapped_env(central_agent):
-    from citylearn.citylearn import CityLearnEnv
 
     schema = json.loads((DATASET / 'schema.json').read_text(encoding='utf-8'))
     schema['root_directory'] = str(DATASET)
-    return CityLearnEnv(schema, central_agent=central_agent, buildings=[0, 1], episode_time_steps=6, random_seed=0)
+    return citylearn_env(schema, central_agent=central_agent, buildings=[0, 1], episode_time_steps=6, random_seed=0)
 
 
 @pytest.mark.parametrize('central_agent', [False, True])
@@ -298,9 +297,8 @@ def test_identical_series_are_shared_read_only_and_different_bits_are_not():
 
 def test_buildings_share_calendar_series_with_unchanged_values():
     import pandas as pd
-    from citylearn.citylearn import CityLearnEnv
 
-    env = CityLearnEnv(str(DATASET / 'schema.json'), episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(DATASET / 'schema.json'), episode_time_steps=4, random_seed=0)
     first, second = env.buildings[0].energy_simulation, env.buildings[1].energy_simulation
     source = pd.read_csv(DATASET / env.schema['buildings'][env.buildings[1].name]['energy_simulation'])
 
@@ -396,9 +394,8 @@ def _reference_settled_cost_series(self, *, condition_by_building):
 
 
 def _run_market_env(schema, steps, seed):
-    from citylearn.citylearn import CityLearnEnv
 
-    env = CityLearnEnv(schema, episode_time_steps=steps, random_seed=0)
+    env = citylearn_env(schema, episode_time_steps=steps, random_seed=0)
     env.reset()
     rng = np.random.default_rng(seed)
     done = False

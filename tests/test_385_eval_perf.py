@@ -13,11 +13,11 @@ import numpy as np
 import pytest
 
 from citylearn.building import Building
-from citylearn.citylearn import CityLearnEnv, EvaluationCondition
+from citylearn.citylearn import EvaluationCondition
 from citylearn.internal import kpi_equipment, observation_contract
 from citylearn.internal.kpi import CityLearnKPIService
 from citylearn.wrappers import NormalizedObservationWrapper
-from private_access import ops_service, robustness_service
+from private_access import citylearn_env, ops_service, robustness_service
 from test_agent_observation_contract import schema_with_contract
 from test_ev_departure_audit import event as ev_event
 from test_performance_equivalence import _reference_settled_cost_series
@@ -167,7 +167,7 @@ def test_feasibility_base_power_cached_per_building_step_across_chargers_and_not
 
 
 def test_estimate_base_power_at_step_matches_real_building_physics():
-    env = CityLearnEnv(
+    env = citylearn_env(
         'citylearn_three_phase_electrical_service_demo',
         episode_time_steps=12,
         random_seed=0,
@@ -379,7 +379,7 @@ def _reference_normalized_observation(wrapper: NormalizedObservationWrapper, obs
 
 @pytest.mark.parametrize('central_agent', [False, True])
 def test_normalized_observation_wrapper_avoids_per_step_observations_call_and_matches_parity(central_agent, monkeypatch):
-    base_env = CityLearnEnv(
+    base_env = citylearn_env(
         'pt_rec_4',
         interface='flat',
         central_agent=central_agent,
@@ -465,7 +465,7 @@ def test_normalized_observation_wrapper_parity_under_robustness_faults(tmp_path,
         [robustness_event(event_id='bias-1', target_feature='non_shiftable_load', value=0.5, mode='bias', start=0, end=5)],
     )
     schema = _clean_schema(schema)
-    base_env = CityLearnEnv(
+    base_env = citylearn_env(
         schema,
         central_agent=central_agent,
         episode_time_steps=6,
@@ -505,7 +505,7 @@ def test_normalized_observation_wrapper_parity_under_robustness_faults(tmp_path,
 
 def test_observation_contract_caches_validation_and_invalidates_on_changes(tmp_path, monkeypatch):
     schema = schema_with_contract(tmp_path, selected={'building': ['non_shiftable_load']})
-    env = CityLearnEnv(schema, episode_time_steps=8, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=8, random_seed=0, export_kpis_on_episode_end=False)
     try:
         rob = robustness_service(env)
         validate_calls = []
@@ -582,7 +582,7 @@ def test_observation_contract_cache_invalidates_on_dynamic_topology_version(tmp_
             'features': {'building': ['non_shiftable_load']},
         },
     }
-    env = CityLearnEnv(schema, episode_time_steps=5, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=5, random_seed=0, export_kpis_on_episode_end=False)
     try:
         validate_calls = []
         original_validate = observation_contract.validate

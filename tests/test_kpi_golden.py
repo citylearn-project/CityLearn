@@ -10,6 +10,7 @@ pytest.importorskip("gymnasium")
 
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.kpi import CityLearnKPIService
+from private_access import citylearn_env
 
 
 def _write_golden_schema(
@@ -281,7 +282,7 @@ def test_kpi_v2_golden_grid_pv_bess_ev_and_shape_metrics(tmp_path: Path, seconds
     steps = 3
     dt = seconds_per_time_step / 3600.0
     schema_path = _write_golden_schema(tmp_path, seconds_per_time_step=seconds_per_time_step, steps=steps)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=steps, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=steps, random_seed=0)
     control = SimpleNamespace(value="_golden_control")
     baseline = SimpleNamespace(value="_golden_baseline")
 
@@ -368,7 +369,7 @@ def test_kpi_v2_golden_community_market_uses_bounded_local_demand_share(
         steps=steps,
         community_market=True,
     )
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=steps, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=steps, random_seed=0)
     control = SimpleNamespace(value="_golden_control")
     baseline = SimpleNamespace(value="_golden_baseline")
 

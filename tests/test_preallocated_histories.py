@@ -19,6 +19,7 @@ from citylearn.__main__ import Simulator
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.histories import RowHistory, ScalarHistory, _TrackedList
 from citylearn.reward_function import RewardFunction
+from private_access import citylearn_env
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schema.json"
@@ -306,7 +307,7 @@ print(json.dumps({"rss_delta": rss1 - rss0, "peak_delta": peak1 - peak0}))
 
 @pytest.fixture(scope="module")
 def stepped_env():
-    env = CityLearnEnv(str(SCHEMA), episode_time_steps=8, random_seed=0)
+    env = citylearn_env(str(SCHEMA), episode_time_steps=8, random_seed=0)
     env.reset(seed=0)
     step_rewards = _run(env, 5, np.random.default_rng(0))
     yield env, step_rewards
@@ -353,7 +354,7 @@ def test_histories_equal_the_values_the_simulation_returned(stepped_env):
 
 
 def test_mutating_a_returned_list_does_not_change_the_environment():
-    env = CityLearnEnv(str(SCHEMA), episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), episode_time_steps=6, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -393,7 +394,7 @@ class _MixedTypeCentralReward(RewardFunction):
 
 
 def test_fallback_transition_and_post_fallback_edits_keep_histories_and_summary_intact():
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(SCHEMA),
         central_agent=True,
         episode_time_steps=4,
@@ -464,7 +465,7 @@ class _CustomRowRewardFunction(RewardFunction):
 
 
 def test_custom_list_subclass_reward_rows_preserve_type_and_isolation():
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(MINUTE_EV_SCHEMA),
         central_agent=True,
         episode_time_steps=4,
@@ -610,7 +611,7 @@ import os
 from pathlib import Path
 import sys
 import numpy as np
-from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import _PerBuildingCityLearnEnv
 from citylearn.internal.histories import RowHistory
 
 def rss_bytes():
@@ -672,7 +673,8 @@ schema["topology_events"] = [
     {"id": "join_early", "time_step": 2, "operation": "add_member", "target_member_id": "Building_18"}
 ]
 
-env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8760, random_seed=0)
+# The schema has one agent per building, so there is one reward per member.
+env = _PerBuildingCityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8760, random_seed=0)
 try:
     env.reset(seed=0)
     # Reserve a full 15-second-year reward buffer to verify early member join never faults unwritten rows.
@@ -743,7 +745,7 @@ def test_streaming_and_latest_readers_do_not_populate_public_list_cache():
 
 
 def test_reset_clears_histories_in_every_episode():
-    env = CityLearnEnv(str(SCHEMA), episode_time_steps=5, random_seed=0)
+    env = citylearn_env(str(SCHEMA), episode_time_steps=5, random_seed=0)
 
     try:
         for episode in range(3):
@@ -763,7 +765,7 @@ def test_reset_clears_histories_in_every_episode():
 
 
 def test_history_grows_beyond_the_preallocated_episode_length():
-    env = CityLearnEnv(str(SCHEMA), episode_time_steps=6, random_seed=0)
+    env = citylearn_env(str(SCHEMA), episode_time_steps=6, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -816,7 +818,7 @@ def test_cli_style_json_export_is_unchanged(stepped_env, tmp_path, monkeypatch):
 
 
 def test_kept_history_references_do_not_grow_until_property_is_reread():
-    env = CityLearnEnv(str(PHASE_ALL_SCHEMA), episode_time_steps=12, random_seed=0)
+    env = citylearn_env(str(PHASE_ALL_SCHEMA), episode_time_steps=12, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -893,7 +895,7 @@ def test_returned_histories_pickle_as_plain_lists_across_protocols(stepped_env, 
 
 @pytest.mark.parametrize("mode", ["pickle_default", "pickle_highest", "deepcopy"])
 def test_stepped_env_pickles_and_continues_identically_after_history_reads(mode):
-    env = CityLearnEnv(str(PHASE_ALL_SCHEMA), episode_time_steps=10, random_seed=0)
+    env = citylearn_env(str(PHASE_ALL_SCHEMA), episode_time_steps=10, random_seed=0)
     env2 = None
 
     try:

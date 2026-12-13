@@ -20,7 +20,7 @@ from citylearn.agents.baseline import BusinessAsUsualAgent, RBCBasicPolicy
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal import kpi_equipment
 from citylearn.reward_function import MultiBuildingRewardFunction
-from private_access import kpi_service, member_pool
+from private_access import citylearn_env, kpi_service, member_pool
 
 ROOT = Path(__file__).resolve().parents[1]
 MINUTE_EV_DATASET = Path(__file__).resolve().parent / "data" / "minute_ev_demo"
@@ -78,7 +78,7 @@ def test_issue_512_ev_metrics_after_reset_and_mid_episode_ignore_unexecuted_step
     df.loc[1, "electric_vehicle_estimated_soc_arrival"] = 0.25
     df.to_csv(charger_csv, index=False)
 
-    env = CityLearnEnv(schema, central_agent=False, episode_time_steps=5, random_seed=0)
+    env = citylearn_env(schema, central_agent=False, episode_time_steps=5, random_seed=0)
     try:
         env.reset(seed=0)
 
@@ -148,7 +148,7 @@ def test_issue_512_deferrable_service_summary_is_read_only_mid_episode_and_handl
             "flexibility_schedule_file": "washer_schedule.csv",
         }
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=False,
         episode_time_steps=5,
@@ -188,7 +188,7 @@ def test_issue_512_deferrable_service_summary_is_read_only_mid_episode_and_handl
     # must still report completed_cycles == 1.0 in service_summary() without mutating cycle_state.
     b1_df["power_outage"] = 0
     b1_df.to_csv(b1_csv, index=False)
-    env_term = CityLearnEnv(schema, central_agent=False, episode_time_steps=3, random_seed=0)
+    env_term = citylearn_env(schema, central_agent=False, episode_time_steps=3, random_seed=0)
     try:
         env_term.reset(seed=0)
         building = env_term.buildings[0]
@@ -226,7 +226,7 @@ def test_issue_513_remove_last_ev_charger_preserves_pre_removal_bau_ev_charging(
             "target_asset_id": "charger_1_1",
         }
     ]
-    env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8, random_seed=0)
+    env = citylearn_env(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8, random_seed=0)
     try:
         obs, _ = env.reset(seed=0)
         agent = BusinessAsUsualAgent(env)
@@ -279,7 +279,7 @@ def test_issue_513_hvac_mode_detects_removed_and_future_dynamic_topology_hvac_me
         [{"event_id": "rm_hvac", "time_step": 2, "operation": "remove_member", "target_member_id": b_hvac}],
         hvac_initially_included=True,
     )
-    env_removed = CityLearnEnv(
+    env_removed = citylearn_env(
         schema_removed,
         interface="entity",
         topology_mode="dynamic",
@@ -303,7 +303,7 @@ def test_issue_513_hvac_mode_detects_removed_and_future_dynamic_topology_hvac_me
         [{"event_id": "add_hvac", "time_step": 202, "operation": "add_member", "target_member_id": b_hvac}],
         hvac_initially_included=False,
     )
-    env_future = CityLearnEnv(
+    env_future = citylearn_env(
         schema_future,
         interface="entity",
         topology_mode="dynamic",
@@ -350,7 +350,7 @@ def test_issue_514_export_ratio_matches_masked_export_totals_on_rejoin_and_trunc
         {"event_id": "rm_b1", "time_step": 2, "operation": "remove_member", "target_member_id": "Building_1"},
         {"event_id": "rejoin_b1", "time_step": 5, "operation": "add_member", "target_member_id": "Building_1"},
     ]
-    env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8, random_seed=0)
+    env = citylearn_env(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8, random_seed=0)
     try:
         env.reset(seed=0)
         for _ in range(6):
@@ -392,7 +392,7 @@ def test_issue_514_phase_imbalance_excludes_unexecuted_steps_and_dynamic_topolog
         {"event_id": "rm", "time_step": 2, "operation": "remove_member", "target_member_id": target},
         {"event_id": "rejoin", "time_step": 5, "operation": "add_member", "target_member_id": target},
     ]
-    env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8, random_seed=0)
+    env = citylearn_env(schema, interface="entity", topology_mode="dynamic", episode_time_steps=8, random_seed=0)
     try:
         env.reset(seed=0)
         building = member_pool(env)[target]
@@ -448,7 +448,7 @@ def test_issue_514_evaluation_window_masks_absent_dynamic_topology_intervals(tmp
         "start": "00:00",
         "end": "23:00",
     }
-    env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=7, random_seed=0)
+    env = citylearn_env(schema, interface="entity", topology_mode="dynamic", episode_time_steps=7, random_seed=0)
     try:
         env.reset(seed=0)
         while not env.terminated:
@@ -538,7 +538,7 @@ def test_issue_515_add_member_clone_works_with_multi_building_reward_function(tm
             "source_member_id": "Building_1",
         }
     ]
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         topology_mode="dynamic",
@@ -570,7 +570,7 @@ def test_issue_515_reset_seed_propagates_to_removed_members_dhw_storage_and_evs(
 
     # Part 1: Static EV env checks dhw_storage, EV, and EV battery random_seed on reset(seed=...).
     _, ev_schema = _copy_minute_ev_dataset(tmp_path, "seed_propagation_ev")
-    env_ev = CityLearnEnv(ev_schema, episode_time_steps=4, random_seed=11)
+    env_ev = citylearn_env(ev_schema, episode_time_steps=4, random_seed=11)
     try:
         env_ev.reset(seed=11)
         env_ev.reset(seed=42)
@@ -597,7 +597,7 @@ def test_issue_515_reset_seed_propagates_to_removed_members_dhw_storage_and_evs(
     dyn_schema["topology_events"] = [
         {"event_id": "rm_b2", "time_step": 201, "operation": "remove_member", "target_member_id": b2_name}
     ]
-    env_dyn = CityLearnEnv(
+    env_dyn = citylearn_env(
         dyn_schema,
         interface="entity",
         topology_mode="dynamic",
@@ -683,13 +683,13 @@ def test_issue_522_native_bau_sidecar_matches_external_bau_under_robustness_faul
     schema["robustness"] = {"enabled": True, "events_file": "robustness_events.csv", "random_seed": 7}
 
     # 1. Evaluated env running zero actions + native BAU sidecar.
-    eval_env = CityLearnEnv(schema, interface=interface, central_agent=True, episode_time_steps=8, random_seed=0)
+    eval_env = citylearn_env(schema, interface=interface, central_agent=True, episode_time_steps=8, random_seed=0)
     # 2. External BusinessAsUsualAgent rollout on the exact same scenario.
-    ext_env = CityLearnEnv(schema, interface=interface, central_agent=True, episode_time_steps=8, random_seed=0)
+    ext_env = citylearn_env(schema, interface=interface, central_agent=True, episode_time_steps=8, random_seed=0)
     # 3. Clean (robustness disabled) BAU rollout to confirm the observation fault genuinely shifts BAU.
     clean_schema = json.loads(json.dumps(schema))
     clean_schema["robustness"]["enabled"] = False
-    clean_env = CityLearnEnv(clean_schema, interface=interface, central_agent=True, episode_time_steps=8, random_seed=0)
+    clean_env = citylearn_env(clean_schema, interface=interface, central_agent=True, episode_time_steps=8, random_seed=0)
 
     try:
         eval_env.reset(seed=0)

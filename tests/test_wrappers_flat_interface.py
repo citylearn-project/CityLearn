@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn import wrappers
+from private_access import citylearn_env
 
 PT_REC_4 = Path(__file__).resolve().parents[1] / 'data' / 'datasets' / 'pt_rec_4' / 'schema.json'
 
@@ -32,7 +32,7 @@ FLAT_WRAPPERS = [
 
 
 def _env(**kwargs):
-    return CityLearnEnv(str(PT_REC_4), episode_time_steps=4, random_seed=0, **kwargs)
+    return citylearn_env(str(PT_REC_4), episode_time_steps=4, random_seed=0, **kwargs)
 
 
 @pytest.mark.parametrize('central_agent', [False, True])

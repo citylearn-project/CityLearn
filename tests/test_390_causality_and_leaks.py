@@ -28,6 +28,7 @@ from citylearn.agents.baseline import (
 from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DeferrableApplianceSimulation
 from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
+from private_access import citylearn_env
 
 MINUTE_DATASET = Path(__file__).resolve().parent / "data" / "minute_ev_demo"
 SCHEMA_2022 = (
@@ -262,7 +263,7 @@ def test_523_t0_realized_observations_emit_zero_and_pass_space_and_checker(tmp_p
     )
 
     for interface in ("flat", "entity"):
-        env = CityLearnEnv(
+        env = citylearn_env(
             str(schema_path),
             interface=interface,
             central_agent=True,
@@ -366,8 +367,8 @@ def test_523_mutating_step_t_realized_series_does_not_change_obs_at_step_t(tmp_p
             with_electrical_service=True,
             enable_derived_forecasts=True,
         )
-        env_a = CityLearnEnv(str(s_a), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
-        env_b = CityLearnEnv(str(s_b), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
+        env_a = citylearn_env(str(s_a), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
+        env_b = citylearn_env(str(s_b), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
         try:
             obs_a, _ = env_a.reset(seed=0)
             obs_b, _ = env_b.reset(seed=0)
@@ -395,7 +396,7 @@ def test_523_mutating_step_t_realized_series_does_not_change_obs_at_step_t(tmp_p
 
 def test_523_t_gt_0_realized_values_equal_t_minus_1_and_include_all_stays_at_t(tmp_path: Path):
     schema_path = _copy_minute_dataset(tmp_path, name="lag_check", with_electrical_service=True)
-    env = CityLearnEnv(str(schema_path), interface="flat", central_agent=True, episode_time_steps=5, random_seed=0)
+    env = citylearn_env(str(schema_path), interface="flat", central_agent=True, episode_time_steps=5, random_seed=0)
     try:
         env.reset(seed=0)
         obs_1, *_ = env.step(_zero_flat_actions(env))
@@ -471,8 +472,8 @@ def test_523_deferrable_can_start_does_not_peek_at_step_t_load_or_pv(tmp_path: P
         with_deferrable={"cycles": cycles, "profile": [0.2, 0.2]},
     )
 
-    env_a = CityLearnEnv(str(s_a), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
-    env_b = CityLearnEnv(str(s_b), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
+    env_a = citylearn_env(str(s_a), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
+    env_b = citylearn_env(str(s_b), interface=interface, central_agent=True, episode_time_steps=5, random_seed=0)
     try:
         env_a.reset(seed=0)
         env_b.reset(seed=0)
@@ -505,8 +506,8 @@ def test_523_bau_and_rbc_use_causal_observations(tmp_path: Path):
     s_b = _copy_minute_dataset(tmp_path, name="bau_b", mutate_step=1, mutate_scale=5.0, enable_derived_forecasts=True)
 
     for agent_cls in (BusinessAsUsualAgent, RBCBasicPolicy, RBCSmartPolicy, RBCCommunityPolicy):
-        env_a = CityLearnEnv(str(s_a), interface="entity", central_agent=True, episode_time_steps=5, random_seed=0)
-        env_b = CityLearnEnv(str(s_b), interface="entity", central_agent=True, episode_time_steps=5, random_seed=0)
+        env_a = citylearn_env(str(s_a), interface="entity", central_agent=True, episode_time_steps=5, random_seed=0)
+        env_b = citylearn_env(str(s_b), interface="entity", central_agent=True, episode_time_steps=5, random_seed=0)
         try:
             agent_a = agent_cls(env_a)
             agent_b = agent_cls(env_b)
@@ -533,7 +534,7 @@ def test_523_bau_and_rbc_use_causal_observations(tmp_path: Path):
 
 def test_523_temporal_semantics_metadata(tmp_path: Path):
     schema_path = _copy_minute_dataset(tmp_path, name="temp_sem")
-    env = CityLearnEnv(str(schema_path), interface="entity", central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), interface="entity", central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         obs, _ = env.reset(seed=0)
         for container in (env.entity_specs["temporal_semantics"], obs["meta"]["temporal_semantics"]):
@@ -554,8 +555,8 @@ def test_524_robustness_runtime_status_strips_end_time_step(tmp_path: Path):
     s_short = _copy_minute_dataset(tmp_path, name="rob_short", with_robustness_end=1)
     s_long = _copy_minute_dataset(tmp_path, name="rob_long", with_robustness_end=6)
 
-    env_short = CityLearnEnv(str(s_short), interface="entity", central_agent=True, episode_time_steps=8, random_seed=0)
-    env_long = CityLearnEnv(str(s_long), interface="entity", central_agent=True, episode_time_steps=8, random_seed=0)
+    env_short = citylearn_env(str(s_short), interface="entity", central_agent=True, episode_time_steps=8, random_seed=0)
+    env_long = citylearn_env(str(s_long), interface="entity", central_agent=True, episode_time_steps=8, random_seed=0)
     try:
         obs_s, _ = env_short.reset(seed=0)
         obs_l, _ = env_long.reset(seed=0)
@@ -606,7 +607,7 @@ def test_524_deferrable_unannounced_future_cycle_is_hidden_until_announced(tmp_p
         name=f"def_ann_default_{interface}",
         with_deferrable={"cycles": cycles_default, "profile": [0.25, 0.25]},
     )
-    env = CityLearnEnv(str(schema_path), interface=interface, central_agent=True, episode_time_steps=7, random_seed=0)
+    env = citylearn_env(str(schema_path), interface=interface, central_agent=True, episode_time_steps=7, random_seed=0)
     try:
         obs, _ = env.reset(seed=0)
 
@@ -663,7 +664,7 @@ def test_524_deferrable_explicit_announced_time_step_and_validation(tmp_path: Pa
         name="def_ann_explicit",
         with_deferrable={"cycles": cycles_explicit, "profile": [0.2, 0.2]},
     )
-    env = CityLearnEnv(str(schema_path), interface="flat", central_agent=True, episode_time_steps=7, random_seed=0)
+    env = citylearn_env(str(schema_path), interface="flat", central_agent=True, episode_time_steps=7, random_seed=0)
     try:
         obs, _ = env.reset(seed=0)
         names = env.observation_names[0]
@@ -765,7 +766,7 @@ def test_524_derived_forecasts_default_and_strict_past_indices():
 
 def test_524_derived_forecasts_end_to_end_zero_at_t0_and_causal_at_24h():
     """On a real multi-day dataset, default derived_forecasts emit 0 at t=0 and never leak step t at 24h."""
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(SCHEMA_2022),
         interface="entity",
         central_agent=True,
@@ -836,7 +837,7 @@ def test_523_without_control_realized_observations_include_zero_in_bounds(tmp_pa
         schema["observations"][key] = {"active": True, "shared_in_central_agent": False}
     schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
 
-    env = CityLearnEnv(str(schema_path), interface="flat", central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), interface="flat", central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         obs, _ = env.reset(seed=0)
         obs_names = set(env.observation_names[0])
@@ -889,7 +890,7 @@ def test_523_deferrable_can_start_recovers_when_available_grid_power_recovers_at
     }
     schema_path.write_text(json.dumps(schema, indent=2), encoding="utf-8")
 
-    env = CityLearnEnv(str(schema_path), interface="flat", central_agent=True, episode_time_steps=5, random_seed=0)
+    env = citylearn_env(str(schema_path), interface="flat", central_agent=True, episode_time_steps=5, random_seed=0)
     try:
         obs0, _ = env.reset(seed=0)
         cs_ix = env.observation_names[0].index("deferrable_appliance_washer_1_can_start")

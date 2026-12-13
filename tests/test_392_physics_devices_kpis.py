@@ -28,6 +28,7 @@ from citylearn.energy_model import Battery, ElectricHeater, HeatPump, StorageTan
 from citylearn.internal.electrical_limits import allocate_electrical_service
 from citylearn.internal.kpi import CityLearnKPIService
 from citylearn.wrappers import NormalizedObservationWrapper
+from private_access import citylearn_env
 
 MINUTE_DATASET = Path(__file__).resolve().parent / 'data' / 'minute_ev_demo'
 
@@ -89,8 +90,8 @@ def test_post_standby_soc_unified_across_flat_building_storage_and_ev(tmp_path):
     df_c.loc[0, 'electric_vehicle_estimated_soc_arrival'] = 1.0
     df_c.to_csv(dataset / 'charger_1_1.csv', index=False)
 
-    env_flat = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
-    env_ent = CityLearnEnv(schema, interface='entity', episode_time_steps=5, random_seed=0, render_mode='none')
+    env_flat = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
+    env_ent = citylearn_env(schema, interface='entity', episode_time_steps=5, random_seed=0, render_mode='none')
     try:
         env_flat.reset(seed=0)
         env_ent.reset(seed=0)
@@ -170,7 +171,7 @@ def test_bess_outage_charging_and_power_curve_clip_reasons(tmp_path):
         capacity=50.0, nominal_power=3.0, initial_soc=0.50, efficiency=1.0, loss_coefficient=0.0,
     )
 
-    env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
     try:
         env.reset(seed=0)
         b = env.buildings[0]
@@ -210,7 +211,7 @@ def test_disabling_charging_building_headroom_kw_via_schema_and_inactive_observa
         'active': False,
         'shared_in_central_agent': False,
     }
-    env1 = CityLearnEnv(schema, interface='flat', episode_time_steps=4, random_seed=0, render_mode='none')
+    env1 = citylearn_env(schema, interface='flat', episode_time_steps=4, random_seed=0, render_mode='none')
     try:
         obs1, _ = env1.reset(seed=0)
         assert 'charging_building_headroom_kw' not in env1.observation_names[0]
@@ -219,7 +220,7 @@ def test_disabling_charging_building_headroom_kw_via_schema_and_inactive_observa
         env1.close()
 
     schema2 = _load_schema('citylearn_three_phase_electrical_service_demo')
-    env2 = CityLearnEnv(
+    env2 = citylearn_env(
         schema2,
         interface='flat',
         inactive_observations=['charging_building_headroom_kw'],
@@ -241,7 +242,7 @@ def test_disabling_charging_building_headroom_kw_via_schema_and_inactive_observa
 
 def test_normalized_observation_wrapper_pt_rec_4_in_bounds():
     """Item 4: _headroom_bounds float64 avoids 1.0000001 OOB in NormalizedObservationWrapper on pt_rec_4."""
-    base_env = CityLearnEnv('pt_rec_4', interface='flat', episode_time_steps=8, random_seed=0, render_mode='none')
+    base_env = citylearn_env('pt_rec_4', interface='flat', episode_time_steps=8, random_seed=0, render_mode='none')
     env = NormalizedObservationWrapper(base_env)
     try:
         obs, _ = env.reset(seed=0)
@@ -285,8 +286,8 @@ def test_flat_charging_building_headroom_tracks_live_available_grid_power(tmp_pa
         'available_grid_power': 'agp.csv',
     }
 
-    env_flat = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=7, random_seed=0, render_mode='none')
-    env_ent = CityLearnEnv(schema, interface='entity', episode_time_steps=7, random_seed=0, render_mode='none')
+    env_flat = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=7, random_seed=0, render_mode='none')
+    env_ent = citylearn_env(schema, interface='entity', episode_time_steps=7, random_seed=0, render_mode='none')
     try:
         obs_f, _ = env_flat.reset(seed=0)
         obs_e, _ = env_ent.reset(seed=0)
@@ -355,7 +356,7 @@ def test_episode_boundary_straddling_deferrable_cycle_resolves_cleanly(tmp_path)
         }
     }
 
-    env = CityLearnEnv(schema, interface='entity', episode_time_steps=10, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='entity', episode_time_steps=10, random_seed=0, render_mode='none')
     try:
         obs, _ = env.reset(seed=0)
         d_cols = env.entity_specs['tables']['deferrable_appliance']['features']
@@ -445,7 +446,7 @@ def test_outage_supply_order_serves_escalator_before_bess_charging(tmp_path):
         }
     }
 
-    env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=4, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=4, random_seed=0, render_mode='none')
     try:
         env.reset(seed=0)
         _step_named_flat(env, electrical_storage=1.0, escalator_esc_1=0.5)
@@ -466,7 +467,7 @@ def test_outage_supply_order_serves_escalator_before_bess_charging(tmp_path):
 
 def test_env_level_zero_based_ev_countdown_in_chargers_dict():
     """Item 8: plus_evs (0-based) adds +1 usable step even on truncated [0..10] slice; pt_rec_4 (1-based) unchanged."""
-    env_slice = CityLearnEnv(
+    env_slice = citylearn_env(
         'citylearn_challenge_2022_phase_all_plus_evs',
         interface='flat',
         simulation_start_time_step=0,
@@ -487,7 +488,7 @@ def test_env_level_zero_based_ev_countdown_in_chargers_dict():
     finally:
         env_slice.close()
 
-    env_full = CityLearnEnv(
+    env_full = citylearn_env(
         'citylearn_challenge_2022_phase_all_plus_evs',
         interface='flat',
         simulation_start_time_step=0,
@@ -514,7 +515,7 @@ def test_env_level_zero_based_ev_countdown_in_chargers_dict():
     finally:
         env_full.close()
 
-    env_pt = CityLearnEnv(
+    env_pt = citylearn_env(
         'pt_rec_4',
         interface='flat',
         simulation_start_time_step=100,
@@ -644,7 +645,7 @@ def test_deferrable_block_reasons_distinguish_building_vs_phase_headroom(tmp_pat
                 'flexibility_schedule_file': 'schedule.csv',
             }
         }
-        env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=4, random_seed=0, render_mode='none')
+        env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=4, random_seed=0, render_mode='none')
         try:
             env.reset(seed=0)
             _step_named_flat(env, deferrable_appliance_washer_1=1.0)
@@ -677,7 +678,7 @@ def test_charger_deadband_feedback_records_raw_requested_and_zero_limited(tmp_pa
         max_charging_power=10.0, min_charging_power=2.0,
     )
 
-    env = CityLearnEnv(schema, interface='entity', episode_time_steps=4, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='entity', episode_time_steps=4, random_seed=0, render_mode='none')
     try:
         env.reset(seed=0)
         act = _zero_entity_actions(env)
@@ -755,7 +756,7 @@ def test_terminal_observation_updates_deferrable_lifecycle_and_escalator_exogeno
         'esc_1': {'simulation': 'escalator.csv', 'attributes': {'standby_power': 1.0, 'slow_power': 4.0, 'normal_power': 10.0, 'minimum_state_steps': 1}},
     }
 
-    env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
     try:
         obs, _ = env.reset(seed=0)
         names = env.observation_names[0]
@@ -831,7 +832,7 @@ def test_outage_can_start_reflects_backup_supply_without_peeking(tmp_path):
         schema['buildings']['Building_1']['deferrable_appliances'] = {
             'washer_1': {'type': 'citylearn.energy_model.DeferrableAppliance', 'cycle_profiles_file': 'profiles.csv', 'flexibility_schedule_file': 'schedule.csv'},
         }
-        env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
+        env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
         try:
             obs, _ = env.reset(seed=0)
             cs_idx = env.observation_names[0].index('deferrable_appliance_washer_1_can_start')
@@ -1014,7 +1015,7 @@ def test_ev_soc_carryover_disjoint_standby_and_soh_carryover(tmp_path):
     charger_df.loc[0, 'electric_vehicle_estimated_soc_arrival'] = 0.50
     charger_df.to_csv(dataset / 'charger_1_1.csv', index=False)
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface='flat',
         central_agent=True,
@@ -1090,7 +1091,7 @@ def test_bess_capacity_fade_ratio_is_window_sliced(tmp_path):
     schema['buildings']['Building_1']['electrical_storage']['attributes'].update(
         capacity=10.0, nominal_power=5.0, initial_soc=0.5, capacity_loss_coefficient=0.05, efficiency=1.0,
     )
-    env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=6, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=6, random_seed=0, render_mode='none')
     try:
         env.reset(seed=0)
         # Active step 0 degrades capacity; steps 1..4 are idle.
@@ -1121,7 +1122,7 @@ def test_storage_tank_docstring_realized_unmet_cooling_and_t0_ramping_ratio(tmp_
     schema['root_directory'] = str(dataset)
     schema['observations']['average_unmet_cooling_setpoint_difference'] = {'active': True, 'shared_in_central_agent': False}
 
-    env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=5, random_seed=0, render_mode='none')
     try:
         obs0, _ = env.reset(seed=0)
         idx = env.observation_names[0].index('average_unmet_cooling_setpoint_difference')
@@ -1313,7 +1314,7 @@ def test_available_grid_power_include_all_at_t0_reflects_settled_power(tmp_path)
         'limits': {'total': {'import_kw': 10.0, 'export_kw': 10.0}},
         'available_grid_power': 'agp.csv',
     }
-    env = CityLearnEnv(schema, interface='flat', central_agent=True, episode_time_steps=4, random_seed=0, render_mode='none')
+    env = citylearn_env(schema, interface='flat', central_agent=True, episode_time_steps=4, random_seed=0, render_mode='none')
     try:
         env.reset(seed=0)
         b = env.buildings[0]

@@ -10,11 +10,10 @@ import pandas as pd
 import pytest
 
 from citylearn.base import EpisodeTracker
-from citylearn.citylearn import CityLearnEnv
 from citylearn.community_dataset import InventoryBattery
 from citylearn.internal import ev_departure_audit as audit
 from citylearn.internal.kpi import CityLearnKPIService
-from private_access import kpi_service
+from private_access import citylearn_env, kpi_service
 
 
 SOURCE = Path(__file__).parent / 'data/minute_ev_demo'
@@ -314,7 +313,7 @@ def _bau_departures(**kwargs):
     from citylearn.agents.baseline import BusinessAsUsualAgent
 
     episodes = kwargs.pop('episodes', 1)
-    env = CityLearnEnv('citylearn_challenge_2022_phase_all_plus_evs', interface='flat',
+    env = citylearn_env('citylearn_challenge_2022_phase_all_plus_evs', interface='flat',
                        render_mode='none', export_kpis_on_episode_end=False, **kwargs)
     try:
         results = []
@@ -392,7 +391,7 @@ def test_real_outage_delayed_charge_and_departure_service_export(tmp_path, targe
     schedule['electric_vehicle_required_soc_departure'] = target
     schedule.to_csv(root / 'charger_1_1.csv', index=False)
     schema['buildings']['Building_1']['power_outage'] = {'simulate_power_outage': True}
-    env = CityLearnEnv(schema, episode_time_steps=6, central_agent=True, random_seed=0,
+    env = citylearn_env(schema, episode_time_steps=6, central_agent=True, random_seed=0,
                        render_directory=tmp_path / 'export', export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
@@ -435,7 +434,7 @@ def test_dynamic_activation_and_reset_reconcile_building_and_district_counts(tmp
     schema['buildings']['Base'].pop('chargers')
     schema['topology_events'] = [dict(id='join', time_step=1, operation='add_member',
                                      target_member_id='Building_1')]
-    env = CityLearnEnv(schema, episode_time_steps=6, central_agent=False, random_seed=0,
+    env = citylearn_env(schema, episode_time_steps=6, central_agent=False, random_seed=0,
                        export_kpis_on_episode_end=False)
     try:
         results = []

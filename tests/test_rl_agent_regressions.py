@@ -13,6 +13,8 @@ from citylearn.agents.marlisa import MARLISA
 from citylearn.agents.q_learning import TabularQLearning
 from citylearn.agents.sac import SAC
 from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
+from private_access import citylearn_env
 from citylearn.wrappers import TabularQLearningWrapper
 
 DATASET = Path(__file__).resolve().parents[1] / 'data' / 'datasets' / 'citylearn_challenge_2022_phase_all'
@@ -25,7 +27,7 @@ def _schema():
 
 
 def test_marlisa_coordinated_actions_use_each_buildings_policy(monkeypatch):
-    env = CityLearnEnv(_schema(), central_agent=False, episode_time_steps=24, buildings=[0, 1], random_seed=0)
+    env = CityLearnParallelEnv(_schema(), episode_time_steps=24, buildings=[0, 1], random_seed=0)
     # More coordination iterations than buildings used to raise IndexError.
     agent = MARLISA(env, hidden_dimension=[8, 8], iterations=3, information_sharing=True)
     calls = []
@@ -44,7 +46,7 @@ def test_marlisa_coordinated_actions_use_each_buildings_policy(monkeypatch):
     monkeypatch.setattr(agent, 'get_encoded_observations', lambda i, o: np.asarray(o, dtype=float))
     monkeypatch.setattr(agent, 'get_normalized_observations', lambda i, o: o)
     monkeypatch.setattr(agent, 'predict_demand', lambda i, o, a: 0.0)
-    observations = [[0.0]*len(space.low) for space in env.observation_space]
+    observations = [[0.0]*len(space.low) for space in agent.observation_space]
 
     actions, _ = agent.get_post_exploration_prediction_with_information_sharing(observations, deterministic=True)
 
@@ -93,7 +95,7 @@ def test_tabular_q_learning_unvisited_next_state_contributes_zero():
 
 @pytest.fixture(scope='module')
 def sac_env():
-    return CityLearnEnv(_schema(), central_agent=False, episode_time_steps=24, buildings=[0], random_seed=0)
+    return citylearn_env(_schema(), central_agent=False, episode_time_steps=24, buildings=[0], random_seed=0)
 
 
 def test_rlc_accepts_documented_action_scaling_coefficient(sac_env):

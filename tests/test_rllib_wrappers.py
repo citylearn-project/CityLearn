@@ -120,14 +120,26 @@ def test_multi_agent_env_trains_and_infers():
         algo.stop()
 
 
-def test_multi_agent_action_wrapper_orders_actions_by_agent_id():
-    from citylearn.citylearn import CityLearnEnv
+def test_multi_agent_env_routes_actions_by_building_name():
+    env = RLlibMultiAgentEnv({**ENV_CONFIG, 'env_kwargs': dict(ENV_CONFIG['env_kwargs'])})
+    assert env.possible_agents == [b.name for b in env.buildings]
+    env.reset()
+    # Keys in reverse order still reach their own building.
+    actions = {
+        agent_id: np.full(env.action_space[agent_id].shape, 0.1*i, dtype='float32')
+        for i, agent_id in reversed(list(enumerate(env.possible_agents)))
+    }
+    _, rewards, terminateds, truncateds, _ = env.step(actions)
+    assert set(rewards) == set(env.possible_agents)
+    assert terminateds['__all__'] is False and truncateds['__all__'] is False
 
-    env = RLlibMultiAgentActionWrapper(CityLearnEnv(central_agent=False, **ENV_CONFIG['env_kwargs']))
-    n = len(env.unwrapped.buildings)
-    actions = {f'agent_{i}': np.full(env.unwrapped.action_space[i].shape, float(i)) for i in reversed(range(n))}
-    parsed = env.action(actions)
-    assert [set(a) for a in parsed] == [{float(i)} for i in range(n)]
+    for i, parsed in enumerate(env.env.simulation._last_parsed_actions):
+        assert set(np.round(list(parsed.values()), 6)) <= {round(0.1*i, 6)}
+
+
+def test_list_based_multi_agent_wrappers_were_removed():
+    with pytest.raises(TypeError, match='CityLearnParallelEnv'):
+        RLlibMultiAgentActionWrapper(None)
 
 
 def _load_tutorial_deterministic_action():

@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 
 from citylearn.agents.base import NoControlAgent
-from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.entity_layout import EntityMetaSpace
+from private_access import citylearn_env
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = ROOT / 'data' / 'datasets'
@@ -32,7 +32,7 @@ EPISODES = [
 
 
 def _env(dataset, start, steps, interface, central_agent):
-    return CityLearnEnv(
+    return citylearn_env(
         str(DATASETS / dataset / 'schema.json'),
         interface=interface,
         central_agent=central_agent,

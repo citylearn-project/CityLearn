@@ -11,9 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.physics_invariants import PhysicsInvariantError
-from private_access import physics_invariant_service
+from private_access import citylearn_env, physics_invariant_service
 
 ROOT = Path(__file__).resolve().parents[1]
 MINUTE_EV_DEMO = ROOT/'tests'/'data'/'minute_ev_demo'/'schema.json'
@@ -30,7 +29,7 @@ def _env(schema, first_step=True, **kwargs):
     """
 
     kwargs.setdefault('central_agent', True)
-    env = CityLearnEnv(str(schema), random_seed=0, offline=True, physics_invariant_checks=True, **kwargs)
+    env = citylearn_env(str(schema), random_seed=0, offline=True, physics_invariant_checks=True, **kwargs)
     env.reset(seed=0)
     if first_step:
         env.step(_zero(env) if kwargs['central_agent'] else [[0.0]*len(names) for names in env.action_names])

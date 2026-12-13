@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from private_access import entity_service, robustness_service, runtime_service
+from private_access import citylearn_env, entity_service, robustness_service, runtime_service
 
 pytest.importorskip("gymnasium")
 
@@ -91,7 +91,7 @@ def _ev_action(agent_class, env: CityLearnEnv, **kwargs) -> float:
 
 
 def _ev_env(**kwargs) -> CityLearnEnv:
-    env = CityLearnEnv(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0, **kwargs)
+    env = citylearn_env(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0, **kwargs)
     env.reset(seed=0)
     return env
 
@@ -133,7 +133,7 @@ def _bau_step_with_nearly_full_ev(
     if core_bundle:
         schema["observation_bundles"] = {"entity_core_electrical": True}
     schema_path.write_text(json.dumps(schema), encoding="utf-8")
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path), central_agent=True, seconds_per_time_step=seconds, episode_time_steps=4, random_seed=0, time_step_ratio_mode='compress'
     )
     try:
@@ -191,7 +191,7 @@ def test_business_as_usual_finishes_at_charger_minimum_instead_of_stopping_below
     # The remaining 0.2 kWh needs ~0.8 kW for 15 minutes, below this minimum.
     schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]["attributes"]["min_charging_power"] = 1.38
     schema_path.write_text(json.dumps(schema), encoding="utf-8")
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         env.reset(seed=0)
         battery = env.buildings[0].electric_vehicle_chargers[0].connected_electric_vehicle.battery
@@ -292,7 +292,7 @@ def test_rule_based_baselines_cover_losses_in_the_last_interval_without_full_pow
 def test_baselines_take_the_same_actions_under_flat_and_entity_interfaces(agent_class):
     trajectories = []
     for interface in ("flat", "entity"):
-        env = CityLearnEnv(
+        env = citylearn_env(
             str(SOURCE_DATASET / "schema.json"), central_agent=False, episode_time_steps=4,
             random_seed=0, interface=interface,
         )
@@ -334,7 +334,7 @@ def _robust_minute_schema(tmp_path: Path, enabled: bool = True) -> str:
 
 
 def _baseline_actions(schema: str, interface: str, agent_class) -> np.ndarray:
-    env = CityLearnEnv(schema, central_agent=False, episode_time_steps=8, random_seed=0, interface=interface)
+    env = citylearn_env(schema, central_agent=False, episode_time_steps=8, random_seed=0, interface=interface)
     try:
         observations, _ = env.reset(seed=0)
         agent = agent_class(env)
@@ -366,7 +366,7 @@ def test_flat_baseline_robustness_view_leaves_the_env_and_its_random_streams_unc
     schema = _robust_minute_schema(tmp_path)
 
     def run(actions=None):
-        env = CityLearnEnv(schema, central_agent=False, episode_time_steps=8, random_seed=0, interface="flat")
+        env = citylearn_env(schema, central_agent=False, episode_time_steps=8, random_seed=0, interface="flat")
         try:
             observations, _ = env.reset(seed=0)
             agent = BusinessAsUsualAgent(env) if actions is None else None
@@ -402,7 +402,7 @@ def test_predict_empty_applies_robustness_observation_view_under_flat_robustness
     schema_clean = _robust_minute_schema(tmp_path, False)
     trajectories = []
     for schema, pass_obs in ((schema_robust, False), (schema_robust, True), (schema_clean, False)):
-        env = CityLearnEnv(
+        env = citylearn_env(
             schema, central_agent=False, episode_time_steps=8, random_seed=0,
             interface="flat",
         )
@@ -434,7 +434,7 @@ def test_baseline_comparison_identity_records_definition_and_parameters():
 
 def test_business_as_usual_deferrable_starts_at_first_available_step(tmp_path: Path):
     schema_path = _schema_with_deferrable_appliance(tmp_path, earliest=0, latest=1)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -483,7 +483,7 @@ def test_business_as_usual_bess_self_consumption_respects_soc_and_threshold():
 
 @pytest.mark.parametrize("seconds_per_time_step", [15, 300, 3600])
 def test_business_as_usual_storage_action_uses_power_not_timestep_energy(seconds_per_time_step: int):
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(SOURCE_DATASET / "schema.json"),
         central_agent=True,
         episode_time_steps=4,
@@ -514,7 +514,7 @@ def test_business_as_usual_storage_action_uses_power_not_timestep_energy(seconds
 
 
 def test_evaluate_v2_adds_business_as_usual_rows_and_can_disable_them():
-    env = CityLearnEnv(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         _run_zero_episode(env)
@@ -537,8 +537,8 @@ def test_evaluate_v2_adds_business_as_usual_rows_and_can_disable_them():
 
 
 def test_business_as_usual_fast_rollout_matches_regular_step():
-    regular_env = CityLearnEnv(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
-    fast_env = CityLearnEnv(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
+    regular_env = citylearn_env(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
+    fast_env = citylearn_env(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         regular_agent = BusinessAsUsualAgent(regular_env)
@@ -573,7 +573,7 @@ def test_business_as_usual_fast_rollout_matches_regular_step():
 
 
 def test_export_writes_combined_kpis_and_business_as_usual_timeseries(tmp_path: Path):
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(SOURCE_DATASET / "schema.json"),
         central_agent=True,
         episode_time_steps=4,
@@ -623,7 +623,7 @@ def test_baselines_request_zero_for_actions_they_do_not_control(tmp_path: Path, 
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     schema["root_directory"] = str(dataset_dir)
     schema_path.write_text(json.dumps(schema), encoding="utf-8")
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         env.reset(seed=0)
         agent = agent_class(env)
@@ -641,7 +641,7 @@ def test_baselines_request_zero_for_actions_they_do_not_control(tmp_path: Path, 
 def test_buildings_without_service_limits_publish_unlimited_headroom(tmp_path: Path):
     from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
 
-    env = CityLearnEnv(str(_market_schema_with_bundles(tmp_path)), central_agent=False, episode_time_steps=4,
+    env = citylearn_env(str(_market_schema_with_bundles(tmp_path)), central_agent=False, episode_time_steps=4,
                        random_seed=0, interface="entity")
     try:
         payload, _ = env.reset(seed=0)
@@ -690,7 +690,7 @@ def test_bau_charge_target_is_validated_and_recorded():
     ("full", "immediate-full-charge-v4"),
 ])
 def test_evaluate_v2_uses_the_selected_bau(target, definition):
-    env = CityLearnEnv(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4,
+    env = citylearn_env(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4,
                        random_seed=0, business_as_usual_ev_charge_target=target)
     try:
         env.reset(seed=0)
@@ -708,7 +708,7 @@ def test_evaluate_v2_uses_the_selected_bau(target, definition):
 
 def test_env_rejects_unknown_bau_charge_target():
     with pytest.raises(ValueError, match="ev_charge_target"):
-        CityLearnEnv(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4, business_as_usual_ev_charge_target="x")
+        citylearn_env(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4, business_as_usual_ev_charge_target="x")
 
 
 def _market_schema_with_bundles(tmp_path: Path) -> Path:
@@ -732,7 +732,7 @@ def test_smart_and_community_use_forecast_and_community_bundles(tmp_path: Path):
     schema_path = _market_schema_with_bundles(tmp_path)
     actions = {}
     for agent_class in (RBCSmartPolicy, RBCCommunityPolicy):
-        env = CityLearnEnv(str(schema_path), central_agent=False, episode_time_steps=48, random_seed=0)
+        env = citylearn_env(str(schema_path), central_agent=False, episode_time_steps=48, random_seed=0)
         try:
             observations, _ = env.reset(seed=0)
             agent = agent_class(env)
@@ -758,7 +758,7 @@ def test_smart_and_community_use_forecast_and_community_bundles(tmp_path: Path):
 
 @pytest.mark.parametrize("dataset", ["citylearn_three_phase_dynamic_topology_demo", "citylearn_challenge_2022_phase_all_plus_evs"])
 def test_fast_observation_layout_matches_reference(dataset):
-    env = CityLearnEnv(dataset, central_agent=False, episode_time_steps=24, random_seed=0)
+    env = citylearn_env(dataset, central_agent=False, episode_time_steps=24, random_seed=0)
     try:
         observations, _ = env.reset(seed=0)
         agent = BusinessAsUsualAgent(env)
@@ -775,7 +775,7 @@ def test_fast_observation_layout_matches_reference(dataset):
 
 
 def test_bau_reference_cache_follows_the_selected_target():
-    env = CityLearnEnv(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(SOURCE_DATASET / "schema.json"), central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         _run_zero_episode(env)
         full = env.run_business_as_usual_baseline()
@@ -827,7 +827,7 @@ def _sunset_env(
         schema["observation_bundles"] = {"entity_core_electrical": True}
     schema_path.write_text(json.dumps(schema), encoding="utf-8")
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         interface=interface,
@@ -909,7 +909,7 @@ def test_economic_rule_baselines_plan_the_battery_causally_from_t_minus_1(
 
 
 def test_causal_bau_uses_settled_net_minus_bess_and_ev():
-    with CityLearnEnv(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4) as env:
+    with citylearn_env(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4) as env:
         engine = BusinessAsUsualAgent(env)._engine
         assert not engine._current_step_load_ratios
         names = {
@@ -962,7 +962,7 @@ def test_baselines_parse_the_dataset_once_and_keep_their_actions_across_episodes
     from citylearn.agents.baseline import _RuleBaselineAgent
 
     def make_env():
-        return CityLearnEnv(
+        return citylearn_env(
             str(SOURCE_DATASET / "schema.json"), central_agent=False, episode_time_steps=4,
             rolling_episode_split=True, random_seed=0, interface=interface,
         )
@@ -999,7 +999,7 @@ def test_baseline_attaches_again_when_the_topology_changes():
 
     def make_env():
         # Building_18 joins at global step 1000. Rolling episodes start at steps 995 and 996.
-        return CityLearnEnv(
+        return citylearn_env(
             "citylearn_three_phase_dynamic_topology_demo", central_agent=False,
             simulation_start_time_step=995, simulation_end_time_step=1014, episode_time_steps=10,
             rolling_episode_split=True, random_seed=0,
@@ -1045,7 +1045,7 @@ def test_battery_does_not_recharge_from_the_grid_after_its_own_export(agent_clas
     # These baselines charge the battery only from settled PV surplus. Without the
     # entity_core_electrical bundle, a battery export in the dark must never be mistaken
     # for fresh PV surplus on the next step.
-    env = CityLearnEnv(
+    env = citylearn_env(
         "citylearn_three_phase_electrical_service_demo", central_agent=True, episode_time_steps=48,
         random_seed=0, interface="flat",
     )
@@ -1076,7 +1076,7 @@ def test_economic_rule_baselines_do_not_grid_charge_before_forecast_pv_without_a
     # Issue #400: Smart and Community charge the battery from the grid at a cheap price unless a local PV
     # surplus is forecast. On a dataset with irradiance forecasts but no derived surplus forecast, the
     # solar forecast stands in so batteries do not grid-charge in the dark before sunrise.
-    env = CityLearnEnv(
+    env = citylearn_env(
         "citylearn_challenge_2022_phase_all", central_agent=True, episode_time_steps=48, random_seed=0,
     )
     try:
@@ -1086,7 +1086,7 @@ def test_economic_rule_baselines_do_not_grid_charge_before_forecast_pv_without_a
 
 
 def test_solar_forecast_stands_in_for_a_missing_pv_surplus_forecast():
-    with CityLearnEnv(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4) as env:
+    with citylearn_env(str(SOURCE_DATASET / "schema.json"), episode_time_steps=4) as env:
         engine = RBCSmartPolicy(env)._engine
 
         def pv_expected(**observations) -> bool:

@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("gymnasium")
 
-from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 
 SECONDS_PER_STEP = 15
@@ -141,7 +141,7 @@ def _write_15_second_power_schema(tmp_path: Path):
 
 def test_15_second_power_fixture_uses_kwh_per_step_without_conversion_warning(tmp_path: Path, capsys):
     schema_path, expected = _write_15_second_power_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=expected["steps"], random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=expected["steps"], random_seed=0)
 
     try:
         captured = capsys.readouterr()

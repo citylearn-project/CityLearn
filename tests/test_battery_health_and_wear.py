@@ -7,9 +7,9 @@ import pytest
 
 pytest.importorskip("gymnasium")
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.energy_model import Battery
 from citylearn.multi_community import MultiCommunityEnv
+from private_access import citylearn_env
 
 
 MINUTE_DATASET_DIR = Path(__file__).resolve().parents[1] / "tests" / "data" / "minute_ev_demo"
@@ -480,7 +480,7 @@ def test_battery_same_step_multiple_transfers_count_gross_accepted_terminal_ener
 
 def test_normal_dispatch_uses_single_direction_per_step_and_matches_throughput_kpis(tmp_path: Path):
     schema = _build_battery_health_schema(tmp_path / "single_dir_dispatch", rows=4, include_unequipped_building=False)
-    env = CityLearnEnv(schema, offline=True, render_mode="none", physics_invariant_checks=True)
+    env = citylearn_env(schema, offline=True, render_mode="none", physics_invariant_checks=True)
     try:
         env.reset(seed=0)
         # Step 0: B1 charges storage & EV, B2 discharges storage & EV
@@ -566,7 +566,7 @@ def test_ev_moving_between_buildings_attributes_wear_and_last_connection_soh(tmp
     )
     del schema["electric_vehicles_def"]["EV_2"]
 
-    env = CityLearnEnv(schema, offline=True, render_mode="none", physics_invariant_checks=True)
+    env = citylearn_env(schema, offline=True, render_mode="none", physics_invariant_checks=True)
     try:
         env.reset(seed=0)
         # Step 0: EV_1 at Building_1 charges 0.6 * 10 kW * 1 h = 6.0 kWh -> 0.05 EFC, 0.003 kWh fade
@@ -717,7 +717,7 @@ def test_ev_listed_in_disconnected_schedule_never_connects_and_district_counts_e
         },
     }
 
-    env = CityLearnEnv(schema, offline=True, render_mode="none", physics_invariant_checks=True)
+    env = citylearn_env(schema, offline=True, render_mode="none", physics_invariant_checks=True)
     try:
         env.reset(seed=0)
         # Execute only steps 0 and 1 (so step 2 is NOT executed even though EV_2 was pre-associated for step 2)
@@ -750,7 +750,7 @@ def test_ev_listed_in_disconnected_schedule_never_connects_and_district_counts_e
 
 def test_battery_health_audit_kpis_building_district_and_unequipped_building(tmp_path: Path):
     schema = _build_battery_health_schema(tmp_path / "health_3b", rows=4, include_unequipped_building=True)
-    env = CityLearnEnv(schema, offline=True, render_mode="none", physics_invariant_checks=True)
+    env = citylearn_env(schema, offline=True, render_mode="none", physics_invariant_checks=True)
     try:
         env.reset(seed=0)
         # Actions: [b1_storage, b1_ev, b2_storage, b2_ev]
@@ -943,7 +943,7 @@ def test_multi_community_portfolio_empty_fleet_returns_nan_ratios(tmp_path: Path
 
 
 def test_representative_24h_challenge_2022_evs_magnitude_and_single_direction_dispatch():
-    env = CityLearnEnv(
+    env = citylearn_env(
         "citylearn_challenge_2022_phase_all_plus_evs",
         episode_time_steps=25,
         offline=True,
@@ -1005,7 +1005,7 @@ def test_representative_24h_challenge_2022_evs_magnitude_and_single_direction_di
 
 
 def test_default_evaluate_v2_preserves_strict_bit_identity():
-    env = CityLearnEnv(str(MINUTE_SCHEMA), offline=True, render_mode="none", random_seed=7)
+    env = citylearn_env(str(MINUTE_SCHEMA), offline=True, render_mode="none", random_seed=7)
     try:
         env.reset(seed=7)
         while not env.terminated:

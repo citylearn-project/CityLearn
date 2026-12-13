@@ -7,8 +7,8 @@ second time (which under-reported electricity and could make it negative).
 
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.data import DataSet
+from private_access import citylearn_env
 
 
 def _env(initial_soc=1.0):
@@ -20,7 +20,7 @@ def _env(initial_soc=1.0):
         building['power_outage'] = {'simulate_power_outage': False}
         building['dhw_storage']['attributes']['initial_soc'] = initial_soc
 
-    return CityLearnEnv(schema, central_agent=False)
+    return citylearn_env(schema, central_agent=False)
 
 
 @pytest.mark.parametrize('action', [-1.0, -0.005])

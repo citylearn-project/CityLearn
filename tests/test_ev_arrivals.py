@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from pathlib import Path
-from private_access import kpi_service
+from private_access import citylearn_env, kpi_service
 
 pytest.importorskip("gymnasium")
 
@@ -41,7 +41,7 @@ def test_ev_soc_matches_dataset_on_arrival(from_state: int):
     csv_path, transition_index = _find_transition(from_state)
     charger_id = csv_path.stem
 
-    env = CityLearnEnv(SCHEMA_PATH, central_agent=True, random_seed=0)
+    env = citylearn_env(SCHEMA_PATH, central_agent=True, random_seed=0)
     env.reset()
 
     # Advance the environment to the timestep of interest.
@@ -95,7 +95,7 @@ def test_ev_soc_matches_dataset_on_arrival(from_state: int):
 def test_arrival_soc_estimate_found_on_earlier_incoming_row():
     # charger_12_1: Electric_Vehicle_4 is incoming at rows 705 (one step to arrival, estimate 17 %) and
     # 706 (no estimate), then connects at 707.
-    env = CityLearnEnv(
+    env = citylearn_env(
         SCHEMA_PATH, central_agent=True, simulation_start_time_step=695, simulation_end_time_step=730, random_seed=1,
     )
     env.reset()
@@ -180,7 +180,7 @@ def test_arrival_soc_index_falls_back_to_the_connection_row():
     ],
 )
 def test_battery_arrival_soc_matches_kpi_and_departure_audit_references(rows, expected_soc):
-    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
+    env = citylearn_env(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
     env.reset()
     charger = env.buildings[0].electric_vehicle_chargers[0]
     ev = charger.connected_electric_vehicle
@@ -228,7 +228,7 @@ def test_numeric_csv_session_ids_keep_arrival_soc_within_the_session(tmp_path, s
     charger_data["electric_vehicle_estimated_soc_arrival"] = [-0.1, 30, -0.1, -0.1, -0.1, -0.1, -0.1, -0.1]
     charger_data.to_csv(charger_path, index=False)
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(tmp_path / "schema.json"), central_agent=True, random_seed=0, physics_invariant_checks=True,
     )
     try:
@@ -254,7 +254,7 @@ def test_numeric_csv_session_ids_keep_arrival_soc_within_the_session(tmp_path, s
 def test_arrival_soc_stores_at_most_the_degraded_capacity():
     # #487: the arrival SOC is a fraction of the nominal capacity, so an arrival at 100 % of a degraded
     # battery stored more energy than its degraded capacity.
-    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0, physics_invariant_checks=True)
+    env = citylearn_env(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0, physics_invariant_checks=True)
     try:
         env.reset()
         charger = env.buildings[0].electric_vehicle_chargers[0]
@@ -286,7 +286,7 @@ def test_arrival_soc_stores_at_most_the_degraded_capacity():
 
 
 def test_forced_soc_is_limited_to_the_degraded_capacity():
-    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
+    env = citylearn_env(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
     try:
         env.reset()
         battery = env.electric_vehicles[0].battery
@@ -304,7 +304,7 @@ def test_forced_soc_is_limited_to_the_degraded_capacity():
 
 
 def test_connected_ev_without_arrival_soc_uses_initial_soc_on_reset():
-    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
+    env = citylearn_env(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
     env.reset()
 
     ev = env.electric_vehicles[0]
@@ -385,7 +385,7 @@ def test_ev_battery_schema_attributes_are_loaded(tmp_path):
     schema_path = tmp_path / "schema.json"
     schema_path.write_text(json.dumps(schema))
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, random_seed=0)
     env.reset()
 
     battery = env.electric_vehicles[0].battery
@@ -396,7 +396,7 @@ def test_ev_battery_schema_attributes_are_loaded(tmp_path):
 
 
 def test_connected_ev_soc_carries_forward_to_current_observations():
-    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
+    env = citylearn_env(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
     env.reset()
 
     charger = env.buildings[0].electric_vehicle_chargers[0]
@@ -419,7 +419,7 @@ def test_connected_ev_soc_carries_forward_to_current_observations():
 
 
 def test_connected_ev_current_soc_reference_does_not_overwrite_runtime_control():
-    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
+    env = citylearn_env(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
     env.reset()
 
     charger = env.buildings[0].electric_vehicle_chargers[0]
@@ -447,7 +447,7 @@ def test_connected_ev_current_soc_reference_does_not_overwrite_runtime_control()
 def test_back_to_back_session_of_same_ev_reinitializes_arrival_soc_once(
     explicit_session_identity: bool,
 ):
-    env = CityLearnEnv(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
+    env = citylearn_env(str(MINUTE_SCHEMA_PATH), central_agent=True, random_seed=0)
     env.reset()
 
     charger = env.buildings[0].electric_vehicle_chargers[0]
@@ -480,7 +480,7 @@ def test_static_battery_soc_carries_forward_to_current_observations(tmp_path):
     schema_path = tmp_path / "schema.json"
     schema_path.write_text(json.dumps(schema))
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, random_seed=0)
     env.reset()
 
     building = env.buildings[0]
@@ -509,7 +509,7 @@ def test_storage_observation_bounds_are_scaled_to_control_step_energy(tmp_path):
     schema_path = tmp_path / "schema.json"
     schema_path.write_text(json.dumps(schema))
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, random_seed=0)
     env.reset()
 
     building = env.buildings[0]
@@ -525,7 +525,7 @@ def test_storage_observation_bounds_are_scaled_to_control_step_energy(tmp_path):
 
 
 def test_ev_kpi_evaluation_with_evs_and_chargers():
-    env = CityLearnEnv(SCHEMA_PATH, central_agent=True, random_seed=0)
+    env = citylearn_env(SCHEMA_PATH, central_agent=True, random_seed=0)
     env.reset()
 
     for _ in range(10):
@@ -541,7 +541,7 @@ def test_ev_current_soc_overrides_arrival_estimate_when_present():
     csv_path, transition_index = _find_transition(2)
     charger_id = csv_path.stem
 
-    env = CityLearnEnv(SCHEMA_PATH, central_agent=True, random_seed=0)
+    env = citylearn_env(SCHEMA_PATH, central_agent=True, random_seed=0)
     env.reset()
 
     target_charger = None
@@ -578,7 +578,7 @@ def test_ev_current_soc_overrides_arrival_estimate_when_present():
 def test_current_soc_initializes_runtime_reconnection_inside_occupied_window():
     csv_path, transition_index = _find_transition(2)
     charger_id = csv_path.stem
-    env = CityLearnEnv(SCHEMA_PATH, central_agent=True, random_seed=0)
+    env = citylearn_env(SCHEMA_PATH, central_agent=True, random_seed=0)
     env.reset()
 
     for _ in range(transition_index + 2):

@@ -20,7 +20,6 @@ MINUTE_SCHEMA = Path(__file__).resolve().parent / "data/minute_ev_demo/schema.js
 
 def _community(community_id: str, schema=MINUTE_SCHEMA, weight=None, **env_kwargs):
     kwargs = {
-        "central_agent": True,
         "episode_time_steps": 8,
         "render_mode": "none",
         "random_seed": 0,
@@ -244,10 +243,11 @@ def test_constructor_rejects_mixed_interface_or_central_agent():
             ]
         )
 
-    with pytest.raises(ValueError, match="central_agent"):
+    # Every community runs one central CityLearnEnv: the 3.x decentralised mode is gone.
+    with pytest.raises(ValueError, match="CityLearnParallelEnv"):
         MultiCommunityEnv(
             communities=[
-                _community("community_a", central_agent=True),
+                _community("community_a"),
                 _community("community_b", central_agent=False),
             ]
         )

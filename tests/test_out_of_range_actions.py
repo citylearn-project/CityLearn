@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from citylearn.agents.rbc import BasicBatteryRBC, BasicRBC, OptimizedRBC
-from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 DATASETS = Path(__file__).resolve().parents[1] / 'data' / 'datasets'
 THERMAL = str(DATASETS / 'citylearn_challenge_2020_climate_zone_1' / 'schema.json')
@@ -21,7 +21,7 @@ PLUS_EVS = str(DATASETS / 'citylearn_challenge_2022_phase_all_plus_evs' / 'schem
 
 
 def _env(schema, steps=48, start=0, **kwargs):
-    return CityLearnEnv(
+    return citylearn_env(
         schema,
         simulation_start_time_step=start,
         simulation_end_time_step=start + steps - 1,

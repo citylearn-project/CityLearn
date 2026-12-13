@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from citylearn import random_streams
-from private_access import entity_service, kpi_service, member_pool, provenance_service, topology_service
+from private_access import citylearn_env, entity_service, kpi_service, member_pool, provenance_service, topology_service
 
 pytest.importorskip("gymnasium")
 
@@ -72,7 +72,7 @@ def _building_index_by_name(env: CityLearnEnv, building_name: str) -> int:
 
 def test_dynamic_mode_requires_entity_interface():
     with pytest.raises(ValueError):
-        CityLearnEnv(
+        citylearn_env(
             str(SCHEMA_PATH),
             interface="flat",
             topology_mode="dynamic",
@@ -86,7 +86,7 @@ def test_dynamic_schema_cannot_run_with_static_topology_mode():
     schema.pop("topology_mode", None)
 
     with pytest.raises(ValueError, match="Schema declares dynamic topology"):
-        CityLearnEnv(
+        citylearn_env(
             schema,
             interface="entity",
             topology_mode="static",
@@ -103,7 +103,7 @@ def test_static_mode_fails_fast_when_storage_action_enabled_without_storage_asse
     schema["actions"]["electrical_storage"]["active"] = True
 
     with pytest.raises(ValueError, match="Schema/action inconsistency in static topology"):
-        CityLearnEnv(
+        citylearn_env(
             schema,
             interface="flat",
             topology_mode="static",
@@ -113,7 +113,7 @@ def test_static_mode_fails_fast_when_storage_action_enabled_without_storage_asse
 
 
 def test_event_boundary_semantics_and_topology_version_increment():
-    env = CityLearnEnv(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=14, random_seed=0)
+    env = citylearn_env(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=14, random_seed=0)
 
     try:
         obs, _ = env.reset(seed=0)
@@ -137,7 +137,7 @@ def test_event_boundary_semantics_and_topology_version_increment():
 
 
 def test_dynamic_shape_changes_and_action_availability_expand_and_shrink():
-    env = CityLearnEnv(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=16, random_seed=0)
+    env = citylearn_env(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=16, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -177,7 +177,7 @@ def test_dynamic_inactive_actions_keep_storage_action_disabled_after_add_asset()
         inactive.append("electrical_storage")
     building_3["inactive_actions"] = inactive
 
-    env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=16, random_seed=0)
+    env = citylearn_env(schema, interface="entity", topology_mode="dynamic", episode_time_steps=16, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -196,7 +196,7 @@ def test_dynamic_inactive_actions_keep_storage_action_disabled_after_add_asset()
 
 
 def test_hybrid_action_tables_plus_map_precedence_and_unknown_ids_validation():
-    env = CityLearnEnv(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
+    env = citylearn_env(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -235,7 +235,7 @@ def test_hybrid_action_tables_plus_map_precedence_and_unknown_ids_validation():
 
 
 def test_removed_charger_action_id_is_invalid_after_topology_removal():
-    env = CityLearnEnv(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
+    env = citylearn_env(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -288,7 +288,7 @@ def test_removed_charger_can_be_reinstalled_from_its_initial_template():
             "source_asset_id": "charger_5_1",
         },
     ]
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         topology_mode="dynamic",
@@ -361,7 +361,7 @@ def _ev_lifecycle_env(tmp_path, seconds, *, first_activation=False, second_charg
         {**event, "target_member_id": "Building_1", "target_asset_type": "charger",
          "target_asset_id": "charger_1_1"} for event in events
     ]
-    return CityLearnEnv(schema, interface="entity", topology_mode="dynamic", random_seed=19,
+    return citylearn_env(schema, interface="entity", topology_mode="dynamic", random_seed=19,
                         physics_invariant_checks=True, export_kpis_on_episode_end=False,
                         time_step_ratio_mode='compress', **env_options)
 
@@ -632,7 +632,7 @@ def test_removed_pv_storage_and_deferrable_can_be_restored_from_same_member_temp
             "source_asset_id": "deferrable_appliance_1",
         },
     ]
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         topology_mode="dynamic",
@@ -741,7 +741,7 @@ def test_dynamic_deferrable_appliance_add_start_and_remove_cancels_future_consum
             "target_asset_id": "dyn_washer",
         },
     ]
-    env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=5, random_seed=0)
+    env = citylearn_env(schema, interface="entity", topology_mode="dynamic", episode_time_steps=5, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -778,7 +778,7 @@ def test_dynamic_reset_restores_removed_deferrable_appliance_before_event_replay
             "target_asset_id": "deferrable_appliance_1",
         }
     ]
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         topology_mode="dynamic",
@@ -805,7 +805,7 @@ def test_dynamic_reset_restores_removed_deferrable_appliance_before_event_replay
 
 
 def test_dynamic_entity_layout_normalization_and_encoding_contract_stays_consistent():
-    env = CityLearnEnv(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=16, random_seed=0)
+    env = citylearn_env(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=16, random_seed=0)
 
     try:
         obs, _ = env.reset(seed=0)
@@ -870,7 +870,7 @@ def test_dynamic_entity_layout_normalization_and_encoding_contract_stays_consist
 
 
 def test_event_order_is_deterministic_for_same_time_step():
-    env = CityLearnEnv(_load_schema(tie_first_two_events=True), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
+    env = citylearn_env(_load_schema(tie_first_two_events=True), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
 
     try:
         env.reset(seed=0)
@@ -883,7 +883,7 @@ def test_event_order_is_deterministic_for_same_time_step():
 
 def test_global_topology_events_are_replayed_and_offset_in_partial_window():
     schema = _load_schema()
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         topology_mode="dynamic",
@@ -917,7 +917,7 @@ def test_added_member_does_not_inherit_missed_pre_membership_requests():
     add_member = dict(schema["topology_events"][0])
     add_member["time_step"] = 1019
     schema["topology_events"] = [add_member]
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         interface="entity",
         topology_mode="dynamic",
@@ -941,7 +941,7 @@ def test_added_member_does_not_inherit_missed_pre_membership_requests():
 
 
 def test_dynamic_non_central_agent_reward_summary_handles_variable_member_count():
-    env = CityLearnEnv(
+    env = citylearn_env(
         _load_schema(),
         interface="entity",
         topology_mode="dynamic",
@@ -970,7 +970,7 @@ def test_dynamic_non_central_agent_reward_summary_handles_variable_member_count(
 
 
 def test_end_mode_exports_respect_dynamic_asset_activity_windows(tmp_path):
-    env = CityLearnEnv(
+    env = citylearn_env(
         _load_schema(),
         interface="entity",
         topology_mode="dynamic",
@@ -1029,7 +1029,7 @@ def test_end_mode_exports_respect_dynamic_asset_activity_windows(tmp_path):
 
 
 def test_business_as_usual_export_respects_dynamic_member_history(tmp_path):
-    env = CityLearnEnv(
+    env = citylearn_env(
         _load_schema(),
         interface="entity",
         topology_mode="dynamic",
@@ -1064,7 +1064,7 @@ def test_business_as_usual_export_respects_dynamic_member_history(tmp_path):
 
 
 def test_dynamic_kpis_for_added_member_use_active_window_only():
-    env = CityLearnEnv(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
+    env = citylearn_env(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
 
     try:
         env.reset(seed=0)

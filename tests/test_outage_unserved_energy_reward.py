@@ -6,12 +6,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.kpi import CityLearnKPIService
 from citylearn.internal.service_energy import unserved_energy
 from citylearn.reward_function import (
     ComfortReward, MultiBuildingRewardFunction, OutageUnservedEnergyReward, RewardFunction,
 )
+from private_access import citylearn_env
 
 DATASET = 'citylearn_challenge_2023_phase_2_local_evaluation'
 STEPS = 48
@@ -37,7 +37,7 @@ def _schema(outages: bool = True, central_agent: bool = True, reward_function: d
 
 
 def _env(outages: bool = True, central_agent: bool = True, reward_function: dict = None, **kwargs):
-    return CityLearnEnv(
+    return citylearn_env(
         _schema(outages, central_agent, reward_function), central_agent=central_agent,
         simulation_start_time_step=0, simulation_end_time_step=STEPS - 1, random_seed=0, **kwargs,
     )
@@ -114,7 +114,7 @@ def test_schema_reward_penalizes_only_outage_steps_and_matches_kpi():
 @pytest.mark.parametrize('reward_function', [OutageUnservedEnergyReward, REWARD_PATH])
 def test_constructor_override_with_central_agent(reward_function):
     # The constructor argument overrides the schema's reward (citylearn/internal/loading.py, _construct_reward_override).
-    env = CityLearnEnv(
+    env = citylearn_env(
         _schema(central_agent=True), central_agent=True, simulation_start_time_step=0, simulation_end_time_step=STEPS - 1,
         random_seed=0, reward_function=reward_function, reward_function_kwargs={'coefficient': 3.0},
     )
@@ -185,7 +185,7 @@ def test_agent_observation_reads_the_last_settled_step():
 def test_active_observation_stays_within_its_space_limits():
     schema = _schema()
     schema['observations']['power_outage_unserved_energy'] = {'active': True, 'shared_in_central_agent': False}
-    env = CityLearnEnv(schema, central_agent=False, simulation_start_time_step=0, simulation_end_time_step=STEPS - 1, random_seed=0)
+    env = citylearn_env(schema, central_agent=False, simulation_start_time_step=0, simulation_end_time_step=STEPS - 1, random_seed=0)
     env.reset()
     terminated = truncated = False
     seen = []

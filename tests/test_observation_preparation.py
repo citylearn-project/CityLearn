@@ -7,10 +7,10 @@ import weakref
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.entity_interface import CityLearnEntityInterfaceService as Entity
 from citylearn.reward_function import RewardFunction
 from test_internal_service_contracts import fixture_schema
+from private_access import citylearn_env
 
 
 class Source:
@@ -163,7 +163,7 @@ def test_only_builtin_reward_declares_minimal_inputs_and_external_overrides_keep
 
 @pytest.mark.parametrize('interface', ['flat', 'entity'])
 def test_default_reward_matches_full_payload_without_changing_values_or_custom_visibility(tmp_path, interface):
-    env = CityLearnEnv(fixture_schema(tmp_path, interface, dynamic=(interface == 'entity')), random_seed=0,
+    env = citylearn_env(fixture_schema(tmp_path, interface, dynamic=(interface == 'entity')), random_seed=0,
         physics_invariant_checks=True, export_kpis_on_episode_end=False, render_mode='none')
     try:
         env.reset(seed=0)

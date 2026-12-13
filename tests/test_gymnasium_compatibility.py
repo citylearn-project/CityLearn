@@ -11,24 +11,22 @@ import pytest
 from citylearn.agents.base import Agent, get_env_attr
 from citylearn.agents.rbc import BasicRBC
 from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
 from citylearn.wrappers import (
     ClippedObservationWrapper,
     DiscreteObservationWrapper,
     NormalizedObservationWrapper,
-    RLlibMultiAgentActionWrapper,
-    RLlibMultiAgentObservationWrapper,
 )
 
 DATASET = 'citylearn_challenge_2023_phase_2_local_evaluation'
 
 
-def _env(central_agent, steps=11):
-    return CityLearnEnv(DATASET, central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=steps)
+def _env(steps=11):
+    return CityLearnEnv(DATASET, simulation_start_time_step=0, simulation_end_time_step=steps)
 
 
-@pytest.mark.parametrize('central_agent', [False, True])
-def test_normalized_observation_wrapper_on_top_of_another_wrapper(central_agent):
-    wrapper = NormalizedObservationWrapper(ClippedObservationWrapper(_env(central_agent)))
+def test_normalized_observation_wrapper_on_top_of_another_wrapper():
+    wrapper = NormalizedObservationWrapper(ClippedObservationWrapper(_env()))
     observations, _ = wrapper.reset()
     names = wrapper.observation_names
     spaces = wrapper.observation_space
@@ -39,15 +37,25 @@ def test_normalized_observation_wrapper_on_top_of_another_wrapper(central_agent)
     assert [len(values) for values in observations] == [len(n) for n in names] == [s.shape[0] for s in spaces]
 
 
+def test_normalized_observation_wrapper_on_top_of_another_wrapper_multi_agent():
+    env = CityLearnParallelEnv(
+        DATASET, wrappers=[ClippedObservationWrapper, NormalizedObservationWrapper],
+        simulation_start_time_step=0, simulation_end_time_step=11,
+    )
+    observations, _ = env.reset()
+
+    for _ in range(3):
+        observations, *_ = env.step({a: np.zeros(env.action_space(a).shape) for a in env.agents})
+
+    assert set(observations) == set(env.possible_agents) == set(env.observation_names)
+    for agent, values in observations.items():
+        assert len(values) == len(env.observation_names[agent]) == env.observation_space(agent).shape[0]
+
+
 def test_discrete_observation_wrapper_on_top_of_another_wrapper_central():
-    wrapper = DiscreteObservationWrapper(ClippedObservationWrapper(_env(True)))
+    wrapper = DiscreteObservationWrapper(ClippedObservationWrapper(_env()))
     observations, _ = wrapper.reset()
     assert len(observations[0]) == len(wrapper.observation_space[0].nvec)
-
-
-def test_rllib_multi_agent_wrapper_stack_constructs():
-    wrapper = RLlibMultiAgentObservationWrapper(RLlibMultiAgentActionWrapper(_env(False)))
-    assert set(wrapper.observation_space.keys()) == {f'agent_{i}' for i in range(len(wrapper.unwrapped.buildings))}
 
 
 @pytest.mark.parametrize(('agent_type', 'wrapper_type'), [
@@ -55,7 +63,7 @@ def test_rllib_multi_agent_wrapper_stack_constructs():
     (Agent, NormalizedObservationWrapper),
 ])
 def test_agents_learn_on_wrapped_environments(agent_type, wrapper_type):
-    wrapper = wrapper_type(_env(True))
+    wrapper = wrapper_type(_env())
     agent = agent_type(wrapper)
 
     assert agent.observation_names == get_env_attr(wrapper, 'observation_names')
@@ -65,7 +73,7 @@ def test_agents_learn_on_wrapped_environments(agent_type, wrapper_type):
 
 def test_reset_seed_seeds_gymnasium_random_generator():
     def draws(seed):
-        env = _env(True)
+        env = _env()
         env.reset(seed=seed)
         return env.np_random.integers(0, 2**31, size=4)
 

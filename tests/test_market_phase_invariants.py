@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from private_access import (
+    citylearn_env,
     charging_constraint_last_penalty_kwh,
     charging_constraints_state,
     market_settlement_history,
@@ -288,7 +289,7 @@ def _assert_phase_state_coherent(building, *, history_time_step: int):
 
 def test_community_market_runtime_settlement_conserves_energy_with_grid_residuals(tmp_path: Path):
     schema_path = _write_residual_market_schema(tmp_path)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         _rollout_zero_actions(env)
@@ -347,7 +348,7 @@ def test_three_phase_service_state_conserves_total_phase_power_and_headroom(tmp_
         building["electrical_storage"]["attributes"]["phase_connection"] = "all_phases"
 
     schema_path = _clone_minute_schema(tmp_path, "three_phase_state", mutator=_mutate)
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
 
     try:
         env.reset()
@@ -404,7 +405,7 @@ def _dynamic_assets_schema_with_phase_service() -> Mapping:
 
 
 def test_dynamic_asset_phase_metadata_refreshes_after_charger_add_remove():
-    env = CityLearnEnv(
+    env = citylearn_env(
         _dynamic_assets_schema_with_phase_service(),
         interface="entity",
         topology_mode="dynamic",
@@ -449,7 +450,7 @@ def test_dynamic_topology_community_market_conservation_tracks_active_members():
     for event, step in zip(schema.get("topology_events", []), [2, 3, 4, 5, 6, 7, 8, 9]):
         event["time_step"] = step
 
-    env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
+    env = citylearn_env(schema, interface="entity", topology_mode="dynamic", episode_time_steps=12, random_seed=0)
 
     try:
         _rollout_zero_actions(env)

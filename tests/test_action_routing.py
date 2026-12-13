@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from private_access import entity_service, robustness_service, runtime_service
+from private_access import citylearn_env, entity_service, robustness_service, runtime_service
 
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.actions import building_action_kwargs, zero_building_action_kwargs
@@ -90,7 +90,7 @@ def _env(name: str, tmp_path: Path, interface: str):
     schema = _schema(name, tmp_path, interface)
     if unsupported_reason(schema, interface) is not None:
         return None
-    env = CityLearnEnv(schema, central_agent=False, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(schema, central_agent=False, episode_time_steps=2, random_seed=0)
     env.reset(seed=0)
     return env
 
@@ -232,7 +232,7 @@ def test_flat_charger_whose_id_repeats_the_action_prefix_is_controlled(tmp_path:
     chargers = schema['buildings']['Building_1']['chargers']
     chargers['electric_vehicle_storage_1'] = chargers.pop('charger_1_1')
     schema['root_directory'] = str(dataset)
-    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(schema, central_agent=True, episode_time_steps=2, random_seed=0)
     try:
         env.reset(seed=0)
         names = env.action_names[0]
@@ -265,7 +265,7 @@ def test_flat_robustness_action_event_reaches_an_escalator(tmp_path: Path):
         'random_seed': 7,
         'modules': {name: {'enabled': True} for name in ('observations', 'forecasts', 'actions', 'assets')},
     }
-    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=2, random_seed=0)
+    env = citylearn_env(schema, central_agent=True, episode_time_steps=2, random_seed=0)
     try:
         env.reset(seed=0)
         names = env.action_names[0]

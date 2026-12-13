@@ -30,6 +30,7 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.demand_response import CityLearnDemandResponseService
 from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
 from citylearn.internal.robustness import CityLearnRobustnessService, RobustnessEvent
+from private_access import citylearn_env
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MINUTE_DATASET = Path(__file__).resolve().parent / "data" / "minute_ev_demo"
@@ -147,7 +148,7 @@ def test_group1_pt_rec_4_without_solar_generation_no_4x_rbc_pv_error():
     schema["observations"] = {k: v for k, v in schema.get("observations", {}).items() if k != "solar_generation"}
     schema.setdefault("observation_bundles", {})["entity_core_electrical"] = {"active": True}
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         simulation_start_time_step=5028,
@@ -354,7 +355,7 @@ def test_group2_hidden_faults_closes_all_8_leak_vectors(tmp_path: Path, case_nam
         },
     }
     with pytest.raises(ValueError, match="uncorrupted alternate"):
-        CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+        citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
 
 
 # ---------------------------------------------------------------------------
@@ -395,7 +396,7 @@ def test_group3_dr_baseline_valid_flag_replaces_minus_one_sentinel(tmp_path: Pat
     schema = _load_schema(ds, bundles={"entity_demand_response": True})
     schema["demand_response"] = {"enabled": True, "requests_file": "dr.csv"}
 
-    env = CityLearnEnv(schema, episode_time_steps=8, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=8, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         assert env.observation_space.contains(obs0)
@@ -484,7 +485,7 @@ def test_group4_zero_based_departure_countdown_reports_usable_steps_and_keeps_on
     c_df.to_csv(ds0 / "charger_1_1.csv", index=False)
 
     schema0 = _load_schema(ds0, bundles={"entity_core_electrical": True})
-    env0 = CityLearnEnv(schema0, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env0 = citylearn_env(schema0, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         step_hours = env0.seconds_per_time_step / 3600.0
         obs0, _ = env0.reset(seed=0)
@@ -504,7 +505,7 @@ def test_group4_zero_based_departure_countdown_reports_usable_steps_and_keeps_on
     # 2. One-based schedule (minute_ev_demo: dep=[4, 3, 2, 1]): 100% unchanged.
     ds1 = _copy_minute(tmp_path, "ev_one_based")
     schema1 = _load_schema(ds1, bundles={"entity_core_electrical": True})
-    env1 = CityLearnEnv(schema1, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env1 = citylearn_env(schema1, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         step_hours = env1.seconds_per_time_step / 3600.0
         obs, _ = env1.reset(seed=0)
@@ -556,7 +557,7 @@ def test_group5a_multi_charger_v2g_does_not_net_out_positive_ev_load(tmp_path: P
         schema["buildings"]["Building_1"]["chargers"][cid]["attributes"]["charge_efficiency_curve"] = [[0.0, 1.0], [1.0, 1.0]]
         schema["buildings"]["Building_1"]["chargers"][cid]["attributes"]["discharge_efficiency_curve"] = [[0.0, 1.0], [1.0, 1.0]]
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         actions = _zero_entity_actions(env)
@@ -595,7 +596,7 @@ def test_group5b_live_available_grid_power_headroom_no_one_step_lag(tmp_path: Pa
     schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]["attributes"]["min_charging_power"] = 0.0
     schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]["attributes"]["max_charging_power"] = 7.2
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         assert _table_val(env, obs0, "building", "building_import_headroom_kw") == pytest.approx(12.0, abs=1e-4)
@@ -637,7 +638,7 @@ def test_group5c_mixed_limited_unlimited_community_and_phase_headroom_reports_un
     b2.pop("electrical_service", None)
     schema["buildings"]["Building_2"] = b2
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         unlimited = CityLearnEntityInterfaceService.UNLIMITED_HEADROOM_KW
@@ -678,7 +679,7 @@ def test_group5d_charger_available_power_capped_by_ev_battery_power_curve(tmp_pa
         "discharge_power_curve": [[0.0, 0.2], [0.5, 1.0], [1.0, 0.5]],  # at SOC=0.90 -> 0.6 * 3.0 = 1.8 kW
     }
 
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         # Charger is 10 kW and 5 kWh to full (5 kW over 1h), but EV battery tapers to 1.8 kW!
@@ -704,7 +705,7 @@ def test_group5e_storage_soc_post_standby_and_float32_ulp_guard(tmp_path: Path):
         "power_efficiency_curve": [[0.0, 0.9], [1.0, 0.9]],
         "capacity_power_curve": [[0.0, 1.0], [1.0, 1.0]],
     }
-    env1 = CityLearnEnv(schema1, episode_time_steps=5, random_seed=0, export_kpis_on_episode_end=False)
+    env1 = citylearn_env(schema1, episode_time_steps=5, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env1.reset(seed=0)
         act_full = _zero_entity_actions(env1)
@@ -737,7 +738,7 @@ def test_group5e_storage_soc_post_standby_and_float32_ulp_guard(tmp_path: Path):
         "power_efficiency_curve": [[0.0, 0.9], [1.0, 0.9]],
         "capacity_power_curve": [[0.0, 1.0], [1.0, 1.0]],
     }
-    env2 = CityLearnEnv(schema2, episode_time_steps=5, random_seed=0, export_kpis_on_episode_end=False)
+    env2 = citylearn_env(schema2, episode_time_steps=5, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env2.reset(seed=0)
         act_full = _zero_entity_actions(env2)
@@ -754,7 +755,7 @@ def test_group5e_storage_soc_post_standby_and_float32_ulp_guard(tmp_path: Path):
 def test_group5f_obs_meta_temporal_semantics_matches_entity_specs(tmp_path: Path):
     ds = _copy_minute(tmp_path, "meta_sync")
     schema = _load_schema(ds, bundles={"entity_core_electrical": True})
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         obs0, _ = env.reset(seed=0)
         assert "event_boundary" in obs0["meta"]["temporal_semantics"]
@@ -786,7 +787,7 @@ def test_group5b_agp_nan_to_finite_without_static_limit_updates_both_headroom_co
             "available_grid_power": {"filename": "agp.csv", "column": "Building_1"},
             "observations": {"headroom": True, "violation": True},
         }
-        env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+        env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
         try:
             # Replace step 0 with NaN so t=0 has no limit (state['building_headroom_kw'] is None) and t=1 transitions NaN -> 2.5 kW.
             agp = env.buildings[0]._available_grid_power
@@ -818,7 +819,7 @@ def test_group5b_agp_terminal_step_clamps_to_last_row_not_unlimited(tmp_path: Pa
         "available_grid_power": {"filename": "agp.csv", "column": "Building_1"},
         "observations": {"headroom": True, "violation": True},
     }
-    env = CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+    env = citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
     try:
         env.reset(seed=0)
         for _ in range(3):
@@ -855,7 +856,7 @@ def test_group2_hidden_faults_dr_baseline_valid_blocks_power_kw_one_way(tmp_path
                 "features": {"district": selected_features},
             },
         }
-        return CityLearnEnv(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
+        return citylearn_env(schema, episode_time_steps=4, random_seed=0, export_kpis_on_episode_end=False)
 
     # Faulting dr_baseline_valid must block uncorrupted dr_baseline_power_kw.
     with pytest.raises(ValueError, match="uncorrupted alternate"):

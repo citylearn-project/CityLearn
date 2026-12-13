@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.reward_function import MultiBuildingRewardFunction, RewardFunction, SolarPenaltyReward
+from private_access import citylearn_env
 
 DATASET = 'citylearn_challenge_2023_phase_2_local_evaluation'
 
@@ -31,8 +31,8 @@ def _first_reward(env):
 @pytest.mark.parametrize('central_agent', [False, True])
 def test_per_building_reward_functions_return_flat_rewards(central_agent):
     schema = _schema(type={'default': 'citylearn.reward_function.RewardFunction'}, attributes={})
-    multi = CityLearnEnv(schema, central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=5)
-    single = CityLearnEnv(
+    multi = citylearn_env(schema, central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=5)
+    single = citylearn_env(
         _schema(type='citylearn.reward_function.RewardFunction', attributes={}),
         central_agent=central_agent, simulation_start_time_step=0, simulation_end_time_step=5,
     )
@@ -46,7 +46,7 @@ def test_per_building_reward_functions_return_flat_rewards(central_agent):
 
 def test_reward_function_instance_is_used_as_given():
     reward_function = RewardFunction(None, exponent=2.0)
-    env = CityLearnEnv(DATASET, reward_function=reward_function)
+    env = citylearn_env(DATASET, reward_function=reward_function)
 
     assert env.reward_function is reward_function
     assert env.reward_function.env_metadata['central_agent'] == env.central_agent
@@ -54,19 +54,19 @@ def test_reward_function_instance_is_used_as_given():
 
 def test_override_class_does_not_receive_other_types_schema_attributes():
     # The dataset schema configures ComfortReward with attributes SolarPenaltyReward does not accept.
-    env = CityLearnEnv(DATASET, reward_function=SolarPenaltyReward)
+    env = citylearn_env(DATASET, reward_function=SolarPenaltyReward)
     assert type(env.reward_function) is SolarPenaltyReward
 
 
 def test_empty_reward_function_kwargs_are_respected():
     schema = _schema(type='citylearn.reward_function.RewardFunction', attributes={'exponent': 3.0})
 
-    assert CityLearnEnv(schema).reward_function.exponent == 3.0
-    assert CityLearnEnv(schema, reward_function_kwargs={}).reward_function.exponent == 1.0
-    assert CityLearnEnv(schema, reward_function_kwargs={'exponent': 2.0}).reward_function.exponent == 2.0
+    assert citylearn_env(schema).reward_function.exponent == 3.0
+    assert citylearn_env(schema, reward_function_kwargs={}).reward_function.exponent == 1.0
+    assert citylearn_env(schema, reward_function_kwargs={'exponent': 2.0}).reward_function.exponent == 2.0
 
 
 def test_override_takes_precedence_over_per_building_schema():
     schema = _schema(type={'default': 'citylearn.reward_function.RewardFunction'}, attributes={})
-    env = CityLearnEnv(schema, reward_function='citylearn.reward_function.SolarPenaltyReward')
+    env = citylearn_env(schema, reward_function='citylearn.reward_function.SolarPenaltyReward')
     assert type(env.reward_function) is SolarPenaltyReward

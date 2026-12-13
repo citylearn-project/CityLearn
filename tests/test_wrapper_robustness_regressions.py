@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 from citylearn import wrappers
 from citylearn.wrappers import (
     DiscreteObservationWrapper,
@@ -136,7 +136,7 @@ def test_normalized_observation_wrapper_space_contains_robustness_faults(tmp_pat
         observations=['hour', 'day_type', 'outdoor_dry_bulb_temperature', 'non_shiftable_load'],
     )
     env = NormalizedObservationWrapper(
-        CityLearnEnv(schema, central_agent=central_agent, episode_time_steps=4, random_seed=0)
+        citylearn_env(schema, central_agent=central_agent, episode_time_steps=4, random_seed=0)
     )
     try:
         obs, _ = env.reset(seed=0)
@@ -162,7 +162,7 @@ def test_normalized_observation_wrapper_space_contains_corrupted_odd_periodic_fe
         observations=['day_type', 'outdoor_dry_bulb_temperature'],
     )
     env = NormalizedObservationWrapper(
-        CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+        citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0)
     )
     try:
         env.reset(seed=0)
@@ -190,7 +190,7 @@ def test_normalized_observation_wrapper_passes_passive_env_checker_under_robustn
     env = PassiveEnvChecker(
         StableBaselines3Wrapper(
             NormalizedObservationWrapper(
-                CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+                citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0)
             )
         )
     )
@@ -220,7 +220,7 @@ def test_discrete_observation_wrapper_uses_finite_bin_edges_under_robustness_noi
         observations=['hour', 'outdoor_dry_bulb_temperature'],
     )
     env = DiscreteObservationWrapper(
-        CityLearnEnv(schema, central_agent=central_agent, episode_time_steps=4, random_seed=0),
+        citylearn_env(schema, central_agent=central_agent, episode_time_steps=4, random_seed=0),
         default_bin_size=5,
     )
     try:
@@ -261,7 +261,7 @@ def test_discrete_over_normalized_observation_wrapper_under_robustness_noise(tmp
         observations=['hour', 'outdoor_dry_bulb_temperature'],
     )
     normalized = NormalizedObservationWrapper(
-        CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+        citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0)
     )
     wrapper = DiscreteObservationWrapper(normalized, default_bin_size=5)
     try:
@@ -291,7 +291,7 @@ def test_tabular_q_learning_wrapper_produces_distinct_states_under_robustness_no
         actions=['electrical_storage'],
     )
     env = TabularQLearningWrapper(
-        CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0),
+        citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0),
         default_observation_bin_size=5,
         default_action_bin_size=3,
     )
@@ -344,7 +344,7 @@ def test_lstm_dynamics_building_handles_unclipped_robustness_cooling_action_faul
         dataset=DATASET_2023,
         buildings=['Building_1'],
     )
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         simulation_start_time_step=0,
@@ -381,7 +381,7 @@ def test_lstm_dynamics_building_direct_cooling_and_heating_demand_clamps_action(
     for name, cfg in schema['buildings'].items():
         cfg['include'] = name == 'Building_1'
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         simulation_start_time_step=0,
@@ -456,7 +456,7 @@ def test_rllib_multi_agent_env_does_not_mutate_caller_env_kwargs(monkeypatch):
 
     env = RLlibMultiAgentEnv(env_config)
     try:
-        assert env.env.unwrapped.central_agent is False
+        assert env.env.simulation.central_agent is False
         assert env_config == snapshot
         assert env_kwargs['central_agent'] is True
     finally:
@@ -465,7 +465,7 @@ def test_rllib_multi_agent_env_does_not_mutate_caller_env_kwargs(monkeypatch):
 
 @pytest.mark.parametrize('central_agent', [True, False])
 def test_flat_observations_property_returns_copy_not_live_cache(central_agent):
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(DATASET_2022 / 'schema.json'),
         buildings=['Building_1', 'Building_2'],
         central_agent=central_agent,
@@ -501,7 +501,7 @@ def test_flat_observations_property_with_robustness_returns_copy_without_reapply
         buildings=['Building_1'],
         observations=['outdoor_dry_bulb_temperature'],
     )
-    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         env.reset(seed=0)
         first = env.observations
@@ -535,7 +535,7 @@ def test_step_reclips_robustness_perturbed_actions_to_action_space(tmp_path, mon
         buildings=['Building_1'],
         actions=['electrical_storage'],
     )
-    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0)
     seen = []
     orig_apply = env.buildings[0].apply_actions
 
@@ -563,7 +563,7 @@ def test_normalized_observation_wrapper_invalidates_cache_when_building_limits_c
         buildings=['Building_1'],
         observations=['outdoor_dry_bulb_temperature'],
     )
-    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0)
     wrapped = NormalizedObservationWrapper(env)
     try:
         obs0, _ = wrapped.reset(seed=0)
@@ -583,7 +583,7 @@ def test_discrete_over_normalized_space_wrapper_handles_infinite_noise_bounds(tm
         buildings=['Building_1'],
         observations=['outdoor_dry_bulb_temperature'],
     )
-    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=4, random_seed=0)
+    env = citylearn_env(schema, central_agent=True, episode_time_steps=4, random_seed=0)
     wrapped = DiscreteObservationWrapper(NormalizedSpaceWrapper(env), default_bin_size=8)
     try:
         obs, _ = wrapped.reset(seed=0)
@@ -617,7 +617,7 @@ def test_step_reclips_robustness_perturbed_actions_multi_agent_and_entity(tmp_pa
         buildings=['Building_1', 'Building_2'],
         actions=['electrical_storage'],
     )
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=False,
         interface=interface,

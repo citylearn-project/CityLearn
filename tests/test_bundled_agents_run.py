@@ -18,7 +18,7 @@ from citylearn.agents.baseline import (
 from citylearn.agents.rbc import (
     BasicBatteryRBC, BasicElectricVehicleRBC_ReferenceController, BasicRBC, HourRBC, OptimizedRBC,
 )
-from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = ROOT/'data'/'datasets'
@@ -42,7 +42,7 @@ def _schema(name):
 
 def _env(name, **kwargs):
     kwargs = {'simulation_start_time_step': 0, 'simulation_end_time_step': 7, 'random_seed': 0, **kwargs}
-    return CityLearnEnv(_schema(name), interface='flat', **kwargs)
+    return citylearn_env(_schema(name), interface='flat', **kwargs)
 
 
 def _run(env, agent):
@@ -118,7 +118,7 @@ def test_no_control_agent_is_evaluated_against_the_native_bau():
 def test_no_control_agent_runs_under_dynamic_topology(central_agent):
     schema = DATASETS/'pt_rec_30'/'evaluation'/'rec_30_topology.json'
     # Member_007 joins at step 4080 and a battery is commissioned at Member_014 at step 4200.
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema), simulation_start_time_step=4075, simulation_end_time_step=4205, central_agent=central_agent,
     )
     agent = NoControlAgent(env)

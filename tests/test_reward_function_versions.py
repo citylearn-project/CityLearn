@@ -6,11 +6,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.citylearn import CityLearnEnv
 from citylearn.reward_function import (
     ComfortReward, Electric_Vehicles_Reward_Function, MultiBuildingRewardFunction, SolarPenaltyAndComfortReward,
     SolarPenaltyReward,
 )
+from private_access import citylearn_env
 
 DATASET = 'citylearn_challenge_2023_phase_2_local_evaluation'
 
@@ -72,7 +72,7 @@ def test_per_building_schema_matches_the_single_reward_function(central_agent):
     for reward_type in ({'default': 'citylearn.reward_function.SolarPenaltyReward'},
                         'citylearn.reward_function.SolarPenaltyReward'):
         schema['reward_function'] = {'type': reward_type, 'attributes': {}}
-        env = CityLearnEnv(schema, central_agent=central_agent, episode_time_steps=4, random_seed=0)
+        env = citylearn_env(schema, central_agent=central_agent, episode_time_steps=4, random_seed=0)
         env.reset()
 
         if isinstance(env.reward_function, MultiBuildingRewardFunction):
@@ -187,7 +187,7 @@ def test_reward_versions_are_validated_and_recorded():
         assert reward.version == 2
 
     # The bundled schema selects version 2, which is also the class default.
-    env = CityLearnEnv(_schema(), episode_time_steps=4)
+    env = citylearn_env(_schema(), episode_time_steps=4)
     evidence = env.get_metadata()['reward_evidence']
 
     assert type(env.reward_function) is ComfortReward and env.reward_function.version == 2
@@ -207,7 +207,7 @@ def test_reward_version_1_was_removed(reward, version):
 
 def test_environment_rejects_reward_version_1():
     with pytest.raises(ValueError, match='Version 1 was removed in CityLearn 3.8.1'):
-        CityLearnEnv(_schema(), reward_function_kwargs={'version': 1}, episode_time_steps=4)
+        citylearn_env(_schema(), reward_function_kwargs={'version': 1}, episode_time_steps=4)
 
 
 def test_bundled_schemas_select_reward_version_2():

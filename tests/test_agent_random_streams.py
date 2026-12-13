@@ -21,6 +21,7 @@ import pytest
 
 from citylearn import random_streams
 from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
 
 DATASET = Path(__file__).resolve().parents[1] / 'data' / 'datasets' / 'citylearn_challenge_2022_phase_all'
 STEPS = 12
@@ -76,8 +77,8 @@ def _marlisa_agent(random_seed, random_stream_version):
     pytest.importorskip('sklearn')
     from citylearn.agents.marlisa import MARLISA
 
-    env = CityLearnEnv(
-        _schema(), central_agent=False, episode_time_steps=24, buildings=[0, 1, 2, 3, 4], random_seed=random_seed,
+    env = CityLearnParallelEnv(
+        _schema(), episode_time_steps=24, buildings=[0, 1, 2, 3, 4], random_seed=random_seed,
         random_stream_version=random_stream_version,
     )
     env.reset()

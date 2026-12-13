@@ -13,7 +13,6 @@ import pytest
 
 from citylearn.base import EpisodeTracker
 from citylearn.building import Building, LSTMDynamicsBuilding
-from citylearn.citylearn import CityLearnEnv
 from citylearn.data import (
     CarbonIntensity,
     ChargerSimulation,
@@ -33,7 +32,7 @@ from citylearn.energy_model import (
 )
 from citylearn.internal.balance_audit import BalanceAuditError, IndependentBalanceAudit
 from citylearn.internal.physics_invariants import PhysicsInvariantError
-from private_access import physics_invariant_service
+from private_access import citylearn_env, physics_invariant_service
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = ROOT / 'data' / 'datasets'
@@ -125,7 +124,7 @@ def test_issue_507_connected_ev_soc_not_overwritten_when_connecting_elsewhere_ne
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(str(schema_path), central_agent=False, episode_time_steps=5, random_seed=0)
+    env = citylearn_env(str(schema_path), central_agent=False, episode_time_steps=5, random_seed=0)
     try:
         env.reset(seed=0)
         ev = env.electric_vehicles[0]
@@ -177,7 +176,7 @@ def test_issue_508_battery_full_charge_with_zero_standby_loss_respects_next_step
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         episode_time_steps=4,
@@ -313,7 +312,7 @@ def test_issue_510_directional_charger_power_bound_catches_unidirectional_discha
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
                        physics_invariant_checks=True)
     try:
         env.reset(seed=0)
@@ -347,7 +346,7 @@ def test_issue_510_outage_thermal_relaxation_only_at_t0_pre_action(tmp_path):
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         simulation_start_time_step=start,
@@ -393,7 +392,7 @@ def test_issue_510_outage_local_balance_catches_netted_charger_flows_and_pv_curt
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
                        physics_invariant_checks=True)
     try:
         env.reset(seed=0)
@@ -418,7 +417,7 @@ def test_issue_510_outage_local_balance_catches_netted_charger_flows_and_pv_curt
 
 def test_issue_510_subhourly_energy_eps_catches_small_15s_imbalance():
     """At 15s steps, a 2e-4 kWh (48 W) balance error must be caught (old fixed 5e-4 kWh missed it)."""
-    env = CityLearnEnv(str(THREE_PHASE_15S), central_agent=True, episode_time_steps=4, random_seed=0,
+    env = citylearn_env(str(THREE_PHASE_15S), central_agent=True, episode_time_steps=4, random_seed=0,
                        physics_invariant_checks=True)
     try:
         env.reset(seed=0)
@@ -444,7 +443,7 @@ def test_issue_510_charger_ac_dc_efficiency_and_thermal_storage_and_three_phase_
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
                        physics_invariant_checks=True)
     try:
         env.reset(seed=0)
@@ -464,7 +463,7 @@ def test_issue_510_charger_ac_dc_efficiency_and_thermal_storage_and_three_phase_
         env.close()
 
     # (a2) IndependentBalanceAudit catches EV charger AC/DC conversion mismatch
-    env_audit = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    env_audit = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         env_audit.reset(seed=0)
         charger = env_audit.buildings[0].electric_vehicle_chargers[0]
@@ -492,7 +491,7 @@ def test_issue_510_charger_ac_dc_efficiency_and_thermal_storage_and_three_phase_
         env_audit.close()
 
     # (b) Thermal storage energy/standby balance caught by PhysicsInvariantService
-    env_th = CityLearnEnv(
+    env_th = citylearn_env(
         str(CHALLENGE_2021),
         central_agent=True,
         simulation_start_time_step=4800,
@@ -515,7 +514,7 @@ def test_issue_510_charger_ac_dc_efficiency_and_thermal_storage_and_three_phase_
         env_th.close()
 
     # (c) Three-phase electrical-service limit enforcement caught by PhysicsInvariantService
-    env_3p = CityLearnEnv(str(THREE_PHASE_DEMO), central_agent=True, episode_time_steps=4, random_seed=0,
+    env_3p = citylearn_env(str(THREE_PHASE_DEMO), central_agent=True, episode_time_steps=4, random_seed=0,
                           physics_invariant_checks=True)
     try:
         env_3p.reset(seed=0)
@@ -564,7 +563,7 @@ def test_issue_511_ev_soc_carryover_applies_standby_loss_at_shared_boundary(tmp_
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
     # Single continuous run over rows 0..6
-    env_full = CityLearnEnv(str(schema_path), central_agent=True, simulation_start_time_step=0,
+    env_full = citylearn_env(str(schema_path), central_agent=True, simulation_start_time_step=0,
                             simulation_end_time_step=6, episode_time_steps=7, random_seed=0)
     try:
         env_full.reset(seed=0)
@@ -577,7 +576,7 @@ def test_issue_511_ev_soc_carryover_applies_standby_loss_at_shared_boundary(tmp_
         env_full.close()
 
     # Two shared episodes: (0, 3) and (3, 6)
-    env_split = CityLearnEnv(
+    env_split = citylearn_env(
         str(schema_path),
         central_agent=True,
         simulation_start_time_step=0,
@@ -855,7 +854,7 @@ def test_issue_510_electrical_service_with_thermal_charging_and_export_limit(tmp
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0,
                        physics_invariant_checks=True)
     try:
         env.reset(seed=0)
@@ -900,7 +899,7 @@ def test_issue_510_large_thermal_tank_discharge_to_empty_passes_balance_audit(tm
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=5, random_seed=0,
+    env = citylearn_env(str(schema_path), central_agent=True, episode_time_steps=5, random_seed=0,
                        physics_invariant_checks=True)
     try:
         env.reset(seed=0)

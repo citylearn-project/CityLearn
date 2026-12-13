@@ -17,10 +17,10 @@ import pytest
 hypothesis = pytest.importorskip("hypothesis")
 from hypothesis import HealthCheck, given, settings, strategies as st  # noqa: E402
 
-from citylearn.citylearn import CityLearnEnv  # noqa: E402
 from citylearn.internal.balance_audit import IndependentBalanceAudit  # noqa: E402
 from test_deferrable_appliance_integration import _zero_entity_payload  # noqa: E402
 from test_independent_balances import scenario  # noqa: E402
+from private_access import citylearn_env
 
 ROOT = Path(__file__).resolve().parents[1]
 MINUTE_EV_DEMO = ROOT / "tests" / "data" / "minute_ev_demo" / "schema.json"
@@ -110,7 +110,7 @@ def test_random_community_episodes_conserve_energy_cash_and_carbon(case):
 )
 def test_random_flat_actions_keep_the_physics_invariants(seconds, central_agent, seed):
     # The 15-minute EV demo on the flat interface, at its own and at shorter steps (compressed time).
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(MINUTE_EV_DEMO),
         central_agent=central_agent,
         seconds_per_time_step=seconds,

@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from citylearn.agents.baseline import BusinessAsUsualAgent
-from citylearn.citylearn import CityLearnEnv
+from private_access import citylearn_env
 
 SOURCE = Path(__file__).parent / 'data/minute_ev_demo'
 
@@ -56,7 +56,7 @@ def charging_actions(env, *, charge=1.0, wash=0.0):
 
 @pytest.mark.parametrize('outage_start', [0, 1])
 def test_multiple_chargers_share_remaining_outage_supply(tmp_path, outage_start):
-    env = CityLearnEnv(outage_schema(tmp_path, outage_start=outage_start),
+    env = citylearn_env(outage_schema(tmp_path, outage_start=outage_start),
                        central_agent=True, episode_time_steps=4, random_seed=0)
     try:
         env.reset(seed=0)
@@ -77,7 +77,7 @@ def test_multiple_chargers_share_remaining_outage_supply(tmp_path, outage_start)
 
 @pytest.mark.parametrize('already_running', [False, True])
 def test_outage_chargers_and_appliance_do_not_reuse_supply(tmp_path, already_running):
-    env = CityLearnEnv(outage_schema(tmp_path, appliance=True), central_agent=True,
+    env = citylearn_env(outage_schema(tmp_path, appliance=True), central_agent=True,
                        episode_time_steps=4, random_seed=0)
     try:
         env.reset(seed=0)
@@ -118,7 +118,7 @@ def dynamic_schema():
 @pytest.mark.parametrize('central', [False, True])
 @pytest.mark.parametrize('start', [0, 1])
 def test_normal_policy_tracks_dynamic_member_identity_and_reset(central, start):
-    env = CityLearnEnv(dynamic_schema(), central_agent=central,
+    env = citylearn_env(dynamic_schema(), central_agent=central,
                        simulation_start_time_step=start, simulation_end_time_step=6,
                        episode_time_steps=7-start, random_seed=0)
     try:
@@ -146,7 +146,7 @@ def test_normal_policy_tracks_dynamic_member_identity_and_reset(central, start):
 
 
 def test_normal_policy_learn_preserves_entity_observations_and_dynamic_rewards(monkeypatch):
-    env = CityLearnEnv(dynamic_schema(), central_agent=False, episode_time_steps=7,
+    env = citylearn_env(dynamic_schema(), central_agent=False, episode_time_steps=7,
                        random_seed=0, render_mode='none', export_kpis_on_episode_end=False)
     try:
         agent = BusinessAsUsualAgent(env)

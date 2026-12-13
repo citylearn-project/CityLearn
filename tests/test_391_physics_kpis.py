@@ -21,6 +21,7 @@ from citylearn.internal.balance_audit import IndependentBalanceAudit
 from citylearn.internal.electrical_limits import allocate_electrical_service
 from citylearn.internal.kpi import CityLearnKPIService
 from citylearn.internal.kpi_equipment import compute_bess_metrics
+from private_access import citylearn_env
 
 MINUTE_DATASET = Path(__file__).resolve().parent / 'data' / 'minute_ev_demo'
 
@@ -295,7 +296,7 @@ def _build_escalator_outage_env(
             },
         }
     }
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         episode_time_steps=steps,
@@ -479,7 +480,7 @@ def test_nearly_full_ev_not_cliff_shed_under_mild_congestion(tmp_path):
     sched2.loc[0, 'electric_vehicle_estimated_soc_arrival'] = 0.50
     sched2.to_csv(dataset / 'charger_1_2.csv', index=False)
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         episode_time_steps=4,
@@ -668,7 +669,7 @@ def test_deferrable_terminal_step_miss_in_service_summary_and_terminal_can_start
         }
     }
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         episode_time_steps=4,
@@ -740,7 +741,7 @@ def test_deferrable_appliances_dict_can_start_matches_causal_gating(tmp_path):
         }
     }
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         schema,
         central_agent=True,
         episode_time_steps=4,
@@ -767,7 +768,7 @@ def test_deferrable_appliances_dict_can_start_matches_causal_gating(tmp_path):
 
 def test_evaluate_v2_at_t0_does_not_leak_passive_load_into_shape_or_bess_kpis():
     """F2, F3 & F9: evaluate_v2() immediately after reset() (0 executed steps) emits NaN/None for shape & BESS health KPIs."""
-    env = CityLearnEnv(
+    env = citylearn_env(
         'pt_rec_4',
         interface='entity',
         episode_time_steps=8,
@@ -895,7 +896,7 @@ def test_ev_soc_carryover_disjoint_boundary_applies_standby_loss(tmp_path):
     schema_path = dataset / 'schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
 
-    env = CityLearnEnv(
+    env = citylearn_env(
         str(schema_path),
         central_agent=True,
         simulation_start_time_step=0,

@@ -8,7 +8,8 @@ import pytest
 
 from citylearn.agents.base import Agent
 from citylearn.agents.baseline import RBCBasicPolicy, ZeroActionAgent
-from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
+from private_access import citylearn_env
 
 DATASET = 'citylearn_challenge_2022_phase_all_plus_evs'
 SAC_HYPERPARAMETERS = dict(
@@ -25,11 +26,18 @@ def _schema():
     return schema
 
 
-def _env(interface, central_agent=False, **kwargs):
-    return CityLearnEnv(
-        _schema(), interface=interface, central_agent=central_agent, buildings=[0, 1],
-        episode_time_steps=6, random_seed=0, **kwargs,
-    )
+def _env(interface, central_agent=False, parallel=False, **kwargs):
+    kwargs = {'interface': interface, 'buildings': [0, 1], 'episode_time_steps': 6, 'random_seed': 0, **kwargs}
+
+    if parallel:
+        return CityLearnParallelEnv(_schema(), **kwargs)
+
+    return citylearn_env(_schema(), central_agent=central_agent, **kwargs)
+
+
+def _flatten(action):
+    vectors = action.values() if isinstance(action, dict) else action
+    return np.asarray([v for vector in vectors for v in vector], dtype='float64')
 
 
 def _run(env, agent, steps=3):
@@ -93,7 +101,7 @@ def _exploration_actions(agent, env, steps=3):
 
     for _ in range(steps):
         action = agent.predict(observations)
-        actions.append(np.asarray([v for vector in action for v in vector], dtype='float64'))
+        actions.append(_flatten(action))
         observations, *_ = env.step(action)
 
     return actions
@@ -109,7 +117,7 @@ def test_rule_baselines_guide_sac_exploration(learner, form):
 
     learner_class = {'SACRBC': SACRBC, 'MARLISARBC': MARLISARBC}[learner]
     torch.manual_seed(0)
-    env = _env('flat')
+    env = _env('flat', parallel=True)
     rbc = {
         'instance': RBCBasicPolicy(env, basic_price_policy='forecast_relative'),
         'class': RBCBasicPolicy,
@@ -128,14 +136,14 @@ def test_rule_baselines_guide_sac_exploration(learner, form):
     guided = _exploration_actions(agent, env)
     env.close()
 
-    reference_env = _env('flat')
+    reference_env = _env('flat', parallel=True)
     reference = RBCBasicPolicy(reference_env, basic_price_policy='forecast_relative')
     observations, _ = reference_env.reset()
     expected = []
 
     for _ in range(len(guided)):
         action = reference.predict(observations)
-        expected.append(np.asarray([v for vector in action for v in vector], dtype='float64'))
+        expected.append(_flatten(action))
         observations, *_ = reference_env.step(action)
 
     reference_env.close()
