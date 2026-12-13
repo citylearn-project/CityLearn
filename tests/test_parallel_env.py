@@ -174,21 +174,94 @@ def test_evaluate_and_metadata_come_from_the_simulation():
     assert len(env.get_metadata()['buildings']) == len(env.possible_agents)
 
 
-@pytest.mark.parametrize('kwargs, match', [
-    ({'interface': 'entity'}, "interface='flat'"),
-    ({'central_agent': False}, 'central_agent'),
-])
-def test_unsupported_configurations_raise(kwargs, match):
-    with pytest.raises((ValueError, TypeError), match=match):
-        _env(**kwargs)
+def test_central_agent_is_not_accepted():
+    with pytest.raises(TypeError, match='central_agent'):
+        _env(central_agent=False)
 
 
-def test_dynamic_topology_raises():
+# --- entity interface and dynamic topology ---------------------------------------------------------------------------
+
+def _dynamic_schema(start, end):
     schema = _schema('citylearn_three_phase_dynamic_topology_demo')
+    schema['simulation_start_time_step'], schema['simulation_end_time_step'] = start, end
+    return schema
 
-    # A dynamic topology needs the entity interface, so both are named in the error.
-    with pytest.raises(ValueError, match="topology_mode='dynamic'"):
-        CityLearnParallelEnv(schema, interface='entity', topology_mode='dynamic', episode_time_steps=4)
+
+def test_parallel_api_test_passes_on_the_entity_interface():
+    env = CityLearnParallelEnv(_schema('pt_rec_4'), episode_time_steps=24, random_seed=0, render_mode='none')
+    parallel_api_test(env, num_cycles=30)
+
+
+@pytest.mark.parametrize('window', [(996, 1007), (1497, 1504), (3196, 3207)], ids=['join', 'assets', 'leave'])
+def test_parallel_api_test_passes_on_a_dynamic_topology(window):
+    env = CityLearnParallelEnv(_dynamic_schema(*window), random_seed=0, render_mode='none')
+    parallel_api_test(env, num_cycles=30)
+
+
+def test_entity_agents_observe_their_own_rows_and_masks():
+    env = CityLearnParallelEnv(_schema('pt_rec_4'), episode_time_steps=4, random_seed=0, render_mode='none')
+    observations, _ = env.reset()
+
+    assert env.possible_agents == ['Member_001', 'Member_002', 'Member_003', 'Member_004']
+    # Member_004 has no assets: it observes the district and its building only.
+    assert set(env.observation_space('Member_004').spaces) == {'district', 'building'}
+    assert set(env.action_space('Member_002').spaces) == {'building', 'deferrable_appliance'}
+    assert env.entity_slots('Member_002') == {
+        'deferrable_appliance': ['Member_002/DEF-M002-01', 'Member_002/DEF-M002-02'],
+    }
+    assert env.observation_names['Member_001']['connected_ev'] == env.simulation.entity_specs['tables']['ev']['features']
+
+    payload = env.simulation.observations
+    building_ids = env.simulation.entity_specs['tables']['building']['ids']
+
+    for agent, observation in observations.items():
+        assert env.observation_space(agent).contains(observation)
+        assert np.array_equal(observation['district'][0], payload['tables']['district'][0])
+        assert np.array_equal(observation['building'][0], payload['tables']['building'][building_ids.index(agent)])
+
+    assert observations['Member_001']['storage_mask'].tolist() == [1.0]
+
+
+def test_entity_actions_reach_their_own_assets():
+    env = CityLearnParallelEnv(_schema('pt_rec_4'), episode_time_steps=4, random_seed=0, render_mode='none')
+    env.reset()
+    actions = {a: {k: np.zeros(box.shape, dtype='float32') for k, box in env.action_space(a).spaces.items()} for a in env.agents}
+    actions['Member_001']['building'][0, 0] = -0.25
+    actions['Member_001']['charger'][0, 0] = 0.5
+    env.step(actions)
+    parsed = dict(zip([b.name for b in env.buildings], env.simulation._last_parsed_actions))
+
+    assert parsed['Member_001']['electrical_storage_action'] == -0.25
+    assert parsed['Member_001']['electric_vehicle_storage_actions'] == {'CHG-M001-01': 0.5}
+    assert parsed['Member_003']['electric_vehicle_storage_actions'] == {'CHG-M003-01': 0.0}
+
+
+def test_a_member_that_leaves_terminates_and_one_that_joins_appears():
+    env = CityLearnParallelEnv(_dynamic_schema(996, 1003), random_seed=0, render_mode='none')
+    env.reset()
+    assert 'Building_18' in env.possible_agents and 'Building_18' not in env.agents
+
+    while 'Building_18' not in env.agents:
+        observations, rewards, terminations, truncations, _ = env.step({a: env.action_space(a).sample() for a in env.agents})
+
+    assert observations['Building_18']['charger_mask'].tolist() == [1.0]
+    assert rewards['Building_18'] == 0.0 and terminations['Building_18'] is False
+
+    env = CityLearnParallelEnv(_dynamic_schema(3196, 3203), random_seed=0, render_mode='none')
+    env.reset()
+
+    while 'Building_18' in env.agents:
+        observations, rewards, terminations, truncations, _ = env.step({a: env.action_space(a).sample() for a in env.agents})
+
+    assert terminations['Building_18'] is True and truncations['Building_18'] is False
+    assert not observations['Building_18']['charger_mask'].any()
+    assert 'Building_18' in rewards
+
+    with pytest.raises(KeyError, match='not active'):
+        env.step({a: env.action_space(a).sample() for a in env.possible_agents})
+
+    with pytest.raises(NotImplementedError, match='step_many'):
+        env.step_many({a: env.action_space(a).sample() for a in env.agents}, repeat_steps=2)
 
 
 # --- CityLearnEnv is central-only ---------------------------------------------------------------------------------

@@ -50,8 +50,16 @@ def _accept_agent_mappings(predict):
     def wrapper(self, observations, *args, **kwargs):
         parallel = parallel_env(self.env) if isinstance(observations, Mapping) else None
 
-        if parallel is None:
+        if parallel is None or not set(observations) <= set(parallel.possible_agents):
+            # A list, or the entity payload of the simulation.
             return predict(self, observations, *args, **kwargs)
+
+        if is_entity_interface(parallel):
+            # The agents read the simulation's entity payload and return one flat vector per active member, which
+            # CityLearnParallelEnv also takes.
+            actions = predict(self, parallel.simulation.observations, *args, **kwargs)
+
+            return dict(zip([b.name for b in parallel.buildings], actions))
 
         agents = parallel.possible_agents
         actions = predict(self, [list(map(float, observations[a])) for a in agents], *args, **kwargs)

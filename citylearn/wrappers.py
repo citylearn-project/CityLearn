@@ -1160,7 +1160,8 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
         self.env = CityLearnParallelEnv(wrappers=env_config.get('wrappers'), **env_kwargs)
         self._agent_ids = list(self.env.possible_agents)
         # RLlib's new API stack reads the agent IDs and the per-agent spaces from these attributes.
-        self.agents = list(self._agent_ids)
+        # `agents` follows the active members of a dynamic topology.
+        self.agents = list(self.env.agents)
         self.possible_agents = list(self._agent_ids)
         self.observation_spaces = {a: self.env.observation_space(a) for a in self._agent_ids}
         self.action_spaces = {a: self.env.action_space(a) for a in self._agent_ids}
@@ -1199,6 +1200,7 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
 
         observations, rewards, terminations, truncations, infos = self.env.step(action_dict)
         terminations, truncations = self._all_flags(terminations, truncations)
+        self.agents = list(self.env.agents)
 
         return observations, rewards, terminations, truncations, infos
 
@@ -1216,6 +1218,7 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
             return_substeps=return_substeps,
         )
         terminations, truncations = self._all_flags(terminations, truncations)
+        self.agents = list(self.env.agents)
 
         return observations, rewards, terminations, truncations, infos
 
@@ -1232,4 +1235,7 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
     def reset(self, *, seed: int = None, options: Mapping[str, Any] = None) -> Tuple[Mapping[str, np.ndarray], Mapping[str, dict]]:
         """Calls :py:meth:`citylearn.parallel_env.CityLearnParallelEnv.reset`."""
 
-        return self.env.reset(seed=seed, options=options)
+        observations, infos = self.env.reset(seed=seed, options=options)
+        self.agents = list(self.env.agents)
+
+        return observations, infos
