@@ -75,6 +75,12 @@ class _ParallelListAdapter:
     """Steps a (PettingZoo-wrapped) CityLearnParallelEnv with the per-building lists the agents use."""
 
     def __init__(self, env, parallel):
+        if is_entity_interface(parallel):
+            raise TypeError(
+                'The built-in agents step a CityLearnParallelEnv on the entity interface through its simulation: '
+                'pass the CityLearnParallelEnv itself, not a PettingZoo wrapper around it.'
+            )
+
         self.env = env
         self.agents = list(parallel.possible_agents)
 

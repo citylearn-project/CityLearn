@@ -134,7 +134,6 @@ class CityLearnParallelEnv(ParallelEnv):
         self.agents: List[AgentID] = self._active_agents()
         self.observation_spaces: Dict[AgentID, spaces.Space] = {}
         self.action_spaces: Dict[AgentID, spaces.Space] = {}
-        self._last_observations: Dict[AgentID, Any] = {}
         self._sync_spaces()
 
     # ------------------------------------------------------------------
@@ -427,10 +426,7 @@ class CityLearnParallelEnv(ParallelEnv):
 
     def _observation_dict(self, observations: Any, agents: Sequence[AgentID]) -> Dict[AgentID, Any]:
         if self._entity is not None:
-            observations = self._entity.observations(observations, agents)
-            self._last_observations = observations
-
-            return observations
+            return self._entity.observations(observations, agents)
 
         observations = list(observations)
 
@@ -818,7 +814,7 @@ def _mask_space(count: int) -> spaces.Box:
 
 
 def _finite_action_bounds(low: np.ndarray, high: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """Action bounds that can be sampled: a slot whose asset is not known yet gets [-1, 1]."""
+    """Action bounds that can be sampled: [-1, 1] where the simulation has no row to take them from."""
 
     unknown = ~(np.isfinite(low) & np.isfinite(high))
 
