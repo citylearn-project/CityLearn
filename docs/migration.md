@@ -56,9 +56,13 @@ development-line history.
 CityLearn 4.0 gives each control layout its own class and standard API:
 
 - `CityLearnEnv`, a Gymnasium `Env`, has one central agent that controls every building.
-- `CityLearnParallelEnv`, a PettingZoo `ParallelEnv`, has one agent per building. Agent IDs
-  are the building names. `observation_space(agent)` and `action_space(agent)` return each
-  building's own space, and `reset()` and `step()` return dictionaries keyed by agent ID.
+- `CityLearnParallelEnv`, a PettingZoo `ParallelEnv`, has one agent per community member
+  (building or household). Agent IDs are the building names. `observation_space(agent)` and
+  `action_space(agent)` return each building's own space, and `reset()` and `step()` return
+  dictionaries keyed by agent ID. Equipment such as chargers, EVs, batteries and deferrable
+  appliances is part of its member's observation and action, not an agent.
+- `MultiCommunityParallelEnv` does the same for several communities, with agent IDs
+  `<community_id>/<member name>`.
 
 The list-based decentralised mode of `CityLearnEnv`, `central_agent=False`, with lists of
 observations, spaces and rewards, was removed. `CityLearnEnv(..., central_agent=False)` raises
@@ -69,7 +73,8 @@ a `ValueError`. `central_agent=True` still works but emits a `DeprecationWarning
 `false`, such as the 2020 to 2022 challenge datasets, the three-phase demos and `pt_rec_*`,
 returned one list entry per building in 3.x. In 4.0, `CityLearnEnv` returns the central layout
 for them, so its reward is the sum of the building rewards. For one agent per building, use
-`CityLearnParallelEnv`. `citylearn simulate` still reads the key (see below).
+`CityLearnParallelEnv`, which supports the flat and entity interfaces and dynamic topologies.
+`citylearn simulate` still reads the key (see below).
 
 Before (3.x):
 
@@ -114,16 +119,29 @@ Every agent acts at every step: `step()` raises a `KeyError` when an agent's act
 A CityLearn episode only ends at its time limit, so `truncations` become `True` for every agent
 on the last step and `terminations` stay `False`.
 
-`CityLearnParallelEnv` supports the flat interface with a static topology. With
-`interface='entity'` or `topology_mode='dynamic'` it raises a `ValueError`; these run with one
-central agent in `CityLearnEnv`. `pt_rec_*` and the three-phase demos default to the entity
-interface: pass `interface='flat'`. The communities of a `MultiCommunityEnv` are `CityLearnEnv`
-environments with one central agent each.
+**Entity interface.** In 3.x, the decentralised entity mode returned the whole district's entity
+tables to every building and took one flat vector, or the district's action tables, for all of them.
+In `CityLearnParallelEnv`, each agent observes a `Dict` with the district row, its own building row
+and the rows of its own chargers, the EVs at them, its battery, PV and deferrable appliances, each
+asset table with a mask, and acts with a `Dict` of its own action tables or its flat action vector.
+`env.simulation.observations` still holds the district's tables. See
+[One agent per member](interfaces_flat_entity.md#one-agent-per-member-citylearnparallelenv).
+
+**Dynamic topology.** `possible_agents` holds every member that can take part in the episode and
+`agents` the active ones. A member that leaves gets `terminations[agent] = True` in the step that
+removes it; a member that joins appears in `agents`, with its first observation and a reward of 0,
+in the step that adds it. `step_many()` is not available with a dynamic topology.
+
+**Multiple communities.** `MultiCommunityEnv` keeps one central agent per community and raises a
+`ValueError` for `central_agent=False`; use `MultiCommunityParallelEnv`, whose `evaluate_v2()` adds
+the same portfolio rows.
 
 **Results.** `CityLearnParallelEnv` runs the same simulation as the decentralised mode did, with
 the same reward function called with one value per building. With the same actions, observations,
-rewards and KPIs are the same as in 3.x, except that `reset()` and `step()` return observations as
-`float32` arrays; `env.simulation.observations` keeps the unrounded values.
+rewards and KPIs are the same as in 3.x, under the flat and the entity interface and with a dynamic
+topology, except that `reset()` and `step()` return observations as `float32` arrays;
+`env.simulation.observations` keeps the unrounded values. Action tables are read at full precision,
+as 3.x read flat vectors; 3.x rounded its own action tables to `float32`.
 
 ### Agents, reward functions, wrappers and the CLI
 
@@ -140,12 +158,10 @@ rewards and KPIs are the same as in 3.x, except that `reset()` and `step()` retu
   `TypeError`. `StableBaselines3Wrapper` and `RLlibSingleAgentWrapper` are unchanged: they wrap
   `CityLearnEnv`.
 - `citylearn simulate` builds `CityLearnParallelEnv` when `central_agent` is `false`, in `-ke` or
-  else in the schema, and `CityLearnEnv` otherwise, so the bundled flat datasets run as in 3.x.
-  A schema with `central_agent: false` on the entity interface or a dynamic topology, such as
-  `pt_rec_*` and the three-phase demos, runs with one central agent and logs a warning; with
-  `-ke '{"central_agent": false}'` it raises a `ValueError`. The KPIs of `BusinessAsUsualAgent`
-  and `NoControlAgent`, the built-in agents that run on the entity interface, do not change, but
-  the reward is now the sum over buildings.
+  else in the schema, and `CityLearnEnv` otherwise, so the bundled datasets, including `pt_rec_*`
+  and the three-phase demos, run as in 3.x. The KPIs and rewards of the built-in agents that run
+  on the entity interface, `BusinessAsUsualAgent`, `NoControlAgent` and the `RBC*Policy` agents,
+  do not change.
 - PettingZoo is now a dependency of CityLearn.
 
 ## Unreleased

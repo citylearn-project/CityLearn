@@ -1,6 +1,6 @@
 # Referência multicomunidade
 
-`MultiCommunityEnv` orquestra várias instâncias independentes de `CityLearnEnv`, com um ambiente filho por comunidade. A v1 faz apenas sincronização e relatórios do portefólio: não há camada física global, mercado entre comunidades, coordenação DSO/TSO global nem mistura de edifícios entre comunidades.
+`MultiCommunityEnv` orquestra várias instâncias independentes de `CityLearnEnv`, com um ambiente filho por comunidade, cada uma com um agente central; o `MultiCommunityParallelEnv` dá a cada membro da comunidade o seu próprio agente (ver [Um agente por membro](#um-agente-por-membro)). A v1 faz apenas sincronização e relatórios do portefólio: não há camada física global, mercado entre comunidades, coordenação DSO/TSO global nem mistura de edifícios entre comunidades.
 
 Versão em inglês: [../multi_community_reference.md](../multi_community_reference.md).
 
@@ -119,6 +119,42 @@ info
 | `truncated_by_community` | Flags de truncagem dos filhos. |
 
 Se algum filho terminar ou truncar, o wrapper também termina ou trunca. Isto impede que as comunidades derivem para posições diferentes do episódio.
+
+## Um agente por membro
+
+O `MultiCommunityEnv` tem um agente central por comunidade e lança um `ValueError` quando os
+`env_kwargs` de uma comunidade definem `central_agent` como `false`. O `MultiCommunityParallelEnv`
+é um único `ParallelEnv` do PettingZoo sobre todas as comunidades, com um agente por membro da
+comunidade e IDs de agente `<community_id>/<nome do membro>`:
+
+```python
+from citylearn import MultiCommunityParallelEnv
+
+env = MultiCommunityParallelEnv(
+    communities=[
+        {"community_id": "rec_a", "schema": "pt_rec_4", "env_kwargs": {"episode_time_steps": 48}},
+        {"community_id": "rec_b", "schema": "pt_rec_4", "env_kwargs": {"episode_time_steps": 48}, "weight": 2.0},
+    ],
+)
+observations, infos = env.reset(seed=0)
+
+while env.agents:
+    actions = {agent: env.action_space(agent).sample() for agent in env.agents}
+    observations, rewards, terminations, truncations, infos = env.step(actions)
+
+kpis = env.evaluate_v2()  # linhas das comunidades e do portefólio, como MultiCommunityEnv.evaluate_v2()
+env.close()
+```
+
+Aceita os mesmos argumentos que o `MultiCommunityEnv`, exceto `central_agent` nos `env_kwargs`.
+Cada comunidade é um `CityLearnParallelEnv` em `env.communities[community_id]`, com a sua física,
+recompensa, KPIs, interface e topologia, e os agentes e espaços descritos em
+[Um agente por membro](interfaces_flat_entity.md#um-agente-por-membro-citylearnparallelenv): os
+membros de uma comunidade dinâmica entram e saem como aí. A informação de cada agente tem a
+informação do passo da sua comunidade; a informação do `MultiCommunityEnv.step()`, como
+`reward_total`, está em `env.portfolio_info`. `evaluate_v2()`, `scorecard()` e `export_final_kpis()`
+acrescentam as linhas de portefólio descritas abaixo, e `env.simulation` é o `MultiCommunityEnv` que
+corre as comunidades. O contrato de sincronização abaixo aplica-se às duas classes.
 
 ## Contrato de sincronização
 

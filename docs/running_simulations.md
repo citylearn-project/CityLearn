@@ -103,7 +103,7 @@ env = MultiCommunityEnv(
 observations, info = env.reset(seed=0)
 ```
 
-All communities must share `seconds_per_time_step`, effective episode length, `interface`, `physics_version`, `random_stream_version` and `baseline_version`. Each community has one central agent. `evaluate_v2()` returns local rows with `community_id` plus portfolio rows with `level="portfolio"`. See [multi_community_reference.md](multi_community_reference.md).
+All communities must share `seconds_per_time_step`, effective episode length, `interface`, `physics_version`, `random_stream_version` and `baseline_version`. Each community has one central agent. `evaluate_v2()` returns local rows with `community_id` plus portfolio rows with `level="portfolio"`. `MultiCommunityParallelEnv` gives every community member its own agent. See [multi_community_reference.md](multi_community_reference.md).
 
 ## Multi-Agent Example
 
@@ -111,7 +111,9 @@ All communities must share `seconds_per_time_step`, effective episode length, `i
 [PettingZoo Parallel API](https://pettingzoo.farama.org/api/parallel/). Agent IDs
 are the building names; observations, actions, rewards and flags are dictionaries
 keyed by them, and each agent has its building's own spaces. It runs the same
-simulation as `CityLearnEnv`, on the flat interface with a static topology.
+simulation as `CityLearnEnv`, under the flat and entity interfaces and with
+dynamic topologies, whose members join and leave the episode; see
+[One agent per member](interfaces_flat_entity.md#one-agent-per-member-citylearnparallelenv).
 
 ```python
 from citylearn import CityLearnParallelEnv

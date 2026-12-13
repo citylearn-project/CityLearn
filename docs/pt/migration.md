@@ -59,10 +59,13 @@ versão e o histórico da linha de desenvolvimento.
 O CityLearn 4.0 dá a cada disposição de controlo a sua própria classe e uma API padrão:
 
 - `CityLearnEnv`, um `Env` do Gymnasium, tem um agente central que controla todos os edifícios.
-- `CityLearnParallelEnv`, um `ParallelEnv` do PettingZoo, tem um agente por edifício. Os IDs
-  dos agentes são os nomes dos edifícios. `observation_space(agent)` e `action_space(agent)`
-  devolvem o espaço de cada edifício, e `reset()` e `step()` devolvem dicionários indexados pelo
-  ID do agente.
+- `CityLearnParallelEnv`, um `ParallelEnv` do PettingZoo, tem um agente por membro da comunidade
+  (edifício ou habitação). Os IDs dos agentes são os nomes dos edifícios. `observation_space(agent)`
+  e `action_space(agent)` devolvem o espaço de cada edifício, e `reset()` e `step()` devolvem
+  dicionários indexados pelo ID do agente. Os equipamentos, como carregadores, VE, baterias e
+  eletrodomésticos adiáveis, fazem parte da observação e da ação do seu membro e não são agentes.
+- O `MultiCommunityParallelEnv` faz o mesmo para várias comunidades, com IDs de agente
+  `<community_id>/<nome do membro>`.
 
 O modo descentralizado baseado em listas do `CityLearnEnv`, `central_agent=False`, com listas de
 observações, espaços e recompensas, foi removido. `CityLearnEnv(..., central_agent=False)` lança
@@ -73,8 +76,8 @@ O `CityLearnEnv` ignora a chave `central_agent` do schema. Os datasets incluído
 como `false`, como os dos desafios de 2020 a 2022, as demonstrações trifásicas e os `pt_rec_*`,
 devolviam uma entrada de lista por edifício na 3.x. Na 4.0, o `CityLearnEnv` devolve para eles a
 disposição central, pelo que a sua recompensa é a soma das recompensas dos edifícios. Para um
-agente por edifício, use o `CityLearnParallelEnv`. O `citylearn simulate` continua a ler a chave
-(ver abaixo).
+agente por edifício, use o `CityLearnParallelEnv`, que suporta as interfaces flat e de entidades e
+a topologia dinâmica. O `citylearn simulate` continua a ler a chave (ver abaixo).
 
 Antes (3.x):
 
@@ -119,16 +122,31 @@ Todos os agentes agem em todos os passos: `step()` lança um `KeyError` quando f
 agente. Um episódio do CityLearn só termina no seu limite de tempo, pelo que `truncations` passam a
 `True` para todos os agentes no último passo e `terminations` ficam `False`.
 
-O `CityLearnParallelEnv` suporta a interface flat com topologia estática. Com
-`interface='entity'` ou `topology_mode='dynamic'` lança um `ValueError`; estes casos correm com um
-agente central no `CityLearnEnv`. Os `pt_rec_*` e as demonstrações trifásicas usam por omissão a
-interface entity: passe `interface='flat'`. As comunidades de um `MultiCommunityEnv` são ambientes
-`CityLearnEnv`, cada um com um agente central.
+**Interface de entidades.** Na 3.x, o modo descentralizado de entidades devolvia a todos os
+edifícios as tabelas de entidades do distrito inteiro e recebia um vetor flat, ou as tabelas de
+ações do distrito, para todos eles. No `CityLearnParallelEnv`, cada agente observa um `Dict` com a
+linha do distrito, a linha do seu edifício e as linhas dos seus carregadores, dos VE ligados a eles,
+da sua bateria, do seu PV e dos seus eletrodomésticos adiáveis, cada tabela de ativos com uma
+máscara, e age com um `Dict` das suas tabelas de ações ou com o seu vetor de ações flat.
+`env.simulation.observations` continua a ter as tabelas do distrito. Veja
+[Um agente por membro](interfaces_flat_entity.md#um-agente-por-membro-citylearnparallelenv).
+
+**Topologia dinâmica.** `possible_agents` tem todos os membros que podem participar no episódio e
+`agents` os que estão ativos. Um membro que sai recebe `terminations[agent] = True` no passo que o
+remove; um membro que entra aparece em `agents`, com a sua primeira observação e uma recompensa de
+0, no passo que o adiciona. `step_many()` não está disponível com topologia dinâmica.
+
+**Várias comunidades.** O `MultiCommunityEnv` mantém um agente central por comunidade e lança um
+`ValueError` com `central_agent=False`; use o `MultiCommunityParallelEnv`, cujo `evaluate_v2()`
+acrescenta as mesmas linhas de portefólio.
 
 **Resultados.** O `CityLearnParallelEnv` corre a mesma simulação que o modo descentralizado, com a
 mesma função de recompensa chamada com um valor por edifício. Com as mesmas ações, as observações,
-recompensas e KPIs são iguais aos da 3.x, exceto que `reset()` e `step()` devolvem as observações
-como arrays `float32`; `env.simulation.observations` mantém os valores sem arredondamento.
+recompensas e KPIs são iguais aos da 3.x, na interface flat e na de entidades e com topologia
+dinâmica, exceto que `reset()` e `step()` devolvem as observações como arrays `float32`;
+`env.simulation.observations` mantém os valores sem arredondamento. As tabelas de ações são lidas
+com precisão total, como a 3.x lia os vetores flat; a 3.x arredondava as suas tabelas de ações a
+`float32`.
 
 ### Agentes, funções de recompensa, wrappers e CLI
 
@@ -145,12 +163,10 @@ como arrays `float32`; `env.simulation.observations` mantém os valores sem arre
   `RLlibMultiAgentRewardWrapper` foram removidos e lançam um `TypeError`. `StableBaselines3Wrapper` e
   `RLlibSingleAgentWrapper` não mudam: envolvem o `CityLearnEnv`.
 - O `citylearn simulate` cria um `CityLearnParallelEnv` quando `central_agent` é `false`, em `-ke`
-  ou, na sua falta, no schema, e um `CityLearnEnv` caso contrário, pelo que os datasets planos
-  incluídos correm como na 3.x. Um schema com `central_agent: false` na interface de entidades ou
-  com topologia dinâmica, como os `pt_rec_*` e as demos trifásicas, corre com um agente central e
-  regista um aviso; com `-ke '{"central_agent": false}'` lança um `ValueError`. Os KPIs do
-  `BusinessAsUsualAgent` e do `NoControlAgent`, os agentes incluídos que correm na interface de
-  entidades, não mudam, mas a recompensa passa a ser a soma dos edifícios.
+  ou, na sua falta, no schema, e um `CityLearnEnv` caso contrário, pelo que os datasets incluídos,
+  incluindo os `pt_rec_*` e as demos trifásicas, correm como na 3.x. Os KPIs e as recompensas dos
+  agentes incluídos que correm na interface de entidades, o `BusinessAsUsualAgent`, o
+  `NoControlAgent` e os agentes `RBC*Policy`, não mudam.
 - O PettingZoo passa a ser uma dependência do CityLearn.
 
 ## Por publicar

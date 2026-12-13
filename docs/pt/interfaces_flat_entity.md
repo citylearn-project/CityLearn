@@ -12,6 +12,7 @@ Versão em inglês: [../interfaces_flat_entity.md](../interfaces_flat_entity.md)
 | Ação | Lista/array ordenada por `env.action_names`. | Dicionário com tabelas de ações ou um mapa indexado por ID. |
 | Mais adequado para | RBC, MARL, wrappers, fluxos de trabalho ao estilo SB3. | GNN, transformers, redes com entrada/saída dinâmica. |
 | Topologia dinâmica | Não suportada. | Suportada. |
+| Um agente por membro | `CityLearnParallelEnv`: um vetor por edifício. | `CityLearnParallelEnv`: as linhas de cada membro. |
 | IDs estáveis | Implícitos na ordem do vetor. | Explícitos em `env.entity_specs`. |
 | Relação VE/carregador | Nomes flat expandidos. | Tabelas separadas mais as arestas `charger_to_ev_*`. |
 
@@ -321,6 +322,67 @@ equipamento (incluindo `actuator_channel_modified` quando falhas no canal de
 robustez alteram o comando). As quantidades indisponíveis são `None`.
 `info["topology_events_applied"]` identifica os eventos aplicados antes da
 observação devolvida.
+
+## Um agente por membro (`CityLearnParallelEnv`)
+
+O `CityLearnEnv` tem um agente central que lê as tabelas de entidades do distrito e age sobre todas
+elas. O `CityLearnParallelEnv` tem um agente por membro da comunidade (edifício ou habitação), cujo
+ID é o nome do edifício. Os equipamentos, como carregadores, VE, baterias e eletrodomésticos
+adiáveis, não são agentes: são linhas nas tabelas do seu membro.
+
+```python
+from citylearn import CityLearnParallelEnv
+
+env = CityLearnParallelEnv("pt_rec_4", interface="entity")
+observations, infos = env.reset()
+observations["Member_001"]
+# {"district": array (1, F), "building": array (1, F),
+#  "charger": array (1, F), "charger_mask": array (1,),
+#  "connected_ev": array (1, F), "connected_ev_mask": array (1,),
+#  "incoming_ev": array (1, F), "incoming_ev_mask": array (1,),
+#  "storage": ..., "storage_mask": ..., "pv": ..., "pv_mask": ...}
+env.entity_slots("Member_001")
+# {"charger": ["Member_001/CHG-M001-01"], "storage": ["Member_001/electrical_storage"], "pv": ["Member_001/pv"]}
+```
+
+A observação de um agente é um `gymnasium.spaces.Dict` de arrays `float32` com as colunas da tabela
+de entidades com o mesmo nome em `env.simulation.entity_specs["tables"]`:
+
+| Chave | Linhas |
+|---|---|
+| `district` | A linha do distrito, igual para todos os agentes: meteorologia, preços, calendário e totais da comunidade. |
+| `building` | A linha do edifício do próprio membro. |
+| `charger`, `storage`, `pv`, `deferrable_appliance` | Uma linha por posição dos ativos desse tipo do membro. |
+| `connected_ev`, `incoming_ev` | Uma linha por posição de carregador: o VE ligado a esse carregador, ou a chegar a ele (`incoming_ev` só quando o dataset tem dados de chegada). |
+| `<tabela>_mask` | Um valor por posição: 1 se a posição tem uma entidade neste passo, 0 caso contrário. Uma linha mascarada é zeros. |
+
+Um membro tem tantas posições quantos os ativos que pode ter durante o episódio: os ativos que tem
+com topologia estática e, com topologia dinâmica, cada carregador e eletrodoméstico adiável com que
+começa ou que recebe num evento de topologia, mais uma posição de bateria e uma de PV. Um ativo
+mantém a sua posição durante o episódio, pelo que os espaços nunca mudam. `env.entity_slots(agent)`
+dá o ID do ativo em cada posição. Uma tabela sem posições fica de fora, pelo que um membro sem
+ativos observa só `district` e `building`. Os limites das observações são os da simulação para cada
+entidade com topologia estática e ilimitados com topologia dinâmica, porque os ativos futuros não
+são conhecidos; a interface de entidades não normaliza, por isso mantenha estatísticas por
+variável.
+
+A ação de um agente é um `Dict` com uma linha `building` e uma linha por posição de `charger` e de
+`deferrable_appliance`, com as colunas de `env.simulation.entity_specs["actions"]`; as linhas das
+posições vazias são ignoradas. Um agente também pode dar o seu vetor de ações flat, pela ordem de
+`env.action_names[agent]`. Ambos chegam só aos equipamentos do próprio membro, com precisão total.
+
+Com `topology_mode="dynamic"`, `env.possible_agents` tem todos os membros que podem participar no
+episódio e `env.agents` os que estão ativos. Um membro que entra está em `env.agents` a partir do
+passo que o adiciona, cujo retorno tem a sua primeira observação e uma recompensa de 0. Um membro
+que sai recebe `terminations[agent] = True` no passo que o remove, com uma última observação cujas
+máscaras são 0. Um membro que sai e volta a entrar regressa com o mesmo ID, o que o teste da API do
+PettingZoo não prevê. Os ativos que entram e saem só alteram as máscaras do seu membro. Os KPIs e as
+séries do distrito mantêm o histórico dos membros que saíram.
+
+Os wrappers de vetores flat de `citylearn.wrappers` precisam da interface flat; o
+`RLlibMultiAgentEnv` e os agentes de `citylearn.agents.baseline` funcionam com as duas. Com as mesmas
+ações, uma execução dá a mesma simulação, as mesmas recompensas e os mesmos KPIs que o modo
+descentralizado de entidades do CityLearn 3.x.
 
 ## Orientações para a topologia dinâmica
 

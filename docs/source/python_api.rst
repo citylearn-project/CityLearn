@@ -14,7 +14,7 @@ they change.
      - Use it for
    * - :py:mod:`citylearn`
      - Top-level exports: ``CityLearnEnv``, ``CityLearnParallelEnv``, ``MultiCommunityEnv``,
-       ``compare_exports``, ``compare_manifests`` and ``__version__``.
+       ``MultiCommunityParallelEnv``, ``compare_exports``, ``compare_manifests`` and ``__version__``.
    * - :py:mod:`citylearn.citylearn`
      - ``CityLearnEnv``, the environment: ``reset``, ``step``, ``evaluate_v2``,
        ``scorecard`` and the exports. ``EvaluationCondition`` selects the series
@@ -22,13 +22,15 @@ they change.
        recorded in the export manifest, which ``compare_exports`` needs to pair two runs.
    * - :py:mod:`citylearn.parallel_env`
      - ``CityLearnParallelEnv``, the multi-agent environment: one agent per
-       building through the PettingZoo Parallel API, on the same simulation.
+       community member through the PettingZoo Parallel API, on the same simulation,
+       under the flat and entity interfaces and with dynamic topologies.
    * - :py:mod:`citylearn.comparison`
      - ``compare_exports`` and ``compare_manifests``, to pair two exported KPI
        runs or experiment manifests and check whether their difference can be
        attributed to the controller or to local sharing.
    * - :py:mod:`citylearn.multi_community`
-     - ``MultiCommunityEnv``, several communities run in step, with portfolio KPIs.
+     - ``MultiCommunityEnv``, several communities run in step, with portfolio KPIs, and
+       ``MultiCommunityParallelEnv``, the same with one agent per community member.
    * - :py:mod:`citylearn.agents`
      - Controllers: ``Agent``, ``NoControlAgent``, ``BusinessAsUsualAgent`` and
        the reference rule-based policies from :py:mod:`citylearn.agents.baseline`,

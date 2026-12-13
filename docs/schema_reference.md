@@ -166,8 +166,7 @@ A missing required key raises `KeyError`.
 
 The optional root key `central_agent` (bool) no longer changes the environment: since CityLearn 4.0, `CityLearnEnv`
 has one central agent and `CityLearnParallelEnv` one agent per building, whatever the schema says. `citylearn simulate`
-reads it to choose between them when `-ke` does not set it: `false` builds `CityLearnParallelEnv`, except on the entity
-interface or a dynamic topology, which run with one central agent. See the
+reads it to choose between them when `-ke` does not set it: `false` builds `CityLearnParallelEnv`. See the
 [migration guide](migration.md#upgrade-from-3x-to-40).
 
 ### Time window and control step

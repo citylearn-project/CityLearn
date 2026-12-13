@@ -167,8 +167,8 @@ Uma chave obrigatória em falta lança `KeyError`.
 
 A chave de raiz opcional `central_agent` (bool) já não altera o ambiente: desde a CityLearn 4.0, o `CityLearnEnv` tem um
 agente central e o `CityLearnParallelEnv` um agente por edifício, seja qual for o valor no esquema. O
-`citylearn simulate` lê-a para escolher entre os dois quando `-ke` não a define: `false` cria um `CityLearnParallelEnv`,
-exceto na interface de entidades ou com topologia dinâmica, que correm com um agente central. Veja o [guia de migração](migration.md#atualizar-da-3x-para-a-40).
+`citylearn simulate` lê-a para escolher entre os dois quando `-ke` não a define: `false` cria um `CityLearnParallelEnv`.
+Veja o [guia de migração](migration.md#atualizar-da-3x-para-a-40).
 
 ### Janela temporal e passo de controlo
 

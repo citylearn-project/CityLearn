@@ -103,7 +103,7 @@ env = MultiCommunityEnv(
 observations, info = env.reset(seed=0)
 ```
 
-Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efetiva do episódio, a `interface`, `physics_version`, `random_stream_version` e `baseline_version`. Cada comunidade tem um agente central. `evaluate_v2()` devolve linhas locais com `community_id` e linhas de portefólio com `level="portfolio"`. Consulte [multi_community_reference.md](multi_community_reference.md).
+Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efetiva do episódio, a `interface`, `physics_version`, `random_stream_version` e `baseline_version`. Cada comunidade tem um agente central. `evaluate_v2()` devolve linhas locais com `community_id` e linhas de portefólio com `level="portfolio"`. O `MultiCommunityParallelEnv` dá a cada membro da comunidade o seu próprio agente. Consulte [multi_community_reference.md](multi_community_reference.md).
 
 ## Exemplo multiagente
 
@@ -111,7 +111,9 @@ O `CityLearnParallelEnv` dá a cada edifício o seu próprio agente através da
 [API Parallel do PettingZoo](https://pettingzoo.farama.org/api/parallel/). Os IDs dos
 agentes são os nomes dos edifícios; as observações, ações, recompensas e indicadores
 são dicionários indexados por eles, e cada agente tem os espaços do seu edifício.
-Corre a mesma simulação que o `CityLearnEnv`, na interface flat com topologia estática.
+Corre a mesma simulação que o `CityLearnEnv`, nas interfaces flat e de entidades e com
+topologia dinâmica, cujos membros entram e saem do episódio; veja
+[Um agente por membro](interfaces_flat_entity.md#um-agente-por-membro-citylearnparallelenv).
 
 ```python
 from citylearn import CityLearnParallelEnv
