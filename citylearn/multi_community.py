@@ -673,10 +673,6 @@ class MultiCommunityEnv(Env):
         if len(interfaces) != 1:
             raise ValueError("MultiCommunityEnv v1 requires all communities to use the same interface.")
 
-        central_agent_modes = {bool(env.central_agent) for env in self.envs.values()}
-        if len(central_agent_modes) != 1:
-            raise ValueError("MultiCommunityEnv v1 requires all communities to use the same central_agent mode.")
-
         seconds_per_step = {float(env.seconds_per_time_step) for env in self.envs.values()}
         if len(seconds_per_step) != 1:
             raise ValueError("MultiCommunityEnv requires all communities to share seconds_per_time_step.")

@@ -14,13 +14,14 @@ import subprocess
 import sys
 from typing import Any, List, Mapping, Tuple, Union
 import uuid
-from citylearn.agents.base import Agent as CityLearnAgent
+from citylearn.agents.base import Agent as CityLearnAgent, simulation_env
 from citylearn.citylearn import CityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv
 from citylearn.internal.histories import default_history
 from citylearn.data import DataSet, get_settings
 from citylearn.__init__ import __version__
 from citylearn.mobility.sumo_trace import configure_parser as configure_sumo_trace_parser
-from citylearn.utilities import FileHandler
+from citylearn.utilities import FileHandler, parse_bool
 import numpy as np
 import pandas as pd
 import simplejson as json
@@ -277,7 +278,7 @@ class Simulator:
         self.__overwrite = True if value is None else value
 
     def __get_evaluation_summary(self, *, stream_rewards: bool = False):
-        unwrapped = self.env.unwrapped
+        unwrapped = self._simulation
         rewards_history = default_history(unwrapped, 'rewards')
         episode_rewards = (
             rewards_history.rows()
@@ -319,7 +320,7 @@ class Simulator:
         # The evaluate_v2() table, the one the KPI reference and the scorecard use: one row per KPI and scope,
         # with the community market and business-as-usual rows when the scenario has them.
         try:
-            kpis = self.env.unwrapped.evaluate_v2(include_business_as_usual=self.business_as_usual)
+            kpis = self._simulation.evaluate_v2(include_business_as_usual=self.business_as_usual)
 
         except ValueError as error:
             if not self.business_as_usual:
@@ -336,7 +337,7 @@ class Simulator:
 
     def __get_time_series(self) -> pd.DataFrame:
         data_list = []
-        unwrapped = self.env.unwrapped
+        unwrapped = self._simulation
         kpi_svc = getattr(unwrapped, '_kpi_service', None)
         buildings = (
             kpi_svc._get_kpi_buildings()
@@ -381,21 +382,28 @@ class Simulator:
             'agent': self.agent.__class__.__name__,
             'agent_kwargs': self.agent_kwargs,
             'wrappers': self.wrappers,
-            'train_episodes': self.env.unwrapped.episode_tracker.episode,
-            'train_episode_time_steps': self.env.unwrapped.episode_time_steps,
+            'train_episodes': self._simulation.episode_tracker.episode,
+            'train_episode_time_steps': self._simulation.episode_time_steps,
             'train_start_timestamp': self.__train_start_timestamp,
             'train_end_timestamp': self.__train_end_timestamp,
-            'train_episode_reward_summary': self.env.unwrapped.episode_rewards,
-            'env_metadata': self.env.unwrapped.get_metadata(),
+            'train_episode_reward_summary': self._simulation.episode_rewards,
+            'env_metadata': self._simulation.get_metadata(),
         }
 
     def __evaluate(self):
-        observations, _ = self.env.reset()
+        if isinstance(self.agent, CityLearnAgent):
+            # The agent's own rollout: with CityLearnParallelEnv, it steps the simulation's unrounded lists.
+            reset, step = self.agent._rollout()
+
+        else:
+            reset, step = self.env.reset, self.env.step
+
+        observations, _ = reset()
         actions_list = []
         self.__evaluation_start_timestamp = datetime.datetime.now(datetime.timezone.utc)
         
         # Gymnasium 1.x wrappers no longer forward attributes, so read the episode state from the base environment.
-        while not self.env.unwrapped.terminated:
+        while not self._simulation.terminated:
             if isinstance(self.agent, CityLearnAgent):
                 actions = self.agent.predict(observations, deterministic=True)
 
@@ -405,10 +413,10 @@ class Simulator:
             else:
                 raise Exception(f'Unknown agent type: {type(self.agent)}')
 
-            observations, _, _, _, _ = self.env.step(actions)
+            observations, _, _, _, _ = step(actions)
             # Record the actions the environment applied, after the action wrappers of `-w`, not the agent's raw
             # output (bin indices or normalised values with a discrete or normalised action wrapper).
-            actions_list.append([dict(a) for a in self.env.unwrapped._last_parsed_actions])
+            actions_list.append([dict(a) for a in self._simulation._last_parsed_actions])
 
         self.__evaluation_end_timestamp = datetime.datetime.now(datetime.timezone.utc)
         self.__actions_list = actions_list
@@ -416,7 +424,7 @@ class Simulator:
     def __train(self, episodes: int):
         kwargs = {}
         self.__train_start_timestamp = datetime.datetime.now(datetime.timezone.utc)
-        env = self.env.unwrapped
+        env = self._simulation
         previous_final_export_episode_index = (
             env.plan_final_episode_exports(episodes)
             if hasattr(env, 'plan_final_episode_exports') else None
@@ -429,7 +437,7 @@ class Simulator:
 
             else:
                 # An episode of `time_steps` rows has `time_steps - 1` control steps.
-                kwargs = {**kwargs, 'total_timesteps': episodes*(self.env.unwrapped.time_steps - 1)}
+                kwargs = {**kwargs, 'total_timesteps': episodes*(self._simulation.time_steps - 1)}
                 self.agent = self.agent.learn(**kwargs)
         finally:
             if hasattr(env, 'plan_final_episode_exports'):
@@ -452,7 +460,7 @@ class Simulator:
     def __set_agent(self) -> Union[CityLearnAgent, StableBaselines3Agent]:
         if self.agent_filepath is None:
             try:
-                agent = self.env.unwrapped.load_agent(
+                agent = self._simulation.load_agent(
                     agent=self.agent_name,
                     env=self.env,
                     **self.agent_kwargs,
@@ -499,16 +507,57 @@ class Simulator:
         except (ImportError, ValueError, AttributeError):
             return None
     
-    def __set_env(self) -> CityLearnEnv:
-        env = CityLearnEnv(self.schema, **self.env_kwargs)
+    @property
+    def _simulation(self) -> CityLearnEnv:
+        """The simulation behind `env`, without wrappers."""
+
+        return simulation_env(self.env)
+
+    def __set_env(self) -> Union[CityLearnEnv, CityLearnParallelEnv]:
+        wrappers = []
 
         for wrapper in self.wrappers:
             wrapper_module = '.'.join(wrapper.split('.')[0:-1])
             wrapper_name = wrapper.split('.')[-1]
-            wrapper_constructor = getattr(importlib.import_module(wrapper_module), wrapper_name)
-            env = wrapper_constructor(env)
+            wrappers.append(getattr(importlib.import_module(wrapper_module), wrapper_name))
+
+        env_kwargs = dict(self.env_kwargs)
+        central_agent = env_kwargs.pop('central_agent', None)
+        central_agent = self.__schema_central_agent() if central_agent is None else central_agent
+
+        # `central_agent` picks the environment: one central agent (CityLearnEnv) or one agent per building
+        # (CityLearnParallelEnv). It defaults to the schema key of the same name, so bundled datasets run as in 3.x.
+        if parse_bool(central_agent, default=True, path='central_agent'):
+            env = CityLearnEnv(self.schema, **env_kwargs)
+
+            for wrapper in wrappers:
+                env = wrapper(env)
+
+        else:
+            env = CityLearnParallelEnv(self.schema, wrappers=wrappers, **env_kwargs)
 
         return env
+
+    def __schema_central_agent(self) -> Any:
+        """The schema's `central_agent` key, or None when the schema does not set it."""
+
+        schema = self.schema
+
+        if isinstance(schema, Mapping):
+            return schema.get('central_agent')
+
+        path = Path(schema).expanduser()
+        path = path / 'schema.json' if path.is_dir() else path
+
+        if path.is_file():
+            return FileHandler.read_json(path).get('central_agent')
+
+        offline = self.env_kwargs.get('offline', self.offline)
+
+        if str(schema) in DataSet(offline=offline).get_dataset_names():
+            return DataSet(offline=offline).get_schema(str(schema)).get('central_agent')
+
+        return None
     
     def __reset(self):
         self.env = self.__set_env()
@@ -565,9 +614,9 @@ class Simulator:
     def __training_window(self) -> List[int]:
         """First episode window of the training configuration: the whole simulation window without episode splits."""
 
-        tracker = self.env.unwrapped.episode_tracker
+        tracker = self._simulation.episode_tracker
         start, end = int(tracker.simulation_start_time_step), int(tracker.simulation_end_time_step)
-        episode_time_steps = self.env.unwrapped.episode_time_steps
+        episode_time_steps = self._simulation.episode_time_steps
 
         if episode_time_steps is None:
             return [start, end]
@@ -656,7 +705,9 @@ def main():
         'provided by stable-baselines3. To use stable-baselines3 agents, make sure to run `pip install stable-baselines3` '
         'before using the `simulate command.`'))
     subparser_simulate.add_argument('-ke', '--env_kwargs', dest='env_kwargs', type=json.loads, help=(
-        'Initialization parameters for`citylearn.citylearn.CityLearnEnv`.'))
+        'Initialization parameters for `citylearn.citylearn.CityLearnEnv`. The key `central_agent`, which defaults '
+        'to the schema key of the same name, picks the environment: true for `CityLearnEnv`, with one central agent, '
+        'false for `citylearn.parallel_env.CityLearnParallelEnv`, with one agent per building.'))
     subparser_simulate.add_argument('-ka', '--agent_kwargs', dest='agent_kwargs', type=json.loads, help=(
         'Initialization parameters for agent class.'))
     subparser_simulate.add_argument('-w', '--wrappers', dest='wrappers', type=str, nargs='+', help=(

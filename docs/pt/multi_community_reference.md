@@ -129,7 +129,6 @@ Todos os ambientes filhos têm de usar:
 | O mesmo `seconds_per_time_step` | Mantém o tempo de cada passo alinhado. |
 | A mesma duração efetiva do episódio | Mantém os lotes de treino retangulares. |
 | A mesma `interface` | Mantém estáveis os contratos dos payloads de observação/ação. |
-| O mesmo modo `central_agent` | Evita misturar semânticas de recompensa/ação centralizadas e descentralizadas. |
 | A mesma `physics_version` | Os totais do portefólio somam valores dos distritos, pelo que todas as comunidades têm de simular a mesma física. |
 | A mesma `random_stream_version` | As predefinições sorteadas (curvas e eficiências das baterias, ruído) têm de vir da mesma definição do fluxo aleatório para que os totais sejam comparáveis. |
 | A mesma `baseline_version` | Os KPI de referência do portefólio somam as referências dos distritos, pelo que a definição da referência tem de coincidir. |

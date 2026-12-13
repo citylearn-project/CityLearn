@@ -64,6 +64,7 @@ except (ModuleNotFoundError, ImportError):
 
 from citylearn.citylearn import CityLearnEnv
 from citylearn.building import Building
+from citylearn.parallel_env import CityLearnParallelEnv
 from citylearn.internal.building_ops import BuildingOpsService
 
 _BASE_BUILDING_OBSERVATIONS = Building.observations
@@ -958,8 +959,7 @@ class StableBaselines3ObservationWrapper(ObservationWrapper):
 
     def __init__(self, env: CityLearnEnv):
         _require_flat_interface(env, type(self).__name__)
-        assert env.unwrapped.central_agent, 'StableBaselines3ObservationWrapper is compatible only when env.central_agent = True.'\
-            ' First set env.central_agent = True to use this wrapper.'
+        assert env.unwrapped.central_agent, 'StableBaselines3ObservationWrapper needs one central agent: wrap a CityLearnEnv.'
         
         super().__init__(env)
         self.env: CityLearnEnv
@@ -996,8 +996,7 @@ class StableBaselines3ActionWrapper(ActionWrapper):
 
     def __init__(self, env: CityLearnEnv):
         _require_flat_interface(env, type(self).__name__)
-        assert env.unwrapped.central_agent, 'StableBaselines3ActionWrapper is compatible only when env.central_agent = True.'\
-            ' First set env.central_agent = True to use this wrapper.'
+        assert env.unwrapped.central_agent, 'StableBaselines3ActionWrapper needs one central agent: wrap a CityLearnEnv.'
         
         super().__init__(env)
         self.env: CityLearnEnv
@@ -1028,8 +1027,7 @@ class StableBaselines3RewardWrapper(RewardWrapper):
 
     def __init__(self, env: CityLearnEnv):
         _require_flat_interface(env, type(self).__name__)
-        assert env.unwrapped.central_agent, 'StableBaselines3RewardWrapper is compatible only when env.central_agent = True.'\
-            ' First set env.central_agent = True to use this wrapper.'
+        assert env.unwrapped.central_agent, 'StableBaselines3RewardWrapper needs one central agent: wrap a CityLearnEnv.'
         
         super().__init__(env)
         self.env: CityLearnEnv
@@ -1081,14 +1079,13 @@ class RLlibSingleAgentWrapper(StableBaselines3Wrapper):
 
     Notes
     -----
-    This wrapper is only compatible with an environment where 
-    :py:attr:`citylearn.citylearn.central_agent`=`True` and will initialize the 
-    environment as such, overriding any value for `central_agent` in `env_kwargs`.
+    :py:class:`citylearn.citylearn.CityLearnEnv` has one central agent; a `central_agent` key in `env_kwargs`
+    is ignored.
     """
 
     def __init__(self, env_config: Mapping[str, Any]):
         env_kwargs = dict(env_config['env_kwargs'])
-        env_kwargs['central_agent'] = True
+        env_kwargs.pop('central_agent', None)
         assert 'schema' in env_kwargs, 'missing schema key in env_kwargs.'
         env = CityLearnEnv(**env_kwargs)
 
@@ -1100,150 +1097,49 @@ class RLlibSingleAgentWrapper(StableBaselines3Wrapper):
 
         super().__init__(env)
 
-class RLlibMultiAgentObservationWrapper(ObservationWrapper):
-    """Observation wrapper for :code:`RLlib` multi-agent algorithms.
+def _removed_multi_agent_wrapper(name: str) -> type:
+    """A placeholder for a list-based multi-agent wrapper removed in CityLearn 4.0 that explains the replacement."""
 
-    Wraps observation space and observations so that they are returned 
-    as :py:class:`gymnasium.spaces.Dict` and `dict` objects respectively.
-    The keys in these objects correspond to the agent IDs i.e., 
-    policy IDs in the multi-agent.
-    
-    Parameters
-    ----------
-    env: CityLearnEnv
-        CityLearn environment.
-    """
+    def __init__(self, *args, **kwargs):
+        raise TypeError(
+            f'{name} was removed in CityLearn 4.0 with the list-based decentralised mode of CityLearnEnv. '
+            'citylearn.CityLearnParallelEnv returns dictionaries keyed by building name directly; '
+            'citylearn.wrappers.RLlibMultiAgentEnv wraps it for RLlib. See "Upgrade from 3.x to 4.0" in the '
+            'migration guide.'
+        )
 
-    def __init__(self, env: CityLearnEnv):
-        _require_flat_interface(env, type(self).__name__)
-        assert not env.unwrapped.central_agent, 'RLlibMultiAgentObservationWrapper is'\
-            ' compatible only when env.central_agent = False.'\
-                ' First set env.central_agent = False to use this wrapper.'
+    return type(name, (), {'__init__': __init__, '__doc__': 'Removed in CityLearn 4.0; use CityLearnParallelEnv.'})
 
-        super().__init__(env)
-        self.env: CityLearnEnv
 
-    @property
-    def observation_space(self) -> spaces.Dict:
-        """Parses observation space into a :py:class:`gymnasium.spaces.Dict`."""
+RLlibMultiAgentObservationWrapper = _removed_multi_agent_wrapper('RLlibMultiAgentObservationWrapper')
+RLlibMultiAgentActionWrapper = _removed_multi_agent_wrapper('RLlibMultiAgentActionWrapper')
+RLlibMultiAgentRewardWrapper = _removed_multi_agent_wrapper('RLlibMultiAgentRewardWrapper')
 
-        return spaces.Dict({f'agent_{i}': s for i, s in enumerate(self.env.observation_space)})
-
-    def observation(
-        self, observations: List[List[float]]
-    ) -> Mapping[str, np.ndarray]:
-        """Parses observation into a dictionary."""
-
-        return {f'agent_{i}': np.array(o, dtype='float32') for i, o in enumerate(observations)}
-
-class RLlibMultiAgentActionWrapper(ActionWrapper):
-    """Action wrapper for :code:`RLlib` multi-agent algorithms.
-
-    Wraps action space so that it is returned as :py:class:`gymnasium.spaces.Dict`. 
-    The keys correspond to the agent IDs i.e., policy IDs in the multi-agent. 
-    Also converts agent actions from `dict` to  data structure need by 
-    :py:meth:`citylearn.citylearn.CityLearnEnv.step`.
-    
-    Parameters
-    ----------
-    env: CityLearnEnv
-        CityLearn environment.
-    """
-
-    def __init__(self, env: CityLearnEnv):
-        _require_flat_interface(env, type(self).__name__)
-        assert not env.unwrapped.central_agent, 'RLlibMultiAgentActionWrapper is'\
-            ' compatible only when env.central_agent = False.'\
-                ' First set env.central_agent = False to use this wrapper.'
-
-        super().__init__(env)
-        self.env: CityLearnEnv
-
-    @property
-    def action_space(self) -> spaces.Dict:
-        """Parses action space into a :py:class:`gymnasium.spaces.Dict`."""
-
-        return spaces.Dict({f'agent_{i}': s for i, s in enumerate(self.env.action_space)})
-
-    def action(self, actions: Mapping[str, np.ndarray]) -> List[List[float]]:
-        """Parses actions into data structure for :py:meth:`citylearn.citylearn.CityLearnEnv.step`."""
-
-        if not isinstance(actions, Mapping):
-            raise TypeError('RLlibMultiAgentActionWrapper expects a mapping of agent_id -> action.')
-        agent_spaces = list(self.env.action_space)
-        unknown = sorted(set(actions.keys()) - {f'agent_{i}' for i in range(len(agent_spaces))})
-        if unknown:
-            raise KeyError(f'Unknown agent id(s) in action mapping: {unknown}.')
-        parsed = []
-        for i, space in enumerate(agent_spaces):
-            key = f'agent_{i}'
-            if key not in actions:
-                if isinstance(space, spaces.Discrete):
-                    parsed.append([0])
-                else:
-                    parsed.append(np.zeros(space.shape, dtype=space.dtype or 'float32').reshape(-1).tolist())
-                continue
-            raw = actions[key]
-            if np.ndim(raw) == 0:
-                parsed.append([raw.item() if isinstance(raw, np.generic) else raw])
-            else:
-                parsed.append(np.asarray(raw).reshape(-1).tolist())
-        return parsed
-
-class RLlibMultiAgentRewardWrapper(RewardWrapper):
-    """Action wrapper for :code:`RLlib` multi-agent algorithms.
-
-    Wraps action space so that it is returned as a `dict` mapping agent IDs to reward values.
-    
-    Parameters
-    ----------
-    env: CityLearnEnv
-        CityLearn environment.
-    """
-
-    def __init__(self, env: CityLearnEnv):
-        _require_flat_interface(env, type(self).__name__)
-        assert not env.unwrapped.central_agent, 'RLlibMultiAgentRewardWrapper is'\
-            ' compatible only when env.central_agent = False.'\
-                ' First set env.central_agent = False to use this wrapper.'
-
-        super().__init__(env)
-        self.env: CityLearnEnv
-
-    def reward(self, reward: List[float]) -> Mapping[str, float]:
-        """Parses reward into a `dict`."""
-
-        return {f'agent_{i}': r for i, r in enumerate(reward)}
 
 class RLlibMultiAgentEnv(MultiAgentEnv):
-    """Wrapper for :code:`RLlib` multi-agent algorithms.
+    """:code:`RLlib` multi-agent environment: a thin layer over :py:class:`citylearn.parallel_env.CityLearnParallelEnv`.
 
-    Converts, observation and action spaces to :py:class:`gymnasium.spaces.Dict`.
-    Also converts `observations`, `actions`, `rewards`, `terminated`, and `truncated`
-    to dictionaries where necessary. The dictionary keys correspond to the agent IDs i.e., 
-    policy IDs in the multi-agent. Agent IDs are accessible through the `_agent_ids` property. 
-    The initialized environment is a :py:class:`ray.rllib.env.MultiAgentEnv` object 
-    and has an `env` attribute that is :py:class:`citylearn.citylearn.CityLearnEnv` object.
+    Agent IDs are the building names, as in :py:class:`citylearn.parallel_env.CityLearnParallelEnv`, whose
+    per-agent dictionaries RLlib reads directly; this class adds the ``'__all__'`` flags RLlib expects and RLlib's
+    ``env_config`` constructor. Its `env` attribute is the :py:class:`citylearn.parallel_env.CityLearnParallelEnv`.
     
     Parameters
     ----------
     env_config: Mapping[str, Any]
         Dictionary providing initialization parameters for the environment.
         Must contain `env_kwargs` as a key where `env_kwargs` is a `dict` used to 
-        initialize :py:class:`citylearn.citylearn.CityLearnEnv`. Thus it must 
-        contain all with positional arguments needed for intialization and 
-        optionally contain optional  intialization arguments. `env_config` can also 
-        contain a `wrappers` key that is a list of :py:mod:`citylearn.wrappers` 
-        classes to wrap :py:class:`citylearn.citylearn.CityLearnEnv` with. Wrapping
+        initialize :py:class:`citylearn.parallel_env.CityLearnParallelEnv`, including its `schema`. `env_config`
+        can also contain a `wrappers` key that is a list of :py:mod:`citylearn.wrappers` classes to wrap the
+        per-building simulation with, as the `wrappers` argument of
+        :py:class:`citylearn.parallel_env.CityLearnParallelEnv`. Wrapping
         with :py:class:`citylearn.wrappers.ClippedObservationWrapper` is recommended
         to avoid having the simulation terminating prematurely with an error due to
         out of bound observations relative to the observation space.
 
     Notes
     -----
-    This wrapper is only compatible with an environment where 
-    :py:attr:`citylearn.citylearn.central_agent`=`False` and will initialize the 
-    environment as such, overriding any value for `central_agent` in `env_kwargs`.
+    Up to CityLearn 3.x, agent IDs were ``agent_0``, ``agent_1``, ... in building order, and a missing agent's
+    action defaulted to zeros; every agent now acts at every step. A `central_agent` key in `env_kwargs` is ignored.
     """
     
     def __init__(self, env_config: Mapping[str, Any]):
@@ -1259,58 +1155,52 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
 
         super().__init__()
         env_kwargs = dict(env_config['env_kwargs'])
-        env_kwargs['central_agent'] = False
+        env_kwargs.pop('central_agent', None)
         assert 'schema' in env_kwargs, 'missing schema key in env_kwargs.'
-        env = CityLearnEnv(**env_kwargs)
-
-        wrappers = env_config.get('wrappers')
-        wrappers = [] if wrappers is None else wrappers
-
-        for w in wrappers:
-            env = w(env)
-
-        env = RLlibMultiAgentActionWrapper(env)
-        env = RLlibMultiAgentObservationWrapper(env)
-        env = RLlibMultiAgentRewardWrapper(env)
-        self.env: CityLearnEnv = env
-        self._agent_ids = [f'agent_{i}' for i in range(len(self.buildings))]
+        self.env = CityLearnParallelEnv(wrappers=env_config.get('wrappers'), **env_kwargs)
+        self._agent_ids = list(self.env.possible_agents)
         # RLlib's new API stack reads the agent IDs and the per-agent spaces from these attributes.
         self.agents = list(self._agent_ids)
         self.possible_agents = list(self._agent_ids)
-        self.observation_space: spaces.Dict = self.env.observation_space
-        self.action_space: spaces.Dict = self.env.action_space
-        self.observation_spaces = dict(self.observation_space.spaces)
-        self.action_spaces = dict(self.action_space.spaces)
+        self.observation_spaces = {a: self.env.observation_space(a) for a in self._agent_ids}
+        self.action_spaces = {a: self.env.action_space(a) for a in self._agent_ids}
+        self.observation_space = spaces.Dict(self.observation_spaces)
+        self.action_space = spaces.Dict(self.action_spaces)
 
     @property
     def time_step(self) -> int:
-        """Convenience property for :py:meth:`citylearn.citylearn.CityLearnEnv.time_step`."""
+        """Convenience property for :py:attr:`citylearn.parallel_env.CityLearnParallelEnv.time_step`."""
 
-        return self.env.unwrapped.time_step
+        return self.env.time_step
 
     @property
     def buildings(self) -> List[Building]:
-        """Convenience property for :py:meth:`citylearn.citylearn.CityLearnEnv.buildings`."""
+        """Convenience property for :py:attr:`citylearn.parallel_env.CityLearnParallelEnv.buildings`."""
 
-        return self.env.unwrapped.buildings
+        return self.env.buildings
     
     @property
     def terminated(self) -> bool:
-        """Convenience property for :py:meth:`citylearn.citylearn.CityLearnEnv.terminated`."""
+        """Convenience property for :py:attr:`citylearn.parallel_env.CityLearnParallelEnv.terminated`."""
 
-        return self.env.unwrapped.terminated
+        return self.env.terminated
+
+    @staticmethod
+    def _all_flags(terminations, truncations):
+        terminations = {**terminations, '__all__': all(terminations.values())}
+        truncations = {**truncations, '__all__': all(truncations.values())}
+
+        return terminations, truncations
 
     def step(
             self, action_dict: Mapping[str, np.ndarray]
     ) -> Tuple[Mapping[str, np.ndarray], Mapping[str, float], Mapping[str, bool], Mapping[str, bool], Mapping[str, dict]]:
-        """Calls :py:meth:`citylearn.citylearn.CityLearnEnv.step` and parses returned values into dictionaries."""
+        """Calls :py:meth:`citylearn.parallel_env.CityLearnParallelEnv.step` and adds the ``'__all__'`` flags."""
 
-        observations, reward, terminated, truncated, info = self.env.step(action_dict)
-        terminated = {'__all__': terminated, **{a: terminated for a in self._agent_ids}}
-        truncated = {'__all__': truncated, **{a: truncated for a in self._agent_ids}}
-        info = {a: info for a in self._agent_ids}
+        observations, rewards, terminations, truncations, infos = self.env.step(action_dict)
+        terminations, truncations = self._all_flags(terminations, truncations)
 
-        return observations, reward, terminated, truncated, info
+        return observations, rewards, terminations, truncations, infos
 
     def step_many(
         self,
@@ -1319,31 +1209,27 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
         stop_on_done: bool = True,
         return_substeps: bool = False,
     ):
-        observations, reward, terminated, truncated, info = self.env.step_many(
+        observations, rewards, terminations, truncations, infos = self.env.step_many(
             action_dict,
             repeat_steps=repeat_steps,
             stop_on_done=stop_on_done,
             return_substeps=return_substeps,
         )
-        terminated = {'__all__': terminated, **{a: terminated for a in self._agent_ids}}
-        truncated = {'__all__': truncated, **{a: truncated for a in self._agent_ids}}
-        info = {a: info for a in self._agent_ids}
-        return observations, reward, terminated, truncated, info
+        terminations, truncations = self._all_flags(terminations, truncations)
+
+        return observations, rewards, terminations, truncations, infos
 
     def evaluate(self, **kwargs) -> pd.DataFrame:
-        """Convenience method for :py:meth:`citylearn.citylearn.CityLearnEnv.evaluate`."""
+        """Convenience method for :py:meth:`citylearn.parallel_env.CityLearnParallelEnv.evaluate`."""
 
-        return self.env.unwrapped.evaluate(**kwargs)
+        return self.env.evaluate(**kwargs)
 
     def evaluate_v2(self, **kwargs) -> pd.DataFrame:
-        """Convenience method for :py:meth:`citylearn.citylearn.CityLearnEnv.evaluate_v2`."""
+        """Convenience method for :py:meth:`citylearn.parallel_env.CityLearnParallelEnv.evaluate_v2`."""
 
-        return self.env.unwrapped.evaluate_v2(**kwargs)
+        return self.env.evaluate_v2(**kwargs)
 
     def reset(self, *, seed: int = None, options: Mapping[str, Any] = None) -> Tuple[Mapping[str, np.ndarray], Mapping[str, dict]]:
-        """Calls :py:meth:`citylearn.citylearn.CityLearnEnv.reset` and parses returned values into dictionaries."""
+        """Calls :py:meth:`citylearn.parallel_env.CityLearnParallelEnv.reset`."""
 
-        observations, info = self.env.reset(seed=seed, options=options)
-        info = {a: info for a in self._agent_ids}
-
-        return observations, info
+        return self.env.reset(seed=seed, options=options)

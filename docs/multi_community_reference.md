@@ -129,7 +129,6 @@ All child environments must use:
 | Same `seconds_per_time_step` | Keeps step time aligned. |
 | Same effective episode length | Keeps training batches rectangular. |
 | Same `interface` | Keeps observation/action payload contracts stable. |
-| Same `central_agent` mode | Avoids mixing centralized and decentralized reward/action semantics. |
 | Same `physics_version` | Portfolio totals add up district values, so every community must simulate the same physics. |
 | Same `random_stream_version` | Randomly drawn defaults (battery curves, efficiencies, noise) must come from the same stream definition for the totals to be comparable. |
 | Same `baseline_version` | Portfolio baseline KPIs add up district baselines, so the baseline definition must match. |
