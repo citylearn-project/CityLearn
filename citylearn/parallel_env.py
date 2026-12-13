@@ -15,6 +15,10 @@ __all__ = ['CityLearnParallelEnv']
 AgentID = str
 
 
+class _UnsupportedLayoutError(ValueError):
+    """The schema needs the entity interface or a dynamic topology, which CityLearnParallelEnv does not support yet."""
+
+
 class _PerBuildingCityLearnEnv(CityLearnEnv):
     """The simulation that :class:`CityLearnParallelEnv` runs: a `CityLearnEnv` with one agent per building.
 
@@ -90,7 +94,7 @@ class CityLearnParallelEnv(ParallelEnv):
         if simulation.interface != 'flat' or simulation.topology_mode != 'static':
             interface, topology_mode = simulation.interface, simulation.topology_mode
             simulation.close()
-            raise ValueError(
+            raise _UnsupportedLayoutError(
                 f"CityLearnParallelEnv supports interface='flat' with topology_mode='static' only, got "
                 f"interface='{interface}' and topology_mode='{topology_mode}'. Several bundled datasets, such as "
                 "pt_rec_* and the three-phase demos, default to the entity interface: pass interface='flat'. "

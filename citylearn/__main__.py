@@ -16,7 +16,7 @@ from typing import Any, List, Mapping, Tuple, Union
 import uuid
 from citylearn.agents.base import Agent as CityLearnAgent, simulation_env
 from citylearn.citylearn import CityLearnEnv
-from citylearn.parallel_env import CityLearnParallelEnv
+from citylearn.parallel_env import CityLearnParallelEnv, _UnsupportedLayoutError
 from citylearn.internal.histories import default_history
 from citylearn.data import DataSet, get_settings
 from citylearn.__init__ import __version__
@@ -523,18 +523,27 @@ class Simulator:
 
         env_kwargs = dict(self.env_kwargs)
         central_agent = env_kwargs.pop('central_agent', None)
-        central_agent = self.__schema_central_agent() if central_agent is None else central_agent
+        from_schema = central_agent is None
+        central_agent = self.__schema_central_agent() if from_schema else central_agent
 
         # `central_agent` picks the environment: one central agent (CityLearnEnv) or one agent per building
         # (CityLearnParallelEnv). It defaults to the schema key of the same name, so bundled datasets run as in 3.x.
-        if parse_bool(central_agent, default=True, path='central_agent'):
-            env = CityLearnEnv(self.schema, **env_kwargs)
+        # A schema that asks for one agent per building on the entity interface or a dynamic topology, which
+        # CityLearnParallelEnv does not support yet, runs with one central agent; `-ke` asking for it raises.
+        if not parse_bool(central_agent, default=True, path='central_agent'):
+            try:
+                return CityLearnParallelEnv(self.schema, wrappers=wrappers, **env_kwargs)
 
-            for wrapper in wrappers:
-                env = wrapper(env)
+            except _UnsupportedLayoutError as error:
+                if not from_schema:
+                    raise
 
-        else:
-            env = CityLearnParallelEnv(self.schema, wrappers=wrappers, **env_kwargs)
+                LOGGER.warning(f'{error} Running with one central agent in CityLearnEnv instead.')
+
+        env = CityLearnEnv(self.schema, **env_kwargs)
+
+        for wrapper in wrappers:
+            env = wrapper(env)
 
         return env
 
