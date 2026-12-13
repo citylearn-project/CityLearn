@@ -6,10 +6,13 @@ tests/data/multi_agent_equivalence/reference_entity.json.gz holds rollouts with 
 generate_entity.py next to it), on pt_rec_4 and on windows of the dynamic topology demo where a member joins, assets
 come and go, and a member leaves. The same actions, given as each agent's action tables, must give the same entity
 tables, members, rewards and KPIs; the built-in agents that support the entity interface must give the same KPIs.
+
+IDs, members, row keys and masks must match exactly. Float values are compared with a tolerance far tighter than any
+change in behaviour: the last digits of sums change with the numpy and pandas builds (up to about 1e-13 relative
+between the recording machine and CI).
 """
 
 import gzip
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -35,6 +38,8 @@ with gzip.open(REFERENCE, 'rt', encoding='utf-8') as f:
     _REFERENCE = json.load(f)
 
 CASES = sorted(_REFERENCE['cases'])
+RTOL = 1.0e-9
+ATOL = 1.0e-9
 
 
 # Same rules as generate_entity.py.
@@ -54,19 +59,27 @@ def _kpi_rows(frame):
     return rows
 
 
-def _kpi_digest(rows):
-    rows = sorted([c, level, name, None if value is None else float(value).hex()] for c, level, name, value in rows)
-    return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+def _assert_values_close(actual, expected, label):
+    """`actual` and `expected` hold the same values up to RTOL and ATOL, with None or NaN in the same places."""
+
+    actual = np.array([np.nan if v is None else v for v in actual], dtype=np.float64)
+    expected = np.array([np.nan if v is None else v for v in expected], dtype=np.float64)
+    np.testing.assert_allclose(actual, expected, rtol=RTOL, atol=ATOL, equal_nan=True, err_msg=label)
 
 
-def _table_digests(observations):
-    digests = {}
+def _assert_kpis_close(frame, keys, values, label):
+    rows = _kpi_rows(frame)
+    assert [row[:3] for row in rows] == keys, label
+    _assert_values_close([row[3] for row in rows], values, label)
 
-    for name, table in observations['tables'].items():
-        values = np.ascontiguousarray(table, dtype=np.float64)
-        digests[name] = hashlib.sha256(repr(values.shape).encode() + values.tobytes()).hexdigest()
 
-    return digests
+def _assert_tables_close(actual, expected, label):
+    assert set(actual) == set(expected), label
+
+    for name, table in expected.items():
+        table = np.asarray(table, dtype=np.float64)
+        assert actual[name].shape == table.shape, f'{label} {name}'
+        np.testing.assert_allclose(actual[name], table, rtol=RTOL, atol=ATOL, equal_nan=True, err_msg=f'{label} {name}')
 
 
 def _make_env(case):
@@ -110,7 +123,7 @@ def _action_tables(env, agent, values):
 
 
 def _tables(env):
-    return {name: np.array(table) for name, table in env.simulation.observations['tables'].items()}
+    return {name: np.array(table, dtype=np.float64) for name, table in env.simulation.observations['tables'].items()}
 
 
 def _rollout(case, as_tables=True):
@@ -118,7 +131,6 @@ def _rollout(case, as_tables=True):
     observations, _ = env.reset()
     record = {
         'members': [list(env.agents)],
-        'table_digests': [_table_digests(env.simulation.observations)],
         'table_ids': [{name: spec['ids'] for name, spec in env.simulation.entity_specs['tables'].items()}],
         'observations': [observations],
         'tables': [_tables(env)],
@@ -141,7 +153,6 @@ def _rollout(case, as_tables=True):
         observations, rewards, terminations, _, _ = env.step(actions)
         assert list(rewards)[:len(acting)] == acting
         record['members'].append([b.name for b in env.buildings])
-        record['table_digests'].append(_table_digests(env.simulation.observations))
         record['table_ids'].append({name: spec['ids'] for name, spec in env.simulation.entity_specs['tables'].items()})
         record['observations'].append(observations)
         record['tables'].append(_tables(env))
@@ -165,13 +176,19 @@ def test_members_and_entity_tables_match_3x(case_rollout):
 
     assert record['members'] == reference['members']
     assert record['table_ids'] == reference['table_ids']
-    assert record['table_digests'] == reference['table_digests']
+    assert len(record['tables']) == len(reference['tables'])
+
+    for step, (tables, expected) in enumerate(zip(record['tables'], reference['tables'])):
+        _assert_tables_close(tables, expected, f'step {step}')
 
 
 def test_rewards_match_3x(case_rollout):
     _, reference, _, record = case_rollout
 
-    assert record['rewards'] == reference['rewards']
+    assert [len(rewards) for rewards in record['rewards']] == [len(rewards) for rewards in reference['rewards']]
+
+    for step, (rewards, expected) in enumerate(zip(record['rewards'], reference['rewards'])):
+        _assert_values_close(rewards, expected, f'step {step}')
 
 
 def test_kpis_match_3x(case_rollout):
@@ -181,19 +198,13 @@ def test_kpis_match_3x(case_rollout):
     assert set(actual) == set(expected)
 
     for key, value in expected.items():
-        assert actual[key] == (None if value is None else pytest.approx(value, rel=1.0e-9, abs=1.0e-12)), key
+        assert actual[key] == (None if value is None else pytest.approx(value, rel=RTOL, abs=ATOL)), key
 
-    rows = _kpi_rows(env.evaluate_v2())
-    assert len(rows) == reference['evaluate_v2']['count']
-    assert [r for r in rows if r[1] == 'district'] == reference['evaluate_v2']['district']
-    assert _kpi_digest(rows) == reference['evaluate_v2']['digest']
+    _assert_kpis_close(env.evaluate_v2(), reference['evaluate_v2_keys'], reference['evaluate_v2'], 'evaluate_v2')
 
 
 def test_agent_observations_are_their_rows_of_the_entity_tables(case_rollout):
-    _, reference, env, record = case_rollout
-
-    if reference['tables'] is not None:
-        assert [{k: v.tolist() for k, v in tables.items()} for tables in record['tables']] == reference['tables']
+    _, _, env, record = case_rollout
 
     for observations, tables, ids in zip(record['observations'], record['tables'], record['table_ids']):
         for agent, observation in observations.items():
@@ -237,15 +248,25 @@ def test_departed_and_joined_members(case_rollout):
 
 
 def test_flat_action_vectors_give_the_same_rollout():
+    """Action tables and flat vectors with the same values act the same, to the last bit, in the same process."""
+
     case = _REFERENCE['cases']['pt_rec_4']
-    env, record = _rollout(case, as_tables=False)
+    table_env, table_record = _rollout(case, as_tables=True)
+    flat_env, flat_record = _rollout(case, as_tables=False)
 
     try:
-        assert record['table_digests'] == case['table_digests']
-        assert _kpi_digest(_kpi_rows(env.evaluate_v2())) == case['evaluate_v2']['digest']
+        assert flat_record['members'] == table_record['members']
+        assert flat_record['rewards'] == table_record['rewards']
+
+        for flat_tables, tables in zip(flat_record['tables'], table_record['tables'], strict=True):
+            assert set(flat_tables) == set(tables)
+            assert all(np.array_equal(flat_tables[k], tables[k], equal_nan=True) for k in tables)
+
+        assert _kpi_rows(flat_env.evaluate_v2()) == _kpi_rows(table_env.evaluate_v2())
 
     finally:
-        env.close()
+        table_env.close()
+        flat_env.close()
 
 
 @pytest.mark.parametrize('case_name', CASES)
@@ -257,10 +278,12 @@ def test_built_in_agents_match_3x(case_name, agent_name):
 
     try:
         AGENTS[agent_name](env).learn(episodes=1)
-        rows = _kpi_rows(env.evaluate_v2())
-        assert [r for r in rows if r[1] == 'district'] == expected['evaluate_v2']['district']
-        assert _kpi_digest(rows) == expected['evaluate_v2']['digest']
-        assert [[float(r) for r in rewards] for rewards in env.simulation.rewards[1:]] == expected['rewards']
+        _assert_kpis_close(env.evaluate_v2(), case['evaluate_v2_keys'], expected['evaluate_v2'], 'evaluate_v2')
+        rewards = [[float(r) for r in step] for step in env.simulation.rewards[1:]]
+        assert [len(step) for step in rewards] == [len(step) for step in expected['rewards']]
+
+        for step, (values, expected_values) in enumerate(zip(rewards, expected['rewards'])):
+            _assert_values_close(values, expected_values, f'rewards, step {step}')
 
     finally:
         env.close()

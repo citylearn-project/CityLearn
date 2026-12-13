@@ -9,16 +9,15 @@ CityLearnParallelEnv. These references were written with that mode under the ent
     cd /tmp/citylearn-3.x && PYTHONPATH=$PWD python tests/data/multi_agent_equivalence/generate_entity.py
 
 Each case steps every member with fixed flat-like actions, one vector per active member, and writes the entity
-tables, the active members, the rewards and the KPIs (``evaluate`` and ``evaluate_v2``) to
-``reference_entity.json.gz``. To keep the file small, the entity tables are written whole only for pt_rec_4 and as
-a SHA-256 digest of their float64 bytes at every step, and ``evaluate_v2`` as its district rows and a digest of all
-its rows. The dynamic cases are short windows of the dynamic topology demo around a member that
-joins, assets that come and go, and a member that leaves. Each case also records the ``evaluate_v2`` KPIs of the
-built-in agents that support the entity interface, after one episode of ``learn``.
+tables at every step, the active members, the rewards and the KPIs (``evaluate`` and ``evaluate_v2``) to
+``reference_entity.json.gz``. The values are written whole, because the test compares them with a tolerance: the last
+digits of sums change with the numpy and pandas builds. To keep the file small, ``evaluate_v2`` is written as the list
+of its row keys, once per case, and the values of each run. The dynamic cases are short windows of the dynamic
+topology demo around a member that joins, assets that come and go, and a member that leaves. Each case also records
+the ``evaluate_v2`` KPIs of the built-in agents that support the entity interface, after one episode of ``learn``.
 """
 
 import gzip
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -72,28 +71,18 @@ def kpi_rows(frame):
     return rows
 
 
-def kpi_digest(rows):
-    """SHA-256 of every KPI row, with exact values."""
+def evaluate_v2_values(frame, keys):
+    """The values of the `evaluate_v2` rows, in the order of `keys`, the row keys of the case's first run."""
 
-    rows = sorted([c, level, name, None if value is None else float(value).hex()] for c, level, name, value in rows)
-    return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
-
-
-def evaluate_v2_rows(frame):
     rows = kpi_rows(frame)
-    return {'district': [r for r in rows if r[1] == 'district'], 'count': len(rows), 'digest': kpi_digest(rows)}
+    run_keys = [row[:3] for row in rows]
 
+    if not keys:
+        keys.extend(run_keys)
 
-def table_digests(observations):
-    """SHA-256 of each entity table's shape and float64 bytes."""
+    assert run_keys == keys, 'The KPI rows of a case differ between runs.'
 
-    digests = {}
-
-    for name, table in observations['tables'].items():
-        values = np.ascontiguousarray(table, dtype=np.float64)
-        digests[name] = hashlib.sha256(repr(values.shape).encode() + values.tobytes()).hexdigest()
-
-    return digests
+    return [row[3] for row in rows]
 
 
 def full_tables(observations):
@@ -119,8 +108,7 @@ def rollout(case):
     record = {
         'members': [[b.name for b in env.buildings]],
         'action_names': [],
-        'table_digests': [table_digests(observations)],
-        'tables': [full_tables(observations)] if 'window' not in case else None,
+        'tables': [full_tables(observations)],
         'table_ids': [{name: spec['ids'] for name, spec in env.entity_specs['tables'].items()}],
         'rewards': [],
     }
@@ -138,29 +126,27 @@ def rollout(case):
         ]
         observations, rewards, terminated, truncated, _ = env.step(actions)
         record['members'].append([b.name for b in env.buildings])
-        record['table_digests'].append(table_digests(observations))
-
-        if record['tables'] is not None:
-            record['tables'].append(full_tables(observations))
+        record['tables'].append(full_tables(observations))
         record['table_ids'].append({name: spec['ids'] for name, spec in env.entity_specs['tables'].items()})
         record['rewards'].append([float(r) for r in rewards])
         time_step += 1
 
     record['evaluate'] = kpi_rows(env.evaluate())
-    record['evaluate_v2'] = evaluate_v2_rows(env.evaluate_v2())
+    record['evaluate_v2_keys'] = []
+    record['evaluate_v2'] = evaluate_v2_values(env.evaluate_v2(), record['evaluate_v2_keys'])
     env.close()
 
     return record
 
 
-def agent_kpis(case):
+def agent_kpis(case, keys):
     kpis = {}
 
     for name, agent_class in AGENTS.items():
         env = make_env(case)
         agent_class(env).learn(episodes=1)
         kpis[name] = {
-            'evaluate_v2': evaluate_v2_rows(env.evaluate_v2()),
+            'evaluate_v2': evaluate_v2_values(env.evaluate_v2(), keys),
             'rewards': [[float(r) for r in rewards] for rewards in env.rewards[1:]],
         }
         env.close()
@@ -172,7 +158,8 @@ def main():
     reference = {'citylearn_version': citylearn.__version__, 'cases': {}}
 
     for name, case in CASES.items():
-        reference['cases'][name] = {**case, **rollout(case), 'agents': agent_kpis(case)}
+        record = rollout(case)
+        reference['cases'][name] = {**case, **record, 'agents': agent_kpis(case, record['evaluate_v2_keys'])}
         print(name, 'done', flush=True)
 
     with gzip.open(OUTPUT / 'reference_entity.json.gz', 'wt', encoding='utf-8') as f:
