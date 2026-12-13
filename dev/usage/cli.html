@@ -195,7 +195,7 @@
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 usage: citylearn [-h] [--version]
-                 {run_work_order,list_datasets,list_default_time_series_variables,simulate}
+                 {convert_sumo_trace,run_work_order,list_datasets,list_default_time_series_variables,simulate}
                  ...
 
 An open source Farama Foundation Gymnasium environment for benchmarking
@@ -210,7 +210,9 @@ options:
   --version             show program&#39;s version number and exit
 
 subcommands:
-  {run_work_order,list_datasets,list_default_time_series_variables,simulate}
+  {convert_sumo_trace,run_work_order,list_datasets,list_default_time_series_variables,simulate}
+    convert_sumo_trace  Convert zero-power SUMO stop and battery output to
+                        charger schedules with fixed trip energy.
     run_work_order      Run commands in parallel. Useful for running many
                         `citylearn simulate` commands in parallel.
     list_datasets       Lists available dataset names that can be parsed as
