@@ -108,7 +108,7 @@ def test_long_audit_writes_current_and_historical_evaluation_progress(tmp_path):
     initial = scenario(tmp_path, phase_limits=True)
     schema = deepcopy(initial.schema)
     initial.close()
-    schema['community_market']['grid_export_price'] = 0.0
+    schema['community_market']['attributes']['grid_export_price'] = 0.0
     path = tmp_path / 'schema.json'
     path.write_text(json.dumps(schema))
     output = tmp_path / 'audit-output'

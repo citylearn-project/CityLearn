@@ -282,9 +282,7 @@ def test_invalid_episode_windows_are_rejected(window):
 @pytest.mark.parametrize("value, expected", [(False, False), ("false", False), ("no", False), ("0", False), ("true", True), (True, True)])
 def test_local_trading_flag_parses_strings(value, expected):
     schema = _schema(PLUS_EVS)
-    schema.setdefault("community_market", {})
-    schema["community_market"]["enabled"] = True
-    schema["community_market"]["local_trading_enabled"] = value
+    schema["community_market"] = {"enabled": True, "type": "settlement", "attributes": {"local_trading_enabled": value}}
     env = CityLearnEnv(schema, episode_time_steps=4)
     assert env.community_market_local_enabled is expected
 
@@ -344,9 +342,7 @@ def test_balance_audit_reads_the_parsed_local_trading_flag():
     from citylearn.internal.balance_audit import IndependentBalanceAudit
 
     schema = _schema(PLUS_EVS)
-    schema.setdefault("community_market", {})
-    schema["community_market"]["enabled"] = True
-    schema["community_market"]["local_trading_enabled"] = "false"
+    schema["community_market"] = {"enabled": True, "type": "settlement", "attributes": {"local_trading_enabled": "false"}}
     env = CityLearnEnv(schema, episode_time_steps=6, central_agent=False, random_seed=0)
     env.reset()
     with IndependentBalanceAudit(env) as audit:
@@ -357,9 +353,7 @@ def test_balance_audit_reads_the_parsed_local_trading_flag():
 
 def test_null_local_trading_flag_keeps_its_previous_meaning():
     schema = _schema(PLUS_EVS)
-    schema.setdefault("community_market", {})
-    schema["community_market"]["enabled"] = True
-    schema["community_market"]["local_trading_enabled"] = None
+    schema["community_market"] = {"enabled": True, "type": "settlement", "attributes": {"local_trading_enabled": None}}
     assert CityLearnEnv(schema, episode_time_steps=4).community_market_local_enabled is False
 
 

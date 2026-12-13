@@ -18,7 +18,7 @@ def test_market_savings_exclude_external_export_revenue(
     path = _write_residual_market_schema(tmp_path)
     schema = json.loads(path.read_text())
     schema['root_directory'] = str(path.parent)
-    schema['community_market'].update(
+    schema['community_market']['attributes'].update(
         settlement_version=2,
         grid_export_price=export_price,
         local_trading_enabled=local_trading,

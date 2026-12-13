@@ -86,7 +86,10 @@ def _market_env(tmp_path, tariffs):
     path = _build_two_building_market_schema(tmp_path)
     schema = json.loads(path.read_text())
     if tariffs is not None:
-        schema["community_market"].update(settlement_version=2, tariff_files={"Building_A": "a.csv", "Building_B": "b.csv"})
+        schema["community_market"]["attributes"].update(
+            settlement_version=2,
+            tariff_files={"Building_A": "a.csv", "Building_B": "b.csv"},
+        )
         for file, buy, sell in tariffs:
             pd.DataFrame({"grid_export_price": [.1, .1], "community_buy_price": [buy, buy],
                           "community_sell_price": [sell, sell]}).to_csv(path.parent / file, index=False)

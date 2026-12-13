@@ -1113,9 +1113,12 @@ def test_r2_h16_m2_m3_m4_m9_and_m15_rule_engine_multi_community_audits_and_dr(tm
     }
     s_mkt["community_market"] = {
         "enabled": True,
-        "settlement_version": 2,
-        "grid_export_price": 0.05,
-        "tariff_files": {"Building_1": "tariff_b1.csv"},
+        "type": "settlement",
+        "attributes": {
+            "settlement_version": 2,
+            "grid_export_price": 0.05,
+            "tariff_files": {"Building_1": "tariff_b1.csv"},
+        },
     }
     e_mkt = CityLearnEnv(copy.deepcopy(s_mkt), root_directory=str(tmp_path), export_kpis_on_episode_end=False)
     try:

@@ -35,7 +35,7 @@ INVENTORY = {
     "observation_bundles": {
         "entity_core_electrical", "entity_community_operational", "entity_forecasts_existing",
         "entity_forecasts_derived", "entity_temporal_derived", "entity_action_feedback", "entity_demand_response",
-        "entity_robustness",
+        "entity_robustness", "entity_market",
     },
     "derived_forecasts": {"load_pv_method", "persistence_period_seconds", "cold_start", "price_source",
                           "price_horizon_steps"},
@@ -97,10 +97,15 @@ INVENTORY = {
         "random_seed", "max_charge_kw", "max_discharge_kw", "min_soc", "max_soc", "charging_efficiency",
         "discharging_efficiency",
     },
-    "community_market": {"enabled", "local_price_ratio_to_grid_import", "intra_community_sell_ratio",
-                         "settlement_version", "grid_export_price", "tariff_files", "local_trading_enabled",
-                         "import_member_weights", "kpis", "matching_granularity", "counterfactual"},
+    "community_market": {"enabled", "type", "attributes", "kpis"},
     "community_market.kpis": {"community_local_traded_enabled", "community_self_consumption_enabled"},
+    "SettlementMechanism": {
+        "local_price_ratio_to_grid_import", "settlement_version", "grid_export_price", "tariff_files",
+        "local_trading_enabled", "import_member_weights", "matching_granularity", "counterfactual",
+    },
+    "UniformDoubleAuction": {
+        "price_step", "bid_levels", "grid_export_price", "participants", "max_bid_quantity_kwh",
+    },
     "demand_response": {"enabled", "requests_file", "baseline_method", "baseline_window_seconds",
                         "allow_overlapping_requests", "request_purposes"},
     "robustness": {"enabled", "events_file", "random_seed", "missing_replacement_value", "modules",
@@ -114,7 +119,7 @@ INVENTORY = {
 
 # Keys of the inventory that the full reference schema leaves out, and why.
 NOT_IN_REFERENCE_SCHEMA = {
-    ("community_market", "intra_community_sell_ratio"): "legacy alias of local_price_ratio_to_grid_import",
+    ("UniformDoubleAuction", "*"): "full reference schema sets community_market.type to 'settlement'",
     ("charger", "autosize"): "accepted and ignored",
     ("escalator", "*"): "an escalator needs its own passenger file",
     ("escalator.attributes", "*"): "an escalator needs its own passenger file",
@@ -154,7 +159,7 @@ CONSTRUCTOR_ONLY = {"offline", "solar_generation", "time_step_ratio", "render_di
                     "simulate_power_outage", "random_stream_namespace"}
 
 LOADER_FILES = (
-    "citylearn.py", "building.py", "data.py", "community_dataset.py", "multi_community.py",
+    "citylearn.py", "building.py", "data.py", "community_dataset.py", "multi_community.py", "market.py",
     "internal/loading.py", "internal/loading_components.py", "internal/loading_inputs.py", "internal/temporal.py",
     "internal/market_config.py", "internal/demand_response.py", "internal/robustness.py",
     "internal/observation_contract.py", "internal/topology.py", "internal/entity_interface.py",
@@ -210,11 +215,16 @@ def test_inventory_matches_the_code_constants():
     from citylearn.internal import market_config
     from citylearn.internal.entity_interface import CityLearnEntityInterfaceService
     from citylearn.internal.loading_components import _CHARGER_KEYS
+    from citylearn.market import SettlementMechanism, UniformDoubleAuction
     from citylearn.multi_community import MultiCommunityEnv
     from citylearn.power_outage import ReliabilityMetricsPowerOutage
 
     assert set(market_config.KNOWN_KEYS) == INVENTORY["community_market"]
     assert set(market_config.KNOWN_KPI_KEYS) == INVENTORY["community_market.kpis"]
+    assert set(market_config.SETTLEMENT_ATTRIBUTE_KEYS) == INVENTORY["SettlementMechanism"]
+    assert set(market_config.UNIFORM_DOUBLE_AUCTION_ATTRIBUTE_KEYS) == INVENTORY["UniformDoubleAuction"]
+    assert init_parameters(SettlementMechanism) == INVENTORY["SettlementMechanism"]
+    assert init_parameters(UniformDoubleAuction) == INVENTORY["UniformDoubleAuction"]
     assert set(_CHARGER_KEYS) == INVENTORY["charger"]
     assert set(Charger._attribute_names()) - LOADER_SET == INVENTORY["charger.attributes"]
     assert set(MultiCommunityEnv._COMMUNITY_KEYS) == INVENTORY["multi_community"]
@@ -289,6 +299,7 @@ def reference_levels(schema):
         "electric_vehicle.battery.attributes": [e["battery"]["attributes"] for e in evs],
         "community_market": [schema["community_market"]],
         "community_market.kpis": [schema["community_market"]["kpis"]],
+        "SettlementMechanism": [schema["community_market"]["attributes"]],
         "demand_response": [schema["demand_response"]],
         "robustness": [schema["robustness"]],
         "robustness.modules": [schema["robustness"]["modules"]],

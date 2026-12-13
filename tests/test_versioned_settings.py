@@ -18,7 +18,7 @@ from citylearn.reward_function import ComfortReward, Electric_Vehicles_Reward_Fu
 
 
 def _settlement(value):
-    return parse_community_market({'settlement_version': value})['settlement_version']
+    return parse_community_market({'type': 'settlement', 'attributes': {'settlement_version': value}})['settlement_version']
 
 
 def _input_preprocessing(value):
@@ -37,7 +37,7 @@ SETTINGS = {
     'solar_comfort_reward_version': (
         lambda v: SolarPenaltyAndComfortReward(None, version=v).version, 2, 'ComfortReward version',
     ),
-    'settlement_version': (_settlement, 2, 'community_market.settlement_version'),
+    'settlement_version': (_settlement, 2, 'community_market.attributes.settlement_version'),
     'input_preprocessing_version': (_input_preprocessing, 2, 'dynamics.input_preprocessing_version'),
 }
 

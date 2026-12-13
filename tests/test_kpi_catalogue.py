@@ -130,6 +130,26 @@ def emitted(tmp_path_factory):
     finally:
         trip_portfolio.close()
 
+    from citylearn.agents.baseline import RBCMarketPolicy
+    import json
+
+    auction_schema = json.loads((DATASETS / "citylearn_challenge_2022_phase_all_plus_evs" / "schema.json").read_text(encoding="utf-8"))
+    auction_schema["root_directory"] = str(DATASETS / "citylearn_challenge_2022_phase_all_plus_evs")
+    auction_schema["community_market"] = {
+        "enabled": True,
+        "type": "uniform_double_auction",
+        "attributes": {"price_step": 0.01, "bid_levels": 1},
+    }
+    auction_env = CityLearnEnv(auction_schema, central_agent=True, episode_time_steps=24, render_mode="none")
+    try:
+        market_agent = RBCMarketPolicy(auction_env)
+        observations, _ = auction_env.reset(seed=0)
+        while not auction_env.terminated:
+            observations, *_ = auction_env.step(market_agent.predict(observations))
+        names |= _names(auction_env.evaluate_v2())
+    finally:
+        auction_env.close()
+
     return names
 
 

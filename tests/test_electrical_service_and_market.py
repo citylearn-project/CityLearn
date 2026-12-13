@@ -114,8 +114,11 @@ def _build_two_building_market_schema(tmp_path: Path) -> Path:
         },
         "community_market": {
             "enabled": True,
-            "intra_community_sell_ratio": 0.8,
-            "grid_export_price": 0.0,
+            "type": "settlement",
+            "attributes": {
+                "local_price_ratio_to_grid_import": 0.8,
+                "grid_export_price": 0.0,
+            },
         },
         "buildings": {
             "Building_A": {
@@ -165,9 +168,12 @@ def test_disabled_community_market_keeps_legacy_costs(tmp_path: Path):
             {
                 "community_market": {
                     "enabled": False,
-                    "intra_community_sell_ratio": 0.2,
-                    "grid_export_price": 0.9,
-                    "settlement_version": 2,
+                    "type": "settlement",
+                    "attributes": {
+                        "local_price_ratio_to_grid_import": 0.2,
+                        "grid_export_price": 0.9,
+                        "settlement_version": 2,
+                    },
                 }
             }
         ),
@@ -200,9 +206,12 @@ def test_disabled_community_market_with_string_false_keeps_legacy_costs(tmp_path
             {
                 "community_market": {
                     "enabled": "false",
-                    "intra_community_sell_ratio": 0.2,
-                    "grid_export_price": 0.9,
-                    "settlement_version": 2,
+                    "type": "settlement",
+                    "attributes": {
+                        "local_price_ratio_to_grid_import": 0.2,
+                        "grid_export_price": 0.9,
+                        "settlement_version": 2,
+                    },
                 }
             }
         ),
@@ -232,8 +241,8 @@ def test_disabled_community_market_does_not_credit_building_exports(tmp_path: Pa
         schema = json.load(f)
 
     schema["community_market"]["enabled"] = False
-    schema["community_market"]["grid_export_price"] = 0.9
-    schema["community_market"]["settlement_version"] = 2
+    schema["community_market"]["attributes"]["grid_export_price"] = 0.9
+    schema["community_market"]["attributes"]["settlement_version"] = 2
     with open(schema_path, "w", encoding="utf-8") as f:
         json.dump(schema, f, indent=2)
 

@@ -412,7 +412,7 @@ def _residual_market_kpis(tmp_path, *, local_trading, ratio=0.8):
     path = _write_residual_market_schema(tmp_path)
     schema = json.loads(path.read_text(encoding="utf-8"))
     schema["root_directory"] = str(path.parent)
-    schema["community_market"].update(local_trading_enabled=local_trading, intra_community_sell_ratio=ratio)
+    schema["community_market"]["attributes"].update(local_trading_enabled=local_trading, local_price_ratio_to_grid_import=ratio)
     env = CityLearnEnv(schema, central_agent=True, random_seed=0)
     try:
         _rollout_zero_actions(env)

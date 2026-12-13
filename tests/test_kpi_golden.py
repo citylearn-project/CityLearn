@@ -109,9 +109,12 @@ def _write_golden_schema(
     if community_market:
         schema["community_market"] = {
             "enabled": True,
-            "intra_community_sell_ratio": 0.8,
-            # Settlement version 1 pays nothing for exports, so the price is 0 (#366).
-            "grid_export_price": 0.0,
+            "type": "settlement",
+            "attributes": {
+                "local_price_ratio_to_grid_import": 0.8,
+                # Settlement version 1 pays nothing for exports, so the price is 0 (#366).
+                "grid_export_price": 0.0,
+            },
         }
 
     for name in ["Building_A", "Building_B"]:

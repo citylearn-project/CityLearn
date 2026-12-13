@@ -27,6 +27,9 @@ Agent                                       Behaviour
                                             community market is enabled, batteries support expensive
                                             periods once community import reaches a trigger
                                             (15 kW by default). Without a market it shares no energy.
+:class:`RBCMarketPolicy`                    Smart local equipment dispatch plus rational peer-to-peer
+                                            bidding and cleared-contract battery delivery when a
+                                            bid-based ``community_market`` mechanism is active.
 ==========================================  ==========================================================
 
 The three RBCs also run the HVAC (``heating_device``, ``cooling_device``,
@@ -509,6 +512,275 @@ class RBCCommunityPolicy(_RuleBasedPolicy):
     DEFINITION_VERSION = 'community-v4'
 
 
+class RBCMarketPolicy(RBCSmartPolicy):
+    """Rule-based controller for bid-based peer-to-peer electricity markets.
+
+    Combines :class:`RBCSmartPolicy` device scheduling (BESS, EV chargers,
+    deferrable appliances, and ``dataset_demand`` HVAC) with:
+
+    1. **Contract-aware battery dispatch for step** ``t``: when a positive P2P
+       sale ``q_{i,t} < 0`` cleared at ``t - 1 -> t``, discharges available
+       battery energy to back the contracted export rather than paying the
+       higher grid import price on a shortfall; when a positive P2P purchase
+       ``q_{i,t} > 0`` exceeds local demand, charges the battery to absorb the
+       contracted energy instead of curtailing it.
+    2. **Causal P2P bidding for step** ``t + 1``: submits normalized
+       ``(market_bid_quantity, market_bid_price)`` (or stepped levels ``1..K``
+       when ``bid_levels > 1``) offering expected passive PV surplus near the
+       export floor, bidding expected passive load deficit below the grid
+       import tariff, and placing optional storage charge/discharge arbitrage
+       offers according to current battery state of charge.
+
+    Works identically under both ``flat`` and ``entity`` interfaces and with
+    ``central_agent=True`` or ``central_agent=False``. When no bid-based market
+    is active, reduces identically to :class:`RBCSmartPolicy`.
+    """
+
+    DEFINITION_VERSION = 'market-p2p-v1'
+    MARKET_HYPERPARAMETER_DEFAULTS: ClassVar[Mapping[str, Any]] = {
+        'surplus_sell_price_ratio': 0.08,
+        'deficit_buy_price_ratio': 0.92,
+        'battery_buy_price_ratio': 0.35,
+        'battery_sell_price_ratio': 0.68,
+        'battery_buy_soc_threshold': 0.85,
+        'battery_sell_soc_threshold': 0.45,
+        'deliver_cleared_contracts': True,
+    }
+
+    def __init__(self, env: CityLearnEnv, hvac: str = 'dataset_demand', **hyperparameters: Any):
+        market_params: Dict[str, Any] = {}
+        remaining: Dict[str, Any] = {}
+        for key, value in hyperparameters.items():
+            if key in self.MARKET_HYPERPARAMETER_DEFAULTS:
+                market_params[key] = value
+            else:
+                remaining[key] = value
+        merged_market = {**self.MARKET_HYPERPARAMETER_DEFAULTS, **market_params}
+        self.surplus_sell_price_ratio = float(np.clip(float(merged_market['surplus_sell_price_ratio']), 0.0, 1.0))
+        self.deficit_buy_price_ratio = float(np.clip(float(merged_market['deficit_buy_price_ratio']), 0.0, 1.0))
+        self.battery_buy_price_ratio = float(np.clip(float(merged_market['battery_buy_price_ratio']), 0.0, 1.0))
+        self.battery_sell_price_ratio = float(np.clip(float(merged_market['battery_sell_price_ratio']), 0.0, 1.0))
+        self.battery_buy_soc_threshold = float(np.clip(float(merged_market['battery_buy_soc_threshold']), 0.0, 1.0))
+        self.battery_sell_soc_threshold = float(np.clip(float(merged_market['battery_sell_soc_threshold']), 0.0, 1.0))
+        self.deliver_cleared_contracts = bool(merged_market['deliver_cleared_contracts'])
+        self._explicit_market_hyperparameters = dict(market_params)
+        super().__init__(env, hvac=hvac, **remaining)
+
+    @property
+    def hyperparameters(self) -> Dict[str, Any]:
+        return {**super().hyperparameters, **self._explicit_market_hyperparameters}
+
+    def comparison_identity(self):
+        identity = super().comparison_identity()
+        identity['parameters'].update({
+            'surplus_sell_price_ratio': self.surplus_sell_price_ratio,
+            'deficit_buy_price_ratio': self.deficit_buy_price_ratio,
+            'battery_buy_price_ratio': self.battery_buy_price_ratio,
+            'battery_sell_price_ratio': self.battery_sell_price_ratio,
+            'battery_buy_soc_threshold': self.battery_buy_soc_threshold,
+            'battery_sell_soc_threshold': self.battery_sell_soc_threshold,
+            'deliver_cleared_contracts': self.deliver_cleared_contracts,
+        })
+        return identity
+
+    def predict(self, observations: Any, deterministic: bool = None) -> List[List[float]]:
+        env = self.env.unwrapped
+        if env.time_step == 0 and self.time_step != 0:
+            self.reset()
+        payload = self._payload(observations)
+        if int(getattr(env, 'topology_version', 0)) != self._attached_topology_version:
+            self._attach(payload)
+
+        names_per_building, values_per_building = self._flattener.flatten(payload)
+        market_service = getattr(env, '_community_market_service', None)
+        uses_bids = bool(getattr(market_service, 'uses_bids', False))
+        step_hours = max(float(getattr(env, 'seconds_per_time_step', 3600.0) or 3600.0) / 3600.0, 1.0e-6)
+
+        per_building = []
+        for idx, (building, (controlled, zeros), vector) in enumerate(
+            zip(env.buildings, self._layouts, self._engine.predict(values_per_building))
+        ):
+            full = [float(v) for v in zeros]
+            for position, value in zip(controlled, vector):
+                full[position] = float(value)
+            self._set_uncontrolled_actions(building, full)
+            if uses_bids and market_service is not None:
+                obs_map = dict(
+                    zip(
+                        names_per_building[idx] if idx < len(names_per_building) else (),
+                        values_per_building[idx].tolist() if idx < len(values_per_building) else (),
+                    )
+                )
+                self._apply_market_rules(
+                    building=building,
+                    actions=full,
+                    obs_map=obs_map,
+                    market_service=market_service,
+                    step_hours=step_hours,
+                )
+            per_building.append(full)
+
+        actions = [[v for vector in per_building for v in vector]] if env.central_agent else per_building
+        self.actions = actions
+        self.next_time_step()
+        return actions
+
+    def _apply_market_rules(
+        self,
+        *,
+        building: Any,
+        actions: List[float],
+        obs_map: Mapping[str, float],
+        market_service: Any,
+        step_hours: float,
+    ) -> None:
+        active = list(building.active_actions)
+        pos_by_name = {name: i for i, name in enumerate(active)}
+        low = building.action_space.low
+        high = building.action_space.high
+
+        # Causal estimate of passive non-battery net load (kWh/step): prefer derived 1h forecast when active,
+        # falling back to settled previous-step non-shiftable load minus PV generation.
+        ts_ratio = float(getattr(building, 'time_step_ratio', 1.0) or 1.0)
+        if 'forecast_net_next_1h_kw' in obs_map and float(obs_map.get('forecast_net_next_1h_kw', 0.0)) > -1.0e3:
+            passive_net_kwh = float(obs_map.get('forecast_net_next_1h_kw', 0.0)) * step_hours
+        else:
+            if 'non_shiftable_load' in obs_map and float(obs_map.get('non_shiftable_load', 0.0)) > -1.0e3:
+                load_prev = float(obs_map.get('non_shiftable_load', 0.0)) * ts_ratio
+            elif 'load_power_kw' in obs_map and float(obs_map.get('load_power_kw', 0.0)) > -1.0e3:
+                load_prev = float(obs_map.get('load_power_kw', 0.0)) * step_hours
+            else:
+                load_prev = 0.0
+            raw_pv = float(obs_map.get('solar_generation', 0.0))
+            pv_prev = raw_pv if raw_pv > -1.0e3 else 0.0
+            passive_net_kwh = load_prev - pv_prev
+        if not np.isfinite(passive_net_kwh):
+            passive_net_kwh = 0.0
+
+        # Add planned HVAC electrical consumption at step t when controlled.
+        hvac_kwh = 0.0
+        for h_name in self._HVAC_ACTIONS:
+            h_pos = pos_by_name.get(h_name)
+            if h_pos is None:
+                continue
+            act_val = float(actions[h_pos])
+            if h_name == 'cooling_device':
+                if act_val > 0.0:
+                    nom = float(getattr(getattr(building, 'cooling_device', None), 'nominal_power', 0.0) or 0.0)
+                    hvac_kwh += act_val * nom * step_hours
+            elif h_name == 'heating_device':
+                if act_val > 0.0:
+                    nom = float(getattr(getattr(building, 'heating_device', None), 'nominal_power', 0.0) or 0.0)
+                    hvac_kwh += act_val * nom * step_hours
+            else:
+                if act_val > 0.0:
+                    nom = float(getattr(getattr(building, 'heating_device', None), 'nominal_power', 0.0) or 0.0)
+                    hvac_kwh += act_val * nom * step_hours
+                elif act_val < 0.0:
+                    nom = float(getattr(getattr(building, 'cooling_device', None), 'nominal_power', 0.0) or 0.0)
+                    hvac_kwh += abs(act_val) * nom * step_hours
+
+        battery = getattr(building, 'electrical_storage', None)
+        bess_cap_kwh = float(getattr(battery, 'capacity', 0.0) or 0.0)
+        bess_nom_kw = float(getattr(battery, 'nominal_power', 0.0) or 0.0)
+        bess_step_max_kwh = bess_nom_kw * step_hours
+        soc = float(obs_map.get('electrical_storage_soc', -1.0))
+        if not np.isfinite(soc) or soc < 0.0:
+            for obs_k, obs_v in obs_map.items():
+                if str(obs_k).startswith('storage::') and str(obs_k).endswith('::soc'):
+                    cand_soc = float(obs_v)
+                    if np.isfinite(cand_soc) and cand_soc >= 0.0:
+                        soc = cand_soc
+                        break
+        if not np.isfinite(soc) or soc < 0.0:
+            soc = 0.0
+        dod = float(getattr(battery, 'depth_of_discharge', 1.0) or 1.0)
+        min_soc = max(0.0, 1.0 - dod)
+
+        # 1. Step t contract backing via electrical_storage action (strictly from agent observation payload).
+        raw_q_cleared = float(obs_map.get('market_cleared_quantity_kwh', 0.0))
+        q_cleared_t = raw_q_cleared if np.isfinite(raw_q_cleared) and abs(raw_q_cleared) < 1.0e6 and raw_q_cleared > -9000.0 else 0.0
+        bess_pos = pos_by_name.get('electrical_storage')
+        if (
+            self.deliver_cleared_contracts
+            and bess_pos is not None
+            and bess_step_max_kwh > 1.0e-6
+            and bess_cap_kwh > 1.0e-6
+            and abs(q_cleared_t) > 1.0e-6
+        ):
+            est_non_bess_kwh = passive_net_kwh + hvac_kwh
+            desired_bess_kwh = q_cleared_t - est_non_bess_kwh
+            desired_action = float(np.clip(desired_bess_kwh / bess_step_max_kwh, low[bess_pos], high[bess_pos]))
+            current_action = float(actions[bess_pos])
+            if q_cleared_t < -1.0e-6:
+                actions[bess_pos] = float(np.clip(min(current_action, desired_action), low[bess_pos], high[bess_pos]))
+            elif q_cleared_t > 1.0e-6:
+                actions[bess_pos] = float(np.clip(max(current_action, desired_action), low[bess_pos], high[bess_pos]))
+
+        # 2. Step t + 1 causal bid generation.
+        planned_bess_kwh = (
+            float(actions[bess_pos]) * bess_step_max_kwh
+            if bess_pos is not None and bess_step_max_kwh > 0.0
+            else 0.0
+        )
+        projected_soc = (
+            float(np.clip(soc + 0.90 * planned_bess_kwh / bess_cap_kwh, min_soc, 1.0))
+            if bess_cap_kwh > 1.0e-6
+            else 0.0
+        )
+        charge_room_kwh = (
+            min(bess_step_max_kwh, max(0.0, (0.95 - projected_soc) * bess_cap_kwh))
+            if bess_cap_kwh > 1.0e-6 and bess_step_max_kwh > 1.0e-6 and projected_soc < self.battery_buy_soc_threshold
+            else 0.0
+        )
+        discharge_avail_kwh = (
+            min(bess_step_max_kwh, max(0.0, (projected_soc - max(min_soc, 0.10)) * 0.90 * bess_cap_kwh))
+            if bess_cap_kwh > 1.0e-6 and bess_step_max_kwh > 1.0e-6 and projected_soc > self.battery_sell_soc_threshold
+            else 0.0
+        )
+
+        need_next_kwh = passive_net_kwh + hvac_kwh
+        scale_kwh = max(float(market_service.bid_quantity_scale_kwh(building.name)), 1.0e-6)
+        levels = max(int(getattr(market_service.mechanism, 'bid_levels', 1) or 1), 1)
+
+        def _set_bid(q_name: str, p_name: str, qty_kwh: float, price_ratio: float) -> None:
+            q_idx = pos_by_name.get(q_name)
+            p_idx = pos_by_name.get(p_name)
+            if q_idx is not None:
+                actions[q_idx] = float(np.clip(qty_kwh / scale_kwh, low[q_idx], high[q_idx]))
+            if p_idx is not None:
+                actions[p_idx] = float(np.clip(price_ratio, low[p_idx], high[p_idx]))
+
+        if levels == 1:
+            if need_next_kwh < -1.0e-6:
+                _set_bid('market_bid_quantity', 'market_bid_price', need_next_kwh, self.surplus_sell_price_ratio)
+            elif need_next_kwh > 1.0e-6:
+                _set_bid('market_bid_quantity', 'market_bid_price', need_next_kwh, self.deficit_buy_price_ratio)
+            elif charge_room_kwh > 1.0e-6:
+                _set_bid('market_bid_quantity', 'market_bid_price', charge_room_kwh, self.battery_buy_price_ratio)
+            elif discharge_avail_kwh > 1.0e-6:
+                _set_bid('market_bid_quantity', 'market_bid_price', -discharge_avail_kwh, self.battery_sell_price_ratio)
+            else:
+                _set_bid('market_bid_quantity', 'market_bid_price', 0.0, 0.5)
+        else:
+            step_bids: List[Tuple[float, float]] = []
+            if abs(need_next_kwh) > 1.0e-6:
+                step_bids.append((
+                    need_next_kwh,
+                    self.deficit_buy_price_ratio if need_next_kwh > 0.0 else self.surplus_sell_price_ratio,
+                ))
+            if charge_room_kwh > 1.0e-6:
+                step_bids.append((charge_room_kwh, self.battery_buy_price_ratio))
+            if discharge_avail_kwh > 1.0e-6:
+                step_bids.append((-discharge_avail_kwh, self.battery_sell_price_ratio))
+            for level in range(1, levels + 1):
+                if level <= len(step_bids):
+                    qty_l, prc_l = step_bids[level - 1]
+                else:
+                    qty_l, prc_l = 0.0, 0.0
+                _set_bid(f'market_bid_quantity_{level}', f'market_bid_price_{level}', qty_l, prc_l)
+
+
 class ZeroActionAgent(Agent):
     """Agent that requests zero for every action dimension.
 
@@ -534,5 +806,6 @@ __all__ = [
     'RBCBasicPolicy',
     'RBCSmartPolicy',
     'RBCCommunityPolicy',
+    'RBCMarketPolicy',
     'ZeroActionAgent',
 ]

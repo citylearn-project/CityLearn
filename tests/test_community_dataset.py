@@ -10,7 +10,7 @@ from private_access import market_settlement_history
 def test_explicit_tariffs_and_operator_balance(tmp_path):
     path = _build_two_building_market_schema(tmp_path)
     schema = json.loads(path.read_text())
-    schema['community_market'].update(settlement_version=2, tariff_files={'Building_A':'a.csv','Building_B':'b.csv'})
+    schema['community_market']['attributes'].update(settlement_version=2, tariff_files={'Building_A':'a.csv','Building_B':'b.csv'})
     for file, buy, sell in [('a.csv', .3, .2), ('b.csv', .6, .25)]:
         pd.DataFrame({'grid_export_price':[.1,.1], 'community_buy_price':[buy,buy],
                       'community_sell_price':[sell,sell]}).to_csv(path.parent/file,index=False)
@@ -26,7 +26,7 @@ def test_explicit_tariffs_and_operator_balance(tmp_path):
     assert sum(r['market_savings_eur'] for r in rows)==pytest.approx(.7)
     assert sum(r['operator_balance_eur'] for r in rows)==pytest.approx(.1)
     # With internal trading disabled, grid exports are still remunerated.
-    schema['community_market']['local_trading_enabled']=False
+    schema['community_market']['attributes']['local_trading_enabled']=False
     path.write_text(json.dumps(schema));env=CityLearnEnv(str(path));env.reset()
     env.step([np.zeros(len(env.action_names[0]))])
     rows=market_settlement_history(env)[-1]
