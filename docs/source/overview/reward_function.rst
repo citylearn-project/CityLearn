@@ -98,9 +98,10 @@ Define a custom reward
 **********************
 
 Subclass ``RewardFunction`` and implement ``calculate(observations)``.
-Return one reward per building for decentralized control, or one aggregate
-reward for centralized control. The inherited ``central_agent`` property
-exposes the environment setting.
+Return one reward per building for :py:class:`citylearn.parallel_env.CityLearnParallelEnv`,
+or one aggregate reward for the central agent of :py:class:`citylearn.citylearn.CityLearnEnv`.
+The inherited ``central_agent`` property tells them apart: ``True`` in ``CityLearnEnv`` and
+``False`` in the simulation of ``CityLearnParallelEnv``.
 
 The existing emissions-based example is:
 

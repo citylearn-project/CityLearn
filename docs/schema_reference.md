@@ -21,7 +21,7 @@ Portuguese version: [pt/schema_reference.md](pt/schema_reference.md).
 | Use 15-minute or 15-second data | `seconds_per_time_step` equal to the data step | [Time window](#time-window-and-control-step) |
 | Reproduce a CityLearn 3.6.0 result | Use CityLearn 3.7; this release removed the 3.6.0 versions | [Versions](#versions) |
 | Make runs repeatable | `random_seed` | [Seeds and random streams](#seeds-and-random-streams) |
-| Control all buildings with one agent | `central_agent: true`, `shared_in_central_agent` | [Observations](#observations) |
+| Control all buildings with one agent | `CityLearnEnv` and `shared_in_central_agent`; `CityLearnParallelEnv` has one agent per building | [Observations](#observations) |
 | Choose what the agent sees | `observations.<name>.active`, `buildings.<b>.inactive_observations` | [Observations and actions](#observations-and-actions) |
 | Choose what the agent controls | `actions.<name>.active`, `buildings.<b>.inactive_actions` | [Actions](#actions) |
 | Use graph or table observations | `interface: "entity"`, `observation_bundles` | [Entity interface](#entity-interface-observation-bundles-and-derived-forecasts) |
@@ -156,7 +156,6 @@ ignored without a warning.
 | Key | Type | Notes |
 |---|---|---|
 | `root_directory` | string or `null` | Required in a `dict` schema; see [Loading a schema](#loading-a-schema). |
-| `central_agent` | bool | Unless the `central_agent` argument is given. |
 | `seconds_per_time_step` | number | Unless the `seconds_per_time_step` argument is given. |
 | `simulation_start_time_step`, `simulation_end_time_step` | int | Unless the arguments are given. |
 | `observations`, `actions` | object | Can be empty objects. |
@@ -164,6 +163,12 @@ ignored without a warning.
 | `buildings` | object | At least one building. |
 
 A missing required key raises `KeyError`.
+
+The optional root key `central_agent` (bool) no longer changes the environment: since CityLearn 4.0, `CityLearnEnv`
+has one central agent and `CityLearnParallelEnv` one agent per building, whatever the schema says. `citylearn simulate`
+reads it to choose between them when `-ke` does not set it: `false` builds `CityLearnParallelEnv`, except on the entity
+interface or a dynamic topology, which run with one central agent. See the
+[migration guide](migration.md#upgrade-from-3x-to-40).
 
 ### Time window and control step
 
@@ -358,7 +363,7 @@ reported as incompatible. Start the name of a comment or note key with `_` to ke
 | `root_directory` | `root_directory` | Not used for `community_market.tariff_files`. |
 | `buildings` | `buildings.<b>.include` | Names, indices or `Building` objects; replaces the `include` selection. |
 | `simulation_start_time_step`, `simulation_end_time_step`, `episode_time_steps`, `rolling_episode_split`, `random_episode_split`, `episode_split_boundary`, `ev_soc_carryover`, `seconds_per_time_step`, `time_step_ratio_mode` | same | |
-| `central_agent`, `interface`, `topology_mode`, `random_seed`, `random_stream_version`, `physics_version`, `baseline_version` | same | |
+| `interface`, `topology_mode`, `random_seed`, `random_stream_version`, `physics_version`, `baseline_version` | same | |
 | `reward_function`, `reward_function_kwargs` | `reward_function.type`, `reward_function.attributes` | See [Reward function](#reward-function). |
 | `shared_observations` | `observations.<name>.shared_in_central_agent` | Replaces the list built from the schema. |
 | `active_observations`, `inactive_observations`, `active_actions`, `inactive_actions` | `observations`, `actions`, `buildings.<b>.inactive_*` | A list for every building or a list of lists, one per building. They replace the schema lists; they do not merge with them. |
@@ -1364,7 +1369,7 @@ A member's time-series files (energy simulation, chargers, escalators) are eithe
 
 `MultiCommunityEnv` has no schema keys of its own. It takes a list of communities, each
 `{"community_id": ..., "schema": ..., "env_kwargs": {...}, "weight": 1.0}`; other entry keys raise `ValueError`. Every
-community must use the same `interface`, `central_agent`, `seconds_per_time_step`, episode length, `physics_version`,
+community must use the same `interface`, `seconds_per_time_step`, episode length, `physics_version`,
 `random_stream_version` and `baseline_version`. `render_directory` and `render_session_name` in `env_kwargs` are
 replaced by those of the wrapper. See the [multi-community reference](multi_community_reference.md).
 

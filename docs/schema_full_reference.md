@@ -66,7 +66,7 @@ Portuguese version: [pt/schema_full_reference.md](pt/schema_full_reference.md).
 
 | Key | Here | Default | Notes and alternatives |
 |---|---|---|---|
-| `central_agent` | `false` | required | `true`: one observation and action vector for all buildings. |
+| `central_agent` | `false` | optional | Ignored by `CityLearnEnv` since 4.0, which always has one central agent; `citylearn simulate` builds `CityLearnParallelEnv`, one agent per building, when it is `false`. |
 | `interface` | `"flat"` | `"flat"` | `"entity"`: tables and edges, needed for demand response and dynamic topology. |
 | `seconds_per_time_step` | `3600` | required | Must equal the data step (hourly here). |
 | `time_step_ratio_mode` | `"reject"` | `"reject"` | `"compress"` reads one data row per control step when the steps differ, as 3.6.0 did. |
@@ -122,8 +122,8 @@ Portuguese version: [pt/schema_full_reference.md](pt/schema_full_reference.md).
 Every observation name CityLearn accepts in the catalogue is listed, except
 `occupant_interaction_indoor_dry_bulb_temperature_set_point_delta`, which exists only for the occupant building type:
 a name that a building cannot produce raises `KeyError` at construction, even when it is not active. `active` (default `false`) turns a name on for
-every building that can produce it; `shared_in_central_agent` (default `false`) puts it once in the central vector when
-`central_agent` is `true`. This file turns on a small example set and marks calendar, weather, price and carbon names
+every building that can produce it; `shared_in_central_agent` (default `false`) puts it once in the central vector of
+`CityLearnEnv`. This file turns on a small example set and marks calendar, weather, price and carbon names
 as shared, because they are the same for every building.
 
 Names starting with `electric_vehicle_`, `connected_electric_vehicle_at_charger_` and
@@ -920,7 +920,7 @@ size them or use `"autosize": true`.
 | To | Change |
 |---|---|
 | Train on random one-week episodes | `"episode_time_steps": 169`, `"random_episode_split": true` |
-| Control both buildings with one agent | `"central_agent": true` |
+| Control both buildings with one agent | Use `CityLearnEnv`; `CityLearnParallelEnv` gives each building its own agent |
 | Use entity tables | `"interface": "entity"` and the `observation_bundles` you need |
 | Settle energy locally and pay exports | `community_market`: `"enabled": true`, `"settlement_version": 2`, `"grid_export_price": 0.05` |
 | Limit the grid connection of `Building_1` | `electrical_service.limits.total.import_kw` |

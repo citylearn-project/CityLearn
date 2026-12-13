@@ -35,7 +35,7 @@ Common sentinels (also surfaced in `entity_specs["sentinels"]`):
 
 ## Flat Observations
 
-Flat observations are controlled by `schema["observations"]`. With `central_agent=True`, observations marked `shared_in_central_agent=true` appear only once in the central vector.
+Flat observations are controlled by `schema["observations"]`. In the central vector of `CityLearnEnv`, observations marked `shared_in_central_agent=true` appear only once.
 
 ### Calendar
 

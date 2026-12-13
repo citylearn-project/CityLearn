@@ -29,16 +29,7 @@ entity interface: pass `interface="flat"` to use them with the wrappers. Dynamic
 topology and demand response need the entity interface, so the wrappers cannot
 be used with them.
 
-With `central_agent=False`, observations are one vector per building:
-
-```python
-observations = [
-    [building_1_feature_1, building_1_feature_2],
-    [building_2_feature_1, building_2_feature_2],
-]
-```
-
-With `central_agent=True`, observations are concatenated into a single vector:
+`CityLearnEnv` has one central agent: observations are concatenated into a single vector:
 
 ```python
 observations = [[all_active_features_for_all_buildings]]
@@ -46,7 +37,21 @@ observations = [[all_active_features_for_all_buildings]]
 
 `shared_observations` are included once in the central vector to avoid repeated weather, pricing and calendar features.
 
-Flat actions follow the same convention:
+`CityLearnParallelEnv`, the multi-agent environment, keeps one vector per building
+in its simulation, `env.simulation`, and returns them keyed by building name:
+
+```python
+observations = [
+    [building_1_feature_1, building_1_feature_2],
+    [building_2_feature_1, building_2_feature_2],
+]  # env.simulation.observations
+observations = {
+    "Building_1": array([building_1_feature_1, building_1_feature_2]),
+    "Building_2": array([building_2_feature_1, building_2_feature_2]),
+}  # returned by CityLearnParallelEnv.reset() and step()
+```
+
+Flat actions of the per-building simulation follow the same convention:
 
 ```python
 actions = [
@@ -177,7 +182,7 @@ from citylearn.wrappers import ClippedObservationWrapper, NormalizedObservationW
 env = NormalizedObservationWrapper(ClippedObservationWrapper(env))
 ```
 
-Note on Gymnasium's `PassiveEnvChecker` and Stable Baselines3's `check_env`: a raw `CityLearnEnv(interface="flat")` exposes `observation_space: List[gymnasium.spaces.Box]` (one `Box` per agent, a Python list rather than a single `gymnasium.Space`), so running `PassiveEnvChecker` or SB3 `check_env` on a `central_agent=True` flat environment requires wrapping it with `StableBaselines3Wrapper` (combined with `ClippedObservationWrapper` when thermal observations can leave the estimated bounds). By contrast, `CityLearnEnv(interface="entity")` exposes a single `gymnasium.spaces.Dict` and passes `PassiveEnvChecker` directly.
+Note on Gymnasium's `PassiveEnvChecker` and Stable Baselines3's `check_env`: a raw `CityLearnEnv(interface="flat")` exposes `observation_space: List[gymnasium.spaces.Box]` (one `Box` per agent, a Python list rather than a single `gymnasium.Space`), so running `PassiveEnvChecker` or SB3 `check_env` on a flat environment requires wrapping it with `StableBaselines3Wrapper` (combined with `ClippedObservationWrapper` when thermal observations can leave the estimated bounds). By contrast, `CityLearnEnv(interface="entity")` exposes a single `gymnasium.spaces.Dict` and passes `PassiveEnvChecker` directly.
 
 Where the model has no hard limit, the bounds are estimates that
 `Building.estimate_observation_space_limits` computes from the dataset series of

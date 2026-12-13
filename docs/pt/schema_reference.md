@@ -21,7 +21,7 @@ Versão em inglês: [../schema_reference.md](../schema_reference.md).
 | Usar dados de 15 minutos ou de 15 segundos | `seconds_per_time_step` igual ao passo dos dados | [Janela temporal](#janela-temporal-e-passo-de-controlo) |
 | Reproduzir um resultado do CityLearn 3.6.0 | Use o CityLearn 3.7; esta versão removeu as versões da 3.6.0 | [Versões](#versões) |
 | Repetir execuções com os mesmos resultados | `random_seed` | [Sementes e fluxos aleatórios](#sementes-e-fluxos-aleatórios) |
-| Controlar todos os edifícios com um só agente | `central_agent: true`, `shared_in_central_agent` | [Observações](#observações) |
+| Controlar todos os edifícios com um só agente | `CityLearnEnv` e `shared_in_central_agent`; o `CityLearnParallelEnv` tem um agente por edifício | [Observações](#observações) |
 | Escolher o que o agente vê | `observations.<name>.active`, `buildings.<b>.inactive_observations` | [Observações e ações](#observações-e-ações) |
 | Escolher o que o agente controla | `actions.<name>.active`, `buildings.<b>.inactive_actions` | [Ações](#ações) |
 | Usar observações em grafo ou em tabelas | `interface: "entity"`, `observation_bundles` | [Interface entity](#interface-entity-bundles-de-observação-e-previsões-derivadas) |
@@ -157,7 +157,6 @@ raiz do schema é ignorada sem aviso.
 | Chave | Tipo | Notas |
 |---|---|---|
 | `root_directory` | string ou `null` | Obrigatória num schema `dict`; consulte [Carregar um schema](#carregar-um-schema). |
-| `central_agent` | bool | Salvo se o argumento `central_agent` for indicado. |
 | `seconds_per_time_step` | número | Salvo se o argumento `seconds_per_time_step` for indicado. |
 | `simulation_start_time_step`, `simulation_end_time_step` | int | Salvo se os argumentos forem indicados. |
 | `observations`, `actions` | objeto | Podem ser objetos vazios. |
@@ -165,6 +164,11 @@ raiz do schema é ignorada sem aviso.
 | `buildings` | objeto | Pelo menos um edifício. |
 
 Uma chave obrigatória em falta lança `KeyError`.
+
+A chave de raiz opcional `central_agent` (bool) já não altera o ambiente: desde a CityLearn 4.0, o `CityLearnEnv` tem um
+agente central e o `CityLearnParallelEnv` um agente por edifício, seja qual for o valor no esquema. O
+`citylearn simulate` lê-a para escolher entre os dois quando `-ke` não a define: `false` cria um `CityLearnParallelEnv`,
+exceto na interface de entidades ou com topologia dinâmica, que correm com um agente central. Veja o [guia de migração](migration.md#atualizar-da-3x-para-a-40).
 
 ### Janela temporal e passo de controlo
 
@@ -362,7 +366,7 @@ fora desse hash.
 | `root_directory` | `root_directory` | Não é usado para `community_market.tariff_files`. |
 | `buildings` | `buildings.<b>.include` | Nomes, índices ou objetos `Building`; substitui a seleção por `include`. |
 | `simulation_start_time_step`, `simulation_end_time_step`, `episode_time_steps`, `rolling_episode_split`, `random_episode_split`, `episode_split_boundary`, `ev_soc_carryover`, `seconds_per_time_step`, `time_step_ratio_mode` | a mesma | |
-| `central_agent`, `interface`, `topology_mode`, `random_seed`, `random_stream_version`, `physics_version`, `baseline_version` | a mesma | |
+| `interface`, `topology_mode`, `random_seed`, `random_stream_version`, `physics_version`, `baseline_version` | a mesma | |
 | `reward_function`, `reward_function_kwargs` | `reward_function.type`, `reward_function.attributes` | Consulte [Função de recompensa](#função-de-recompensa). |
 | `shared_observations` | `observations.<name>.shared_in_central_agent` | Substitui a lista construída a partir do schema. |
 | `active_observations`, `inactive_observations`, `active_actions`, `inactive_actions` | `observations`, `actions`, `buildings.<b>.inactive_*` | Uma lista para todos os edifícios ou uma lista de listas, uma por edifício. Substituem as listas do schema; não se juntam a elas. |
@@ -1381,7 +1385,7 @@ Os ficheiros de séries temporais de um membro (simulação energética, carrega
 
 `MultiCommunityEnv` não tem chaves próprias no schema. Recebe uma lista de comunidades, cada uma
 `{"community_id": ..., "schema": ..., "env_kwargs": {...}, "weight": 1.0}`; outras chaves numa entrada lançam
-`ValueError`. Todas as comunidades têm de usar a mesma `interface`, `central_agent`, `seconds_per_time_step`, duração de
+`ValueError`. Todas as comunidades têm de usar a mesma `interface`, `seconds_per_time_step`, duração de
 episódio, `physics_version`, `random_stream_version` e `baseline_version`. `render_directory` e `render_session_name` em
 `env_kwargs` são substituídos pelos do invólucro. Consulte a [referência de várias comunidades](multi_community_reference.md).
 

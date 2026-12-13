@@ -103,7 +103,38 @@ env = MultiCommunityEnv(
 observations, info = env.reset(seed=0)
 ```
 
-All communities must share `seconds_per_time_step`, effective episode length, `interface`, `central_agent` mode, `physics_version`, `random_stream_version` and `baseline_version`. `evaluate_v2()` returns local rows with `community_id` plus portfolio rows with `level="portfolio"`. See [multi_community_reference.md](multi_community_reference.md).
+All communities must share `seconds_per_time_step`, effective episode length, `interface`, `physics_version`, `random_stream_version` and `baseline_version`. Each community has one central agent. `evaluate_v2()` returns local rows with `community_id` plus portfolio rows with `level="portfolio"`. See [multi_community_reference.md](multi_community_reference.md).
+
+## Multi-Agent Example
+
+`CityLearnParallelEnv` gives each building its own agent through the
+[PettingZoo Parallel API](https://pettingzoo.farama.org/api/parallel/). Agent IDs
+are the building names; observations, actions, rewards and flags are dictionaries
+keyed by them, and each agent has its building's own spaces. It runs the same
+simulation as `CityLearnEnv`, on the flat interface with a static topology.
+
+```python
+from citylearn import CityLearnParallelEnv
+from citylearn.wrappers import ClippedObservationWrapper, NormalizedObservationWrapper
+
+env = CityLearnParallelEnv(
+    "citylearn_challenge_2022_phase_all_plus_evs", episode_time_steps=24,
+    wrappers=[NormalizedObservationWrapper, ClippedObservationWrapper],
+)
+observations, infos = env.reset(seed=0)
+
+while env.agents:
+    actions = {agent: env.action_space(agent).sample() for agent in env.agents}
+    observations, rewards, terminations, truncations, infos = env.step(actions)
+
+kpis_v2 = env.evaluate_v2()
+```
+
+`wrappers` applies CityLearn observation and action wrappers to every agent. The
+built-in agents, including `MARLISA`, take a `CityLearnParallelEnv`, and
+`citylearn.wrappers.RLlibMultiAgentEnv` wraps it for RLlib. `env.simulation` is
+the underlying simulation, with the per-building lists and every `CityLearnEnv`
+attribute.
 
 ## `CityLearnEnv` Parameters
 
@@ -125,7 +156,7 @@ All communities must share `seconds_per_time_step`, effective episode length, `i
 | `time_step_ratio_mode` | str | `reject` | What to do when the control step differs from the dataset step. | `reject` raises an error; `compress` keeps the 3.6.0 behaviour (one data row per step, energies scaled). |
 | `reward_function` | class/path | schema | Reward used by `step`. | Supports `reward_function_kwargs`. |
 | `reward_function_kwargs` | dict | `{}` | Constructor kwargs for the reward. | Pass-through. |
-| `central_agent` | bool | schema | Single controller for all buildings. | `False` returns one vector per building. |
+| `central_agent` | bool | `True` | Deprecated: `CityLearnEnv` always has one central agent. | `False` raises a `ValueError`; use `CityLearnParallelEnv` for one agent per building. |
 | `shared_observations` | list | schema | Shared observations in central mode. | Included once in central vectors. |
 | `active_observations` | list/list[list] | schema | Enable only these observations. | Global or per-building override. |
 | `inactive_observations` | list/list[list] | schema/building | Disable observations. | Applied after active selection. |
@@ -268,9 +299,9 @@ directory holds the model to load.
 What the Stable Baselines3 integration supports:
 
 - **Central agent, flat interface.** `StableBaselines3Wrapper` turns the central
-  agent's observation and action vectors into one `Box` each. With
-  `central_agent=False` there is one vector per building, and the wrapper raises
-  an error; for one policy per building, use `RLlibMultiAgentEnv`.
+  agent's observation and action vectors into one `Box` each. It wraps
+  `CityLearnEnv`; for one policy per building, use `CityLearnParallelEnv`, for
+  example through `RLlibMultiAgentEnv`.
 - **No entity interface.** The entity observations are dictionaries of tables
   whose sizes can change, which the SB3 policies cannot take. The `pt_rec_*`,
   three-phase, demand-response and robustness datasets default to the entity
@@ -435,7 +466,7 @@ from citylearn.comparison import compare_exports
 
 def run(name, battery_action):
     env = CityLearnEnv(
-        "citylearn_challenge_2022_phase_all_plus_evs", central_agent=True, episode_time_steps=24,
+        "citylearn_challenge_2022_phase_all_plus_evs", episode_time_steps=24,
         render_directory="runs", render_session_name=name, export_kpis_on_episode_end=False,
     )
     env.set_experiment_identity(

@@ -67,7 +67,7 @@ Versão em inglês: [../schema_full_reference.md](../schema_full_reference.md).
 
 | Chave | Aqui | Predefinição | Notas e alternativas |
 |---|---|---|---|
-| `central_agent` | `false` | obrigatória | `true`: um só vetor de observações e de ações para todos os edifícios. |
+| `central_agent` | `false` | opcional | Ignorada pelo `CityLearnEnv` desde a 4.0, que tem sempre um agente central; o `citylearn simulate` cria um `CityLearnParallelEnv`, com um agente por edifício, quando é `false`. |
 | `interface` | `"flat"` | `"flat"` | `"entity"`: tabelas e arestas, necessária para a resposta à procura e a topologia dinâmica. |
 | `seconds_per_time_step` | `3600` | obrigatória | Tem de ser igual ao passo dos dados (aqui, horário). |
 | `time_step_ratio_mode` | `"reject"` | `"reject"` | `"compress"` lê uma linha de dados por passo de controlo quando os passos diferem, como a 3.6.0. |
@@ -124,7 +124,7 @@ Estão listados todos os nomes de observação que o CityLearn aceita no catálo
 `occupant_interaction_indoor_dry_bulb_temperature_set_point_delta`, que só existe no tipo de edifício com ocupantes:
 um nome que um edifício não consegue produzir lança `KeyError` na construção, mesmo quando não está ativo. `active` (predefinição `false`) liga um
 nome em todos os edifícios que o conseguem produzir; `shared_in_central_agent` (predefinição `false`) põe-no uma só vez
-no vetor central quando `central_agent` é `true`. Este ficheiro liga um pequeno conjunto de exemplo e marca como
+no vetor central do `CityLearnEnv`. Este ficheiro liga um pequeno conjunto de exemplo e marca como
 partilhados os nomes de calendário, meteorologia, preço e carbono, porque são iguais em todos os edifícios.
 
 Os nomes começados por `electric_vehicle_`, `connected_electric_vehicle_at_charger_` e
@@ -921,7 +921,7 @@ O `Building_4` mostra as mesmas secções escritas apenas com as chaves que não
 | Para | Altere |
 |---|---|
 | Treinar em episódios aleatórios de uma semana | `"episode_time_steps": 169`, `"random_episode_split": true` |
-| Controlar os dois edifícios com um só agente | `"central_agent": true` |
+| Controlar os dois edifícios com um só agente | Use o `CityLearnEnv`; o `CityLearnParallelEnv` dá a cada edifício o seu agente |
 | Usar tabelas entity | `"interface": "entity"` e os `observation_bundles` de que precisa |
 | Liquidar a energia localmente e pagar as exportações | `community_market`: `"enabled": true`, `"settlement_version": 2`, `"grid_export_price": 0.05` |
 | Limitar a ligação à rede de `Building_1` | `electrical_service.limits.total.import_kw` |

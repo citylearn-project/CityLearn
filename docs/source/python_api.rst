@@ -13,13 +13,16 @@ they change.
    * - Module
      - Use it for
    * - :py:mod:`citylearn`
-     - Top-level exports: ``CityLearnEnv``, ``MultiCommunityEnv``,
+     - Top-level exports: ``CityLearnEnv``, ``CityLearnParallelEnv``, ``MultiCommunityEnv``,
        ``compare_exports``, ``compare_manifests`` and ``__version__``.
    * - :py:mod:`citylearn.citylearn`
      - ``CityLearnEnv``, the environment: ``reset``, ``step``, ``evaluate_v2``,
        ``scorecard`` and the exports. ``EvaluationCondition`` selects the series
        ``evaluate_v2`` reads. ``set_experiment_identity`` declares the controller
        recorded in the export manifest, which ``compare_exports`` needs to pair two runs.
+   * - :py:mod:`citylearn.parallel_env`
+     - ``CityLearnParallelEnv``, the multi-agent environment: one agent per
+       building through the PettingZoo Parallel API, on the same simulation.
    * - :py:mod:`citylearn.comparison`
      - ``compare_exports`` and ``compare_manifests``, to pair two exported KPI
        runs or experiment manifests and check whether their difference can be

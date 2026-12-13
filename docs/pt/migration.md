@@ -14,9 +14,11 @@ observations, rewards, terminated, truncated, info = env.step(actions)
 ```
 
 Pare quando `terminated or truncated`. `info` é o último valor devolvido, não o
-terceiro. A interface flat mantém um vetor de observações/ações por edifício, ou
-um único vetor combinado com `central_agent=True`. Leia a ordem das ações e das
-observações a partir do ambiente, em vez de fixar posições no código.
+terceiro. Na interface flat, o `CityLearnEnv` devolve um único vetor combinado para
+o seu agente central, e o `CityLearnParallelEnv` um vetor por edifício, indexado
+pelo nome do edifício (ver [Atualizar da 3.x para a 4.0](#atualizar-da-3x-para-a-40)).
+Leia a ordem das ações e das observações a partir do ambiente, em vez de fixar
+posições no código.
 
 ## Escolha a interface e o passo de tempo
 
@@ -49,6 +51,107 @@ repositório não é criado por `pip install`.
 
 O [histórico de versões](releases.md) mantém as alterações específicas de cada
 versão e o histórico da linha de desenvolvimento.
+
+## Atualizar da 3.x para a 4.0
+
+### Um agente por edifício: `CityLearnParallelEnv`
+
+O CityLearn 4.0 dá a cada disposição de controlo a sua própria classe e uma API padrão:
+
+- `CityLearnEnv`, um `Env` do Gymnasium, tem um agente central que controla todos os edifícios.
+- `CityLearnParallelEnv`, um `ParallelEnv` do PettingZoo, tem um agente por edifício. Os IDs
+  dos agentes são os nomes dos edifícios. `observation_space(agent)` e `action_space(agent)`
+  devolvem o espaço de cada edifício, e `reset()` e `step()` devolvem dicionários indexados pelo
+  ID do agente.
+
+O modo descentralizado baseado em listas do `CityLearnEnv`, `central_agent=False`, com listas de
+observações, espaços e recompensas, foi removido. `CityLearnEnv(..., central_agent=False)` lança
+um `ValueError`. `central_agent=True` continua a funcionar, mas emite um `DeprecationWarning`:
+remova-o. `env.central_agent` é só de leitura e vale sempre `True` no `CityLearnEnv`.
+
+O `CityLearnEnv` ignora a chave `central_agent` do schema. Os datasets incluídos que a definem
+como `false`, como os dos desafios de 2020 a 2022, as demonstrações trifásicas e os `pt_rec_*`,
+devolviam uma entrada de lista por edifício na 3.x. Na 4.0, o `CityLearnEnv` devolve para eles a
+disposição central, pelo que a sua recompensa é a soma das recompensas dos edifícios. Para um
+agente por edifício, use o `CityLearnParallelEnv`. O `citylearn simulate` continua a ler a chave
+(ver abaixo).
+
+Antes (3.x):
+
+```python
+from citylearn.citylearn import CityLearnEnv
+
+env = CityLearnEnv('citylearn_challenge_2022_phase_all', central_agent=False)
+observations, _ = env.reset()
+
+while not env.terminated:
+    actions = [space.sample() for space in env.action_space]
+    observations, rewards, terminated, truncated, info = env.step(actions)
+    first_building_reward = rewards[0]
+```
+
+Depois (4.0):
+
+```python
+from citylearn import CityLearnParallelEnv
+
+env = CityLearnParallelEnv('citylearn_challenge_2022_phase_all')
+observations, infos = env.reset()
+
+while env.agents:
+    actions = {agent: env.action_space(agent).sample() for agent in env.agents}
+    observations, rewards, terminations, truncations, infos = env.step(actions)
+    first_building_reward = rewards['Building_1']
+```
+
+| 3.x, `CityLearnEnv(central_agent=False)` | 4.0, `CityLearnParallelEnv` |
+|---|---|
+| `env.observation_space[i]`, `env.action_space[i]` | `env.observation_space(agent)`, `env.action_space(agent)` |
+| `observations[i]`, `rewards[i]` | `observations[agent]`, `rewards[agent]` |
+| Listas de floats de Python | Arrays `float32`, como os espaços de observação declaram |
+| `terminated`, `truncated` | Um indicador por agente; `env.agents` fica vazio após o último passo |
+| `env.observation_names[i]`, `env.action_names[i]` | `env.observation_names[agent]`, `env.action_names[agent]` |
+| `env.buildings`, `env.time_step`, `env.evaluate()`, `env.evaluate_v2()` | Os mesmos nomes no `CityLearnParallelEnv` |
+| Outros atributos do `CityLearnEnv` | `env.simulation`, a simulação por edifício |
+| `ClippedObservationWrapper(CityLearnEnv(..., central_agent=False))` | `CityLearnParallelEnv(..., wrappers=[ClippedObservationWrapper])` |
+
+Todos os agentes agem em todos os passos: `step()` lança um `KeyError` quando falta a ação de um
+agente. Um episódio do CityLearn só termina no seu limite de tempo, pelo que `truncations` passam a
+`True` para todos os agentes no último passo e `terminations` ficam `False`.
+
+O `CityLearnParallelEnv` suporta a interface flat com topologia estática. Com
+`interface='entity'` ou `topology_mode='dynamic'` lança um `ValueError`; estes casos correm com um
+agente central no `CityLearnEnv`. Os `pt_rec_*` e as demonstrações trifásicas usam por omissão a
+interface entity: passe `interface='flat'`. As comunidades de um `MultiCommunityEnv` são ambientes
+`CityLearnEnv`, cada um com um agente central.
+
+**Resultados.** O `CityLearnParallelEnv` corre a mesma simulação que o modo descentralizado, com a
+mesma função de recompensa chamada com um valor por edifício. Com as mesmas ações, as observações,
+recompensas e KPIs são iguais aos da 3.x, exceto que `reset()` e `step()` devolvem as observações
+como arrays `float32`; `env.simulation.observations` mantém os valores sem arredondamento.
+
+### Agentes, funções de recompensa, wrappers e CLI
+
+- Os agentes incluídos em `citylearn.agents` aceitam um `CityLearnParallelEnv`; o `MARLISA` e o
+  `MARLISARBC` exigem-no. `agent.learn()` avança a simulação com os valores sem arredondamento, pelo
+  que os agentes treinados e os KPIs não mudam. `agent.predict()` também aceita o dicionário de
+  observações do `CityLearnParallelEnv` e devolve ações indexadas pelo ID do agente.
+- As funções de recompensa não mudam. `RewardFunction.central_agent` vale `False` na simulação do
+  `CityLearnParallelEnv`, que espera então uma recompensa por edifício, e `True` no `CityLearnEnv`.
+- O `RLlibMultiAgentEnv` é uma camada fina do RLlib sobre o `CityLearnParallelEnv`. O seu
+  `env_config` não muda (`env_kwargs` e `wrappers`), mas os IDs dos agentes passam a ser os nomes dos
+  edifícios em vez de `agent_0`, `agent_1`, ..., pelo que as funções de mapeamento de políticas têm
+  de ser atualizadas. `RLlibMultiAgentObservationWrapper`, `RLlibMultiAgentActionWrapper` e
+  `RLlibMultiAgentRewardWrapper` foram removidos e lançam um `TypeError`. `StableBaselines3Wrapper` e
+  `RLlibSingleAgentWrapper` não mudam: envolvem o `CityLearnEnv`.
+- O `citylearn simulate` cria um `CityLearnParallelEnv` quando `central_agent` é `false`, em `-ke`
+  ou, na sua falta, no schema, e um `CityLearnEnv` caso contrário, pelo que os datasets planos
+  incluídos correm como na 3.x. Um schema com `central_agent: false` na interface de entidades ou
+  com topologia dinâmica, como os `pt_rec_*` e as demos trifásicas, corre com um agente central e
+  regista um aviso; com `-ke '{"central_agent": false}'` lança um `ValueError`. Os KPIs do
+  `BusinessAsUsualAgent` e do `NoControlAgent`, os agentes incluídos que correm na interface de
+  entidades, não mudam, mas a recompensa passa a ser a soma dos edifícios.
+- O PettingZoo passa a ser uma dependência do CityLearn.
 
 ## Por publicar
 

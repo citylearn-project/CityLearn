@@ -35,7 +35,7 @@ Valores sentinela comuns (também expostos em `entity_specs["sentinels"]`):
 
 ## Observações flat
 
-As observações flat são controladas por `schema["observations"]`. Com `central_agent=True`, as observações marcadas com `shared_in_central_agent=true` aparecem apenas uma vez no vetor central.
+As observações flat são controladas por `schema["observations"]`. No vetor central do `CityLearnEnv`, as observações marcadas com `shared_in_central_agent=true` aparecem apenas uma vez.
 
 ### Calendário
 

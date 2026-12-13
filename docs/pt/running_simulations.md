@@ -103,7 +103,38 @@ env = MultiCommunityEnv(
 observations, info = env.reset(seed=0)
 ```
 
-Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efetiva do episódio, a `interface`, o modo `central_agent`, `physics_version`, `random_stream_version` e `baseline_version`. `evaluate_v2()` devolve linhas locais com `community_id` e linhas de portefólio com `level="portfolio"`. Consulte [multi_community_reference.md](multi_community_reference.md).
+Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efetiva do episódio, a `interface`, `physics_version`, `random_stream_version` e `baseline_version`. Cada comunidade tem um agente central. `evaluate_v2()` devolve linhas locais com `community_id` e linhas de portefólio com `level="portfolio"`. Consulte [multi_community_reference.md](multi_community_reference.md).
+
+## Exemplo multiagente
+
+O `CityLearnParallelEnv` dá a cada edifício o seu próprio agente através da
+[API Parallel do PettingZoo](https://pettingzoo.farama.org/api/parallel/). Os IDs dos
+agentes são os nomes dos edifícios; as observações, ações, recompensas e indicadores
+são dicionários indexados por eles, e cada agente tem os espaços do seu edifício.
+Corre a mesma simulação que o `CityLearnEnv`, na interface flat com topologia estática.
+
+```python
+from citylearn import CityLearnParallelEnv
+from citylearn.wrappers import ClippedObservationWrapper, NormalizedObservationWrapper
+
+env = CityLearnParallelEnv(
+    "citylearn_challenge_2022_phase_all_plus_evs", episode_time_steps=24,
+    wrappers=[NormalizedObservationWrapper, ClippedObservationWrapper],
+)
+observations, infos = env.reset(seed=0)
+
+while env.agents:
+    actions = {agent: env.action_space(agent).sample() for agent in env.agents}
+    observations, rewards, terminations, truncations, infos = env.step(actions)
+
+kpis_v2 = env.evaluate_v2()
+```
+
+`wrappers` aplica os wrappers de observações e de ações do CityLearn a todos os
+agentes. Os agentes incluídos, incluindo o `MARLISA`, aceitam um
+`CityLearnParallelEnv`, e o `citylearn.wrappers.RLlibMultiAgentEnv` envolve-o para o
+RLlib. `env.simulation` é a simulação subjacente, com as listas por edifício e todos
+os atributos do `CityLearnEnv`.
 
 ## Parâmetros de `CityLearnEnv`
 
@@ -125,7 +156,7 @@ Todas as comunidades têm de partilhar `seconds_per_time_step`, a duração efet
 | `time_step_ratio_mode` | str | `reject` | O que fazer quando o passo de controlo difere do passo do dataset. | `reject` gera um erro; `compress` mantém o comportamento da 3.6.0 (uma linha de dados por passo, energias escaladas). |
 | `reward_function` | classe/caminho | schema | Recompensa usada por `step`. | Suporta `reward_function_kwargs`. |
 | `reward_function_kwargs` | dict | `{}` | Kwargs do construtor da recompensa. | Passados sem alteração. |
-| `central_agent` | bool | schema | Um único controlador para todos os edifícios. | `False` devolve um vetor por edifício. |
+| `central_agent` | bool | `True` | Obsoleto: o `CityLearnEnv` tem sempre um agente central. | `False` lança um `ValueError`; use o `CityLearnParallelEnv` para um agente por edifício. |
 | `shared_observations` | lista | schema | Observações partilhadas no modo central. | Incluídas uma só vez nos vetores centrais. |
 | `active_observations` | list/list[list] | schema | Ativa apenas estas observações. | Substituição global ou por edifício. |
 | `inactive_observations` | list/list[list] | schema/building | Desativa observações. | Aplicado depois da seleção das ativas. |
@@ -268,9 +299,9 @@ essa pasta contém o modelo a carregar.
 O que a integração com o Stable Baselines3 suporta:
 
 - **Agente central, interface flat.** O `StableBaselines3Wrapper` transforma os
-  vetores de observações e de ações do agente central num único `Box` cada. Com
-  `central_agent=False` há um vetor por edifício e o wrapper lança um erro; para
-  uma política por edifício, use o `RLlibMultiAgentEnv`.
+  vetores de observações e de ações do agente central num único `Box` cada. Envolve
+  o `CityLearnEnv`; para uma política por edifício, use o `CityLearnParallelEnv`,
+  por exemplo através do `RLlibMultiAgentEnv`.
 - **Sem interface entity.** As observações entity são dicionários de tabelas
   cujo tamanho pode mudar, que as políticas do SB3 não aceitam. Os datasets
   `pt_rec_*`, trifásicos, de resposta à procura e de robustez usam por omissão a
@@ -439,7 +470,7 @@ from citylearn.comparison import compare_exports
 
 def run(name, battery_action):
     env = CityLearnEnv(
-        "citylearn_challenge_2022_phase_all_plus_evs", central_agent=True, episode_time_steps=24,
+        "citylearn_challenge_2022_phase_all_plus_evs", episode_time_steps=24,
         render_directory="runs", render_session_name=name, export_kpis_on_episode_end=False,
     )
     env.set_experiment_identity(

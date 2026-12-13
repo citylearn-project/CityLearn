@@ -2,10 +2,12 @@
 Agents
 ======
 
-An agent maps observations to actions. In flat mode with ``central_agent=True``,
-one action vector covers the community. In decentralized flat mode, the environment uses
-one vector per building. Whether those decisions share information depends on
-the controller, not just the number of vectors.
+An agent maps observations to actions. In :py:class:`citylearn.citylearn.CityLearnEnv`,
+one central agent's action vector covers the community. In
+:py:class:`citylearn.parallel_env.CityLearnParallelEnv`, a PettingZoo ``ParallelEnv``, each
+building is an agent with its own vector. Whether those decisions share information depends on
+the controller, not just the number of vectors. The built-in agents work with both; MARLISA
+needs ``CityLearnParallelEnv``.
 
 Controller choices
 ******************
