@@ -243,8 +243,8 @@ def test_constructor_rejects_mixed_interface_or_central_agent():
             ]
         )
 
-    # Every community runs one central CityLearnEnv: the 3.x decentralised mode is gone.
-    with pytest.raises(ValueError, match="CityLearnParallelEnv"):
+    # Every community runs one central CityLearnEnv: the 3.x decentralised mode is MultiCommunityParallelEnv.
+    with pytest.raises(ValueError, match="MultiCommunityParallelEnv"):
         MultiCommunityEnv(
             communities=[
                 _community("community_a"),

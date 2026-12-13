@@ -11,14 +11,17 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
-from gymnasium import Env
+from gymnasium import Env, spaces
+from pettingzoo import ParallelEnv
 
 from citylearn.citylearn import CityLearnEnv, EvaluationCondition
+from citylearn.utilities import parse_bool
 from citylearn.internal.kpi import BATTERY_NOMINAL_CAPACITY_ATTR, CityLearnKPIService
 from citylearn.internal.kpi_catalogue import kpi_status
+from citylearn.parallel_env import CityLearnParallelEnv, _PerBuildingCityLearnEnv
 
 
-__all__ = ["MultiCommunityEnv"]
+__all__ = ["MultiCommunityEnv", "MultiCommunityParallelEnv"]
 
 # Table attribute with the rule of each portfolio row, keyed by its name; the export manifest records it.
 PORTFOLIO_AGGREGATION_ATTR = "portfolio_aggregation"
@@ -38,7 +41,12 @@ class MultiCommunityEnv(Env):
     V1 is an orchestration layer only: every child environment keeps its own
     physics, demand response state, reward and KPIs. The wrapper coordinates
     reset/step calls and adds portfolio-level KPI rows from district totals.
+    Each community has one central agent; for one agent per community member, use
+    :class:`MultiCommunityParallelEnv`.
     """
+
+    # The environment of each community.
+    _CHILD_ENV_CLASS = CityLearnEnv
 
     PORTFOLIO_COMMUNITY_ID = "__portfolio__"
     PORTFOLIO_NAME = "Portfolio"
@@ -64,6 +72,7 @@ class MultiCommunityEnv(Env):
         self.new_folder_path: Optional[str] = None
 
         configs = self._parse_communities(communities)
+        self._check_agent_layout(configs)
         self._community_configs: "OrderedDict[str, _CommunityConfig]" = OrderedDict(
             (config.community_id, config) for config in configs
         )
@@ -79,7 +88,7 @@ class MultiCommunityEnv(Env):
                 child_kwargs["render_session_name"] = str(Path(self.render_session_name) / config.community_id)
                 # Communities with the same seed and the same member or EV names draw independent values (#462).
                 child_kwargs.setdefault("random_stream_namespace", config.community_id)
-                env = CityLearnEnv(config.schema, **child_kwargs)
+                env = self._CHILD_ENV_CLASS(config.schema, **child_kwargs)
                 self.envs[config.community_id] = env
                 created_envs.append(env)
             self._validate_constructor_homogeneity()
@@ -90,6 +99,16 @@ class MultiCommunityEnv(Env):
 
         self._terminated = any(env._episode_end_flags()[0] for env in self.envs.values())
         self._truncated = any(env._episode_end_flags()[1] for env in self.envs.values())
+
+    def _check_agent_layout(self, configs: Sequence[_CommunityConfig]):
+        for config in configs:
+            value = config.env_kwargs.get("central_agent")
+
+            if value is not None and not parse_bool(value, default=True, path="central_agent"):
+                raise ValueError(
+                    f"Community {config.community_id!r} asks for central_agent=False, which CityLearn 4.0 removed. "
+                    "For one agent per community member, use citylearn.multi_community.MultiCommunityParallelEnv."
+                )
 
     @property
     def community_ids(self) -> List[str]:
@@ -1277,3 +1296,264 @@ class MultiCommunityEnv(Env):
             raise ValueError("filepath cannot contain parent directory references ('..').")
 
         return Path(self.new_folder_path) / path
+
+
+class _PerMemberMultiCommunityEnv(MultiCommunityEnv):
+    """The communities that :class:`MultiCommunityParallelEnv` runs: one per-building simulation each."""
+
+    _CHILD_ENV_CLASS = _PerBuildingCityLearnEnv
+
+    def _check_agent_layout(self, configs: Sequence[_CommunityConfig]):
+        for config in configs:
+            if "central_agent" in config.env_kwargs:
+                raise TypeError(
+                    f"Community {config.community_id!r}: MultiCommunityParallelEnv has one agent per community member "
+                    "and does not take central_agent. For one central agent per community, use MultiCommunityEnv."
+                )
+
+
+class MultiCommunityParallelEnv(ParallelEnv):
+    r"""Several independent communities as one PettingZoo ``ParallelEnv``, with one agent per community member.
+
+    Agent IDs are ``'<community_id>/<member name>'``. Each community is a
+    :py:class:`citylearn.parallel_env.CityLearnParallelEnv`, in :py:attr:`communities`, with its own physics, reward
+    and KPIs, its own interface and topology, and the agents, spaces, observations and rewards described there.
+    :py:meth:`evaluate_v2`, :py:meth:`scorecard` and :py:meth:`export_final_kpis` add the portfolio rows of
+    :py:class:`MultiCommunityEnv`, which runs the communities: :py:attr:`simulation`.
+
+    Parameters
+    ----------
+    communities: Sequence[Mapping[str, Any]]
+        The communities, as for :py:class:`MultiCommunityEnv`: ``community_id``, ``schema``, ``env_kwargs`` and
+        ``weight``. `env_kwargs` does not take `central_agent`.
+    render_directory, render_session_name, evaluation_window:
+        As for :py:class:`MultiCommunityEnv`.
+
+    Notes
+    -----
+    Every agent's info holds its community's step information. The portfolio information of
+    :py:meth:`MultiCommunityEnv.step`, such as the weighted reward, is in :py:attr:`portfolio_info`.
+    """
+
+    metadata = {'name': 'citylearn_multi_community_parallel_v0', 'render_modes': ['none', 'during', 'end'], 'is_parallelizable': True}
+    SEPARATOR = '/'
+
+    def __init__(
+        self,
+        *,
+        communities: Sequence[Mapping[str, Any]],
+        render_directory: Union[str, Path] = None,
+        render_session_name: str = None,
+        evaluation_window: Any = None,
+    ):
+        self._simulation = _PerMemberMultiCommunityEnv(
+            communities=communities, render_directory=render_directory, render_session_name=render_session_name,
+            evaluation_window=evaluation_window,
+        )
+
+        try:
+            self.communities: "OrderedDict[str, CityLearnParallelEnv]" = OrderedDict(
+                (community_id, CityLearnParallelEnv._from_simulation(env))
+                for community_id, env in self._simulation.envs.items()
+            )
+
+        except Exception:
+            self._simulation.close()
+            raise
+
+        self.possible_agents: List[str] = [
+            self._agent_id(community_id, member)
+            for community_id, env in self.communities.items() for member in env.possible_agents
+        ]
+        self.observation_spaces: Dict[str, spaces.Space] = {}
+        self.action_spaces: Dict[str, spaces.Space] = {}
+
+        for community_id, env in self.communities.items():
+            for member in env.possible_agents:
+                self.observation_spaces[self._agent_id(community_id, member)] = env.observation_space(member)
+                self.action_spaces[self._agent_id(community_id, member)] = env.action_space(member)
+
+        self.render_mode = next(iter(self.communities.values())).render_mode
+        self.portfolio_info: Mapping[str, Any] = {}
+        self.agents: List[str] = self._active_agents()
+
+    def _agent_id(self, community_id: str, member: str) -> str:
+        return f'{community_id}{self.SEPARATOR}{member}'
+
+    def _active_agents(self) -> List[str]:
+        return [self._agent_id(c, m) for c, env in self.communities.items() for m in env.agents]
+
+    def _by_community(self, community_id: str, values: Mapping[str, Any]) -> Dict[str, Any]:
+        return {self._agent_id(community_id, member): value for member, value in values.items()}
+
+    # ------------------------------------------------------------------
+    # PettingZoo API
+    # ------------------------------------------------------------------
+
+    def observation_space(self, agent: str) -> spaces.Space:
+        """Observation space of `agent`; the same object on every call."""
+
+        return self.observation_spaces[agent]
+
+    def action_space(self, agent: str) -> spaces.Space:
+        """Action space of `agent`; the same object on every call."""
+
+        return self.action_spaces[agent]
+
+    def reset(self, seed: int = None, options: Mapping[str, Any] = None) -> Tuple[Dict[str, Any], Dict[str, dict]]:
+        """Reset every community, as :py:meth:`MultiCommunityEnv.reset`, and return each active agent's first
+        observation and info."""
+
+        observations, info = self._simulation.reset(seed=seed, options=options)
+        self.portfolio_info = info
+        agent_observations, agent_infos = {}, {}
+
+        for community_id, env in self.communities.items():
+            community_observations, community_infos = env._after_reset(
+                observations[community_id], info['communities'][community_id]['info'],
+            )
+            agent_observations.update(self._by_community(community_id, community_observations))
+            agent_infos.update(self._by_community(community_id, community_infos))
+
+        self.agents = self._active_agents()
+
+        return agent_observations, agent_infos
+
+    def step(self, actions: Mapping[str, Any]) -> Tuple[
+        Dict[str, Any], Dict[str, float], Dict[str, bool], Dict[str, bool], Dict[str, dict]
+    ]:
+        """Apply one action per agent and advance every community by one control step."""
+
+        if not isinstance(actions, Mapping):
+            raise TypeError(f'MultiCommunityParallelEnv.step expects a mapping of agent ID to action, got {type(actions).__name__}.')
+
+        if not self.agents:
+            raise RuntimeError('The episode is over: call reset() before step().')
+
+        unknown = sorted(set(actions) - set(self.possible_agents), key=str)
+        inactive = sorted((set(actions) & set(self.possible_agents)) - set(self.agents), key=str)
+        missing = [a for a in self.agents if a not in actions]
+
+        if unknown:
+            raise KeyError(f"Unknown agent ID(s) in actions: {unknown}. Agent IDs are '<community_id>/<member name>'.")
+
+        if inactive:
+            raise KeyError(f'Actions for agent(s) {inactive}, which are not active at this step.')
+
+        if missing:
+            raise KeyError(f'Missing actions for agent(s) {missing}: every agent acts at every step.')
+
+        acting, simulation_actions = {}, {}
+
+        for community_id, env in self.communities.items():
+            prefix = self._agent_id(community_id, '')
+            community_actions = {a[len(prefix):]: v for a, v in actions.items() if a.startswith(prefix)}
+            acting[community_id] = list(env.agents)
+            simulation_actions[community_id] = env._simulation_actions(community_actions)
+
+        observations, rewards, _, _, info = self._simulation.step(simulation_actions)
+        self.portfolio_info = info
+        transitions = [{}, {}, {}, {}, {}]
+
+        for community_id, env in self.communities.items():
+            community = env._transition(
+                acting[community_id], observations[community_id], rewards[community_id],
+                info['terminated_by_community'][community_id], info['truncated_by_community'][community_id],
+                info['communities'][community_id]['info'],
+            )
+
+            for merged, values in zip(transitions, community):
+                merged.update(self._by_community(community_id, values))
+
+        self.agents = self._active_agents()
+
+        return tuple(transitions)
+
+    def render(self) -> Mapping[str, Any]:
+        """Render every community into its own subfolder, as :py:meth:`MultiCommunityEnv.render`."""
+
+        return self._simulation.render()
+
+    def close(self):
+        """Close every community and flush its exports."""
+
+        return self._simulation.close()
+
+    def state(self) -> np.ndarray:
+        """Global state: the :py:meth:`citylearn.parallel_env.CityLearnParallelEnv.state` of every community, in order."""
+
+        return np.concatenate([env.state() for env in self.communities.values()])
+
+    # ------------------------------------------------------------------
+    # CityLearn conveniences
+    # ------------------------------------------------------------------
+
+    @property
+    def simulation(self) -> MultiCommunityEnv:
+        """The :py:class:`MultiCommunityEnv` that runs the communities, with one per-building simulation each."""
+
+        return self._simulation
+
+    @property
+    def community_ids(self) -> List[str]:
+        """Community identifiers in deterministic execution order."""
+
+        return self._simulation.community_ids
+
+    @property
+    def weights(self) -> Dict[str, float]:
+        """Portfolio aggregation weights by community id."""
+
+        return self._simulation.weights
+
+    @property
+    def time_step(self) -> int:
+        """Current synchronized time step."""
+
+        return self._simulation.time_step
+
+    @property
+    def time_steps(self) -> int:
+        """Number of time steps in the synchronized episode."""
+
+        return self._simulation.time_steps
+
+    @property
+    def terminated(self) -> bool:
+        """Whether the episode is over, as :py:attr:`MultiCommunityEnv.terminated`."""
+
+        return self._simulation.terminated
+
+    @property
+    def truncated(self) -> bool:
+        """Whether the episode ended at its time limit, as :py:attr:`MultiCommunityEnv.truncated`."""
+
+        return self._simulation.truncated
+
+    def evaluate_v2(self, **kwargs: Any) -> pd.DataFrame:
+        """Each community's KPIs and the portfolio rows, as :py:meth:`MultiCommunityEnv.evaluate_v2`."""
+
+        return self._simulation.evaluate_v2(**kwargs)
+
+    def scorecard(self, *args: Any, **kwargs: Any) -> pd.DataFrame:
+        """Default KPI selection of every community and the portfolio, as :py:meth:`MultiCommunityEnv.scorecard`."""
+
+        return self._simulation.scorecard(*args, **kwargs)
+
+    def export_final_kpis(self, *args: Any, **kwargs: Any):
+        """Export every community's KPIs and the portfolio rows, as :py:meth:`MultiCommunityEnv.export_final_kpis`."""
+
+        return self._simulation.export_final_kpis(*args, **kwargs)
+
+    def set_experiment_identity(self, *args: Any, **kwargs: Any):
+        """Declare the controller of every community, as :py:meth:`MultiCommunityEnv.set_experiment_identity`."""
+
+        return self._simulation.set_experiment_identity(*args, **kwargs)
+
+    def get_metadata(self) -> Mapping[str, Any]:
+        """Metadata of the communities, as :py:meth:`MultiCommunityEnv.get_metadata`."""
+
+        return self._simulation.get_metadata()
+
+    def __str__(self) -> str:
+        return f'MultiCommunityParallelEnv({len(self.communities)} communities, {len(self.possible_agents)} agents)'

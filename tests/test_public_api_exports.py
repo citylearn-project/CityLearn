@@ -16,6 +16,7 @@ def test_top_level_exports_and_all():
         CityLearnEnv,
         CityLearnParallelEnv,
         MultiCommunityEnv,
+        MultiCommunityParallelEnv,
         __version__,
         compare_exports,
         compare_manifests,
@@ -30,6 +31,7 @@ def test_top_level_exports_and_all():
         "CityLearnEnv",
         "CityLearnParallelEnv",
         "MultiCommunityEnv",
+        "MultiCommunityParallelEnv",
         "__version__",
         "compare_exports",
         "compare_manifests",
@@ -38,6 +40,7 @@ def test_top_level_exports_and_all():
     assert CityLearnEnv is citylearn.citylearn.CityLearnEnv
     assert CityLearnParallelEnv is citylearn.parallel_env.CityLearnParallelEnv
     assert MultiCommunityEnv is citylearn.multi_community.MultiCommunityEnv
+    assert MultiCommunityParallelEnv is citylearn.multi_community.MultiCommunityParallelEnv
     assert compare_exports is citylearn.comparison.compare_exports
     assert compare_exports is citylearn.internal.comparison.compare_exports
     assert compare_manifests is citylearn.comparison.compare_manifests

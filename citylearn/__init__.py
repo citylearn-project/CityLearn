@@ -9,6 +9,7 @@ _LAZY_EXPORTS = {
     "CityLearnEnv": ("citylearn.citylearn", "CityLearnEnv"),
     "CityLearnParallelEnv": ("citylearn.parallel_env", "CityLearnParallelEnv"),
     "MultiCommunityEnv": ("citylearn.multi_community", "MultiCommunityEnv"),
+    "MultiCommunityParallelEnv": ("citylearn.multi_community", "MultiCommunityParallelEnv"),
     "compare_exports": ("citylearn.comparison", "compare_exports"),
     "compare_manifests": ("citylearn.comparison", "compare_manifests"),
 }
@@ -17,6 +18,7 @@ __all__ = [
     "CityLearnEnv",
     "CityLearnParallelEnv",
     "MultiCommunityEnv",
+    "MultiCommunityParallelEnv",
     "__version__",
     "compare_exports",
     "compare_manifests",
