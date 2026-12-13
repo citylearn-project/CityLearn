@@ -7,14 +7,22 @@ __version__ = '3.9.3'
 
 _LAZY_EXPORTS = {
     "CityLearnEnv": ("citylearn.citylearn", "CityLearnEnv"),
+    "MarketClearingResult": ("citylearn.market", "MarketClearingResult"),
+    "MarketMechanism": ("citylearn.market", "MarketMechanism"),
     "MultiCommunityEnv": ("citylearn.multi_community", "MultiCommunityEnv"),
+    "SettlementMechanism": ("citylearn.market", "SettlementMechanism"),
+    "UniformDoubleAuction": ("citylearn.market", "UniformDoubleAuction"),
     "compare_exports": ("citylearn.comparison", "compare_exports"),
     "compare_manifests": ("citylearn.comparison", "compare_manifests"),
 }
 
 __all__ = [
     "CityLearnEnv",
+    "MarketClearingResult",
+    "MarketMechanism",
     "MultiCommunityEnv",
+    "SettlementMechanism",
+    "UniformDoubleAuction",
     "__version__",
     "compare_exports",
     "compare_manifests",

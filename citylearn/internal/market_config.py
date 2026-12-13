@@ -1,47 +1,104 @@
-"""Validation of the schema's `community_market` section.
+"""Validation and resolution of the ``community_market`` schema block.
 
-Every key is checked when the env is built. A misspelt key, a value of the wrong type or a value
-out of range raises `ValueError` instead of being ignored or replaced by a default (CityLearn #366).
+``community_market`` follows the extensible ``type`` + ``attributes`` contract used by
+``reward_function``:
+
+- omitted or ``{"enabled": false}``: market disabled, zero runtime overhead;
+- ``{"enabled": true, "type": "settlement", "attributes": {...}}``: ex-post community settlement;
+- ``{"enabled": true, "type": "uniform_double_auction", "attributes": {...}}``: endogenous P2P double auction;
+- ``{"enabled": true, "type": "pkg.CustomMechanism", "attributes": {...}}``: user-defined :class:`MarketMechanism`.
+
+Every key is checked at construction; unknown keys, legacy flat v3.9 keys or out-of-range values
+fail immediately with ``ValueError``.
 """
+from __future__ import annotations
+
 import difflib
 import hashlib
-import math
-from numbers import Real
-from typing import Any, Iterable, Mapping
+import importlib
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-from citylearn.internal.versions import parse_version
+from citylearn.market import (
+    MarketMechanism,
+    SettlementMechanism,
+    UniformDoubleAuction,
+)
+from citylearn.utilities import parse_bool
 
 DEFAULT_LOCAL_PRICE_RATIO = 0.8
-SETTLEMENT_VERSIONS = (1, 2)
-KNOWN_KEYS = (
-    'enabled', 'local_price_ratio_to_grid_import', 'intra_community_sell_ratio', 'settlement_version',
-    'grid_export_price', 'tariff_files', 'local_trading_enabled', 'import_member_weights', 'kpis',
-    'matching_granularity', 'counterfactual',
-)
+SETTLEMENT_VERSIONS = SettlementMechanism.SETTLEMENT_VERSIONS
+KNOWN_KEYS = ('enabled', 'type', 'attributes', 'kpis')
 KNOWN_KPI_KEYS = ('community_local_traded_enabled', 'community_self_consumption_enabled')
-MATCHING_GRANULARITIES = ('aggregate_building',)
-# The settlement compares each member with buying and selling on the grid alone; the generated
-# annual suites record this as `counterfactual`.
-COUNTERFACTUALS = ('grid_only',)
+SETTLEMENT_ATTRIBUTE_KEYS = (
+    'local_price_ratio_to_grid_import',
+    'settlement_version',
+    'grid_export_price',
+    'tariff_files',
+    'local_trading_enabled',
+    'import_member_weights',
+    'matching_granularity',
+    'counterfactual',
+)
+UNIFORM_DOUBLE_AUCTION_ATTRIBUTE_KEYS = (
+    'price_step',
+    'bid_levels',
+    'grid_export_price',
+    'participants',
+    'max_bid_quantity_kwh',
+)
+
+BUILTIN_MECHANISMS: Mapping[str, Tuple[str, type, Tuple[str, ...]]] = {
+    'settlement': ('settlement', SettlementMechanism, SETTLEMENT_ATTRIBUTE_KEYS),
+    'SettlementMechanism': ('settlement', SettlementMechanism, SETTLEMENT_ATTRIBUTE_KEYS),
+    'citylearn.market.SettlementMechanism': ('settlement', SettlementMechanism, SETTLEMENT_ATTRIBUTE_KEYS),
+    'uniform_double_auction': ('uniform_double_auction', UniformDoubleAuction, UNIFORM_DOUBLE_AUCTION_ATTRIBUTE_KEYS),
+    'UniformDoubleAuction': ('uniform_double_auction', UniformDoubleAuction, UNIFORM_DOUBLE_AUCTION_ATTRIBUTE_KEYS),
+    'citylearn.market.UniformDoubleAuction': (
+        'uniform_double_auction',
+        UniformDoubleAuction,
+        UNIFORM_DOUBLE_AUCTION_ATTRIBUTE_KEYS,
+    ),
+}
+
+_LEGACY_V39_FLAT_KEYS = frozenset({
+    'local_price_ratio_to_grid_import',
+    'intra_community_sell_ratio',
+    'settlement_version',
+    'grid_export_price',
+    'tariff_files',
+    'local_trading_enabled',
+    'import_member_weights',
+    'matching_granularity',
+    'counterfactual',
+})
 
 
-def _unknown(keys: Iterable[Any], known: Iterable[str], path: str):
-    known = list(known)
+def _unknown(keys: Iterable[Any], known: Iterable[str], path: str) -> None:
+    known_list = list(known)
     details = []
+    legacy_seen = []
     for key in keys:
-        if key in known:
+        if key in known_list:
             continue
-        match = difflib.get_close_matches(str(key), known, n=1)
+        if path == 'community_market' and key in _LEGACY_V39_FLAT_KEYS:
+            legacy_seen.append(str(key))
+        match = difflib.get_close_matches(str(key), known_list, n=1)
         details.append(f"'{key}'" + (f" (did you mean '{match[0]}'?)" if match else ''))
     if details:
+        hint = (
+            " Set community_market.type ('settlement', 'uniform_double_auction', "
+            "or a custom class path) and place mechanism parameters under community_market.attributes."
+            if legacy_seen
+            else ''
+        )
         raise ValueError(
-            f"{path} has unknown key(s): {', '.join(details)}. Accepted keys: {', '.join(known)}."
+            f"{path} has unknown key(s): {', '.join(details)}. Accepted keys: {', '.join(known_list)}.{hint}"
         )
 
 
-def _mapping(value: Any, path: str) -> Mapping:
+def _mapping(value: Any, path: str) -> Mapping[str, Any]:
     if value is None:
         return {}
     if not isinstance(value, Mapping):
@@ -49,110 +106,178 @@ def _mapping(value: Any, path: str) -> Mapping:
     return value
 
 
-def _number(value: Any, path: str) -> float:
-    # bool is an int subclass, and strings such as "0,7" used to fall back to a default.
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (Real, np.integer, np.floating)):
-        raise ValueError(f'{path} must be a number, got {value!r}.')
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f'{path} must be finite, got {value!r}.')
-    return value
+def _import_mechanism_class(type_spec: Any) -> Tuple[str, type, Optional[Tuple[str, ...]]]:
+    if isinstance(type_spec, type) and issubclass(type_spec, MarketMechanism):
+        for canonical, cls, known_attrs in BUILTIN_MECHANISMS.values():
+            if type_spec is cls:
+                return canonical, cls, known_attrs
+        return f'{type_spec.__module__}.{type_spec.__qualname__}', type_spec, None
 
-
-def _members(value: Any, path: str, building_names) -> Mapping:
-    value = _mapping(value, path)
-    if building_names is not None:
-        unknown = [str(k) for k in value if str(k) not in building_names]
-        if unknown:
-            raise ValueError(
-                f"{path} names building(s) that are not in the schema: {', '.join(repr(k) for k in unknown)}."
-            )
-    return value
-
-
-def parse_community_market(config: Any, building_names=None) -> dict:
-    """Validated `community_market` settings.
-
-    `building_names` are the schema's building names; when given, member weights and tariff files
-    must name one of them. Returns the resolved ratio, settlement version, grid export price, member
-    weights and KPI switches. `enabled` and `local_trading_enabled` are parsed by their callers.
-    """
-    config = _mapping(config, 'community_market')
-    _unknown(config, KNOWN_KEYS, 'community_market')
-    building_names = None if building_names is None else {str(n) for n in building_names}
-
-    ratios = {
-        key: _number(config[key], f'community_market.{key}')
-        for key in ('local_price_ratio_to_grid_import', 'intra_community_sell_ratio') if key in config
-    }
-    if len(set(ratios.values())) > 1:
+    if not isinstance(type_spec, str) or not type_spec.strip():
         raise ValueError(
-            'community_market.local_price_ratio_to_grid_import and its legacy alias intra_community_sell_ratio '
-            f"disagree ({ratios['local_price_ratio_to_grid_import']!r} vs {ratios['intra_community_sell_ratio']!r}); "
-            'set only local_price_ratio_to_grid_import.'
-        )
-    ratio = next(iter(ratios.values()), DEFAULT_LOCAL_PRICE_RATIO)
-    if not 0.0 <= ratio <= 1.0:
-        raise ValueError(
-            f'community_market.local_price_ratio_to_grid_import must be between 0 and 1, got {ratio!r}: '
-            'a member cannot pay more for local energy than for grid energy.'
+            "community_market.type must be 'settlement', 'uniform_double_auction', or an importable "
+            f'MarketMechanism class path, got {type_spec!r}.'
         )
 
-    # The rule of every versioned setting (#469): an integer or a string of digits.
-    version = parse_version(
-        config.get('settlement_version'), SETTLEMENT_VERSIONS, 'community_market.settlement_version', default=1,
-    )
+    key = type_spec.strip()
+    if key in BUILTIN_MECHANISMS:
+        return BUILTIN_MECHANISMS[key]
 
-    export_price = _number(config.get('grid_export_price', 0.0), 'community_market.grid_export_price')
-    if version != 2 and export_price != 0.0:
+    if '.' not in key:
+        accepted = ("'settlement'", "'uniform_double_auction'", "'package.CustomMechanism'")
         raise ValueError(
-            f'community_market.grid_export_price is {export_price!r}, but residual grid exports are paid only '
-            'with "settlement_version": 2; settlement version 1 pays nothing for them. Add "settlement_version": 2 '
-            'or set grid_export_price to 0.'
+            f"Unknown community_market.type {type_spec!r}. Expected {', '.join(accepted)}."
         )
 
-    weights = {}
-    for key, value in _members(config.get('import_member_weights'), 'community_market.import_member_weights',
-                               building_names).items():
-        value = _number(value, f'community_market.import_member_weights.{key}')
-        if value < 0.0:
-            raise ValueError(f'community_market.import_member_weights.{key} must not be negative, got {value!r}.')
-        weights[str(key)] = value
+    module_name, class_name = key.rsplit('.', 1)
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError as exc:
+        raise ValueError(f'Cannot import community_market.type module {module_name!r}: {exc}') from exc
+    if not hasattr(module, class_name):
+        raise ValueError(f'Module {module_name!r} has no attribute {class_name!r} for community_market.type.')
+    cls = getattr(module, class_name)
+    if not isinstance(cls, type) or not issubclass(cls, MarketMechanism):
+        raise ValueError(
+            f'community_market.type {key!r} must resolve to a citylearn.market.MarketMechanism subclass, '
+            f'got {cls!r}.'
+        )
+    return key, cls, None
 
-    _members(config.get('tariff_files'), 'community_market.tariff_files', building_names)
-    kpis = _mapping(config.get('kpis'), 'community_market.kpis')
+
+def parse_community_market(config: Any, building_names: Optional[Sequence[str]] = None) -> Dict[str, Any]:
+    """Validate ``schema['community_market']`` and instantiate its :class:`MarketMechanism`."""
+    section = _mapping(config, 'community_market')
+    _unknown(section, KNOWN_KEYS, 'community_market')
+
+    enabled = parse_bool(section.get('enabled', False), default=False, path='community_market.enabled')
+    raw_type = section.get('type')
+    raw_attributes = _mapping(section.get('attributes'), 'community_market.attributes')
+    kpis = _mapping(section.get('kpis'), 'community_market.kpis')
     _unknown(kpis, KNOWN_KPI_KEYS, 'community_market.kpis')
-
-    for key, accepted in (('matching_granularity', MATCHING_GRANULARITIES), ('counterfactual', COUNTERFACTUALS)):
-        value = config.get(key, accepted[0])
-        if value not in accepted:
-            raise ValueError(f"community_market.{key} must be one of {', '.join(accepted)}, got {value!r}.")
-
-    return dict(
-        local_price_ratio_to_grid_import=ratio, settlement_version=version, grid_export_price=export_price if
-        version == 2 else 0.0, import_member_weights=weights, kpis=kpis,
+    kpi_local_traded = parse_bool(
+        kpis.get('community_local_traded_enabled', True),
+        default=True,
+        path='community_market.kpis.community_local_traded_enabled',
+    )
+    kpi_self_consumption = parse_bool(
+        kpis.get('community_self_consumption_enabled', True),
+        default=True,
+        path='community_market.kpis.community_self_consumption_enabled',
     )
 
+    if raw_type is None:
+        if enabled or raw_attributes:
+            raise ValueError(
+                "community_market.type is required when community_market is enabled or attributes are set; "
+                "choose 'settlement', 'uniform_double_auction', or a custom MarketMechanism class path."
+            )
+        return {
+            'enabled': False,
+            'type': None,
+            'mechanism': None,
+            'attributes': {},
+            'kpis': {
+                'community_local_traded_enabled': kpi_local_traded,
+                'community_self_consumption_enabled': kpi_self_consumption,
+            },
+            'local_price_ratio_to_grid_import': DEFAULT_LOCAL_PRICE_RATIO,
+            'settlement_version': 1,
+            'grid_export_price': 0.0,
+            'local_trading_enabled': True,
+            'import_member_weights': {},
+            'tariff_files': {},
+        }
 
-def market_configuration(env) -> dict:
-    """The settlement settings an env uses now, for comparing it with its native BAU reference.
+    if isinstance(raw_type, MarketMechanism):
+        if raw_attributes:
+            raise ValueError(
+                'community_market.attributes cannot be combined with an already-instantiated MarketMechanism.'
+            )
+        mechanism = raw_type
+        canonical_type = (
+            'settlement'
+            if isinstance(mechanism, SettlementMechanism)
+            else 'uniform_double_auction'
+            if isinstance(mechanism, UniformDoubleAuction)
+            else f'{type(mechanism).__module__}.{type(mechanism).__qualname__}'
+        )
+    else:
+        canonical_type, cls, known_attr_keys = _import_mechanism_class(raw_type)
+        if known_attr_keys is not None:
+            _unknown(raw_attributes, known_attr_keys, 'community_market.attributes')
+        mechanism = cls(**dict(raw_attributes))
 
-    The reference is rebuilt from the schema, so it cannot follow market attributes set on the env
-    after construction; comparing these values detects that.
-    """
+    mechanism.validate_buildings(building_names)
+
+    if isinstance(mechanism, SettlementMechanism):
+        ratio = mechanism.local_price_ratio_to_grid_import
+        version = mechanism.settlement_version
+        export_price = mechanism.grid_export_price
+        local_trading_enabled = mechanism.local_trading_enabled
+        weights = dict(mechanism.import_member_weights)
+        tariff_files = dict(mechanism.tariff_files)
+    else:
+        ratio = DEFAULT_LOCAL_PRICE_RATIO
+        version = 1
+        export_price = mechanism.grid_export_price
+        local_trading_enabled = True
+        weights = {}
+        tariff_files = {}
+
+    return {
+        'enabled': enabled,
+        'type': canonical_type,
+        'mechanism': mechanism,
+        'attributes': mechanism.get_metadata(),
+        'kpis': {
+            'community_local_traded_enabled': kpi_local_traded,
+            'community_self_consumption_enabled': kpi_self_consumption,
+        },
+        'local_price_ratio_to_grid_import': ratio,
+        'settlement_version': version,
+        'grid_export_price': export_price,
+        'local_trading_enabled': local_trading_enabled,
+        'import_member_weights': weights,
+        'tariff_files': tariff_files,
+    }
+
+
+def market_configuration(env: Any) -> Dict[str, Any]:
+    """Snapshot of ``env``'s live community-market configuration for BAU sidecar consistency checks."""
     tariffs = getattr(env, 'community_tariffs', None) or {}
-    return dict(
-        enabled=bool(getattr(env, 'community_market_enabled', False)),
-        local_price_ratio_to_grid_import=getattr(env, 'community_market_sell_ratio', None),
-        grid_export_price=getattr(env, 'community_market_grid_export_price', None),
-        local_trading_enabled=getattr(env, 'community_market_local_enabled', True),
-        import_member_weights=dict(sorted((getattr(env, 'community_market_import_member_weights', None) or {}).items())),
-        tariffs={str(name): hashlib.sha256(np.ascontiguousarray(values, dtype='float64').tobytes()).hexdigest()
-                 for name, values in sorted(tariffs.items())},
-    )
+    service = getattr(env, '_community_market_service', None)
+    mechanism = getattr(service, 'mechanism', None) if service is not None else None
+    mechanism_type = getattr(service, 'mechanism_type', None) if service is not None else None
+    participant_by_building: Dict[str, str] = {}
+    if mechanism is not None and getattr(mechanism, 'participants', None):
+        for pid, members in mechanism.participants.items():
+            for name in members:
+                participant_by_building[str(name)] = str(pid)
+
+    return {
+        'enabled': bool(getattr(env, 'community_market_enabled', False)),
+        'type': mechanism_type,
+        'uses_bids': bool(getattr(service, 'uses_bids', False)),
+        'local_price_ratio_to_grid_import': getattr(env, 'community_market_sell_ratio', None),
+        'grid_export_price': getattr(env, 'community_market_grid_export_price', None),
+        'local_trading_enabled': getattr(env, 'community_market_local_enabled', True),
+        'import_member_weights': dict(sorted((getattr(env, 'community_market_import_member_weights', None) or {}).items())),
+        'tariffs': {
+            str(name): hashlib.sha256(np.ascontiguousarray(values, dtype='float64').tobytes()).hexdigest()
+            for name, values in sorted(tariffs.items())
+        },
+        'price_step': getattr(mechanism, 'price_step', None) if mechanism is not None else None,
+        'bid_levels': getattr(mechanism, 'bid_levels', None) if mechanism is not None else None,
+        'max_bid_quantity_kwh': getattr(mechanism, 'max_bid_quantity_kwh', None) if mechanism is not None else None,
+        'participants': dict(sorted(participant_by_building.items())),
+    }
 
 
-def market_differences(left: dict, right: dict):
-    """`setting (left vs right)` for each :func:`market_configuration` entry that differs."""
-    return [f'community_market {key} ({left.get(key)!r} vs {right.get(key)!r})'
-            for key in sorted(set(left) | set(right)) if left.get(key) != right.get(key)]
+def market_differences(left: Mapping[str, Any], right: Mapping[str, Any]) -> list:
+    """``setting (left vs right)`` for each :func:`market_configuration` entry that differs."""
+    return [
+        f'community_market {key} ({left.get(key)!r} vs {right.get(key)!r})'
+        for key in sorted(set(left) | set(right))
+        if left.get(key) != right.get(key)
+    ]

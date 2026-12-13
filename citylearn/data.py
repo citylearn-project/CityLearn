@@ -260,7 +260,9 @@ class DataSet:
             if parse_bool(config.get('enabled', False), default=False, path=f'{service}.enabled'):
                 add(config.get(key))
 
-        add(*((schema.get('community_market') or {}).get('tariff_files') or {}).values())
+        market_block = schema.get('community_market') or {}
+        market_attrs = market_block.get('attributes') if isinstance(market_block.get('attributes'), Mapping) else {}
+        add(*((market_attrs.get('tariff_files') if market_attrs else None) or {}).values())
         calendar = (schema.get('time_axis') or {}).get('calendar_file')
 
         # The time axis reads the implicit Portugal calendar only when it exists, so it is never missing.

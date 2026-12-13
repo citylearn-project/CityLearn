@@ -97,11 +97,15 @@ class InventoryBattery(Battery):
                 'discharging_efficiency': self.discharging_efficiency}
 
 
-def configure_tariffs(env, config):
+def configure_tariffs(env, tariff_files=None, local_trading_enabled=True):
     """Load portable per-building tariffs once; invalid explicit data fails closed."""
+    if isinstance(tariff_files, dict) and ('tariff_files' in tariff_files or 'attributes' in tariff_files or 'enabled' in tariff_files):
+        source = tariff_files.get('attributes') if isinstance(tariff_files.get('attributes'), dict) else tariff_files
+        local_trading_enabled = source.get('local_trading_enabled', True)
+        tariff_files = source.get('tariff_files')
     env.community_tariffs = {}
     root = Path(getattr(env, 'root_directory', None) or env.schema.get('root_directory') or '.').resolve()
-    for name, filename in (config.get('tariff_files') or {}).items():
+    for name, filename in (tariff_files or {}).items():
         path = (root/filename).resolve()
         if root not in path.parents:
             raise ValueError('Community tariff files must be inside the dataset')
@@ -114,10 +118,9 @@ def configure_tariffs(env, config):
             raise ValueError('Community tariffs must be finite and nonempty')
         env.community_tariffs[name] = values
     # parse_bool, as for 'enabled': bool('false') is True.
-    local_trading = config.get('local_trading_enabled', True)
     # An explicit null keeps its previous meaning (bool(None) is False).
-    env.community_market_local_enabled = False if local_trading is None else parse_bool(
-        local_trading, default=True, path='community_market.local_trading_enabled'
+    env.community_market_local_enabled = False if local_trading_enabled is None else parse_bool(
+        local_trading_enabled, default=True, path='community_market.attributes.local_trading_enabled'
     )
 
 
