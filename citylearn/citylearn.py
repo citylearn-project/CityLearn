@@ -56,6 +56,12 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 logging.getLogger('matplotlib.font_manager').disabled = True
+_DECENTRALIZED_MODE_REMOVED = (
+    'CityLearnEnv has one central agent that controls every building; the list-based decentralised mode '
+    '(central_agent=False) was removed in CityLearn 4.0. For one agent per building, use '
+    'citylearn.CityLearnParallelEnv, a PettingZoo ParallelEnv keyed by building name. See "Upgrade from 3.x to 4.0" '
+    'in the migration guide.'
+)
 logging.getLogger('matplotlib.pyplot').disabled = True
 
 class EvaluationCondition(Enum):
@@ -89,6 +95,10 @@ class CityLearnEnv(Environment, Env):
     Each step applies the controller's actions to the buildings' storage, EV chargers and flexible
     loads for one control interval and returns the next observations and rewards. After an episode,
     :py:meth:`evaluate_v2` returns the KPI table and :py:meth:`scorecard` its default selection.
+
+    One central agent controls every building. For one agent per building, use
+    :py:class:`citylearn.parallel_env.CityLearnParallelEnv`, a PettingZoo ``ParallelEnv`` that runs the same
+    simulation.
 
     Parameters
     ----------
@@ -157,7 +167,9 @@ class CityLearnEnv(Environment, Env):
     reward_function_kwargs: Mapping[str, Any], optional
         Parameters to be parsed to :py:attr:`reward_function` at intialization.
     central_agent: bool, optional
-        Expect 1 central agent to control all buildings.
+        Deprecated since CityLearn 4.0, which removed the list-based decentralised mode: the environment always has
+        one central agent. ``True`` is accepted with a ``DeprecationWarning``; ``False`` raises a ``ValueError`` that
+        points to :py:class:`citylearn.parallel_env.CityLearnParallelEnv`. The schema key of the same name is ignored.
     shared_observations: List[str], optional
         Names of common observations across all buildings i.e. observations that have the same value irrespective of the building.
     active_observations: Union[List[str], List[List[str]]], optional
@@ -314,6 +326,7 @@ class CityLearnEnv(Environment, Env):
         start_date: Union[str, datetime.date] = None, render_session_name: str = None, render_mode: str = 'none',
         export_kpis_on_episode_end: bool = None, **kwargs: Any
     ):
+        central_agent = self._resolve_central_agent(central_agent)
         episode_split_boundary = kwargs.pop('episode_split_boundary', None)
         ev_soc_carryover = kwargs.pop('ev_soc_carryover', None)
         time_step_ratio_mode = kwargs.pop('time_step_ratio_mode', None)
@@ -652,7 +665,7 @@ class CityLearnEnv(Environment, Env):
         )
         self.ev_soc_carryover = self.schema.get('ev_soc_carryover') if ev_soc_carryover is None else ev_soc_carryover
         self._ev_soc_carryover_context = None
-        self.central_agent = central_agent
+        self.__central_agent = central_agent
         self.shared_observations = shared_observations
 
         # set reward function
@@ -897,9 +910,41 @@ class CityLearnEnv(Environment, Env):
 
     @property
     def central_agent(self) -> bool:
-        """Expect 1 central agent to control all buildings."""
+        """Whether one agent controls every building: always True for `CityLearnEnv`.
+
+        Read-only since CityLearn 4.0. The simulation that :py:class:`citylearn.parallel_env.CityLearnParallelEnv`
+        runs has one agent per building and returns False, which is how a reward function tells the two apart.
+        """
 
         return self.__central_agent
+
+    # Agent layout of the simulation: one central agent. CityLearnParallelEnv's simulation sets False.
+    _CENTRAL_AGENT_LAYOUT = True
+
+    def _resolve_central_agent(self, central_agent: Any) -> bool:
+        """The agent layout of this class; the deprecated `central_agent` argument can only confirm it."""
+
+        layout = bool(type(self)._CENTRAL_AGENT_LAYOUT)
+
+        if central_agent is None:
+            return layout
+
+        value = parse_bool(central_agent, default=layout, path='central_agent')
+
+        if not layout:
+            raise TypeError('The per-building simulation of CityLearnParallelEnv does not take central_agent.')
+
+        if not value:
+            raise ValueError(_DECENTRALIZED_MODE_REMOVED)
+
+        warnings.warn(
+            'central_agent is deprecated: since CityLearn 4.0, CityLearnEnv always has one central agent. '
+            'Remove the argument; for one agent per building, use citylearn.CityLearnParallelEnv.',
+            DeprecationWarning,
+            stacklevel=3,
+        )
+
+        return layout
 
     @property
     def shared_observations(self) -> List[str]:
@@ -986,7 +1031,7 @@ class CityLearnEnv(Environment, Env):
         Notes
         -----
         If `central_agent` is True, a list of 1 `spaces.Box` object is returned that contains all buildings' limits with the limits in the same order as `buildings`. 
-        The `shared_observations` limits are only included in the first building's limits. If `central_agent` is False, a list of `space.Box` objects as
+        The `shared_observations` limits are only included in the first building's limits. In the per-building simulation of `CityLearnParallelEnv` (`central_agent` False), a list of `space.Box` objects as
         many as `buildings` is returned in the same order as `buildings`.
         """
 
@@ -1035,7 +1080,7 @@ class CityLearnEnv(Environment, Env):
         Notes
         -----
         If `central_agent` is True, a list of 1 `spaces.Box` object is returned that contains all buildings' limits with the limits in the same order as `buildings`. 
-        If `central_agent` is False, a list of `space.Box` objects as many as `buildings` is returned in the same order as `buildings`.
+        In the per-building simulation of `CityLearnParallelEnv` (`central_agent` False), a list of `space.Box` objects as many as `buildings` is returned in the same order as `buildings`.
         """
 
         if self.interface == 'entity':
@@ -1070,7 +1115,7 @@ class CityLearnEnv(Environment, Env):
         Notes
         -----
         If `central_agent` is True, a list of 1 sublist containing all building observation values is returned in the same order as `buildings`. 
-        The `shared_observations` values are only included in the first building's observation values. If `central_agent` is False, a list of sublists 
+        The `shared_observations` values are only included in the first building's observation values. In the per-building simulation of `CityLearnParallelEnv` (`central_agent` False), a list of sublists
         is returned where each sublist is a list of 1 building's observation values and the sublist in the same order as `buildings`.
         """
         if self.interface == 'entity':
@@ -1118,7 +1163,7 @@ class CityLearnEnv(Environment, Env):
         Notes
         -----
         If `central_agent` is True, a list of 1 sublist containing all building observation names is returned in the same order as `buildings`. 
-        The `shared_observations` names are only included in the first building's observation names. If `central_agent` is False, a list of sublists 
+        The `shared_observations` names are only included in the first building's observation names. In the per-building simulation of `CityLearnParallelEnv` (`central_agent` False), a list of sublists
         is returned where each sublist is a list of 1 building's observation names and the sublist in the same order as `buildings`.
         """
 
@@ -1147,7 +1192,7 @@ class CityLearnEnv(Environment, Env):
         Notes
         -----
         If `central_agent` is True, a list of 1 sublist containing all building action names is returned in the same order as `buildings`. 
-        If `central_agent` is False, a list of sublists is returned where each sublist is a list of 1 building's action names and the sublist 
+        In the per-building simulation of `CityLearnParallelEnv` (`central_agent` False), a list of sublists is returned where each sublist is a list of 1 building's action names and the sublist
         in the same order as `buildings`.
         """
 
@@ -1747,10 +1792,6 @@ class CityLearnEnv(Environment, Env):
     @reward_function.setter
     def reward_function(self, reward_function: RewardFunction):
         self.__reward_function = reward_function
-
-    @central_agent.setter
-    def central_agent(self, central_agent: bool):
-        self.__central_agent = central_agent
 
     @shared_observations.setter
     def shared_observations(self, shared_observations: List[str]):

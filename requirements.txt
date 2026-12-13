@@ -2,6 +2,8 @@ filelock
 gymnasium>=0.28.1,<2.0.0
 numpy<3.0.0
 pandas>=2.2
+# The multi-agent API, citylearn.CityLearnParallelEnv (a PettingZoo ParallelEnv).
+pettingzoo>=1.24.3
 platformdirs
 pyyaml
 requests

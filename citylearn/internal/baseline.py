@@ -535,7 +535,10 @@ class CityLearnBusinessAsUsualBaselineService:
             or bool(getattr(getattr(env, '_demand_response_service', None), 'enabled', False))
         )
 
-        baseline_env = env.__class__(
+        # The reference runs with one central agent: a CityLearnEnv subclass keeps its class, while the
+        # per-building simulation of CityLearnParallelEnv uses CityLearnEnv.
+        env_class = env.__class__ if getattr(env.__class__, '_CENTRAL_AGENT_LAYOUT', True) else _central_env_class()
+        baseline_env = env_class(
             schema,
             root_directory=getattr(env, 'root_directory', None),
             buildings=building_selection,
@@ -547,7 +550,6 @@ class CityLearnBusinessAsUsualBaselineService:
             rolling_episode_split=False,
             random_episode_split=False,
             seconds_per_time_step=float(getattr(env, 'seconds_per_time_step', 3600.0)),
-            central_agent=True,
             random_seed=getattr(env, '_initialization_seed', env.random_seed),
             random_stream_version=env.random_stream_version,
             random_stream_namespace=getattr(env, 'random_stream_namespace', None),
@@ -613,3 +615,9 @@ class CityLearnBusinessAsUsualBaselineService:
         if any(name not in positions for name in building_names):
             return building_names  # The configuration check then reports what the reference lacks.
         return [positions[name] for name in building_names]
+
+
+def _central_env_class():
+    from citylearn.citylearn import CityLearnEnv
+
+    return CityLearnEnv
