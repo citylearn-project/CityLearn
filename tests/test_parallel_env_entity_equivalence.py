@@ -109,6 +109,10 @@ def _action_tables(env, agent, values):
     return tables
 
 
+def _tables(env):
+    return {name: np.array(table) for name, table in env.simulation.observations['tables'].items()}
+
+
 def _rollout(case, as_tables=True):
     env = _make_env(case)
     observations, _ = env.reset()
@@ -117,6 +121,7 @@ def _rollout(case, as_tables=True):
         'table_digests': [_table_digests(env.simulation.observations)],
         'table_ids': [{name: spec['ids'] for name, spec in env.simulation.entity_specs['tables'].items()}],
         'observations': [observations],
+        'tables': [_tables(env)],
         'rewards': [],
         'terminations': [],
     }
@@ -139,6 +144,7 @@ def _rollout(case, as_tables=True):
         record['table_digests'].append(_table_digests(env.simulation.observations))
         record['table_ids'].append({name: spec['ids'] for name, spec in env.simulation.entity_specs['tables'].items()})
         record['observations'].append(observations)
+        record['tables'].append(_tables(env))
         record['rewards'].append([rewards[a] for a in acting])
         record['terminations'].append(terminations)
         time_step += 1
@@ -184,13 +190,18 @@ def test_kpis_match_3x(case_rollout):
 
 
 def test_agent_observations_are_their_rows_of_the_entity_tables(case_rollout):
-    name, reference, env, record = case_rollout
+    _, reference, env, record = case_rollout
 
-    if reference['tables'] is None:
-        pytest.skip('The dynamic references hold table digests only.')
+    if reference['tables'] is not None:
+        assert [{k: v.tolist() for k, v in tables.items()} for tables in record['tables']] == reference['tables']
 
-    for observations, tables, ids in zip(record['observations'], reference['tables'], reference['table_ids']):
+    for observations, tables, ids in zip(record['observations'], record['tables'], record['table_ids']):
         for agent, observation in observations.items():
+            if agent not in ids['building']:
+                # A member that left in this step: its last observation has masks 0.
+                assert all(not observation[k].any() for k in observation if k.endswith('_mask'))
+                continue
+
             assert np.array_equal(observation['district'][0], np.float32(tables['district'][0]))
             assert np.array_equal(observation['building'][0], np.float32(tables['building'][ids['building'].index(agent)]))
 
