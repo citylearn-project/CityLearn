@@ -49,7 +49,7 @@ from gymnasium import spaces
 
 from citylearn.agents import _baseline_engine as engines
 from citylearn.agents._entity_observations import EntityObservationFlattener
-from citylearn.agents.base import Agent
+from citylearn.agents.base import Agent, simulation_env
 from citylearn.citylearn import CityLearnEnv
 
 
@@ -87,8 +87,8 @@ class _RuleBaselineAgent(Agent):
         super().__init__(env)
         # Entity-interface envs also accept flat-like action payloads. Keep
         # agent bookkeeping in flat space so the policy works in both modes.
-        self.observation_space = self.env.unwrapped.flat_observation_space
-        self.action_space = self.env.unwrapped.flat_action_space
+        self.observation_space = simulation_env(self.env).flat_observation_space
+        self.action_space = simulation_env(self.env).flat_action_space
         self.reset()
         # The engine parses the schema and the EV files once; resets keep it.
         self._engine = self._build_engine()
@@ -103,7 +103,7 @@ class _RuleBaselineAgent(Agent):
         return dict(self._hyperparameters)
 
     def _build_engine(self):
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
         config = {
             'algorithm': {'hyperparameters': {**self.DEFAULT_HYPERPARAMETERS, **self._hyperparameters}},
             'simulator': {
@@ -118,7 +118,7 @@ class _RuleBaselineAgent(Agent):
         return engine
 
     def _attach(self, payload: Optional[Mapping[str, Any]]):
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
         if getattr(env, 'topology_mode', 'static') == 'dynamic':
             # Members and assets can change between steps and episodes.
             self.action_space = env.flat_action_space
@@ -175,7 +175,7 @@ class _RuleBaselineAgent(Agent):
     def _payload(self, observations: Any) -> Mapping[str, Any]:
         if isinstance(observations, Mapping) and 'tables' in observations:
             return observations
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
         # None is used only by _attach(None) during initialization to discover the layout.
         # Under robustness, predict() applies the environment's observation view (both for flat
         # observations and for predict([])), keeping all BAU and rule baselines aligned with an
@@ -201,7 +201,7 @@ class _RuleBaselineAgent(Agent):
         return groups
 
     def predict(self, observations: Any, deterministic: bool = None) -> List[List[float]]:
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
         if env.time_step == 0 and self.time_step != 0:
             self.reset()
         payload = self._payload(observations)
@@ -296,7 +296,7 @@ class _RuleBaselineAgent(Agent):
 
     @classmethod
     def _env_has_hvac_actions_for(cls, env: Any) -> bool:
-        env = getattr(env, 'unwrapped', env)
+        env = simulation_env(env)
         topology = getattr(env, '_topology_service', None)
         pool = getattr(topology, 'member_pool', None) or {}
         seen = set()
@@ -350,7 +350,7 @@ class _RuleBaselineAgent(Agent):
         engine._dispatch_budgets = {}
         engine._obs_match_cache = {}
         engine._storage_suffix_cache = {}
-        if getattr(self.env.unwrapped, 'topology_mode', 'static') == 'dynamic':
+        if getattr(simulation_env(self.env), 'topology_mode', 'static') == 'dynamic':
             # Reset restores the initial members and assets and replays the
             # topology events, so attach again to the next observation payload.
             self._attached_topology_version = None

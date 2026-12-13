@@ -12,7 +12,7 @@ except ImportError as error:
     from citylearn.internal.optional_dependencies import missing_dependency
     raise missing_dependency('SAC', 'PyTorch', 'rl') from error
 
-from citylearn.agents.base import Agent
+from citylearn.agents.base import Agent, simulation_env
 from citylearn.agents.rbc import RBC
 from citylearn.agents.rlc import RLC
 from citylearn.citylearn import CityLearnEnv
@@ -468,7 +468,7 @@ class SACRBC(SAC):
             self.__validate_rbc_instance(rbc)
 
         elif isinstance(rbc, str):
-            rbc = self.env.unwrapped.load_agent(rbc, env=self.env, **rbc_kwargs)
+            rbc = simulation_env(self.env).load_agent(rbc, env=self.env, **rbc_kwargs)
 
         elif callable(rbc):
             rbc = rbc(self.env, **rbc_kwargs)
@@ -486,7 +486,7 @@ class SACRBC(SAC):
         # to predict(), so one built on another environment would act on that environment's state.
         from citylearn.agents.baseline import _RuleBaselineAgent
 
-        if isinstance(rbc, _RuleBaselineAgent) and rbc.env.unwrapped is not self.env.unwrapped:
+        if isinstance(rbc, _RuleBaselineAgent) and simulation_env(rbc.env) is not simulation_env(self.env):
             raise ValueError(f'{type(rbc).__name__} passed as rbc must be built on the same environment as the agent.')
 
     def get_exploration_prediction(self, observations: List[float]) -> List[float]:

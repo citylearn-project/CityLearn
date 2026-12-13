@@ -1,5 +1,5 @@
 from typing import Any, Mapping, List, Union
-from citylearn.agents.base import Agent
+from citylearn.agents.base import Agent, simulation_env
 from citylearn.citylearn import CityLearnEnv
 from citylearn.building import Building
 from citylearn.internal.scalars import clip_action
@@ -19,7 +19,7 @@ class RBC(Agent):
     """
     
     def __init__(self, env: CityLearnEnv, **kwargs: Any):
-        if str(getattr(env.unwrapped, 'interface', 'flat')).lower() != 'flat':
+        if str(getattr(simulation_env(env), 'interface', 'flat')).lower() != 'flat':
             raise ValueError("RBC controllers require interface='flat'.")
         super().__init__(env, **kwargs)
 

@@ -1,5 +1,6 @@
+import functools
 import logging
-from typing import Any, List, Mapping
+from typing import Any, List, Mapping, Tuple
 from gymnasium import spaces
 import numpy as np
 from citylearn.base import Environment
@@ -19,10 +20,77 @@ def get_env_attr(env, name: str):
     return getter(name) if callable(getter) else getattr(env, name)
 
 
+def parallel_env(env):
+    """The :py:class:`citylearn.parallel_env.CityLearnParallelEnv` behind `env`, or None for a `CityLearnEnv`."""
+
+    from citylearn.parallel_env import CityLearnParallelEnv
+
+    unwrapped = getattr(env, 'unwrapped', env)
+
+    return unwrapped if isinstance(unwrapped, CityLearnParallelEnv) else None
+
+
+def simulation_env(env) -> CityLearnEnv:
+    """The `CityLearnEnv` simulation behind `env`: ``env.unwrapped``, or the per-building simulation of a
+    :py:class:`citylearn.parallel_env.CityLearnParallelEnv`."""
+
+    parallel = parallel_env(env)
+
+    return env.unwrapped if parallel is None else parallel.simulation
+
+
+def _accept_agent_mappings(predict):
+    """Let `predict` take the per-agent observation dictionary of a CityLearnParallelEnv and return actions keyed
+    by agent ID; the agents themselves work with one list entry per building, in agent order."""
+
+    if getattr(predict, '_accepts_agent_mappings', False):
+        return predict
+
+    @functools.wraps(predict)
+    def wrapper(self, observations, *args, **kwargs):
+        parallel = parallel_env(self.env) if isinstance(observations, Mapping) else None
+
+        if parallel is None:
+            return predict(self, observations, *args, **kwargs)
+
+        agents = parallel.possible_agents
+        actions = predict(self, [list(map(float, observations[a])) for a in agents], *args, **kwargs)
+
+        return dict(zip(agents, actions))
+
+    wrapper._accepts_agent_mappings = True
+
+    return wrapper
+
+
+class _ParallelListAdapter:
+    """Steps a (PettingZoo-wrapped) CityLearnParallelEnv with the per-building lists the agents use."""
+
+    def __init__(self, env, parallel):
+        self.env = env
+        self.agents = list(parallel.possible_agents)
+
+    def reset(self) -> Tuple[List[List[float]], dict]:
+        observations, infos = self.env.reset()
+
+        return [list(map(float, observations[a])) for a in self.agents], infos
+
+    def step(self, actions: List[List[float]]):
+        observations, rewards, terminations, truncations, infos = self.env.step(dict(zip(self.agents, actions)))
+
+        return (
+            [list(map(float, observations[a])) for a in self.agents],
+            [float(rewards[a]) for a in self.agents],
+            any(terminations.values()),
+            any(truncations.values()),
+            infos,
+        )
+
+
 def is_entity_interface(env) -> bool:
     """Whether ``env`` (or the environment it wraps) uses the entity interface."""
 
-    return str(getattr(env.unwrapped, 'interface', 'flat')).lower() == 'entity'
+    return str(getattr(simulation_env(env), 'interface', 'flat')).lower() == 'entity'
 
 
 def require_flat_interface(env, agent_name: str):
@@ -48,10 +116,14 @@ class Agent(Environment):
     that read flat observation vectors, such as the reinforcement learning
     controllers, require the flat interface.
 
+    With a :py:class:`citylearn.parallel_env.CityLearnParallelEnv`, the agent keeps one entry per building, in
+    agent order, in its spaces, names and action vectors. :meth:`predict` then also takes the environment's
+    observation dictionary and returns actions keyed by agent ID, so it can drive ``env.step`` directly.
+
     Parameters
     ----------
-    env : CityLearnEnv
-        CityLearn environment.
+    env : Union[CityLearnEnv, CityLearnParallelEnv]
+        CityLearn environment: one central agent, or one agent per building.
 
     Other Parameters
     ----------------
@@ -59,25 +131,32 @@ class Agent(Environment):
         Other keyword arguments used to initialize super class.
     """
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+
+        if 'predict' in cls.__dict__:
+            cls.predict = _accept_agent_mappings(cls.__dict__['predict'])
+
     def __init__(self, env: CityLearnEnv, **kwargs: Any):
         self.env = env
-        self.observation_names = get_env_attr(self.env, 'observation_names')
-        self.action_names = self.env.unwrapped.action_names
+        simulation = simulation_env(self.env)
+        self.observation_names = get_env_attr(self._list_env, 'observation_names')
+        self.action_names = simulation.action_names
 
         if is_entity_interface(self.env):
-            self.observation_space = self.env.unwrapped.flat_observation_space
-            self.action_space = self.env.unwrapped.flat_action_space
+            self.observation_space = simulation.flat_observation_space
+            self.action_space = simulation.flat_action_space
         else:
-            self.observation_space = self.env.observation_space
-            self.action_space = self.env.action_space
+            self.observation_space = list(self._list_env.observation_space)
+            self.action_space = list(self._list_env.action_space)
 
-        self.episode_time_steps = self.env.unwrapped.time_steps
-        self.building_metadata = self.env.unwrapped.get_metadata()['buildings']
+        self.episode_time_steps = simulation.time_steps
+        self.building_metadata = simulation.get_metadata()['buildings']
         super().__init__(
-            seconds_per_time_step=self.env.unwrapped.seconds_per_time_step,
-            random_seed=self.env.unwrapped.random_seed,
-            episode_tracker=self.env.unwrapped.episode_tracker,
-            time_step_ratio=self.env.unwrapped.time_step_ratio
+            seconds_per_time_step=simulation.seconds_per_time_step,
+            random_seed=simulation.random_seed,
+            episode_tracker=simulation.episode_tracker,
+            time_step_ratio=simulation.time_step_ratio
         )
         # Random actions follow `random_seed`; a space the caller has already seeded keeps its stream. The layout
         # generation is stored only once a dynamic topology changes it, so agents load as saved by older releases.
@@ -89,6 +168,35 @@ class Agent(Environment):
         """CityLearn environment."""
 
         return self.__env
+
+    @property
+    def _list_env(self):
+        """The Gymnasium environment with the per-building lists: `env`, or the wrapped simulation of a
+        CityLearnParallelEnv."""
+
+        parallel = parallel_env(self.env)
+
+        return self.env if parallel is None else parallel._env
+
+    def _rollout(self):
+        """The `(reset, step)` pair of the learning loop, which step with one list entry per agent.
+
+        A bare CityLearnParallelEnv is stepped through its simulation's unrounded lists, as the decentralised
+        mode of CityLearn 3.x was, so results do not change; a PettingZoo-wrapped one through its dictionaries.
+        """
+
+        parallel = parallel_env(self.env)
+
+        if parallel is None:
+            return self.env.reset, self.env.step
+
+        elif parallel is self.env:
+            return parallel._reset_lists, parallel._step_lists
+
+        else:
+            adapter = _ParallelListAdapter(self.env, parallel)
+
+            return adapter.reset, adapter.step
 
     @property
     def observation_names(self) -> List[List[str]]:
@@ -177,7 +285,7 @@ class Agent(Environment):
 
     @actions.setter
     def actions(self, actions: List[List[Any]]):
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
         if getattr(env, 'topology_mode', 'static') == 'dynamic':
             ids = ['central_agent'] if env.central_agent else [b.name for b in env.buildings]
             if len(actions) != len(ids):
@@ -212,7 +320,8 @@ class Agent(Environment):
         deterministic = False if deterministic is None else deterministic
         self.__set_logger(logging_level)
 
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
+        reset, step = self._rollout()
         previous_final_export_episode_index = (
             env.plan_final_episode_exports(episodes)
             if hasattr(env, 'plan_final_episode_exports') else None
@@ -221,7 +330,7 @@ class Agent(Environment):
         try:
             for episode in range(episodes):
                 deterministic = deterministic or (deterministic_finish and episode >= episodes - 1)
-                observations, _ = self.env.reset()
+                observations, _ = reset()
                 self.episode_time_steps = self.episode_tracker.episode_time_steps
                 terminated, truncated = env._episode_end_flags()
                 time_step = 0
@@ -234,7 +343,7 @@ class Agent(Environment):
                     reward_ids = ['central_agent'] if env.central_agent else [b.name for b in env.buildings]
 
                     # apply actions to citylearn_env
-                    next_observations, rewards, terminated, truncated, _ = self.env.step(actions)
+                    next_observations, rewards, terminated, truncated, _ = step(actions)
                     rewards_list.append(rewards)
                     if dynamic:
                         # Rewards belong to the members that executed the step,
@@ -286,6 +395,7 @@ class Agent(Environment):
             if hasattr(env, 'plan_final_episode_exports'):
                 env._final_export_episode_index = previous_final_export_episode_index
 
+    @_accept_agent_mappings
     def predict(self, observations: List[List[float]], deterministic: bool = None) -> List[List[float]]:
         """Provide actions for current time step.
 
@@ -313,7 +423,7 @@ class Agent(Environment):
     def _follow_entity_topology(self):
         """Refresh the flat action layout after dynamic topology changes under the entity interface."""
 
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
         if is_entity_interface(env) and getattr(env, 'topology_mode', 'static') == 'dynamic':
             action_space = env.flat_action_space
             if any(new is not old for new, old in zip(action_space, self.action_space)) or len(action_space) != len(self.action_space):
@@ -392,7 +502,7 @@ class Agent(Environment):
 
     def reset(self):
         super().reset()
-        env = self.env.unwrapped
+        env = simulation_env(self.env)
         self.__action_history_ids = (
             ['central_agent'] if env.central_agent else [b.name for b in env.buildings]
         )
@@ -436,7 +546,7 @@ class NoControlAgent(Agent):
         Agent.env.fset(self, self.__deactivate_actions(env))
 
     def __deactivate_actions(self, env: CityLearnEnv) -> CityLearnEnv:
-        unwrapped = env.unwrapped
+        unwrapped = simulation_env(env)
         buildings = {id(b): b for b in list(getattr(unwrapped, '_all_buildings', None) or []) + list(unwrapped.buildings)}
         changed = False
 
@@ -460,6 +570,11 @@ class NoControlAgent(Agent):
 
             if getattr(unwrapped, '_entity_service', None) is not None:
                 unwrapped._entity_service.invalidate()
+
+            parallel = parallel_env(env)
+
+            if parallel is not None:
+                parallel._sync_spaces()
 
         return env
 

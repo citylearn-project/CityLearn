@@ -133,6 +133,28 @@ class CityLearnParallelEnv(ParallelEnv):
 
         return self._transition(observations, rewards, terminated, truncated, info)
 
+    def _reset_lists(self, seed: int = None, options: Mapping[str, Any] = None) -> Tuple[List[List[float]], dict]:
+        """:py:meth:`reset` with the simulation's per-building lists, unrounded; used by the built-in agents."""
+
+        observations, info = self._env.reset(seed=seed, options=options)
+        self.agents = list(self.possible_agents)
+        self._sync_spaces()
+
+        return observations, info
+
+    def _step_lists(self, actions: List[Any]) -> Tuple[List[List[float]], List[float], bool, bool, dict]:
+        """:py:meth:`step` with the simulation's per-building lists, unrounded; used by the built-in agents."""
+
+        if not self.agents:
+            raise RuntimeError('The episode is over: call reset() before step().')
+
+        observations, rewards, terminated, truncated, info = self._env.step(actions)
+
+        if terminated or truncated:
+            self.agents = []
+
+        return observations, rewards, terminated, truncated, info
+
     def step_many(
         self, actions: Mapping[AgentID, Any], repeat_steps: int = 1, stop_on_done: bool = True, return_substeps: bool = False,
     ) -> Tuple[

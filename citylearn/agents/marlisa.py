@@ -2,7 +2,7 @@ from copy import deepcopy
 from typing import Any, List, Mapping, Tuple, Union
 import numpy as np
 from citylearn import random_streams
-from citylearn.agents.base import Agent
+from citylearn.agents.base import Agent, parallel_env
 from citylearn.agents.rbc import RBC  # noqa: F401  (kept for code importing RBC from this module)
 from citylearn.agents.sac import SACRBC
 from citylearn.citylearn import CityLearnEnv
@@ -39,8 +39,11 @@ class MARLISA(SAC):
         self.pca_compression = pca_compression
 
         super().__init__(*args, **kwargs)
-        if getattr(self.env.unwrapped, 'central_agent', False):
-            raise ValueError('MARLISA requires central_agent=False (multi-agent decentralized control).')
+        if parallel_env(self.env) is None:
+            raise ValueError(
+                'MARLISA is a multi-agent controller: it needs citylearn.CityLearnParallelEnv, with one agent per '
+                'building, not CityLearnEnv.'
+            )
         if any('net_electricity_consumption' not in names for names in self.observation_names):
             raise ValueError(
                 "MARLISA requires 'net_electricity_consumption' to be active in observation_names for every building."
