@@ -673,7 +673,6 @@ def _run_scenario(CityLearnEnv, scenario: Scenario) -> Dict[str, Any]:
             # unit conversions of the runtime energy scaling, so it opts in to the compressed mode.
             "time_step_ratio_mode": "compress",
             "random_seed": scenario.seed,
-            "central_agent": scenario.central_agent,
             "simulation_start_time_step": scenario.simulation_start_time_step,
             "simulation_end_time_step": scenario.simulation_end_time_step,
             "physics_invariant_checks": True,

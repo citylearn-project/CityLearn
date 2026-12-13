@@ -25,7 +25,6 @@ def main() -> None:
     env = CityLearnEnv(
         str(SCHEMA),
         interface="flat",
-        central_agent=True,
         render_mode="end",
         render_directory=render_root,
         render_session_name="rbc_breakers_export_example",

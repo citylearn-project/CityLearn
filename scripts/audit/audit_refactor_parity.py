@@ -196,7 +196,7 @@ def run_case(name, directory, physics_version=2):
     fingerprint = hashlib.sha256(json.dumps(canonical(dict(schema=schema, inputs=inputs), directory),
                                             sort_keys=True, allow_nan=False).encode()).hexdigest()
     # The physics version is an argument, not a schema key, so it does not change the input fingerprint.
-    env = CityLearnEnv(schema, random_seed=7, offline=True, central_agent=True,
+    env = CityLearnEnv(schema, random_seed=7, offline=True,
                        render_mode="none", render_directory=directory / "exports", render_session_name="parity",
                        physics_invariant_checks=True, export_kpis_on_episode_end=False,
                        physics_version=physics_version)

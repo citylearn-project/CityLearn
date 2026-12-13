@@ -27,7 +27,6 @@ def main(step=96):
     env_creation_start = time.time();
     env = CityLearnEnv(
         str(SCHEMA),
-        central_agent=True,
         episode_time_steps=step,
         render_mode="end",
         render_directory=render_root,

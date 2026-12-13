@@ -58,7 +58,6 @@ def main():
     env = CityLearnEnv(
         str(args.schema.resolve()),
         episode_time_steps=4,
-        central_agent=False,
         render_directory=args.output.resolve(),
         export_kpis_on_episode_end=False,
         offline=True,

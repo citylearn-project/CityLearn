@@ -21,7 +21,6 @@ def main() -> None:
     render_root = ROOT / "SimulationData"
     env = CityLearnEnv(
         str(SCHEMA),
-        central_agent=True,
         render_mode="end",
         render_directory=render_root,
         random_seed=0,

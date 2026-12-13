@@ -182,7 +182,7 @@ def run_construction_case(schema: Path, seed: int) -> Dict[str, Any]:
     """Time the construction of the whole dataset, as a user loads it, without reset or rollout."""
 
     t0 = time.perf_counter()
-    env = CityLearnEnv(str(schema), central_agent=True, random_seed=seed)
+    env = CityLearnEnv(str(schema), random_seed=seed)
     t1 = time.perf_counter()
     time_steps = int(env.time_steps)
     seconds_per_time_step = int(env.seconds_per_time_step)

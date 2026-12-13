@@ -23,7 +23,7 @@ SCHEMA = ROOT / "data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schem
 
 
 def main() -> None:
-    env = CityLearnEnv(str(SCHEMA), central_agent=True, episode_time_steps=96, random_seed=0)
+    env = CityLearnEnv(str(SCHEMA), episode_time_steps=96, random_seed=0)
 
     try:
         controller = Agent(env)
