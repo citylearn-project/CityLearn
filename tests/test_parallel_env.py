@@ -300,8 +300,9 @@ def test_the_schema_central_agent_key_no_longer_changes_citylearn_env():
 @pytest.mark.parametrize('dataset, env_kwargs, environment', [
     ('citylearn_challenge_2022_phase_1', {}, CityLearnParallelEnv),
     ('citylearn_challenge_2022_phase_1', {'central_agent': True}, CityLearnEnv),
-    # pt_rec_4 sets central_agent to false on the entity interface, which only CityLearnEnv supports.
-    ('pt_rec_4', {}, CityLearnEnv),
+    # pt_rec_4 sets central_agent to false on the entity interface.
+    ('pt_rec_4', {}, CityLearnParallelEnv),
+    ('pt_rec_4', {'central_agent': True}, CityLearnEnv),
 ])
 def test_cli_picks_the_environment_from_central_agent(tmp_path, dataset, env_kwargs, environment):
     simulator = Simulator(
@@ -309,15 +310,6 @@ def test_cli_picks_the_environment_from_central_agent(tmp_path, dataset, env_kwa
         output_directory=str(tmp_path), simulation_id='layout',
     )
     assert type(simulator.env) is environment
-
-
-def test_cli_rejects_one_agent_per_building_on_the_entity_interface(tmp_path):
-    with pytest.raises(ValueError, match='CityLearnParallelEnv'):
-        Simulator(
-            schema=_schema('pt_rec_4'), agent_name='citylearn.agents.base.Agent',
-            env_kwargs={'episode_time_steps': 4, 'central_agent': False},
-            output_directory=str(tmp_path), simulation_id='layout',
-        )
 
 
 # --- built-in agents ------------------------------------------------------------------------------------------------
