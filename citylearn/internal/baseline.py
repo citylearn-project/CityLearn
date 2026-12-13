@@ -74,7 +74,12 @@ class CityLearnBusinessAsUsualBaselineService:
     EV_CHARGING_CACHE = '_business_as_usual_ev_charging_cache'
 
     #: Entity observation bundles that the BAU agent does not read, left out of a lean sidecar.
-    LEAN_UNREAD_OBSERVATION_BUNDLES = ('entity_forecasts_existing', 'entity_forecasts_derived', 'entity_temporal_derived')
+    LEAN_UNREAD_OBSERVATION_BUNDLES = (
+        'entity_forecasts_existing',
+        'entity_forecasts_derived',
+        'entity_temporal_derived',
+        'entity_market',
+    )
 
     #: Cache of the BAU run with the ``'full'`` target when the env's own BAU uses another target. The KPI
     #: baseline takes its EV charging from that run.

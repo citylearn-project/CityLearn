@@ -29,6 +29,7 @@ class ObservationContext:
     action_feedback: bool
     demand_response: bool
     robustness: bool
+    market: bool = False
     flexible_capacity: bool = True
     charger_action_feedback: bool = True
     deferrable_action_feedback: bool = True
@@ -51,6 +52,7 @@ def context_for(entity: "CityLearnEntityInterfaceService", skip: Collection[str]
         entity._bundle_enabled(entity.ACTION_FEEDBACK_BUNDLE),
         entity._bundle_enabled(entity.DEMAND_RESPONSE_BUNDLE),
         entity._bundle_enabled(entity.ROBUSTNESS_BUNDLE),
+        entity._bundle_enabled(entity.MARKET_BUNDLE),
         'flexible_capacity' not in skip,
         'charger_action_feedback' not in skip,
         'deferrable_action_feedback' not in skip,
@@ -175,6 +177,21 @@ def fill_building_rows(entity: "CityLearnEntityInterfaceService", context: Obser
                         0.0,
                     )
 
+        if context.market:
+            market_service = getattr(env, "_community_market_service", None)
+            if market_service is not None:
+                m_obs = market_service.observation_values_for_building(building.name)
+                entity._fill_obs_row_sparse(
+                    row,
+                    entity._building_feature_cols,
+                    {
+                        "market_cleared_price": m_obs["market_cleared_price"],
+                        "market_cleared_quantity_kwh": m_obs["market_cleared_quantity_kwh"],
+                        "market_next_grid_import_price": m_obs["market_next_grid_import_price"],
+                        "market_next_grid_export_price": m_obs["market_next_grid_export_price"],
+                    },
+                )
+
         inactive_cols = (
             entity._building_inactive_feature_cols[i]
             if hasattr(entity, "_building_inactive_feature_cols") and i < len(entity._building_inactive_feature_cols)
@@ -236,6 +253,11 @@ def fill_district_row(entity: "CityLearnEntityInterfaceService", context: Observ
     if robustness_bundle_enabled:
         service = getattr(env, "_robustness_service", None)
         values = service.observation_values() if service is not None else {}
+        entity._fill_obs_row_sparse(district_row, entity._district_feature_cols, values)
+
+    if context.market:
+        service = getattr(env, "_community_market_service", None)
+        values = service.district_observation_values() if service is not None else {}
         entity._fill_obs_row_sparse(district_row, entity._district_feature_cols, values)
 
 
@@ -653,6 +675,14 @@ def snapshot_payload(entity: "CityLearnEntityInterfaceService", context: Observa
             else {"enabled": False, "active_event_ids": []}
         )
         meta["runtime_status"] = entity._runtime_status_payload()
+
+    mkt_service = getattr(env, "_community_market_service", None)
+    if context.market or (mkt_service is not None and getattr(mkt_service, "uses_bids", False)):
+        meta["community_market"] = (
+            mkt_service.observation_meta()
+            if mkt_service is not None
+            else {"enabled": False, "type": None, "uses_bids": False, "cleared_price": None, "cleared_volume_kwh": 0.0}
+        )
 
     payload = {
         "tables": {

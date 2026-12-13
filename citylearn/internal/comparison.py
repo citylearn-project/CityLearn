@@ -352,8 +352,15 @@ def compare_manifests(left, right, mode='controller'):
             if key not in a or key not in b or (key not in ('time_step_ratio',) and (a[key] is None or b[key] is None)):
                 missing.append(key)
             elif key == 'market' and mode == 'sharing':
-                toggles = {'enabled', 'local_trading_enabled'}
-                aa, bb = ({k: v for k, v in x.items() if k not in toggles} for x in (a[key], b[key]))
+                toggles = {'enabled', 'local_trading_enabled', 'uses_bids', 'action_names', 'bid_quantity_scale_kwh'}
+                def _strip_toggles(mkt):
+                    cleaned = {k: v for k, v in mkt.items() if k not in toggles}
+                    if isinstance(cleaned.get('attributes'), dict):
+                        cleaned['attributes'] = {
+                            k: v for k, v in cleaned['attributes'].items() if k not in toggles
+                        }
+                    return cleaned
+                aa, bb = (_strip_toggles(x) for x in (a[key], b[key]))
                 if aa != bb:
                     mismatches.append('market_prices_or_settlement')
                 if a[key] == b[key]:

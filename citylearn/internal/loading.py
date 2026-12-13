@@ -195,10 +195,13 @@ class CityLearnLoadingService:
             )
         }
 
-        schema['shared_observations'] = (
-            kwargs['shared_observations']
-            if kwargs.get('shared_observations') is not None
-            else [
+        market_service = getattr(self.env, '_community_market_service', None)
+        market_uses_bids = bool(getattr(market_service, 'uses_bids', False))
+
+        if kwargs.get('shared_observations') is not None:
+            schema['shared_observations'] = kwargs['shared_observations']
+        else:
+            shared_obs = [
                 k
                 for k, v in schema['observations'].items()
                 if not k.startswith("electric_vehicle_")
@@ -206,7 +209,12 @@ class CityLearnLoadingService:
                 and not k.startswith("escalator_")
                 and parse_bool(v.get('shared_in_central_agent', False), default=False, path=f'observations.{k}.shared_in_central_agent')
             ]
-        )
+            if market_uses_bids:
+                from citylearn.market import MARKET_SHARED_OBSERVATION_NAMES
+                for k in MARKET_SHARED_OBSERVATION_NAMES:
+                    if k not in schema['observations'] and k not in shared_obs:
+                        shared_obs.append(k)
+            schema['shared_observations'] = shared_obs
 
         schema['episode_time_steps'] = kwargs['episode_time_steps'] if kwargs.get('episode_time_steps') is not None else schema.get('episode_time_steps', None)
         schema['rolling_episode_split'] = kwargs['rolling_episode_split'] if kwargs.get('rolling_episode_split') is not None else schema.get('rolling_episode_split', None)
@@ -582,6 +590,7 @@ class CityLearnLoadingService:
         building.physics_version = getattr(self.env, 'physics_version', schema.get('physics_version'))
         building.baseline_version = getattr(self.env, 'baseline_version', schema.get('baseline_version'))
         building._baseline_ev_charging_source = BaselineEVChargingSource(self.env)
+        building._community_market_service = getattr(self.env, '_community_market_service', None)
         loading_components.configure_devices(
             building, building_name, building_type, building_schema, schema, index, kwargs,
             pv_sizing_data, battery_sizing_data,
@@ -607,6 +616,12 @@ class CityLearnLoadingService:
             k: parse_bool(v.get('active', False), default=False, path=f'observations.{k}.active')
             for k, v in schema['observations'].items()
         }
+        market_service = getattr(self.env, '_community_market_service', None)
+        market_uses_bids = bool(getattr(market_service, 'uses_bids', False))
+        if market_uses_bids:
+            from citylearn.market import MARKET_OBSERVATION_NAMES
+            for obs_name in MARKET_OBSERVATION_NAMES:
+                observation_metadata[obs_name] = True
         if 'minutes' in observation_metadata and energy_simulation.minutes is None:
             observation_metadata.pop('minutes', None)
         if 'seconds' in observation_metadata and getattr(energy_simulation, 'seconds', None) is None:
@@ -662,6 +677,9 @@ class CityLearnLoadingService:
             k: parse_bool(v.get('active', False), default=False, path=f'actions.{k}.active')
             for k, v in schema['actions'].items()
         }
+        if market_uses_bids and market_service is not None:
+            for act_name in market_service.action_names():
+                action_metadata[act_name] = True
         chargers_actions_metadata_helper = {
             k: parse_bool(v.get('active', False), default=False, path=f'actions.{k}.active')
             for k, v in schema['chargers_actions_helper'].items()
@@ -1463,9 +1481,29 @@ class CityLearnLoadingService:
 
     def _validate_static_action_asset_consistency(self, buildings: List[Building]) -> None:
         inconsistent: List[str] = []
+        market_service = getattr(self.env, '_community_market_service', None)
+        market_uses_bids = bool(getattr(market_service, 'uses_bids', False))
+        expected_bid_actions = set(market_service.action_names()) if market_uses_bids and market_service is not None else set()
+        unexpected_market_bids: List[str] = []
+        mismatched_market_bids: List[str] = []
 
         for building in buildings:
-            action_enabled = bool(getattr(building, 'action_metadata', {}).get('electrical_storage', False))
+            building_actions_meta = getattr(building, 'action_metadata', {}) or {}
+            active_bid_actions = {
+                str(name)
+                for name, active in building_actions_meta.items()
+                if bool(active) and str(name).startswith('market_bid_')
+            }
+            if not market_uses_bids and active_bid_actions:
+                unexpected_market_bids.append(str(getattr(building, 'name', '<unknown>')))
+            elif market_uses_bids:
+                extra_bids = active_bid_actions - expected_bid_actions
+                if extra_bids:
+                    mismatched_market_bids.append(
+                        f"{getattr(building, 'name', '<unknown>')} (unexpected {sorted(extra_bids)}, expected {sorted(expected_bid_actions)})"
+                    )
+
+            action_enabled = bool(building_actions_meta.get('electrical_storage', False))
             if not action_enabled:
                 continue
 
@@ -1476,6 +1514,19 @@ class CityLearnLoadingService:
                 continue
 
             inconsistent.append(str(getattr(building, 'name', '<unknown>')))
+
+        if unexpected_market_bids:
+            joined = ', '.join(unexpected_market_bids)
+            raise ValueError(
+                'Schema/action inconsistency: market_bid_* actions are active for building(s) '
+                f'{joined}, but community_market does not use an enabled bid-based mechanism.'
+            )
+
+        if mismatched_market_bids:
+            joined = '; '.join(mismatched_market_bids)
+            raise ValueError(
+                f'Schema/action inconsistency: active market_bid_* actions do not match mechanism bid_levels: {joined}.'
+            )
 
         if inconsistent:
             joined = ', '.join(inconsistent)

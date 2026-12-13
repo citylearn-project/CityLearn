@@ -344,8 +344,10 @@ class IndependentBalanceAudit:
         self._original = {}
         self._tariffs = {}
         root = Path(getattr(env, "root_directory", None) or env.schema.get("root_directory") or ".")
+        market_cfg = env.schema.get("community_market") or {}
+        market_attrs = market_cfg.get("attributes") if isinstance(market_cfg.get("attributes"), dict) else {}
         for name, filename in (
-            (env.schema.get("community_market") or {}).get("tariff_files", {}).items()
+            (market_attrs.get("tariff_files") or market_cfg.get("tariff_files") or {}).items()
         ):
             with (root / filename).open() as stream:
                 self._tariffs[name] = list(csv.DictReader(stream))
@@ -796,12 +798,17 @@ class IndependentBalanceAudit:
                 float(row["community_sell_price"]),
             )
         config = self.env.schema.get("community_market") or {}
+        attrs = config.get("attributes") if isinstance(config.get("attributes"), dict) else config
+        market_service = getattr(self.env, "_community_market_service", None)
+        if bool(getattr(market_service, "uses_bids", False)):
+            export = float(getattr(getattr(market_service, "mechanism", None), "grid_export_price", 0.0) or 0.0)
+            return price, export, 0.0, 0.0
         ratio = min(
             max(
                 float(
-                    config.get(
+                    attrs.get(
                         "local_price_ratio_to_grid_import",
-                        config.get("intra_community_sell_ratio", 0.8),
+                        0.8,
                     )
                 ),
                 0.0,
@@ -809,8 +816,8 @@ class IndependentBalanceAudit:
             1.0,
         )
         export = (
-            float(config.get("grid_export_price", 0.0))
-            if parse_version(config.get("settlement_version"), (1, 2), "community_market.settlement_version",
+            float(attrs.get("grid_export_price", 0.0))
+            if parse_version(attrs.get("settlement_version"), (1, 2), "community_market.attributes.settlement_version",
                              default=1) == 2
             else 0.0
         )
@@ -932,15 +939,18 @@ class IndependentBalanceAudit:
         imports = np.maximum([rows[n]["net"] for n in names], 0.0)
         exports = np.maximum([-rows[n]["net"] for n in names], 0.0)
         config = env.schema.get("community_market") or {}
+        attrs = config.get("attributes") if isinstance(config.get("attributes"), dict) else config
         financial = bool(env.community_market_enabled)
-        physical_trading = not financial or bool(
-            getattr(env, "community_market_local_enabled", config.get("local_trading_enabled", True))
+        market_service = getattr(env, "_community_market_service", None)
+        uses_bids = financial and bool(getattr(market_service, "uses_bids", False))
+        physical_trading = (not financial) or uses_bids or bool(
+            getattr(env, "community_market_local_enabled", attrs.get("local_trading_enabled", True))
         )
         traded = (
             min(float(imports.sum()), float(exports.sum())) if physical_trading else 0.0
         )
         weights = [
-            (config.get("import_member_weights") or {}).get(n, 1.0) for n in names
+            (attrs.get("import_member_weights") or {}).get(n, 1.0) for n in names
         ]
         local_in = weighted_imports(imports, traded, weights)
         local_out = (
@@ -948,6 +958,20 @@ class IndependentBalanceAudit:
             if exports.sum() > 0
             else np.zeros_like(exports)
         )
+        if uses_bids:
+            from citylearn.market import UniformDoubleAuction
+            observed_all = env._last_community_market_settlement
+            self.check(
+                "auction contractual balance",
+                sum(float(r["local_import_kwh"]) - float(r["local_export_kwh"]) for r in observed_all),
+                0.0,
+            )
+            if isinstance(getattr(market_service, "mechanism", None), UniformDoubleAuction):
+                self.check(
+                    "auction operator balance zero-sum",
+                    sum(float(r["operator_balance_eur"]) for r in observed_all),
+                    0.0,
+                )
         for i, name in enumerate(names):
             row = rows[name]
             b = row["building"]
@@ -1018,38 +1042,67 @@ class IndependentBalanceAudit:
                 b.deferrable_appliances_electricity_consumption[t]
             )
             p, pe, pb, ps = self.prices(b, t)
-            cost = (
-                grid_in * p + local_in[i] * pb - local_out[i] * ps - grid_out * pe
-                if financial
-                else imports[i] * p
-            )
-            operator = local_in[i] * pb - local_out[i] * ps if financial else 0.0
-            member["cost_eur"] += float(cost)
-            member["operator_balance_eur"] += float(operator)
-            self.check(
-                "member settled cost " + name,
-                float(b.net_electricity_consumption_cost[t]),
-                cost,
-            )
-            if financial:
+            if uses_bids:
                 observed = {
                     r["building"]: r for r in env._last_community_market_settlement
                 }[name]
-                for field, expected in [
-                    ("grid_import_kwh", grid_in),
-                    ("grid_export_kwh", grid_out),
-                    ("local_import_kwh", local_in[i]),
-                    ("local_export_kwh", local_out[i]),
-                    ("grid_import_price", p),
-                    ("grid_export_price", pe),
-                    ("local_buy_price", pb),
-                    ("local_sell_price", ps),
-                    ("operator_balance_eur", operator),
-                    ("settled_cost_eur", cost),
-                ]:
-                    self.check(
-                        "market " + name + " " + field, observed[field], expected
-                    )
+                self.check(
+                    "auction residual conservation " + name,
+                    (float(observed["local_import_kwh"]) - float(observed["local_export_kwh"]))
+                    + (float(observed["grid_import_kwh"]) - float(observed["grid_export_kwh"])),
+                    row["net"],
+                )
+                row["contractual_grid_import"] = float(observed["grid_import_kwh"])
+                row["contractual_grid_export"] = float(observed["grid_export_kwh"])
+                cost = (
+                    float(observed["operator_balance_eur"])
+                    + float(observed["grid_import_kwh"]) * p
+                    - float(observed["grid_export_kwh"]) * pe
+                )
+                operator = float(observed["operator_balance_eur"])
+                member["cost_eur"] += float(cost)
+                member["operator_balance_eur"] += float(operator)
+                self.check(
+                    "member settled cost " + name,
+                    float(b.net_electricity_consumption_cost[t]),
+                    cost,
+                )
+                self.check("market " + name + " settled_cost_eur", observed["settled_cost_eur"], cost)
+                self.check("market " + name + " grid_import_price", observed["grid_import_price"], p)
+                self.check("market " + name + " grid_export_price", observed["grid_export_price"], pe)
+            else:
+                cost = (
+                    grid_in * p + local_in[i] * pb - local_out[i] * ps - grid_out * pe
+                    if financial
+                    else imports[i] * p
+                )
+                operator = local_in[i] * pb - local_out[i] * ps if financial else 0.0
+                member["cost_eur"] += float(cost)
+                member["operator_balance_eur"] += float(operator)
+                self.check(
+                    "member settled cost " + name,
+                    float(b.net_electricity_consumption_cost[t]),
+                    cost,
+                )
+                if financial:
+                    observed = {
+                        r["building"]: r for r in env._last_community_market_settlement
+                    }[name]
+                    for field, expected in [
+                        ("grid_import_kwh", grid_in),
+                        ("grid_export_kwh", grid_out),
+                        ("local_import_kwh", local_in[i]),
+                        ("local_export_kwh", local_out[i]),
+                        ("grid_import_price", p),
+                        ("grid_export_price", pe),
+                        ("local_buy_price", pb),
+                        ("local_sell_price", ps),
+                        ("operator_balance_eur", operator),
+                        ("settled_cost_eur", cost),
+                    ]:
+                        self.check(
+                            "market " + name + " " + field, observed[field], expected
+                        )
         # Trade is a complete bipartite graph between net sellers and buyers:
         # trade[i, j] = local_out[i] * local_in[j] / traded is what seller i sends to buyer j.
         bus_index = np.array([buses[n] for n in names], dtype=int)
@@ -1169,10 +1222,18 @@ class IndependentBalanceAudit:
                 direct[i] * rows[name]["load"]
             )
         external_cash = sum(
-            r["grid_import"] * self.prices(r["building"], t)[0]
-            - r["grid_export"] * self.prices(r["building"], t)[1]
+            r.get("contractual_grid_import", r["grid_import"]) * self.prices(r["building"], t)[0]
+            - r.get("contractual_grid_export", r["grid_export"]) * self.prices(r["building"], t)[1]
             for r in rows.values()
         )
+        if uses_bids:
+            from citylearn.market import UniformDoubleAuction
+            if isinstance(getattr(market_service, "mechanism", None), UniformDoubleAuction):
+                step_operator_sum = sum(
+                    float(r["operator_balance_eur"])
+                    for r in env._last_community_market_settlement
+                )
+                self.check("auction zero-sum operator balance", step_operator_sum, 0.0)
         if financial:
             self.check(
                 "operator/member/external cash conservation",

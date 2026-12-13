@@ -45,7 +45,7 @@ class MultiCommunityEnv(Env):
     _COMMUNITY_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+$")
     _COMMUNITY_KEYS = ("community_id", "schema", "env_kwargs", "weight")
     _SUM_SUFFIXES = ("_kwh", "_eur", "_kgco2", "_count")
-    _WEIGHTED_MEAN_SUFFIXES = ("_ratio", "_percent")
+    _WEIGHTED_MEAN_SUFFIXES = ("_ratio", "_percent", "_eur_per_kwh")
     _MARKET_ENERGY = "district_energy_grid_community_market_"
     _MARKET_COST = "district_cost_community_market_"
     _MARKET_SHARE = "district_solar_self_consumption_community_market_"
@@ -1040,12 +1040,23 @@ class MultiCommunityEnv(Env):
             row["name"] = self.PORTFOLIO_NAME
             row["level"] = "portfolio"
             row["community_id"] = self.PORTFOLIO_COMMUNITY_ID
+            auction_only_metrics = {
+                "district_community_market_clearing_rate_ratio",
+                "district_community_market_clearing_price_mean_eur_per_kwh",
+                "district_community_market_clearing_price_volume_weighted_eur_per_kwh",
+                "district_community_market_traded_volume_total_kwh",
+                "district_community_market_backed_export_total_kwh",
+            }
             if "unit" in row:
                 row["unit"] = group["unit"].iloc[0]
                 row["description"] = self._portfolio_description(
                     rules[name],
                     group["description"].iloc[0],
-                    mixed_market_settlement=mixed_market and "_community_market_" in metric,
+                    mixed_market_settlement=(
+                        mixed_market
+                        and "_community_market_" in metric
+                        and metric not in auction_only_metrics
+                    ),
                 )
             if "status" in row:
                 # The status of the district row, with the portfolio name of its replacement (#433).

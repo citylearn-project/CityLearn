@@ -87,6 +87,7 @@ class CityLearnEntityInterfaceService:
     ACTION_FEEDBACK_BUNDLE = "entity_action_feedback"
     DEMAND_RESPONSE_BUNDLE = "entity_demand_response"
     ROBUSTNESS_BUNDLE = "entity_robustness"
+    MARKET_BUNDLE = "entity_market"
     DEFAULT_OBSERVATION_BUNDLES = {
         CORE_BUNDLE: False,
         COMMUNITY_BUNDLE: False,
@@ -96,6 +97,7 @@ class CityLearnEntityInterfaceService:
         ACTION_FEEDBACK_BUNDLE: False,
         DEMAND_RESPONSE_BUNDLE: False,
         ROBUSTNESS_BUNDLE: False,
+        MARKET_BUNDLE: False,
     }
     FORECAST_HORIZONS = (
         ("15m", 15 * 60),
@@ -346,6 +348,18 @@ class CityLearnEntityInterfaceService:
         "robustness_forecast_corruption_count_previous",
         "robustness_action_corruption_count_previous",
         "robustness_asset_unavailable_count",
+    ]
+    MARKET_BUILDING_FEATURES = [
+        "market_cleared_price",
+        "market_cleared_quantity_kwh",
+        "market_next_grid_import_price",
+        "market_next_grid_export_price",
+    ]
+    MARKET_DISTRICT_FEATURES = [
+        "market_cleared_price",
+        "market_cleared_volume_kwh",
+        "market_last_clearing_price",
+        "market_last_clearing_volume_kwh",
     ]
 
     def __init__(self, env):
@@ -847,10 +861,12 @@ class CityLearnEntityInterfaceService:
             raise ValueError(f"Unknown observation_bundles key(s): {unknown}. Accepted keys: {accepted}.")
 
         resolved = dict(self.DEFAULT_OBSERVATION_BUNDLES)
+        market_uses_bids = bool(getattr(getattr(self.env, "_community_market_service", None), "uses_bids", False))
         for bundle_name in resolved:
-            value = raw.get(bundle_name, False)
+            default_flag = True if (bundle_name == self.MARKET_BUNDLE and market_uses_bids) else False
+            value = raw.get(bundle_name, default_flag)
             if isinstance(value, Mapping):
-                value = value.get("active", False)
+                value = value.get("active", default_flag)
             if isinstance(value, str):
                 resolved[bundle_name] = value.strip().lower() in {"1", "true", "yes", "on"}
             else:
@@ -1257,7 +1273,17 @@ class CityLearnEntityInterfaceService:
         "cooling_device": "action_normalized",
         "heating_device": "action_normalized",
         "cooling_or_heating_device": "action_normalized",
+        "market_bid_quantity": "action_normalized",
+        "market_bid_price": "action_normalized",
         "start": "flag",
+        # Community market (entity_market)
+        "market_cleared_price": "currency_per_kwh",
+        "market_cleared_quantity_kwh": "kwh",
+        "market_cleared_volume_kwh": "kwh",
+        "market_next_grid_import_price": "currency_per_kwh",
+        "market_next_grid_export_price": "currency_per_kwh",
+        "market_last_clearing_price": "currency_per_kwh",
+        "market_last_clearing_volume_kwh": "kwh",
     }
     _ESCALATOR_SUFFIX_UNITS: Mapping[str, str] = {
         "_passengers_from_trains_15min": "count",
@@ -1307,6 +1333,9 @@ class CityLearnEntityInterfaceService:
             for suffix, unit in cls._ESCALATOR_SUFFIX_UNITS.items():
                 if key.endswith(suffix):
                     return unit
+            return "action_normalized"
+
+        if key.startswith("market_bid_quantity_") or key.startswith("market_bid_price_"):
             return "action_normalized"
 
         return "unknown"
@@ -3091,6 +3120,16 @@ class CityLearnEntityInterfaceService:
                 self._table_feature_bundle["district"][name] = self.ROBUSTNESS_BUNDLE
                 self._table_feature_legacy["district"][name] = False
 
+        if self._bundle_enabled(self.MARKET_BUNDLE):
+            self._append_unique(self._district_features, self.MARKET_DISTRICT_FEATURES)
+            for name in self.MARKET_DISTRICT_FEATURES:
+                self._table_feature_bundle["district"][name] = self.MARKET_BUNDLE
+                self._table_feature_legacy["district"][name] = False
+            self._append_unique(self._building_features, self.MARKET_BUILDING_FEATURES)
+            for name in self.MARKET_BUILDING_FEATURES:
+                self._table_feature_bundle["building"][name] = self.MARKET_BUNDLE
+                self._table_feature_legacy["building"][name] = False
+
         active_forecast_horizons = self._derived_forecast_horizons()
         if self._bundle_enabled(self.DERIVED_FORECAST_BUNDLE):
             derived_district_features = self._derived_forecast_district_features(active_forecast_horizons)
@@ -3555,6 +3594,13 @@ class CityLearnEntityInterfaceService:
     def _apply_explicit_observation_filters(self) -> None:
         """Remove features explicitly disabled in schema['observations'] and gate incoming EV columns."""
         disabled = self._explicitly_disabled_schema_observations()
+        if self._bundle_enabled(self.MARKET_BUNDLE):
+            explicit_inact = set()
+            for _, b_inactive in self._building_observation_override_sets():
+                explicit_inact.update(str(k) for k in b_inactive)
+            for m_feat in (*self.MARKET_BUILDING_FEATURES, *self.MARKET_DISTRICT_FEATURES):
+                if m_feat not in explicit_inact:
+                    disabled.discard(m_feat)
         table_disabled: Dict[str, set] = {
             name: set(disabled)
             for name in ("district", "building", "charger", "ev", "storage", "pv", "deferrable_appliance")
@@ -3830,6 +3876,21 @@ class CityLearnEntityInterfaceService:
             return 0.0, 2.0
         if key.endswith("_eur_per_kwh"):
             return 0.0, 1.0e6
+        if key in {
+            "market_cleared_price",
+            "market_last_clearing_price",
+            "market_next_grid_import_price",
+            "market_next_grid_export_price",
+        }:
+            return -1.0e6, 1.0e6
+        if key in {"market_cleared_volume_kwh", "market_last_clearing_volume_kwh"}:
+            service = getattr(self.env, "_community_market_service", None)
+            max_vol = float(service.max_community_exchange_kwh()) if service is not None else 1.0e6
+            return 0.0, max_vol
+        if key == "market_cleared_quantity_kwh":
+            service = getattr(self.env, "_community_market_service", None)
+            max_vol = float(service.max_community_exchange_kwh()) if service is not None else 1.0e6
+            return -max_vol, max_vol
         if key.startswith("clip_reason_"):
             return 0.0, 1.0
         if key in {"departure_feasibility_ratio", "min_required_action_normalized"}:
@@ -4572,6 +4633,15 @@ class CityLearnEntityInterfaceService:
             or key.startswith("incoming_electric_vehicle_at_charger_")
             or key.startswith("charging_phase_one_hot_")
             or (key.startswith("deferrable_appliance_") and key != "deferrable_appliance_electricity_consumption")
+            or key in {
+                "market_cleared_price",
+                "market_cleared_quantity_kwh",
+                "market_cleared_volume_kwh",
+                "market_next_grid_import_price",
+                "market_next_grid_export_price",
+                "market_last_clearing_price",
+                "market_last_clearing_volume_kwh",
+            }
         )
 
     @staticmethod

@@ -187,11 +187,13 @@ class CityLearnProvenanceService:
 
     def _sharing(self, nets):
         env = self.env
-        if getattr(env, 'community_market_enabled', False):
+        market_service = getattr(env, '_community_market_service', None)
+        uses_bids = bool(getattr(market_service, 'uses_bids', False))
+        if getattr(env, 'community_market_enabled', False) and not uses_bids:
             rows = {r['building']: r for r in env._last_community_market_settlement}
             return {b.name: (rows[b.name]['local_import_kwh'], rows[b.name]['local_export_kwh'])
                     for b in env.buildings}
-        # Explicit physical convention when financial settlement is disabled.
+        # Explicit physical convention when financial settlement is disabled or contractual P2P positions decouple from physical bus flows.
         imports = np.maximum(nets, 0.0)
         exports = np.maximum(-nets, 0.0)
         traded = min(float(imports.sum()), float(exports.sum()))
@@ -405,8 +407,15 @@ class CityLearnProvenanceService:
                         outage='zero_charge_sufficient_test_otherwise_unknown_local_supply'),
                     mixing='proportional_storage_and_interval_member_ac_bus',
                     boundary='active_member_ac_buses_and_connected_ev_storage',
-                    sharing='market_allocation' if getattr(self.env, 'community_market_enabled', False)
-                    else 'same_interval_netting_weighted_imports_proportional_exports',
+                    sharing=(
+                        'physical_same_interval_netting_contractual_market'
+                        if (
+                            getattr(self.env, 'community_market_enabled', False)
+                            and bool(getattr(getattr(self.env, '_community_market_service', None), 'uses_bids', False))
+                        )
+                        else 'market_allocation' if getattr(self.env, 'community_market_enabled', False)
+                        else 'same_interval_netting_weighted_imports_proportional_exports'
+                    ),
                     initial_inventory='unknown_external', export_carbon_credit=False,
                     pv_generation='available_including_reported_curtailment',
                     reported_energy_intervals='executed_active_intervals_v1',

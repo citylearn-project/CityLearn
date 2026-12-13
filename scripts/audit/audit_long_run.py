@@ -197,7 +197,8 @@ def run(args):
     try:
         schema=json.loads(args.schema.read_text())
         market=schema.get('community_market') or {}
-        if not market.get('enabled') or market.get('local_price_ratio_to_grid_import')!=.8 or market.get('grid_export_price')!=0:
+        market_attrs=market.get('attributes') if isinstance(market.get('attributes'), dict) else market
+        if not market.get('enabled') or market_attrs.get('local_price_ratio_to_grid_import')!=.8 or market_attrs.get('grid_export_price')!=0:
             raise ValueError('This native campaign requires declared 80% internal pricing and zero grid export price')
         root=Path(schema.get('root_directory') or '.')
         if not root.is_absolute():root=args.schema.resolve().parent/root

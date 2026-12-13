@@ -174,7 +174,7 @@ def run_case(name, directory, physics_version=2):
     schema = deepcopy(initial.schema)
     initial.close()
     schema["interface"] = config["interface"]
-    schema["community_market"]["grid_export_price"] = 0.0
+    schema["community_market"]["attributes"]["grid_export_price"] = 0.0
     if config.get("dynamic"):
         schema["buildings"]["Building_2"]["include"] = False
         schema.update(topology_mode="dynamic", topology_events=[

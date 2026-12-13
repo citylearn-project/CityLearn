@@ -931,3 +931,33 @@ class OutageUnservedEnergyReward(RewardFunction):
             reward = (base - penalty).tolist()
 
         return reward
+
+
+class CostReward(RewardFunction):
+    """Negative settled electricity bill (EUR) per step, including community settlement or P2P market contracts.
+
+    Parameters
+    ----------
+    env_metadata: Mapping[str, Any]
+        General static information about the environment.
+    scale: float, default: 1.0
+        Positive multiplier applied to the negative step electricity cost.
+    """
+
+    def __init__(self, env_metadata: Mapping[str, Any], scale: float = 1.0, **kwargs):
+        super().__init__(env_metadata, **kwargs)
+        self.scale = float(scale)
+
+    def get_required_observation_names(self) -> Optional[Iterable[str]]:
+        return ('net_electricity_consumption_cost', 'charging_constraint_violation_kwh')
+
+    def calculate(self, observations: List[Mapping[str, Union[int, float]]]) -> List[float]:
+        penalty_coeff = float(self.charging_constraint_penalty_coefficient)
+        reward_list = [
+            -self.scale * float(o.get('net_electricity_consumption_cost', 0.0) or 0.0)
+            - penalty_coeff * float(o.get('charging_constraint_violation_kwh', 0.0) or 0.0)
+            for o in observations
+        ]
+        if self.central_agent:
+            return [float(sum(reward_list, 0.0))]
+        return reward_list

@@ -13,6 +13,7 @@ from citylearn.internal.actions import (
     DEFERRABLE_APPLIANCE_ACTION_PREFIX,
     ELECTRIC_VEHICLE_ACTION_PREFIX,
     ESCALATOR_ACTION_PREFIX,
+    MARKET_BID_ACTION_PREFIX,
     building_action_kwargs,
 )
 from citylearn.internal.histories import default_history
@@ -373,6 +374,16 @@ class CityLearnRuntimeService:
         env._provenance_service.begin_step()
         if bool(getattr(env, 'physics_invariant_checks', False)):
             env._physics_invariant_service.capture_battery_energy_before_actions(int(env.time_step))
+        market_service = getattr(env, '_community_market_service', None)
+        market_uses_bids = bool(getattr(market_service, 'uses_bids', False))
+        bid_actions_by_building = (
+            {
+                str(building.name): building_actions.get('market_bid_actions')
+                for building, building_actions in zip(env.buildings, actions)
+            }
+            if market_uses_bids
+            else None
+        )
         for building, building_actions in zip(env.buildings, actions):
             if int(env.time_step) == 0:
                 clear_start = time.perf_counter() if debug_timing else 0.0
@@ -453,6 +464,11 @@ class CityLearnRuntimeService:
                     and 'charging_constraint_violation_kwh' not in obs
                 ):
                     obs['charging_constraint_violation_kwh'] = b._charging_constraint_last_penalty_kwh
+        if reward_observation_names is None or 'net_electricity_consumption_cost' in reward_observation_names:
+            settled_step = int(env.time_step)
+            for b, obs in zip(env.buildings, reward_observations):
+                if 'net_electricity_consumption_cost' not in obs:
+                    obs['net_electricity_consumption_cost'] = float(b.net_electricity_consumption_cost[settled_step])
         if debug_timing:
             reward_observations_time = time.perf_counter() - timer_start
             timings['reward_observations_time'] = reward_observations_time
@@ -469,6 +485,17 @@ class CityLearnRuntimeService:
         if debug_timing:
             timings['next_time_step_time'] = time.perf_counter() - timer_start
             timings.update(getattr(env, '_last_next_time_step_debug_timing', {}))
+
+        if market_uses_bids and market_service is not None:
+            if bool(getattr(env, 'terminated', False)):
+                market_service.clear_terminal_state()
+                if debug_timing:
+                    timings['community_market_clearing_time'] = 0.0
+            else:
+                timer_start = time.perf_counter() if debug_timing else 0.0
+                market_service.clear_next_time_step(bid_actions_by_building or {})
+                if debug_timing:
+                    timings['community_market_clearing_time'] = time.perf_counter() - timer_start
 
         env._provenance_service.synchronize()
         topology_events_applied = list(
@@ -734,6 +761,22 @@ class CityLearnRuntimeService:
                         'global_id': f'{building_id}/{escalator_id}',
                         'value': self._optional_float(value),
                     }
+
+            market_bid_actions = action_dict.get('market_bid_actions', {})
+            if isinstance(market_bid_actions, Mapping):
+                for action_name, value in market_bid_actions.items():
+                    feature = str(action_name)
+                    target_key = f'building:{building_id}:{feature}'
+                    records[target_key] = {
+                        'target_key': target_key,
+                        'target_type': 'building',
+                        'target_id': building_id,
+                        'target_feature': feature,
+                        'building': building_id,
+                        'raw_id': feature,
+                        'global_id': building_id,
+                        'value': self._optional_float(value),
+                    }
         return records
 
     @staticmethod
@@ -988,6 +1031,16 @@ class CityLearnRuntimeService:
         env._provenance_service.begin_step()
         if bool(getattr(env, 'physics_invariant_checks', False)):
             env._physics_invariant_service.capture_battery_energy_before_actions(int(env.time_step))
+        market_service = getattr(env, '_community_market_service', None)
+        market_uses_bids = bool(getattr(market_service, 'uses_bids', False))
+        bid_actions_by_building = (
+            {
+                str(building.name): building_actions.get('market_bid_actions')
+                for building, building_actions in zip(env.buildings, actions)
+            }
+            if market_uses_bids
+            else None
+        )
         for building, building_actions in zip(env.buildings, actions):
             if int(env.time_step) == 0:
                 building.clear_step_electric_loads_for_action()
@@ -1003,6 +1056,11 @@ class CityLearnRuntimeService:
             env._physics_invariant_service.assert_step_invariants(int(env.time_step))
 
         self.next_time_step()
+        if market_uses_bids and market_service is not None:
+            if bool(getattr(env, 'terminated', False)):
+                market_service.clear_terminal_state()
+            else:
+                market_service.clear_next_time_step(bid_actions_by_building or {})
 
         env._provenance_service.synchronize()
         return env._episode_end_flags()
@@ -1018,6 +1076,7 @@ class CityLearnRuntimeService:
             ev_actions = action_dict.get('electric_vehicle_storage_actions')
             deferrable_actions = action_dict.get('deferrable_appliance_actions')
             escalator_actions = action_dict.get('escalator_actions')
+            market_bid_actions = action_dict.get('market_bid_actions')
 
             for name, low, high in zip(building.active_actions, lows, highs):
                 if name.startswith(ELECTRIC_VEHICLE_ACTION_PREFIX):
@@ -1030,6 +1089,9 @@ class CityLearnRuntimeService:
                 elif name.startswith(ESCALATOR_ACTION_PREFIX):
                     if isinstance(escalator_actions, dict) and name in escalator_actions:
                         escalator_actions[name] = clip_action(escalator_actions[name], low, high)
+                elif name.startswith(MARKET_BID_ACTION_PREFIX):
+                    if isinstance(market_bid_actions, dict) and name in market_bid_actions:
+                        market_bid_actions[name] = clip_action(market_bid_actions[name], low, high)
                 else:
                     key = f'{name}_action'
                     if key in action_dict:
@@ -1893,7 +1955,11 @@ class CityLearnRuntimeService:
 
         timer_start = time.perf_counter() if debug_timing else 0.0
         if getattr(env, 'community_market_enabled', False):
-            self._apply_community_market_settlement()
+            market_service = getattr(env, '_community_market_service', None)
+            if market_service is not None and getattr(market_service, 'uses_bids', False):
+                market_service.settle_current_time_step()
+            else:
+                self._apply_community_market_settlement()
         if debug_timing:
             timings['community_market_settlement_time'] = time.perf_counter() - timer_start
 

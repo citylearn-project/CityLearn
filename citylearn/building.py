@@ -1946,6 +1946,7 @@ class Building(Environment):
         deferrable_appliance_actions: dict = None, washing_machine_actions: dict = None,
         escalator_actions: dict = None,
         electric_vehicle_storage_actions: dict = None,
+        market_bid_actions: dict = None,
     ):
         r"""Update cooling and heating demand for next timestep and charge/discharge storage devices."""
 
@@ -1960,6 +1961,7 @@ class Building(Environment):
             deferrable_appliance_actions=deferrable_appliance_actions if deferrable_appliance_actions is not None else washing_machine_actions,
             escalator_actions=escalator_actions,
             electric_vehicle_storage_actions=electric_vehicle_storage_actions,
+            market_bid_actions=market_bid_actions,
         )
 
     def clear_step_electric_loads_for_action(self):
@@ -3136,6 +3138,43 @@ class Building(Environment):
                 demand = sum(np.asarray(data[name], dtype='float64') for name, _, _ in SERVICE_ENERGY_COMPONENTS)
                 high_limit[key] = as_float(np.nanmax(demand))*float(self.time_step_ratio or 1.0)*self.demand_observation_limit_factor
 
+            elif key in {
+                'market_cleared_price',
+                'market_last_clearing_price',
+                'market_next_grid_import_price',
+                'market_next_grid_export_price',
+            }:
+                pricing_arr = np.asarray(data.get('electricity_pricing', [0.0]), dtype='float64')
+                market_service = getattr(self, '_community_market_service', None)
+                exp_p = float(getattr(getattr(market_service, 'mechanism', None), 'grid_export_price', 0.0) or 0.0)
+                lo_p = min(0.0, exp_p, self._series_bound(pricing_arr, upper=False))
+                hi_p = max(0.0, exp_p, self._series_bound(pricing_arr, upper=True))
+                if market_service is not None and hasattr(market_service, 'community_price_bounds'):
+                    c_lo, c_hi = market_service.community_price_bounds()
+                    lo_p = min(lo_p, float(c_lo))
+                    hi_p = max(hi_p, float(c_hi))
+                low_limit[key] = lo_p
+                high_limit[key] = hi_p
+
+            elif key in {'market_cleared_quantity_kwh', 'market_last_clearing_volume_kwh'}:
+                market_service = getattr(self, '_community_market_service', None)
+                step_hours = max(float(getattr(self, 'seconds_per_time_step', 3600.0) or 3600.0) / 3600.0, 1.0e-6)
+                if market_service is not None and hasattr(market_service, 'max_community_exchange_kwh'):
+                    comm_max = float(market_service.max_community_exchange_kwh())
+                else:
+                    mech = getattr(market_service, 'mechanism', None)
+                    fixed_scale = getattr(mech, 'max_bid_quantity_kwh', None)
+                    levels = max(int(getattr(mech, 'bid_levels', 1) or 1), 1)
+                    scale = float(fixed_scale) if fixed_scale is not None else max(abs(net_low_limit), abs(net_high_limit), 1.0 * step_hours)
+                    comm_max = float(scale * levels)
+                mech = getattr(market_service, 'mechanism', None)
+                fixed_scale = getattr(mech, 'max_bid_quantity_kwh', None)
+                levels = max(int(getattr(mech, 'bid_levels', 1) or 1), 1)
+                own_scale = float(fixed_scale) if fixed_scale is not None else max(abs(net_low_limit), abs(net_high_limit), 1.0 * step_hours)
+                max_qty = float(max(comm_max, own_scale * levels, 1.0 * step_hours))
+                low_limit[key] = -max_qty if key == 'market_cleared_quantity_kwh' else 0.0
+                high_limit[key] = max_qty
+
             elif periodic_normalization and key in periodic_observations:
                 values = list(periodic_observations[key])
                 pn = PeriodicNormalization(self.periodic_cycle_length(values))
@@ -3393,6 +3432,14 @@ class Building(Environment):
                 high_limit.append(1.0)
 
             elif key.startswith('escalator_'):
+                low_limit.append(0.0)
+                high_limit.append(1.0)
+
+            elif key == 'market_bid_quantity' or key.startswith('market_bid_quantity_'):
+                low_limit.append(-1.0)
+                high_limit.append(1.0)
+
+            elif key == 'market_bid_price' or key.startswith('market_bid_price_'):
                 low_limit.append(0.0)
                 high_limit.append(1.0)
 

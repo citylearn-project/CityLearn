@@ -367,7 +367,9 @@ class CityLearnEnv(Environment, Env):
         self.interface = interface if interface is not None else schema_interface
         schema_topology_mode = self.schema.get('topology_mode') if isinstance(self.schema, dict) else None
         self.topology_mode = topology_mode if topology_mode is not None else schema_topology_mode
+        from citylearn.market import CityLearnCommunityMarketService
         self.community_market_enabled = False
+        self.community_market_type = None
         self.community_market_sell_ratio = 0.8
         self.community_market_grid_export_price = 0.0
         self.community_market_import_member_weights: Mapping[str, float] = {}
@@ -375,6 +377,7 @@ class CityLearnEnv(Environment, Env):
         self.community_market_kpi_self_consumption_enabled = True
         self._last_community_market_settlement = []
         self._community_market_settlement_history = MarketSettlementHistory()
+        self._community_market_service = CityLearnCommunityMarketService(self)
         self._configure_community_market()
         from citylearn.internal.electrical_limits import (
             parse_district_electrical_service_config,
@@ -624,6 +627,10 @@ class CityLearnEnv(Environment, Env):
             self.electric_vehicles = electric_vehicles
         self._demand_response_service.initialize()
         self._robustness_service.initialize()
+        self._community_market_service.initialize_buildings(self._all_buildings)
+        if self._community_market_service.uses_bids:
+            for building in self._community_market_service._known_buildings:
+                building.observation_space = building.estimate_observation_space()
         reference_buildings = self.buildings if len(self.buildings) > 0 else self._all_buildings
         get_time_step_ratio = reference_buildings[0].time_step_ratio if len(reference_buildings) > 0 else 1.0
 
@@ -1883,20 +1890,7 @@ class CityLearnEnv(Environment, Env):
             'reward_function': self.reward_function.__class__.__name__,
             'central_agent': self.central_agent,
             'shared_observations': self.shared_observations,
-            'community_market': {
-                'enabled': self.community_market_enabled,
-                'local_price_ratio_to_grid_import': self.community_market_sell_ratio,
-                'intra_community_sell_ratio': self.community_market_sell_ratio,
-                'grid_export_price': self.community_market_grid_export_price,
-                'local_trading_enabled': getattr(self, 'community_market_local_enabled', True),
-                'settlement_version': getattr(self, 'community_market_settlement_version', 1),
-                'import_member_weights': self.community_market_import_member_weights,
-                'kpis': {
-                    'community_local_traded_enabled': self.community_market_kpi_local_traded_enabled,
-                    'community_self_consumption_enabled': self.community_market_kpi_self_consumption_enabled,
-                },
-                'matching_granularity': 'aggregate_building',
-            },
+            'community_market': self._community_market_service.get_metadata(),
             'demand_response': self._demand_response_service.get_metadata(),
             'robustness': self._robustness_service.get_metadata(),
             'district_electrical_service': deepcopy(self._district_electrical_service_effective),
@@ -2387,6 +2381,7 @@ class CityLearnEnv(Environment, Env):
             self._feeder_recorded_length = 0
         self._last_community_market_settlement = []
         self._community_market_settlement_history = MarketSettlementHistory()
+        self._community_market_service.reset()
         self._observations_cache = None
         self._observations_cache_time_step = -1
         self._reset_seed_explicit = seed is not None
@@ -2689,34 +2684,56 @@ class CityLearnEnv(Environment, Env):
     def _configure_community_market(self):
         config = {}
         if isinstance(self.schema, dict):
-            config = self.schema.get('community_market', {}) or {}
+            config = self.schema.get('community_market', {})
 
         # Invalid settings raise instead of being ignored or replaced by defaults (#366).
         from citylearn.internal.market_config import parse_community_market
-        buildings = self.schema.get('buildings') if isinstance(self.schema, dict) else None
-        parsed = parse_community_market(config, list(buildings) if isinstance(buildings, Mapping) else None)
-        self.community_market_enabled = parse_bool(
-            config.get('enabled', False),
-            default=False,
-            path='community_market.enabled',
+        known_names = self._community_market_service._known_building_names_from_schema(
+            getattr(self, '_all_buildings', None) or getattr(self, 'buildings', None) or ()
         )
+        parsed = parse_community_market(config, known_names if known_names else None)
+        self.community_market_enabled = bool(parsed['enabled'])
+        self.community_market_type = parsed['type']
         self.community_market_sell_ratio = parsed['local_price_ratio_to_grid_import']
         self.community_market_grid_export_price = parsed['grid_export_price']
         self.community_market_settlement_version = parsed['settlement_version']
         from citylearn.community_dataset import configure_tariffs
-        configure_tariffs(self, config)
+        configure_tariffs(self, parsed['tariff_files'], parsed['local_trading_enabled'])
         self.community_market_import_member_weights = parsed['import_member_weights']
-        kpis_config = parsed['kpis']
-        self.community_market_kpi_local_traded_enabled = parse_bool(
-            kpis_config.get('community_local_traded_enabled', True),
-            default=True,
-            path='community_market.kpis.community_local_traded_enabled',
+        kpis_parsed = parsed['kpis']
+        self.community_market_kpi_local_traded_enabled = bool(kpis_parsed['community_local_traded_enabled'])
+        self.community_market_kpi_self_consumption_enabled = bool(kpis_parsed['community_self_consumption_enabled'])
+        self._community_market_service.configure(
+            enabled=self.community_market_enabled,
+            mechanism_type=self.community_market_type,
+            mechanism=parsed['mechanism'],
         )
-        self.community_market_kpi_self_consumption_enabled = parse_bool(
-            kpis_config.get('community_self_consumption_enabled', True),
-            default=True,
-            path='community_market.kpis.community_self_consumption_enabled',
-        )
+        all_buildings = getattr(self, '_all_buildings', None) or getattr(self, 'buildings', None)
+        if all_buildings:
+            self._community_market_service.initialize_buildings(all_buildings)
+
+    @property
+    def community_market_mechanism(self):
+        """Active or configured :class:`citylearn.market.MarketMechanism` instance (or ``None``)."""
+        service = getattr(self, '_community_market_service', None)
+        return None if service is None else service.mechanism
+
+    @property
+    def community_market_settlement_history(self):
+        """Detached step-by-step settlement records over executed intervals."""
+        history = getattr(self, '_community_market_settlement_history', None)
+        if history is None:
+            return []
+        executed_end = max(min(int(getattr(self, 'time_step', 0) or 0), len(history)), 0)
+        return history[:executed_end]
+
+    @property
+    def community_market_clearing_history(self):
+        """Detached step-by-step auction clearing, bid, and order-book records over executed intervals."""
+        service = getattr(self, '_community_market_service', None)
+        if service is None:
+            return []
+        return service.clearing_history
 
     def update_variables(self):
         """Update district-level aggregate variables."""
