@@ -214,7 +214,7 @@ parameters from a separate agent created by the user.
 
 ## Rule-based baselines
 
-Three rule-based controllers give progressively better-informed references
+Four rule-based controllers give progressively better-informed references
 between BAU and a learned controller. Run them on the same members, files,
 windows, seeds and market conditions as the candidate.
 
@@ -223,6 +223,7 @@ windows, seeds and market conditions as the candidate.
 | `RBCBasicPolicy` | Uses the current price and service urgency for EVs and flexible appliances. EVs receive the minimum charge that meets their departure target, raised when the price is cheap. Appliances start when urgent or cheap. The battery performs self-consumption. |
 | `RBCSmartPolicy` | Uses price forecasts and the forecast local PV surplus to schedule EV charging and appliance starts. The battery combines self-consumption, price arbitrage and a service reserve. It uses only building-local and public observations. |
 | `RBCCommunityPolicy` | Adds energy shareable between community members. When the community market is enabled, the batteries can support expensive periods once community import reaches `community_import_threshold_kw` (15 kW by default). This value triggers an action; the observed peak can exceed it. Without a community market it shares no energy and follows Smart's economic rules, but, unlike Smart, it is not restricted to building-local observations. |
+| `RBCMarketPolicy` | Extends `RBCSmartPolicy` with causal step-ahead peer-to-peer market bidding and delivery tracking when `community_market` uses a bid-clearing mechanism (`type: "uniform_double_auction"` or custom `MarketMechanism`). At step `t`, it adjusts battery dispatch toward the building's locked P2P contract `market_cleared_quantity_kwh` when profitable, and submits step-ahead `market_bid_quantity` / `market_bid_price` curves (`bid_levels >= 1`) from forecast `t + 1` load/PV surplus, battery SOC headroom and adaptive price thresholds (`market_buy_discount=0.92`, `market_sell_floor_ratio=0.35`, `market_arbitrage_charge_ratio=0.65`, `market_arbitrage_discharge_ratio=0.75`). When `uses_bids` is `false`, it behaves identically to `RBCSmartPolicy`. |
 
 All three stop charging an EV 0.001 SOC below its target. In the last interval before departure they may draw up to 25% more AC energy than the battery-side gap (`EV_LAST_INTERVAL_LOSS_ALLOWANCE`), to cover the charger and battery losses they cannot observe, and at least the charger's minimum power. Their own required charging rate is battery-side, with a deadline buffer and a service margin for those losses; with the `entity_core_electrical` observations they also take the AC-side `min_required_action_normalized`, which already includes the losses at full charger power, and use the larger of the two without adding the margin to it.
 
@@ -424,10 +425,9 @@ simulated power outage the counterfactual, like the controlled run, exchanges
 no energy with the grid: its net, cost and emission values are zero at those
 time steps.
 
-With the community market enabled, both the control and the counterfactual
-costs are settled with the scenario's market rules, in the legacy, v2 and
-equity-audit KPIs alike. Savings from local trading are then not credited to
-the controller.
+With the community market enabled under `type: "settlement"`, both the control and the counterfactual
+costs are settled with the scenario's ex-post sharing rules, in the legacy, v2 and
+equity-audit KPIs alike. When `community_market` uses a bid-clearing mechanism (`type: "uniform_double_auction"` or custom `MarketMechanism`), the passive `WITHOUT_STORAGE` counterfactual submits no bids (`q_i = 0`) and settles at the grid tariff, while the `BusinessAsUsualAgent` sidecar also submits zero bids (`q_i = 0`), so both `cost_ratio_to_baseline` and `cost_ratio_to_business_as_usual` credit an active controller for its equipment dispatch and its P2P market participation together.
 
 For example, `district_cost_ratio_to_baseline_total_ratio` and
 `district_cost_ratio_to_business_as_usual_total_ratio` have different

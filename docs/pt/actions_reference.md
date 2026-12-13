@@ -31,6 +31,8 @@ Versão em inglês: [../actions_reference.md](../actions_reference.md).
 | `electric_vehicle_storage_{charger_id}` | `[-1, 1]` ou `[0, 1]` | charger | Controla o VE ligado a um carregador. O limite negativo depende de `max_discharging_power`. |
 | `deferrable_appliance_{appliance_id}` | `[0, 1]` | appliance | Comando binário de arranque (`0` desligado, `1` ligado) para o próximo ciclo viável. |
 | `escalator_{escalator_id}` | `[0, 1]` | escalator | Seleciona o funcionamento em standby, lento ou normal. |
+| `market_bid_quantity` (`market_bid_quantity_{level}` com `bid_levels > 1`) | `[-1, 1]` | building | Quantidade de compra (`> 0`) ou venda (`< 0`) no lance P2P para o intervalo `t + 1`, escalada por `max_bid_quantity_kwh` (ou pelo limite físico de troca num passo do edifício). Ativada automaticamente quando `community_market` usa um mecanismo com lances. |
+| `market_bid_price` (`market_bid_price_{level}` com `bid_levels > 1`) | `[0, 1]` | building | Preço limite normalizado do lance P2P para o intervalo `t + 1`, mapeado linearmente em `[grid_export_price, grid_import_price]` em `t + 1`. Ativada automaticamente quando `community_market` usa um mecanismo com lances. |
 
 ## Ações fora dos limites
 
@@ -93,7 +95,7 @@ passageiros nem limites de capacidade.
 
 | Tabela | Feature | Corresponde a |
 |---|---|---|
-| `building` | nomes das ações do edifício | `cooling_storage`, `dhw_storage`, `electrical_storage`, etc. |
+| `building` | nomes das ações do edifício | `cooling_storage`, `dhw_storage`, `electrical_storage`, `market_bid_quantity`, `market_bid_price`, etc. |
 | `charger` | `electric_vehicle_storage` | Uma linha por carregador ativo. |
 | `deferrable_appliance` | `start` | Uma linha por aparelho ativo. |
 

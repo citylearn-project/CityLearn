@@ -270,6 +270,7 @@ charger_units = specs["tables"]["charger"]["units"]
 | `entity_action_feedback` | off | charger, storage, deferrable_appliance | Requested, limited and applied action feedback with clipping-reason flags. |
 | `entity_demand_response` | off | district | Active demand-response request fields, frozen baseline (`dr_baseline_power_kw`, `0.0` when inactive or invalid) with explicit `dr_baseline_valid` flag, and previous-step delivery/shortfall. |
 | `entity_robustness` | off | district | Active robustness state and previous-step corruption counters. |
+| `entity_market` | off (`on` when `uses_bids: true`) | district, building | Step-ahead cleared P2P contract (`market_cleared_price`, `market_cleared_quantity_kwh` / `market_cleared_volume_kwh`), settled `t - 1` market summary (`market_last_clearing_*`) and `meta["community_market"]`. |
 
 ## Entity Actions
 

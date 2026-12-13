@@ -31,6 +31,8 @@ Portuguese version: [pt/actions_reference.md](pt/actions_reference.md).
 | `electric_vehicle_storage_{charger_id}` | `[-1, 1]` or `[0, 1]` | charger | Controls the EV connected to a charger. Negative bound depends on `max_discharging_power`. |
 | `deferrable_appliance_{appliance_id}` | `[0, 1]` | appliance | Binary start command (`0` off, `1` on) for the next feasible cycle. |
 | `escalator_{escalator_id}` | `[0, 1]` | escalator | Selects standby, slow or normal operation. |
+| `market_bid_quantity` (`market_bid_quantity_{level}` when `bid_levels > 1`) | `[-1, 1]` | building | Step-ahead P2P market buy (`> 0`) or sell (`< 0`) quantity for interval `t + 1`, scaled by `max_bid_quantity_kwh` (or the building's physical single-step exchange bound). Auto-activated when `community_market` uses a bid-clearing mechanism. |
+| `market_bid_price` (`market_bid_price_{level}` when `bid_levels > 1`) | `[0, 1]` | building | Step-ahead P2P market limit price for interval `t + 1`, mapped linearly into `[grid_export_price, grid_import_price]` at `t + 1`. Auto-activated when `community_market` uses a bid-clearing mechanism. |
 
 ## Out-of-Range Actions
 
@@ -92,7 +94,7 @@ not simulate passenger queues or capacity limits.
 
 | Table | Feature | Maps to |
 |---|---|---|
-| `building` | building action names | `cooling_storage`, `dhw_storage`, `electrical_storage`, etc. |
+| `building` | building action names | `cooling_storage`, `dhw_storage`, `electrical_storage`, `market_bid_quantity`, `market_bid_price`, etc. |
 | `charger` | `electric_vehicle_storage` | One row per active charger. |
 | `deferrable_appliance` | `start` | One row per active appliance. |
 

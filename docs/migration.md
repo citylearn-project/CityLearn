@@ -50,6 +50,31 @@ development-line history.
 
 ## Unreleased
 
+### Configurable `community_market` (`type` + `attributes`) and P2P double auction
+
+`schema["community_market"]` now uses an explicit `type` + `attributes` structure (`enabled`, `type`, `attributes`, `kpis`) instead of flat settlement keys at the top level of `community_market`:
+
+- **Disabled (default):** omit `community_market` or set `{"enabled": false}`.
+- **Ex-post community settlement (`type: "settlement"`):** move legacy top-level keys (`local_price_ratio_to_grid_import`, `settlement_version`, `grid_export_price`, `tariff_files`, `local_trading_enabled`, `import_member_weights`, `matching_granularity`, `counterfactual`) under `community_market.attributes`, and replace the retired alias `intra_community_sell_ratio` with `local_price_ratio_to_grid_import`:
+
+```json
+"community_market": {
+  "enabled": true,
+  "type": "settlement",
+  "attributes": {
+    "local_price_ratio_to_grid_import": 0.8,
+    "settlement_version": 2,
+    "grid_export_price": 0.05
+  },
+  "kpis": {
+    "community_local_traded_enabled": true,
+    "community_self_consumption_enabled": true
+  }
+}
+```
+
+- **Step-ahead P2P uniform double auction (`type: "uniform_double_auction"`) or custom `citylearn.market.MarketMechanism`:** clears bids inside `env.step(actions)` (`market_bid_quantity` / `market_bid_price`, or `_1..K` for `bid_levels: K`), exposes `market_cleared_price`, `market_cleared_quantity_kwh`, `market_next_grid_import_price`, `market_next_grid_export_price`, `market_last_clearing_price` and `market_last_clearing_volume_kwh` (plus the `entity_market` bundle and public `env.community_market_settlement_history` / `env.community_market_clearing_history` properties), supports multi-building aggregators via `attributes.participants`, provides `citylearn.agents.baseline.RBCMarketPolicy` and `citylearn.reward_function.CostReward`, and emits five auction diagnostics (`district_community_market_clearing_*`, `district_community_market_traded_volume_total_kwh`, `*_community_market_backed_export_total_kwh`). Legacy flat 3.9 keys at the top level of `community_market` raise `ValueError` at construction with a migration hint.
+
 ### Quebec LSTM irradiance inputs
 
 The Quebec neighborhood schemas use `dynamics.attributes.input_preprocessing_version: 2`.

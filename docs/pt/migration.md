@@ -52,6 +52,31 @@ versão e o histórico da linha de desenvolvimento.
 
 ## Por publicar
 
+### `community_market` configurável (`type` + `attributes`) e leilão duplo P2P
+
+`schema["community_market"]` passa a usar uma estrutura explícita `type` + `attributes` (`enabled`, `type`, `attributes`, `kpis`) em vez de chaves planas de liquidação no topo de `community_market`:
+
+- **Desativado (predefinição):** omita `community_market` ou defina `{"enabled": false}`.
+- **Liquidação comunitária a posteriori (`type: "settlement"`):** mova as chaves antigas de topo (`local_price_ratio_to_grid_import`, `settlement_version`, `grid_export_price`, `tariff_files`, `local_trading_enabled`, `import_member_weights`, `matching_granularity`, `counterfactual`) para dentro de `community_market.attributes` e substitua o sinónimo retirado `intra_community_sell_ratio` por `local_price_ratio_to_grid_import`:
+
+```json
+"community_market": {
+  "enabled": true,
+  "type": "settlement",
+  "attributes": {
+    "local_price_ratio_to_grid_import": 0.8,
+    "settlement_version": 2,
+    "grid_export_price": 0.05
+  },
+  "kpis": {
+    "community_local_traded_enabled": true,
+    "community_self_consumption_enabled": true
+  }
+}
+```
+
+- **Leilão duplo P2P de preço uniforme (`type: "uniform_double_auction"`) ou subclasse própria de `citylearn.market.MarketMechanism`:** faz o clearing dos lances dentro de `env.step(actions)` (`market_bid_quantity` / `market_bid_price`, ou `_1..K` para `bid_levels: K`), expõe `market_cleared_price`, `market_cleared_quantity_kwh`, `market_next_grid_import_price`, `market_next_grid_export_price`, `market_last_clearing_price` e `market_last_clearing_volume_kwh` (mais o bundle `entity_market` e as propriedades públicas `env.community_market_settlement_history` / `env.community_market_clearing_history`), suporta agregadores multi-edifício em `attributes.participants`, disponibiliza `citylearn.agents.baseline.RBCMarketPolicy` e `citylearn.reward_function.CostReward`, e emite cinco KPIs de leilão (`district_community_market_clearing_*`, `district_community_market_traded_volume_total_kwh`, `*_community_market_backed_export_total_kwh`). Chaves planas legadas da 3.9 no topo de `community_market` lançam `ValueError` na construção com indicação de migração.
+
 ### Entradas de irradiância da LSTM do Quebec
 
 Os esquemas dos bairros do Quebec usam `dynamics.attributes.input_preprocessing_version: 2`.

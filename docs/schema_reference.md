@@ -38,9 +38,10 @@ Portuguese version: [pt/schema_reference.md](pt/schema_reference.md).
 | Add a shiftable appliance | `buildings.<b>.deferrable_appliances` | [Deferrable appliances](#deferrable-appliances) |
 | Simulate grid outages | `buildings.<b>.power_outage` | [Power outages](#power-outages) |
 | Back up a house with its EV during an outage | `power_outage.vehicle_to_building: true` and a V2G charger | [Power outages](#power-outages) |
-| Share energy inside the community | `community_market.enabled: true` | [Community market](#community-market-and-settlement) |
-| Pay for exports | `community_market.settlement_version: 2`, `grid_export_price` | [Community market](#community-market-and-settlement) |
-| Use per-member tariffs | `community_market.tariff_files` | [Community market](#community-market-and-settlement) |
+| Share energy inside the community (ex-post settlement) | `community_market.enabled: true`, `community_market.type: "settlement"` | [Community market](#community-market-and-settlement) |
+| Run a step-ahead P2P double auction | `community_market.enabled: true`, `community_market.type: "uniform_double_auction"` | [Community market](#community-market-and-settlement) |
+| Pay for exports | `community_market.attributes.settlement_version: 2`, `grid_export_price` | [Community market](#community-market-and-settlement) |
+| Use per-member tariffs | `community_market.attributes.tariff_files` | [Community market](#community-market-and-settlement) |
 | Answer DSO/TSO flexibility requests | `demand_response` | [Demand response](#demand-response) |
 | Test sensor, actuator or asset failures | `robustness` | [Robustness](#robustness) |
 | Add or remove members and assets during an episode | `topology_mode: "dynamic"`, `topology_events` | [Dynamic topology](#dynamic-topology) |
@@ -290,6 +291,7 @@ are summed.
 | `citylearn.reward_function.SolarPenaltyAndComfortReward` | `band`, `lower_exponent` (2.0), `higher_exponent` (2.0), `coefficients` (`[1.0, 1.0]`), `version` (2) | Weighted sum of the two rewards above. |
 | `citylearn.reward_function.Electric_Vehicles_Reward_Function` | `weights` (object with all seven keys `no_car_charging`, `battery_limits`, `soc_impossible`, `soc_under`, `close_soc`, `self_ev_consumption`, `extra_self_production`), `version` (2), `charging_constraint_penalty_coefficient` (1.0, per kWh of charging-limit violation) | EV-aware reward. A partial `weights` object replaces the defaults, so give all seven keys. |
 | `citylearn.reward_function.OutageUnservedEnergyReward` | `coefficient` (1.0), `base_reward` (import path or `{type, attributes}`, default `RewardFunction`), other keys passed to the base reward | Base reward minus `coefficient` times the unserved energy during outages. |
+| `citylearn.reward_function.CostReward` | `scale` (1.0), `charging_constraint_penalty_coefficient` (1.0) | `-scale * net_electricity_consumption_cost - charging_constraint_penalty_coefficient * charging_constraint_violation_kwh` per building, reflecting the step-settled electricity bill (grid, community settlement or P2P auction contract). |
 
 See the [reward function overview](https://www.citylearn.net/overview/reward_function.html) for the formulas.
 
@@ -412,6 +414,7 @@ Observation names, grouped. Full definitions, units and time rows are in the
 | Storage | `cooling_storage_soc`, `heating_storage_soc`, `dhw_storage_soc`, `electrical_storage_soc` | the storage |
 | PV and net | `solar_generation` (kWh per control step), `net_electricity_consumption` | |
 | Outage | `power_outage`, `power_outage_unserved_energy` | `power_outage.simulate_power_outage` |
+| Community market | `market_cleared_price`, `market_cleared_quantity_kwh`, `market_next_grid_import_price`, `market_next_grid_export_price`, `market_last_clearing_price`, `market_last_clearing_volume_kwh` | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`), or selectable manually (`0.0` without bids) |
 
 Per-device templates are expanded for every device of the building:
 
@@ -454,6 +457,8 @@ entity-interface only; see [observation bundles](#entity-interface-observation-b
 | `electric_vehicle_storage` | `electric_vehicle_storage_<charger>` | [-1, 1], or [0, 1] when `max_discharging_power` is 0 | `max_charging_power` (negative: `max_discharging_power`) | chargers |
 | `deferrable_appliance` | `deferrable_appliance_<appliance>` | [0, 1] | start the next feasible cycle when the value exceeds `trigger_threshold` | deferrable appliances |
 | `escalator` | `escalator_<escalator>` | [0, 1] | below 1/3 standby, below 2/3 slow, else normal | escalators (flat interface) |
+| `market_bid_quantity` | `market_bid_quantity` (`bid_levels == 1`) or `market_bid_quantity_<level>` (`bid_levels > 1`) | [-1, 1] | normalized step-ahead buy (+) or sell (-) quantity, scaled by `max_bid_quantity_kwh` (or the building's physical single-step exchange bound) | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`) |
+| `market_bid_price` | `market_bid_price` (`bid_levels == 1`) or `market_bid_price_<level>` (`bid_levels > 1`) | [0, 1] | normalized step-ahead limit price mapped to `[grid_export_price, grid_import_price]` for the target step | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`) |
 
 See the [actions reference](actions_reference.md#physical-conversion) for the conversion to energy and the order in
 which actions are applied.
@@ -1064,70 +1069,93 @@ and the non-shiftable load, and could leave them unserved.
 
 ## Community market and settlement
 
+CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level `community_market` section with an explicit `type` and mechanism-specific `attributes`:
+
 ```json
 {"community_market": {
   "enabled": true,
-  "local_price_ratio_to_grid_import": 0.8,
-  "settlement_version": 2,
-  "grid_export_price": 0.05,
-  "import_member_weights": {"Building_1": 1.0, "Building_2": 2.0},
+  "type": "settlement",
+  "attributes": {
+    "local_price_ratio_to_grid_import": 0.8,
+    "settlement_version": 2,
+    "grid_export_price": 0.05,
+    "import_member_weights": {"Building_1": 1.0, "Building_2": 2.0}
+  },
   "kpis": {"community_local_traded_enabled": true, "community_self_consumption_enabled": true}
 }}
 ```
 
+Or, for a step-ahead uniform-price double auction:
+
+```json
+{"community_market": {
+  "enabled": true,
+  "type": "uniform_double_auction",
+  "attributes": {
+    "price_step": 0.01,
+    "bid_levels": 1,
+    "grid_export_price": 0.0,
+    "participants": null,
+    "max_bid_quantity_kwh": null
+  },
+  "kpis": {"community_local_traded_enabled": true, "community_self_consumption_enabled": true}
+}}
+```
+
+### Top-level `community_market` keys
+
 | Field | Default | Purpose |
 |---|---:|---|
-| `enabled` | `false` | Enables local settlement. |
+| `enabled` | `false` | Enables the configured community market mechanism. When omitted or `false`, no market clearing or local settlement runs. |
+| `type` | required when `enabled: true` (or when `attributes` is non-empty) | `"settlement"` (`citylearn.market.SettlementMechanism`), `"uniform_double_auction"` (`citylearn.market.UniformDoubleAuction`), or an import path `"package.module.MyMechanism"` to a custom `citylearn.market.MarketMechanism` subclass. |
+| `attributes` | `{}` | Constructor keyword arguments forwarded to the selected market mechanism class. |
+| `kpis.community_local_traded_enabled` | `true` | Reports `district_energy_grid_community_market_local_traded_total_kwh` and its daily average. |
+| `kpis.community_self_consumption_enabled` | `true` | Reports `district_solar_self_consumption_community_market_import_share_ratio`. |
+
+### `"settlement"` attributes (`SettlementMechanism`)
+
+| Attribute | Default | Purpose |
+|---|---:|---|
 | `local_price_ratio_to_grid_import` | `0.8` | Local buy and sell price as `ratio * grid_import_price` of the member. A number from 0 to 1; use `tariff_files` when negative import prices or feed-in floors require custom bounds. |
-| `intra_community_sell_ratio` | alias | Legacy name for the same ratio. If both keys are set, they must be equal. |
 | `settlement_version` | `1` | `1` or `2`, as an integer or a string of digits (`2` or `"2"`; `2.0` raises), as every [version](#versions). `2` enables `grid_export_price`; with `1`, residual grid exports earn nothing. |
 | `grid_export_price` | `0.0` | EUR/kWh paid for residual grid exports. A finite number; a non-zero value requires `"settlement_version": 2`. |
 | `tariff_files` | `{}` | Per-member CSV tariffs, `{"<building>": "<file inside the dataset>"}`. Each file has one row per global time step with `grid_export_price`, `community_buy_price` and `community_sell_price` (EUR/kWh) and must cover the episode. A member with a file uses these prices instead of the ratio and `grid_export_price`, under both settlement versions. Resolved from `root_directory`. |
 | `local_trading_enabled` | `true` | `false` keeps the market's settlement and KPIs but trades no energy locally. Booleans or `"true"`/`"false"`; `null` means `false`. |
 | `import_member_weights` | `{}` | Weights for allocating local energy among importers, `{"<building>": weight}`. Each building must be in the schema and each weight a finite number of at least 0. |
-| `kpis.community_local_traded_enabled` | `true` | Reports `district_energy_grid_community_market_local_traded_total_kwh` and its daily average. |
-| `kpis.community_self_consumption_enabled` | `true` | Reports `district_solar_self_consumption_community_market_import_share_ratio`. |
 | `matching_granularity` | `"aggregate_building"` | The only supported value; recorded in the metadata. |
 | `counterfactual` | `"grid_only"` | The only supported value: savings compare each member with buying and selling on the grid alone. |
 
-The other `community_*` KPIs are always reported (zero without a market).
+### `"uniform_double_auction"` attributes (`UniformDoubleAuction`)
 
-### Settlement per step
+| Attribute | Default | Purpose |
+|---|---:|---|
+| `price_step` | `0.01` | Positive discretization step (EUR/kWh) of the clearing price grid between `grid_export_price` and the maximum active `grid_import_price`. |
+| `bid_levels` | `1` | Positive integer `K >= 1` of `(quantity, price)` steps per building bid curve. `1` exposes `market_bid_quantity` and `market_bid_price`; `K > 1` exposes `market_bid_quantity_1..K` and `market_bid_price_1..K`. |
+| `grid_export_price` | `0.0` | EUR/kWh paid for excess physical exports beyond a building's (or multi-building participant's) cleared sale obligation, and lower bound of the normalized bid price interval. |
+| `participants` | `null` | `null` makes each active building an independent participant (`{b: [b]}`). A mapping `{"<participant_id>": ["Building_1", "Building_2"]}` groups buildings into one multi-building aggregator whose internal buy/sell orders net before external clearing and whose physical delivery settles on the participant's pooled meter; unclaimed active buildings remain individual participants. |
+| `max_bid_quantity_kwh` | `null` | Positive scalar `kWh` scaling `market_bid_quantity` in `[-1, 1]`. When `null`, each building is scaled automatically by its physical single-step exchange bound (`max(|low|, |high|)` of `net_electricity_consumption`, at least `1.0 kWh`). |
 
-For the active members at step `t`, with `n_i` the net consumption of member `i`:
+Custom mechanisms subclass `citylearn.market.MarketMechanism` (`uses_bids = True`), optionally accept custom `attributes`, and implement `clear(bids_by_building, grid_import_prices, grid_export_prices, building_names, time_step) -> MarketClearingResult` returning zero-sum cleared quantities (`sum(building_quantities_kwh.values()) == 0`).
 
-- `import_i = max(n_i, 0)`, `export_i = max(-n_i, 0)`; `traded = min(sum import, sum export)`, or 0 without local trading.
-- Local import of each member: `traded` is shared among importers in proportion to `import_member_weights` (default 1),
-  never above a member's import; what a saturated member cannot take goes to the others. A weight of 0 is served last.
-  Local export: pro rata to each exporter's export.
-- Prices: grid import price `p_imp` from the member's `pricing` file; local buy and sell price `ratio × p_imp`; residual
-  export price `grid_export_price` (0 under settlement version 1). A tariff file supplies the three prices instead.
-- `cost_i = (import_i - local_import_i) × p_imp + local_import_i × p_buy - local_export_i × p_sell - (export_i - local_export_i) × p_export`.
-- Counterfactual: `max(n_i, 0) × p_imp - export_i × p_export`; savings are counterfactual minus cost.
-- Operator balance: `local_import_i × p_buy - local_export_i × p_sell`, summed in
-  `community_operator_balance_total_eur` (positive when the market keeps money; zero with one shared tariff).
+### Ex-post settlement vs. step-ahead auction clearing
 
-Each side of a local trade is priced with its own member's tariff, so with different tariffs importers can pay a
-different amount from what exporters receive. Settlement changes costs, not the physical dispatch. See the
-[community market KPIs](kpis_reference.md#community-market).
+- **Ex-post settlement (`type: "settlement"`, `uses_bids: false`)** adds no bid actions. At step `t`, with `n_i` the physical net consumption of active member `i`:
+  - `import_i = max(n_i, 0)`, `export_i = max(-n_i, 0)`; `traded = min(sum import, sum export)`, or 0 without local trading.
+  - `traded` is shared among importers in proportion to `import_member_weights` (default 1), never above a member's import; local export is allocated pro rata to each exporter's export.
+  - `cost_i = (import_i - local_import_i) × p_imp + local_import_i × p_buy - local_export_i × p_sell - (export_i - local_export_i) × p_export`, compared against `counterfactual = max(n_i, 0) × p_imp - export_i × p_export`.
+- **Step-ahead bid clearing (`type: "uniform_double_auction"` or custom `MarketMechanism`, `uses_bids: true`)** runs inside the standard `env.step(actions)` call without a separate pre-step method:
+  1. At `env.reset()` (`t = 0`), no prior auction has cleared, so `q_{i,0} = 0` (`t = 0` settles on the grid tariff).
+  2. In `env.step(actions)` at step `t`, the action bundles equipment controls for interval `t` and market bids for interval `t + 1`.
+  3. Physical dispatch runs for interval `t` and settles contractually against the locked contract `(p*_t, q_{i,t})`: each participant pays/receives `p*_t * q_t` on the P2P contract and settles any physical deviation `residual_t = e_t - q_t` with the grid (`max(0, residual_t) * p_imp - max(0, -residual_t) * p_export`). If a seller fails to export (`e_t > q_t` with `q_t < 0`), the shortfall is bought back at `p_imp`, while physical energy provenance (`provenance.py`) tracks strictly realized physical exports and imports.
+  4. The clock advances `t -> t + 1` (applying any dynamic topology events), the mechanism clears the submitted bids against active `t + 1` members to lock `(p*_{t+1}, q_{i,t+1})` (maximizing traded volume, breaking ties by minimum `|D(p) - S(p)|` then midpoint index, with pro-rata rationing on the long side), and `obs_{t+1}` exposes `market_cleared_price` and `market_cleared_quantity_kwh` for `t + 1` plus `market_last_clearing_price` and `market_last_clearing_volume_kwh` from settled step `t`.
+
+See the [community market KPIs](kpis_reference.md#community-market).
 
 ### Validation
 
-The settings are checked when the env is built, even with `enabled: false`.
-An unknown key (for example `enable`), a ratio that is not a number or is
-outside `[0, 1]`, a `settlement_version` other than `1` or `2`
-(the float `2.0` included), a non-zero `grid_export_price` without
-`"settlement_version": 2`, and a member weight or tariff file for a building
-that is not in the schema raise a `ValueError`. Tariff files are also loaded when the market is disabled.
+The settings are checked when the env is built, even with `enabled: false`. Legacy flat CityLearn 3.9 keys at the top level of `community_market` (such as `local_price_ratio_to_grid_import` or `intra_community_sell_ratio` outside `attributes`), unknown keys, invalid parameter ranges, and buildings in `import_member_weights`, `tariff_files` or `participants` that are not in the schema raise `ValueError` (or `TypeError` for unknown mechanism constructor arguments). Tariff files are also validated when the market is disabled.
 
-The settings are read from the schema at construction. Setting the market
-attributes on the env afterwards (`community_market_enabled`,
-`community_market_sell_ratio`,
-`community_market_grid_export_price`, `community_market_import_member_weights`,
-`community_market_local_enabled`, `community_tariffs`) is not supported: the
-native BAU reference is rebuilt from the schema, so `evaluate_v2()` with the
-BAU comparison raises a `ValueError` when they differ. To change the market,
-edit `schema['community_market']` and build a new env.
+The settings are read from the schema at construction. Mutating `env.community_market_*` attributes after construction is not supported (`evaluate_v2()` raises `ValueError`). To change the market, edit `schema['community_market']` and build a new env.
 
 ## Evaluation Window
 
@@ -1282,6 +1310,7 @@ ignored, so check `env.observation_space` after construction.
 | `entity_robustness` | `false` | Active robustness state and previous-step corruption counters in the district table. |
 | `entity_temporal_derived` | `false` | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar sin/cos features (`district` only). |
 | `entity_action_feedback` | `false` | Requested, limited and applied action feedback plus clipping-reason flags. |
+| `entity_market` | `false` (`true` when `uses_bids: true`) | Cleared step-ahead P2P contract (`market_cleared_price`, `market_cleared_quantity_kwh` on `building`; `market_cleared_price`, `market_cleared_volume_kwh` on `district`), settled previous-step summary (`market_last_clearing_price`, `market_last_clearing_volume_kwh` on `district`) and `observations["meta"]["community_market"]`. |
 
 ### `derived_forecasts`
 
