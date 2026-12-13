@@ -44,7 +44,7 @@ def test_first_simulation_and_scorecard(monkeypatch, tmp_path):
     assert len(scope["scorecard"]) == len(scope["selected"])
 
 
-@pytest.mark.parametrize("index", [0, 1, 2])
+@pytest.mark.parametrize("index", [0, 1, 2, 3])
 @pytest.mark.parametrize("directory", ["docs", "docs/pt"])
 def test_running_guide_examples(index, directory, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
@@ -128,13 +128,14 @@ def test_portuguese_guide_links_resolve(path):
             assert anchor in _markdown_anchors(destination), target
 
 
-@pytest.mark.parametrize("central_agent", [False, True])
-def test_custom_controller_and_reward(central_agent, monkeypatch, tmp_path):
+@pytest.mark.parametrize("multi_agent", [True, False])
+def test_custom_controller_and_reward(multi_agent, monkeypatch, tmp_path):
     from examples.custom_controller import GridImportReward, run
 
     monkeypatch.chdir(tmp_path)
-    kpis = run(central_agent=central_agent)
+    kpis = run(multi_agent=multi_agent)
     assert "district_cost_total_control_eur" in set(kpis["cost_function"])
+    central_agent = not multi_agent
     reward = GridImportReward({"central_agent": central_agent})
     observations = [
         {"net_electricity_consumption": 2.0},
