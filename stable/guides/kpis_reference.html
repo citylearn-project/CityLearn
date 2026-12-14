@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KPIs Reference &mdash; CityLearn 3.9.3 documentation</title>
+  <title>KPIs Reference &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="Default scorecard KPI names" href="scorecard_kpi_names.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -69,6 +78,8 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -152,7 +163,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -184,8 +195,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -751,6 +762,15 @@ local_share_of_demand = sum li / (sum li + sum gi)        undefined if the denom
 local_share_of_export = sum le / (sum le + sum ge)        undefined if the denominator &lt;= 0
 </pre></div>
 </div>
+<p>When <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code> or custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>, <code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">true</span></code>), <code class="docutils literal notranslate"><span class="pre">li_i</span> <span class="pre">=</span> <span class="pre">max(q_i,</span> <span class="pre">0)</span></code>, <code class="docutils literal notranslate"><span class="pre">le_i</span> <span class="pre">=</span> <span class="pre">max(-q_i,</span> <span class="pre">0)</span></code>, <code class="docutils literal notranslate"><span class="pre">gi_i</span> <span class="pre">=</span> <span class="pre">max(n_i</span> <span class="pre">-</span> <span class="pre">q_i,</span> <span class="pre">0)</span></code> and <code class="docutils literal notranslate"><span class="pre">ge_i</span> <span class="pre">=</span> <span class="pre">max(q_i</span> <span class="pre">-</span> <span class="pre">n_i,</span> <span class="pre">0)</span></code> follow each participant’s locked P2P contract <code class="docutils literal notranslate"><span class="pre">(p*,</span> <span class="pre">q_i)</span></code> (with intra-aggregator netting when <code class="docutils literal notranslate"><span class="pre">participants</span></code> groups multiple buildings), <code class="docutils literal notranslate"><span class="pre">operator_balance</span></code> is identically <code class="docutils literal notranslate"><span class="pre">0</span></code> because <code class="docutils literal notranslate"><span class="pre">sum_i</span> <span class="pre">q_i</span> <span class="pre">=</span> <span class="pre">0</span></code> at a uniform clearing price, and five additional auction diagnostics are emitted:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>district_community_market_clearing_rate_ratio                         = cleared_steps / auction_held_steps
+district_community_market_clearing_price_mean_eur_per_kwh             = (Σ_{t cleared} p*_t) / cleared_steps
+district_community_market_clearing_price_volume_weighted_eur_per_kwh  = (Σ_{t cleared} p*_t · V_t) / (Σ_{t cleared} V_t)
+district_community_market_traded_volume_total_kwh                     = Σ_{t cleared} V_t
+{building,district}_community_market_backed_export_total_kwh          = Σ_t min(max(−q_i,t, 0), max(−n_i,t, 0))
+</pre></div>
+</div>
+<p>Notice that <code class="docutils literal notranslate"><span class="pre">energy_provenance_*</span></code> and netted <code class="docutils literal notranslate"><span class="pre">district_emissions_*</span></code> always track strictly realized physical exports and imports (<code class="docutils literal notranslate"><span class="pre">min(Σ</span> <span class="pre">imp_i,</span> <span class="pre">Σ</span> <span class="pre">exp_i)</span></code>), so an unbacked (“phantom”) P2P sale incurs the financial grid buy-back cost <code class="docutils literal notranslate"><span class="pre">p_imp</span></code> without creating phantom physical PV or carbon savings.</p>
 <p>The sums run over the executed steps, and over the members for the district value. The denominator of the demand share is the members’ gross import (the sum of positive member nets), not their load.</p>
 <p>District and portfolio:</p>
 <ul class="simple">
@@ -957,6 +977,14 @@ shortfall_kwh (member) = max(connected_soc_gain_kwh - ev_total_charge_kwh, 0)
 <li><p><strong>Meaning:</strong> the shortfall flags SOC gain that metered charging does not explain.</p></li>
 <li><p><strong>Coverage:</strong> the charge total covers every step in the window, including sessions with no counted departure, so the check is one-sided.</p></li>
 </ul>
+<p>When fixed-trip replay (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) is active on at least one charger schedule, <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> also emits two district-level accounting rows for arrivals whose recorded trip energy exceeds the simulated battery stock before arrival:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>tol_i      = max(1e-9, 1e-6 · C_i)
+deficit_k  = trip_k − max(s_before,k, 0) · C_i
+district_ev_energy_accounting_unserved_trip_energy_kwh = Σ_{k : deficit_k &gt; tol_i} deficit_k
+district_ev_energy_accounting_depleted_trips_count     = count of realized fixed-trip arrivals k with deficit_k &gt; tol_i
+</pre></div>
+</div>
+<p>Here <code class="docutils literal notranslate"><span class="pre">C_i</span></code> is the nominal capacity of EV battery <code class="docutils literal notranslate"><span class="pre">i</span></code> in <code class="docutils literal notranslate"><span class="pre">kWh</span></code>, and <code class="docutils literal notranslate"><span class="pre">s_before,k</span></code> is the simulated pre-trip battery SOC fraction before deducting <code class="docutils literal notranslate"><span class="pre">trip_k</span></code>. The tolerance <code class="docutils literal notranslate"><span class="pre">tol_i</span></code> matches <code class="docutils literal notranslate"><span class="pre">float32</span></code> battery SOC resolution so exact-capacity trips record zero deficit while the physical arrival SOC clamps at <code class="docutils literal notranslate"><span class="pre">0.0</span></code>. Both rows cover realized arrivals over the executed control window (<code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">≤</span> <span class="pre">t</span> <span class="pre">&lt;</span> <span class="pre">time_step</span></code>), including a skipped <code class="docutils literal notranslate"><span class="pre">disjoint</span></code> boundary trip carried into episode step <code class="docutils literal notranslate"><span class="pre">0</span></code> once step <code class="docutils literal notranslate"><span class="pre">0</span></code> executes.</p>
 </section>
 <section id="battery-health-and-wear">
 <h3>Battery health and wear<a class="headerlink" href="#battery-health-and-wear" title="Link to this heading"></a></h3>
@@ -983,6 +1011,7 @@ ev_battery_health_equivalent_full_cycles_count   = Σ_i T_i / (2 · Σ_i C_i)   
 <li><p>counts, energies and the SOC gain are sums over members;</p></li>
 <li><p>rates and means are recomputed from the summed numerators and denominators;</p></li>
 <li><p>the shortfall is the sum of the member shortfalls, each already clipped at 0, not the clip of the district totals;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_unserved_trip_energy_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_depleted_trips_count</span></code> are accumulated directly across the district EV fleet when fixed-trip replay is active;</p></li>
 <li><p>the tolerance row is the configured value;</p></li>
 <li><p>the opt-in <code class="docutils literal notranslate"><span class="pre">ev_battery_health_*</span></code> rows pool the district EV fleet population, defined as the unique eligible EVs with <code class="docutils literal notranslate"><span class="pre">capacity</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> (<code class="docutils literal notranslate"><span class="pre">electric_vehicles</span></code> in static topology, or the EVs that entered participation during the episode, <code class="docutils literal notranslate"><span class="pre">electric_vehicles</span></code> union suspended EVs, in dynamic topology), counting each eligible EV once regardless of how many buildings it visits (eligible fleet EVs that never connect contribute their nominal capacity with zero throughput, zero fade and terminal SOH <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></li>
 </ul>

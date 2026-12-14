@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Schema Reference &mdash; CityLearn 3.9.3 documentation</title>
+  <title>Schema Reference &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="Dataset catalogue" href="dataset_catalogue.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -134,7 +143,10 @@
 <li class="toctree-l2"><a class="reference internal" href="#escalators">Escalators</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#power-outages">Power outages</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#community-market-and-settlement">Community market and settlement</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#settlement-per-step">Settlement per step</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#top-level-community-market-keys">Top-level <code class="docutils literal notranslate"><span class="pre">community_market</span></code> keys</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#settlement-attributes-settlementmechanism"><code class="docutils literal notranslate"><span class="pre">&quot;settlement&quot;</span></code> attributes (<code class="docutils literal notranslate"><span class="pre">SettlementMechanism</span></code>)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#uniform-double-auction-attributes-uniformdoubleauction"><code class="docutils literal notranslate"><span class="pre">&quot;uniform_double_auction&quot;</span></code> attributes (<code class="docutils literal notranslate"><span class="pre">UniformDoubleAuction</span></code>)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ex-post-settlement-vs-step-ahead-auction-clearing">Ex-post settlement vs. step-ahead auction clearing</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#validation">Validation</a></li>
 </ul>
 </li>
@@ -161,6 +173,8 @@
 </li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -202,7 +216,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -233,8 +247,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -348,39 +362,43 @@ and the <a class="reference internal" href="schema_full_reference.html"><span cl
 <td><p><code class="docutils literal notranslate"><span class="pre">power_outage.vehicle_to_building:</span> <span class="pre">true</span></code> and a V2G charger</p></td>
 <td><p><a class="reference internal" href="#power-outages"><span class="std std-ref">Power outages</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Share energy inside the community</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">community_market.enabled:</span> <span class="pre">true</span></code></p></td>
+<tr class="row-even"><td><p>Share energy inside the community (ex-post settlement)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">community_market.enabled:</span> <span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">community_market.type:</span> <span class="pre">&quot;settlement&quot;</span></code></p></td>
 <td><p><a class="reference internal" href="#community-market-and-settlement"><span class="std std-ref">Community market</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Pay for exports</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">community_market.settlement_version:</span> <span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code></p></td>
+<tr class="row-odd"><td><p>Run a step-ahead P2P double auction</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">community_market.enabled:</span> <span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">community_market.type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code></p></td>
 <td><p><a class="reference internal" href="#community-market-and-settlement"><span class="std std-ref">Community market</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Use per-member tariffs</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">community_market.tariff_files</span></code></p></td>
+<tr class="row-even"><td><p>Pay for exports</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">community_market.attributes.settlement_version:</span> <span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code></p></td>
 <td><p><a class="reference internal" href="#community-market-and-settlement"><span class="std std-ref">Community market</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Answer DSO/TSO flexibility requests</p></td>
+<tr class="row-odd"><td><p>Use per-member tariffs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">community_market.attributes.tariff_files</span></code></p></td>
+<td><p><a class="reference internal" href="#community-market-and-settlement"><span class="std std-ref">Community market</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Answer DSO/TSO flexibility requests</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">demand_response</span></code></p></td>
 <td><p><a class="reference internal" href="#demand-response"><span class="std std-ref">Demand response</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Test sensor, actuator or asset failures</p></td>
+<tr class="row-odd"><td><p>Test sensor, actuator or asset failures</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">robustness</span></code></p></td>
 <td><p><a class="reference internal" href="#robustness"><span class="std std-ref">Robustness</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Add or remove members and assets during an episode</p></td>
+<tr class="row-even"><td><p>Add or remove members and assets during an episode</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">topology_mode:</span> <span class="pre">&quot;dynamic&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">topology_events</span></code></p></td>
 <td><p><a class="reference internal" href="#dynamic-topology"><span class="std std-ref">Dynamic topology</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Run several communities together</p></td>
+<tr class="row-odd"><td><p>Run several communities together</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code> (not a schema key)</p></td>
 <td><p><a class="reference internal" href="#multiple-communities"><span class="std std-ref">Multiple communities</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Choose the BAU EV charging target</p></td>
+<tr class="row-even"><td><p>Choose the BAU EV charging target</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">business_as_usual_ev_charge_target</span></code></p></td>
 <td><p><a class="reference internal" href="#ev-evaluation-settings"><span class="std std-ref">EV evaluation settings</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Export time series</p></td>
+<tr class="row-odd"><td><p>Export time series</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">render_mode</span></code>, <code class="docutils literal notranslate"><span class="pre">render_file_format</span></code></p></td>
 <td><p><a class="reference internal" href="#output-rendering-and-exports"><span class="std std-ref">Output and exports</span></a></p></td>
 </tr>
@@ -485,7 +503,7 @@ and the <a class="reference internal" href="schema_full_reference.html"><span cl
 </table>
 <p>Every file name in the schema (<code class="docutils literal notranslate"><span class="pre">energy_simulation</span></code>, <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code>, <code class="docutils literal notranslate"><span class="pre">requests_file</span></code>, …) is resolved from
 <code class="docutils literal notranslate"><span class="pre">root_directory</span></code> unless it is absolute. The <code class="docutils literal notranslate"><span class="pre">root_directory</span></code> argument of <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code> replaces the schema value for
-every file except <code class="docutils literal notranslate"><span class="pre">community_market.tariff_files</span></code>, which is always resolved from the schema’s own <code class="docutils literal notranslate"><span class="pre">root_directory</span></code>.</p>
+every file except <code class="docutils literal notranslate"><span class="pre">community_market.attributes.tariff_files</span></code>, which is always resolved from the schema’s own <code class="docutils literal notranslate"><span class="pre">root_directory</span></code>.</p>
 </section>
 <section id="schema-keys-and-constructor-arguments">
 <h3>Schema keys and constructor arguments<a class="headerlink" href="#schema-keys-and-constructor-arguments" title="Link to this heading"></a></h3>
@@ -871,7 +889,7 @@ differences from CityLearn 3.6.0.</p>
 <td><p>Reward definition; see <a class="reference internal" href="#reward-function"><span class="std std-ref">Reward function</span></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">settlement_version</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">community_market</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">community_market.attributes</span></code> (<code class="docutils literal notranslate"><span class="pre">settlement</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">2</span></code> pays residual grid exports at <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>; see <a class="reference internal" href="#community-market-and-settlement"><span class="std std-ref">Community market</span></a>.</p></td>
@@ -987,6 +1005,10 @@ are summed.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">citylearn.reward_function.OutageUnservedEnergyReward</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">coefficient</span></code> (1.0), <code class="docutils literal notranslate"><span class="pre">base_reward</span></code> (import path or <code class="docutils literal notranslate"><span class="pre">{type,</span> <span class="pre">attributes}</span></code>, default <code class="docutils literal notranslate"><span class="pre">RewardFunction</span></code>), other keys passed to the base reward</p></td>
 <td><p>Base reward minus <code class="docutils literal notranslate"><span class="pre">coefficient</span></code> times the unserved energy during outages.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">citylearn.reward_function.CostReward</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scale</span></code> (1.0), <code class="docutils literal notranslate"><span class="pre">charging_constraint_penalty_coefficient</span></code> (1.0)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-scale</span> <span class="pre">*</span> <span class="pre">net_electricity_consumption_cost</span> <span class="pre">-</span> <span class="pre">charging_constraint_penalty_coefficient</span> <span class="pre">*</span> <span class="pre">charging_constraint_violation_kwh</span></code> per building, reflecting the step-settled electricity bill (grid, community settlement or P2P auction contract).</p></td>
 </tr>
 </tbody>
 </table>
@@ -1219,7 +1241,7 @@ reported as incompatible. Start the name of a comment or note key with <code cla
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">root_directory</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">root_directory</span></code></p></td>
-<td><p>Not used for <code class="docutils literal notranslate"><span class="pre">community_market.tariff_files</span></code>.</p></td>
+<td><p>Not used for <code class="docutils literal notranslate"><span class="pre">community_market.attributes.tariff_files</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">buildings</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">buildings.&lt;b&gt;.include</span></code></p></td>
@@ -1361,6 +1383,10 @@ only with the occupant building type). Names that start with <code class="docuti
 <td><p><code class="docutils literal notranslate"><span class="pre">power_outage</span></code>, <code class="docutils literal notranslate"><span class="pre">power_outage_unserved_energy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">power_outage.simulate_power_outage</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p>Community market</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_import_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_last_clearing_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_last_clearing_volume_kwh</span></code></p></td>
+<td><p>auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism (<code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">true</span></code>), or selectable manually (<code class="docutils literal notranslate"><span class="pre">0.0</span></code> without bids)</p></td>
+</tr>
 </tbody>
 </table>
 <p>Per-device templates are expanded for every device of the building:</p>
@@ -1493,6 +1519,18 @@ entity-interface only; see <a class="reference internal" href="#entity-interface
 <td><p>[0, 1]</p></td>
 <td><p>below 1/3 standby, below 2/3 slow, else normal</p></td>
 <td><p>escalators (flat interface)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code> (<code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">==</span> <span class="pre">1</span></code>) or <code class="docutils literal notranslate"><span class="pre">market_bid_quantity_&lt;level&gt;</span></code> (<code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>)</p></td>
+<td><p>[-1, 1]</p></td>
+<td><p>normalized step-ahead buy (+) or sell (-) quantity, scaled by <code class="docutils literal notranslate"><span class="pre">max_bid_quantity_kwh</span></code> (or the building’s physical single-step exchange bound)</p></td>
+<td><p>auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism (<code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">true</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code> (<code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">==</span> <span class="pre">1</span></code>) or <code class="docutils literal notranslate"><span class="pre">market_bid_price_&lt;level&gt;</span></code> (<code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>)</p></td>
+<td><p>[0, 1]</p></td>
+<td><p>normalized step-ahead limit price mapped to <code class="docutils literal notranslate"><span class="pre">[grid_export_price,</span> <span class="pre">grid_import_price]</span></code> for the target step</p></td>
+<td><p>auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism (<code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">true</span></code>)</p></td>
 </tr>
 </tbody>
 </table>
@@ -1773,6 +1811,10 @@ raises <code class="docutils literal notranslate"><span class="pre">TypeError</s
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dropout</span></code></p></td>
 <td><p>no</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code>; inactive during simulation.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">input_preprocessing_version</span></code></p></td>
+<td><p>no</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code>; version 2 maps the exact <code class="docutils literal notranslate"><span class="pre">-999.0</span></code> direct/diffuse irradiance missing-value sentinel to <code class="docutils literal notranslate"><span class="pre">0.0</span></code> before normalization. Version 1 preserves legacy inputs.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2807,16 +2849,37 @@ and the non-shiftable load, and could leave them unserved.</p>
 </section>
 <section id="community-market-and-settlement">
 <h2>Community market and settlement<a class="headerlink" href="#community-market-and-settlement" title="Link to this heading"></a></h2>
+<p>CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level <code class="docutils literal notranslate"><span class="pre">community_market</span></code> section with an explicit <code class="docutils literal notranslate"><span class="pre">type</span></code> and mechanism-specific <code class="docutils literal notranslate"><span class="pre">attributes</span></code> (see <a class="reference internal" href="community_market_modes.html"><span class="std std-doc">Community market modes</span></a> for when to choose each mode and how to write a custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>):</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"community_market"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"local_price_ratio_to_grid_import"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.8</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"settlement_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"grid_export_price"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"import_member_weights"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"Building_1"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"Building_2"</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"settlement"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"local_price_ratio_to_grid_import"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.8</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"settlement_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"grid_export_price"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"import_member_weights"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"Building_1"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"Building_2"</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"kpis"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"community_local_traded_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"community_self_consumption_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}</span>
 <span class="p">}}</span>
 </pre></div>
 </div>
+<p>Or, for a step-ahead uniform-price double auction:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"community_market"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"uniform_double_auction"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"price_step"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.01</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"bid_levels"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"grid_export_price"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"participants"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"max_bid_quantity_kwh"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"kpis"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"community_local_traded_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"community_self_consumption_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}</span>
+<span class="p">}}</span>
+</pre></div>
+</div>
+<section id="top-level-community-market-keys">
+<span id="top-level-community_market-keys"></span><h3>Top-level <code class="docutils literal notranslate"><span class="pre">community_market</span></code> keys<a class="headerlink" href="#top-level-community-market-keys" title="Link to this heading"></a></h3>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Field</p></th>
@@ -2827,15 +2890,40 @@ and the non-shiftable load, and could leave them unserved.</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">enabled</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
-<td><p>Enables local settlement.</p></td>
+<td><p>Enables the configured community market mechanism. When omitted or <code class="docutils literal notranslate"><span class="pre">false</span></code>, no market clearing or local settlement runs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">local_price_ratio_to_grid_import</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">type</span></code></p></td>
+<td class="text-right"><p>required when <code class="docutils literal notranslate"><span class="pre">enabled:</span> <span class="pre">true</span></code> (or when <code class="docutils literal notranslate"><span class="pre">attributes</span></code> is non-empty)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;settlement&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">citylearn.market.SettlementMechanism</span></code>), <code class="docutils literal notranslate"><span class="pre">&quot;uniform_double_auction&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">citylearn.market.UniformDoubleAuction</span></code>), or an import path <code class="docutils literal notranslate"><span class="pre">&quot;package.module.MyMechanism&quot;</span></code> to a custom <code class="docutils literal notranslate"><span class="pre">citylearn.market.MarketMechanism</span></code> subclass.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">attributes</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
+<td><p>Constructor keyword arguments forwarded to the selected market mechanism class.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">kpis.community_local_traded_enabled</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Reports <code class="docutils literal notranslate"><span class="pre">district_energy_grid_community_market_local_traded_total_kwh</span></code> and its daily average.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">kpis.community_self_consumption_enabled</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Reports <code class="docutils literal notranslate"><span class="pre">district_solar_self_consumption_community_market_import_share_ratio</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="settlement-attributes-settlementmechanism">
+<h3><code class="docutils literal notranslate"><span class="pre">&quot;settlement&quot;</span></code> attributes (<code class="docutils literal notranslate"><span class="pre">SettlementMechanism</span></code>)<a class="headerlink" href="#settlement-attributes-settlementmechanism" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head text-right"><p>Default</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">local_price_ratio_to_grid_import</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">0.8</span></code></p></td>
 <td><p>Local buy and sell price as <code class="docutils literal notranslate"><span class="pre">ratio</span> <span class="pre">*</span> <span class="pre">grid_import_price</span></code> of the member. A number from 0 to 1; use <code class="docutils literal notranslate"><span class="pre">tariff_files</span></code> when negative import prices or feed-in floors require custom bounds.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">intra_community_sell_ratio</span></code></p></td>
-<td class="text-right"><p>alias</p></td>
-<td><p>Legacy name for the same ratio. If both keys are set, they must be equal.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">settlement_version</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
@@ -2857,14 +2945,6 @@ and the non-shiftable load, and could leave them unserved.</p>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
 <td><p>Weights for allocating local energy among importers, <code class="docutils literal notranslate"><span class="pre">{&quot;&lt;building&gt;&quot;:</span> <span class="pre">weight}</span></code>. Each building must be in the schema and each weight a finite number of at least 0.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">kpis.community_local_traded_enabled</span></code></p></td>
-<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
-<td><p>Reports <code class="docutils literal notranslate"><span class="pre">district_energy_grid_community_market_local_traded_total_kwh</span></code> and its daily average.</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">kpis.community_self_consumption_enabled</span></code></p></td>
-<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
-<td><p>Reports <code class="docutils literal notranslate"><span class="pre">district_solar_self_consumption_community_market_import_share_ratio</span></code>.</p></td>
-</tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">matching_granularity</span></code></p></td>
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">&quot;aggregate_building&quot;</span></code></p></td>
 <td><p>The only supported value; recorded in the metadata.</p></td>
@@ -2875,42 +2955,66 @@ and the non-shiftable load, and could leave them unserved.</p>
 </tr>
 </tbody>
 </table>
-<p>The other <code class="docutils literal notranslate"><span class="pre">community_*</span></code> KPIs are always reported (zero without a market).</p>
-<section id="settlement-per-step">
-<h3>Settlement per step<a class="headerlink" href="#settlement-per-step" title="Link to this heading"></a></h3>
-<p>For the active members at step <code class="docutils literal notranslate"><span class="pre">t</span></code>, with <code class="docutils literal notranslate"><span class="pre">n_i</span></code> the net consumption of member <code class="docutils literal notranslate"><span class="pre">i</span></code>:</p>
+</section>
+<section id="uniform-double-auction-attributes-uniformdoubleauction">
+<span id="uniform_double_auction-attributes-uniformdoubleauction"></span><h3><code class="docutils literal notranslate"><span class="pre">&quot;uniform_double_auction&quot;</span></code> attributes (<code class="docutils literal notranslate"><span class="pre">UniformDoubleAuction</span></code>)<a class="headerlink" href="#uniform-double-auction-attributes-uniformdoubleauction" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head text-right"><p>Default</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">price_step</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+<td><p>Positive discretization step (EUR/kWh) of the clearing price grid between <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code> and the maximum active <code class="docutils literal notranslate"><span class="pre">grid_import_price</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bid_levels</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>Positive integer <code class="docutils literal notranslate"><span class="pre">K</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code> of <code class="docutils literal notranslate"><span class="pre">(quantity,</span> <span class="pre">price)</span></code> steps per building bid curve. <code class="docutils literal notranslate"><span class="pre">1</span></code> exposes <code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code> and <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code>; <code class="docutils literal notranslate"><span class="pre">K</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> exposes <code class="docutils literal notranslate"><span class="pre">market_bid_quantity_1..K</span></code> and <code class="docutils literal notranslate"><span class="pre">market_bid_price_1..K</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
+<td><p>EUR/kWh paid for excess physical exports beyond a building’s (or multi-building participant’s) cleared sale obligation, and lower bound of the normalized bid price interval.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">participants</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">null</span></code> makes each active building an independent participant (<code class="docutils literal notranslate"><span class="pre">{b:</span> <span class="pre">[b]}</span></code>). A mapping <code class="docutils literal notranslate"><span class="pre">{&quot;&lt;participant_id&gt;&quot;:</span> <span class="pre">[&quot;Building_1&quot;,</span> <span class="pre">&quot;Building_2&quot;]}</span></code> groups buildings into one multi-building aggregator whose internal buy/sell orders net before external clearing and whose physical delivery settles on the participant’s pooled meter; unclaimed active buildings remain individual participants.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_bid_quantity_kwh</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+<td><p>Positive scalar <code class="docutils literal notranslate"><span class="pre">kWh</span></code> scaling <code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code> in <code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code>. When <code class="docutils literal notranslate"><span class="pre">null</span></code>, each building is scaled automatically by its physical single-step exchange bound (`max(</p></td>
+</tr>
+</tbody>
+</table>
+<p>Custom mechanisms subclass <code class="docutils literal notranslate"><span class="pre">citylearn.market.MarketMechanism</span></code> (<code class="docutils literal notranslate"><span class="pre">uses_bids</span> <span class="pre">=</span> <span class="pre">True</span></code>), optionally accept custom <code class="docutils literal notranslate"><span class="pre">attributes</span></code>, and implement <code class="docutils literal notranslate"><span class="pre">clear(bids_by_building,</span> <span class="pre">grid_import_prices,</span> <span class="pre">grid_export_prices,</span> <span class="pre">building_names,</span> <span class="pre">time_step)</span> <span class="pre">-&gt;</span> <span class="pre">MarketClearingResult</span></code> returning zero-sum cleared quantities (<code class="docutils literal notranslate"><span class="pre">sum(building_quantities_kwh.values())</span> <span class="pre">==</span> <span class="pre">0</span></code>).</p>
+</section>
+<section id="ex-post-settlement-vs-step-ahead-auction-clearing">
+<h3>Ex-post settlement vs. step-ahead auction clearing<a class="headerlink" href="#ex-post-settlement-vs-step-ahead-auction-clearing" title="Link to this heading"></a></h3>
 <ul class="simple">
+<li><p><strong>Ex-post settlement (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;settlement&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">false</span></code>)</strong> adds no bid actions. At step <code class="docutils literal notranslate"><span class="pre">t</span></code>, with <code class="docutils literal notranslate"><span class="pre">n_i</span></code> the physical net consumption of active member <code class="docutils literal notranslate"><span class="pre">i</span></code>:</p>
+<ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">import_i</span> <span class="pre">=</span> <span class="pre">max(n_i,</span> <span class="pre">0)</span></code>, <code class="docutils literal notranslate"><span class="pre">export_i</span> <span class="pre">=</span> <span class="pre">max(-n_i,</span> <span class="pre">0)</span></code>; <code class="docutils literal notranslate"><span class="pre">traded</span> <span class="pre">=</span> <span class="pre">min(sum</span> <span class="pre">import,</span> <span class="pre">sum</span> <span class="pre">export)</span></code>, or 0 without local trading.</p></li>
-<li><p>Local import of each member: <code class="docutils literal notranslate"><span class="pre">traded</span></code> is shared among importers in proportion to <code class="docutils literal notranslate"><span class="pre">import_member_weights</span></code> (default 1),
-never above a member’s import; what a saturated member cannot take goes to the others. A weight of 0 is served last.
-Local export: pro rata to each exporter’s export.</p></li>
-<li><p>Prices: grid import price <code class="docutils literal notranslate"><span class="pre">p_imp</span></code> from the member’s <code class="docutils literal notranslate"><span class="pre">pricing</span></code> file; local buy and sell price <code class="docutils literal notranslate"><span class="pre">ratio</span> <span class="pre">×</span> <span class="pre">p_imp</span></code>; residual
-export price <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code> (0 under settlement version 1). A tariff file supplies the three prices instead.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">cost_i</span> <span class="pre">=</span> <span class="pre">(import_i</span> <span class="pre">-</span> <span class="pre">local_import_i)</span> <span class="pre">×</span> <span class="pre">p_imp</span> <span class="pre">+</span> <span class="pre">local_import_i</span> <span class="pre">×</span> <span class="pre">p_buy</span> <span class="pre">-</span> <span class="pre">local_export_i</span> <span class="pre">×</span> <span class="pre">p_sell</span> <span class="pre">-</span> <span class="pre">(export_i</span> <span class="pre">-</span> <span class="pre">local_export_i)</span> <span class="pre">×</span> <span class="pre">p_export</span></code>.</p></li>
-<li><p>Counterfactual: <code class="docutils literal notranslate"><span class="pre">max(n_i,</span> <span class="pre">0)</span> <span class="pre">×</span> <span class="pre">p_imp</span> <span class="pre">-</span> <span class="pre">export_i</span> <span class="pre">×</span> <span class="pre">p_export</span></code>; savings are counterfactual minus cost.</p></li>
-<li><p>Operator balance: <code class="docutils literal notranslate"><span class="pre">local_import_i</span> <span class="pre">×</span> <span class="pre">p_buy</span> <span class="pre">-</span> <span class="pre">local_export_i</span> <span class="pre">×</span> <span class="pre">p_sell</span></code>, summed in
-<code class="docutils literal notranslate"><span class="pre">community_operator_balance_total_eur</span></code> (positive when the market keeps money; zero with one shared tariff).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">traded</span></code> is shared among importers in proportion to <code class="docutils literal notranslate"><span class="pre">import_member_weights</span></code> (default 1), never above a member’s import; local export is allocated pro rata to each exporter’s export.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cost_i</span> <span class="pre">=</span> <span class="pre">(import_i</span> <span class="pre">-</span> <span class="pre">local_import_i)</span> <span class="pre">×</span> <span class="pre">p_imp</span> <span class="pre">+</span> <span class="pre">local_import_i</span> <span class="pre">×</span> <span class="pre">p_buy</span> <span class="pre">-</span> <span class="pre">local_export_i</span> <span class="pre">×</span> <span class="pre">p_sell</span> <span class="pre">-</span> <span class="pre">(export_i</span> <span class="pre">-</span> <span class="pre">local_export_i)</span> <span class="pre">×</span> <span class="pre">p_export</span></code>, compared against <code class="docutils literal notranslate"><span class="pre">counterfactual</span> <span class="pre">=</span> <span class="pre">max(n_i,</span> <span class="pre">0)</span> <span class="pre">×</span> <span class="pre">p_imp</span> <span class="pre">-</span> <span class="pre">export_i</span> <span class="pre">×</span> <span class="pre">p_export</span></code>.</p></li>
 </ul>
-<p>Each side of a local trade is priced with its own member’s tariff, so with different tariffs importers can pay a
-different amount from what exporters receive. Settlement changes costs, not the physical dispatch. See the
-<a class="reference internal" href="kpis_reference.html#community-market"><span class="std std-ref">community market KPIs</span></a>.</p>
+</li>
+<li><p><strong>Step-ahead bid clearing (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code> or custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>, <code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">true</span></code>)</strong> runs inside the standard <code class="docutils literal notranslate"><span class="pre">env.step(actions)</span></code> call without a separate pre-step method:</p>
+<ol class="arabic simple">
+<li><p>At <code class="docutils literal notranslate"><span class="pre">env.reset()</span></code> (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>), no prior auction has cleared, so <code class="docutils literal notranslate"><span class="pre">q_{i,0}</span> <span class="pre">=</span> <span class="pre">0</span></code> (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> settles on the grid tariff).</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">env.step(actions)</span></code> at step <code class="docutils literal notranslate"><span class="pre">t</span></code>, the action bundles equipment controls for interval <code class="docutils literal notranslate"><span class="pre">t</span></code> and market bids for interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>.</p></li>
+<li><p>Physical dispatch runs for interval <code class="docutils literal notranslate"><span class="pre">t</span></code> and settles contractually against the locked contract <code class="docutils literal notranslate"><span class="pre">(p*_t,</span> <span class="pre">q_{i,t})</span></code>: each participant pays/receives <code class="docutils literal notranslate"><span class="pre">p*_t</span> <span class="pre">*</span> <span class="pre">q_t</span></code> on the P2P contract and settles any physical deviation <code class="docutils literal notranslate"><span class="pre">residual_t</span> <span class="pre">=</span> <span class="pre">e_t</span> <span class="pre">-</span> <span class="pre">q_t</span></code> with the grid (<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">residual_t)</span> <span class="pre">*</span> <span class="pre">p_imp</span> <span class="pre">-</span> <span class="pre">max(0,</span> <span class="pre">-residual_t)</span> <span class="pre">*</span> <span class="pre">p_export</span></code>). If a seller fails to export (<code class="docutils literal notranslate"><span class="pre">e_t</span> <span class="pre">&gt;</span> <span class="pre">q_t</span></code> with <code class="docutils literal notranslate"><span class="pre">q_t</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>), the shortfall is bought back at <code class="docutils literal notranslate"><span class="pre">p_imp</span></code>, while physical energy provenance (<code class="docutils literal notranslate"><span class="pre">provenance.py</span></code>) tracks strictly realized physical exports and imports.</p></li>
+<li><p>The clock advances <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-&gt;</span> <span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code> (applying any dynamic topology events), the mechanism clears the submitted bids against active <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code> members to lock <code class="docutils literal notranslate"><span class="pre">(p*_{t+1},</span> <span class="pre">q_{i,t+1})</span></code> (maximizing traded volume, breaking ties by minimum <code class="docutils literal notranslate"><span class="pre">|D(p)</span> <span class="pre">-</span> <span class="pre">S(p)|</span></code> then midpoint index, with pro-rata rationing on the long side), and <code class="docutils literal notranslate"><span class="pre">obs_{t+1}</span></code> exposes <code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code> and <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code> for <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code> plus <code class="docutils literal notranslate"><span class="pre">market_last_clearing_price</span></code> and <code class="docutils literal notranslate"><span class="pre">market_last_clearing_volume_kwh</span></code> from settled step <code class="docutils literal notranslate"><span class="pre">t</span></code>.</p></li>
+</ol>
+</li>
+</ul>
+<p>See the <a class="reference internal" href="kpis_reference.html#community-market"><span class="std std-ref">community market KPIs</span></a>.</p>
 </section>
 <section id="validation">
 <h3>Validation<a class="headerlink" href="#validation" title="Link to this heading"></a></h3>
-<p>The settings are checked when the env is built, even with <code class="docutils literal notranslate"><span class="pre">enabled:</span> <span class="pre">false</span></code>.
-An unknown key (for example <code class="docutils literal notranslate"><span class="pre">enable</span></code>), a ratio that is not a number or is
-outside <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>, a <code class="docutils literal notranslate"><span class="pre">settlement_version</span></code> other than <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">2</span></code>
-(the float <code class="docutils literal notranslate"><span class="pre">2.0</span></code> included), a non-zero <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code> without
-<code class="docutils literal notranslate"><span class="pre">&quot;settlement_version&quot;:</span> <span class="pre">2</span></code>, and a member weight or tariff file for a building
-that is not in the schema raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Tariff files are also loaded when the market is disabled.</p>
-<p>The settings are read from the schema at construction. Setting the market
-attributes on the env afterwards (<code class="docutils literal notranslate"><span class="pre">community_market_enabled</span></code>,
-<code class="docutils literal notranslate"><span class="pre">community_market_sell_ratio</span></code>,
-<code class="docutils literal notranslate"><span class="pre">community_market_grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">community_market_import_member_weights</span></code>,
-<code class="docutils literal notranslate"><span class="pre">community_market_local_enabled</span></code>, <code class="docutils literal notranslate"><span class="pre">community_tariffs</span></code>) is not supported: the
-native BAU reference is rebuilt from the schema, so <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> with the
-BAU comparison raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when they differ. To change the market,
-edit <code class="docutils literal notranslate"><span class="pre">schema['community_market']</span></code> and build a new env.</p>
+<p>The settings are checked when the env is built, even with <code class="docutils literal notranslate"><span class="pre">enabled:</span> <span class="pre">false</span></code>. Legacy flat CityLearn 3.9 keys at the top level of <code class="docutils literal notranslate"><span class="pre">community_market</span></code> (such as <code class="docutils literal notranslate"><span class="pre">local_price_ratio_to_grid_import</span></code> or <code class="docutils literal notranslate"><span class="pre">intra_community_sell_ratio</span></code> outside <code class="docutils literal notranslate"><span class="pre">attributes</span></code>), unknown keys, invalid parameter ranges, and buildings in <code class="docutils literal notranslate"><span class="pre">import_member_weights</span></code>, <code class="docutils literal notranslate"><span class="pre">tariff_files</span></code> or <code class="docutils literal notranslate"><span class="pre">participants</span></code> that are not in the schema raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (or <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> for unknown mechanism constructor arguments). Tariff files are also validated when the market is disabled.</p>
+<p>The settings are read from the schema at construction. Mutating <code class="docutils literal notranslate"><span class="pre">env.community_market_*</span></code> attributes after construction is not supported (<code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>). To change the market, edit <code class="docutils literal notranslate"><span class="pre">schema['community_market']</span></code> and build a new env.</p>
 </section>
 </section>
 <section id="evaluation-window">
@@ -3234,6 +3338,10 @@ ignored, so check <code class="docutils literal notranslate"><span class="pre">e
 <td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
 <td><p>Requested, limited and applied action feedback plus clipping-reason flags.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_market</span></code></p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">false</span></code> (<code class="docutils literal notranslate"><span class="pre">true</span></code> when <code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">true</span></code>)</p></td>
+<td><p>Cleared step-ahead P2P contract (<code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code> on <code class="docutils literal notranslate"><span class="pre">building</span></code>; <code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_volume_kwh</span></code> on <code class="docutils literal notranslate"><span class="pre">district</span></code>), settled previous-step summary (<code class="docutils literal notranslate"><span class="pre">market_last_clearing_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_last_clearing_volume_kwh</span></code> on <code class="docutils literal notranslate"><span class="pre">district</span></code>) and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;community_market&quot;]</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -3489,7 +3597,7 @@ building). See the <a class="reference internal" href="migration.html#random-str
 </section>
 <section id="settlement-version">
 <span id="settlement_version"></span><h3><code class="docutils literal notranslate"><span class="pre">settlement_version</span></code><a class="headerlink" href="#settlement-version" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">community_market.settlement_version:</span> <span class="pre">2</span></code> only allows a non-zero <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>; the settlement formulas are the
+<p><code class="docutils literal notranslate"><span class="pre">community_market.attributes.settlement_version:</span> <span class="pre">2</span></code> only allows a non-zero <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>; the settlement formulas are the
 same.</p>
 </section>
 </section>

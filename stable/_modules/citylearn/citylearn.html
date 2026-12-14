@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citylearn.citylearn &mdash; CityLearn 3.9.3 documentation</title>
+  <title>citylearn.citylearn &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -17,7 +17,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../../_static/doctools.js?v=9bcbadda"></script>
       <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -28,6 +28,15 @@
     <link rel="search" title="Search" href="../../search.html" />
  
 <script src="../../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -66,6 +75,8 @@
 <li class="toctree-l1"><a class="reference internal" href="../../guides/schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -107,7 +118,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -137,8 +148,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -213,7 +224,8 @@
 <span class="sd">    Used in `citylearn.CityLearnEnv.calculate` method.</span>
 <span class="sd">    """</span>
 
-    <span class="c1"># general (soft private)</span>
+    <span class="c1"># general (soft private): building blocks for the values below, not conditions themselves</span>
+    <span class="n">_ignore_</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'_DEFAULT'</span><span class="p">,</span> <span class="s1">'_STORAGE_SUFFIX'</span><span class="p">,</span> <span class="s1">'_PARTIAL_LOAD_SUFFIX'</span><span class="p">,</span> <span class="s1">'_PV_SUFFIX'</span><span class="p">]</span>
     <span class="n">_DEFAULT</span> <span class="o">=</span> <span class="s1">''</span>
     <span class="n">_STORAGE_SUFFIX</span> <span class="o">=</span> <span class="s1">'_without_storage'</span>
     <span class="n">_PARTIAL_LOAD_SUFFIX</span> <span class="o">=</span> <span class="s1">'_and_partial_load'</span>
@@ -518,7 +530,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">interface</span> <span class="o">=</span> <span class="n">interface</span> <span class="k">if</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">schema_interface</span>
         <span class="n">schema_topology_mode</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'topology_mode'</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">topology_mode</span> <span class="o">=</span> <span class="n">topology_mode</span> <span class="k">if</span> <span class="n">topology_mode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">schema_topology_mode</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.market</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnCommunityMarketService</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_enabled</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_type</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_sell_ratio</span> <span class="o">=</span> <span class="mf">0.8</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_grid_export_price</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_import_member_weights</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -526,6 +540,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_kpi_self_consumption_enabled</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_community_market_settlement</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_settlement_history</span> <span class="o">=</span> <span class="n">MarketSettlementHistory</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span> <span class="o">=</span> <span class="n">CityLearnCommunityMarketService</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_configure_community_market</span><span class="p">()</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.electrical_limits</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">parse_district_electrical_service_config</span><span class="p">,</span>
@@ -755,6 +770,13 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">[</span><span class="s1">'evaluation_window'</span><span class="p">]</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_evaluation_window_effective</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">buildings</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_all_electric_vehicles</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">electric_vehicles</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_schema_trip_energy_vehicle_ids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+            <span class="n">ev_id</span>
+            <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span>
+            <span class="k">for</span> <span class="n">charger</span> <span class="ow">in</span> <span class="n">building</span><span class="o">.</span><span class="n">electric_vehicle_chargers</span> <span class="ow">or</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">ev_id</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">charger</span><span class="o">.</span><span class="n">charger_simulation</span><span class="p">,</span> <span class="s1">'trip_energy_vehicle_ids'</span><span class="p">,</span> <span class="p">())</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_trip_energy_vehicle_ids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_schema_trip_energy_vehicle_ids</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_apply_declared_inactive_observations</span><span class="p">(</span><span class="n">inactive_observations</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ev_departure_zero_based</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_detect_ev_departure_zero_based</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">:</span>
@@ -768,6 +790,10 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">electric_vehicles</span> <span class="o">=</span> <span class="n">electric_vehicles</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_demand_response_service</span><span class="o">.</span><span class="n">initialize</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">initialize</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">initialize_buildings</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">uses_bids</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">_known_buildings</span><span class="p">:</span>
+                <span class="n">building</span><span class="o">.</span><span class="n">observation_space</span> <span class="o">=</span> <span class="n">building</span><span class="o">.</span><span class="n">estimate_observation_space</span><span class="p">()</span>
         <span class="n">reference_buildings</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">buildings</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">buildings</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_all_buildings</span>
         <span class="n">get_time_step_ratio</span> <span class="o">=</span> <span class="n">reference_buildings</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">reference_buildings</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">1.0</span>
 
@@ -2041,20 +2067,7 @@
             <span class="s1">'reward_function'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">reward_function</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
             <span class="s1">'central_agent'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_agent</span><span class="p">,</span>
             <span class="s1">'shared_observations'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">shared_observations</span><span class="p">,</span>
-            <span class="s1">'community_market'</span><span class="p">:</span> <span class="p">{</span>
-                <span class="s1">'enabled'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">community_market_enabled</span><span class="p">,</span>
-                <span class="s1">'local_price_ratio_to_grid_import'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">community_market_sell_ratio</span><span class="p">,</span>
-                <span class="s1">'intra_community_sell_ratio'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">community_market_sell_ratio</span><span class="p">,</span>
-                <span class="s1">'grid_export_price'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">community_market_grid_export_price</span><span class="p">,</span>
-                <span class="s1">'local_trading_enabled'</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'community_market_local_enabled'</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
-                <span class="s1">'settlement_version'</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'community_market_settlement_version'</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
-                <span class="s1">'import_member_weights'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">community_market_import_member_weights</span><span class="p">,</span>
-                <span class="s1">'kpis'</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s1">'community_local_traded_enabled'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">community_market_kpi_local_traded_enabled</span><span class="p">,</span>
-                    <span class="s1">'community_self_consumption_enabled'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">community_market_kpi_self_consumption_enabled</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s1">'matching_granularity'</span><span class="p">:</span> <span class="s1">'aggregate_building'</span><span class="p">,</span>
-            <span class="p">},</span>
+            <span class="s1">'community_market'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">get_metadata</span><span class="p">(),</span>
             <span class="s1">'demand_response'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_demand_response_service</span><span class="o">.</span><span class="n">get_metadata</span><span class="p">(),</span>
             <span class="s1">'robustness'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">get_metadata</span><span class="p">(),</span>
             <span class="s1">'district_electrical_service'</span><span class="p">:</span> <span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_district_electrical_service_effective</span><span class="p">),</span>
@@ -2541,8 +2554,12 @@
             <span class="n">stream_episode</span> <span class="k">if</span> <span class="n">stream_episode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode</span>
         <span class="p">)</span>
 
+        <span class="bp">self</span><span class="o">.</span><span class="n">_trip_energy_vehicle_ids</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+            <span class="bp">self</span><span class="p">,</span> <span class="s1">'_schema_trip_energy_vehicle_ids'</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trip_energy_vehicle_ids</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">topology_mode</span> <span class="o">==</span> <span class="s1">'dynamic'</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_topology_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_service</span><span class="o">.</span><span class="n">refresh_trip_energy_vehicles</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">random_seed</span> <span class="o">=</span> <span class="n">seed</span>
         <span class="k">else</span><span class="p">:</span>
@@ -2553,6 +2570,7 @@
                 <span class="n">ev</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_ev_soc_carryover_reset</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_service</span><span class="o">.</span><span class="n">reset_mobility_trace</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_demand_response_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">associate_chargers_to_electric_vehicles</span><span class="p">()</span>
@@ -2562,6 +2580,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_comparison_initial_configuration</span> <span class="o">=</span> <span class="n">reference_configuration</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="c1"># Taken here because the dynamic topology adds and removes devices during the episode.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_comparison_initial_equipment</span> <span class="o">=</span> <span class="n">equipment</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_last_community_market_settlement</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_settlement_history</span> <span class="o">=</span> <span class="n">MarketSettlementHistory</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.market_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">market_configuration</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_comparison_initial_market</span> <span class="o">=</span> <span class="n">market_configuration</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
@@ -2592,8 +2613,6 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_feeder_import_exceedance_kw</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_feeder_export_exceedance_kw</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_feeder_recorded_length</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_last_community_market_settlement</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_settlement_history</span> <span class="o">=</span> <span class="n">MarketSettlementHistory</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_observations_cache_time_step</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_reset_seed_explicit</span> <span class="o">=</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -2718,7 +2737,19 @@
             <span class="k">if</span> <span class="n">deg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">deg</span><span class="p">)):</span>
                 <span class="n">degraded_capacity</span><span class="p">[</span><span class="n">ev</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">deg</span><span class="p">)</span>
 
-        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="n">end</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">end</span><span class="p">),</span> <span class="n">soc</span><span class="o">=</span><span class="n">soc</span><span class="p">,</span> <span class="n">degraded_capacity</span><span class="o">=</span><span class="n">degraded_capacity</span><span class="p">,</span> <span class="n">last_step</span><span class="o">=</span><span class="n">last_step</span><span class="p">)</span>
+        <span class="n">carryover_ctx</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_ev_soc_carryover_context'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">chain_start</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span>
+            <span class="n">carryover_ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'chain_start'</span><span class="p">,</span> <span class="n">start</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">carryover_ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'carried_in'</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">start</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="n">start</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="n">end</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">end</span><span class="p">),</span> <span class="n">soc</span><span class="o">=</span><span class="n">soc</span><span class="p">,</span> <span class="n">degraded_capacity</span><span class="o">=</span><span class="n">degraded_capacity</span><span class="p">,</span> <span class="n">last_step</span><span class="o">=</span><span class="n">last_step</span><span class="p">,</span>
+            <span class="n">chain_start</span><span class="o">=</span><span class="n">chain_start</span><span class="p">,</span>
+            <span class="n">trace_visits</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_runtime_service</span><span class="o">.</span><span class="n">_trace_visits</span><span class="p">),</span>
+            <span class="n">terminal_trips</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_runtime_service</span><span class="o">.</span><span class="n">terminal_trips</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
+            <span class="n">terminal_trip_references</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_runtime_service</span><span class="o">.</span><span class="n">terminal_trip_references</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_ev_soc_carryover_applies</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whether the split mode can carry EV SOC: sequential and explicit-list splits, not random or rolling ones."""</span>
@@ -2801,12 +2832,19 @@
                     <span class="k">for</span> <span class="n">charger</span> <span class="ow">in</span> <span class="n">building</span><span class="o">.</span><span class="n">electric_vehicle_chargers</span> <span class="ow">or</span> <span class="p">[]:</span>
                         <span class="n">sim</span> <span class="o">=</span> <span class="n">charger</span><span class="o">.</span><span class="n">charger_simulation</span>
                         <span class="k">if</span> <span class="n">kpi</span><span class="o">.</span><span class="n">_ev_session_connected_before_window</span><span class="p">(</span><span class="n">sim</span><span class="p">):</span>
-                            <span class="n">continuing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sim</span><span class="o">.</span><span class="n">electric_vehicle_id</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+                            <span class="n">continuing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sim</span><span class="o">.</span><span class="n">electric_vehicle_id</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
             <span class="n">carried_soc</span> <span class="o">=</span> <span class="p">{}</span>
             <span class="n">carried_degraded_capacity</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="n">boundary_unserved_trip_kwh</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="n">boundary_depleted_trips</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">chain_start</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'chain_start'</span><span class="p">,</span> <span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'start'</span><span class="p">]))</span> <span class="k">if</span> <span class="n">carried</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span>
+            <span class="n">chain_trace_visits</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'trace_visits'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="k">if</span> <span class="n">carried</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">carried</span><span class="p">:</span>
                 <span class="n">raw_soc</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'soc'</span><span class="p">]</span>
                 <span class="n">raw_last</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'last_step'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+                <span class="n">terminal_trips</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'terminal_trips'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+                <span class="n">terminal_trip_references</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'terminal_trip_references'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+                <span class="n">previous_capacity</span> <span class="o">=</span> <span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'degraded_capacity'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
                 <span class="n">default_last</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'end'</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span>
                 <span class="c1"># Apply the exact number of standby-loss steps between the last executed control step</span>
                 <span class="c1"># and the next episode start (1 step for shared splits, 2 steps for disjoint splits).</span>
@@ -2819,10 +2857,29 @@
                     <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">step_loss_fraction</span><span class="p">)</span> <span class="k">if</span> <span class="n">ev</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span>
                     <span class="n">ev_last</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">raw_last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ev_name</span><span class="p">,</span> <span class="n">default_last</span><span class="p">))</span>
                     <span class="n">gap_steps</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">start</span> <span class="o">-</span> <span class="n">ev_last</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">ev</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ev_name</span> <span class="ow">in</span> <span class="n">terminal_trips</span> <span class="ow">and</span> <span class="n">start</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'end'</span><span class="p">]):</span>
+                        <span class="c1"># The terminal row lies outside both disjoint control windows. Apply</span>
+                        <span class="c1"># its trip at that row, between the surrounding standby losses.</span>
+                        <span class="n">until_trip</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">previous_episode_end</span><span class="p">[</span><span class="s1">'end'</span><span class="p">])</span> <span class="o">-</span> <span class="n">ev_last</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+                        <span class="n">before_trip</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">soc_val</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">loss</span><span class="p">)</span> <span class="o">**</span> <span class="n">until_trip</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">)))</span>
+                        <span class="n">boundary_restart</span> <span class="o">=</span> <span class="n">chain_start</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">ev_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">chain_trace_visits</span>
+                        <span class="k">if</span> <span class="n">boundary_restart</span> <span class="ow">and</span> <span class="n">ev_name</span> <span class="ow">in</span> <span class="n">terminal_trip_references</span><span class="p">:</span>
+                            <span class="n">deg_cap</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">previous_capacity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ev_name</span><span class="p">,</span> <span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">degraded_capacity</span><span class="p">))</span>
+                            <span class="n">cap</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="o">.</span><span class="n">capacity</span><span class="p">)</span>
+                            <span class="n">ceiling</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="p">,</span> <span class="s1">'max_soc'</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)),</span> <span class="n">deg_cap</span> <span class="o">/</span> <span class="n">cap</span><span class="p">)</span> <span class="k">if</span> <span class="n">cap</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="mf">1.0</span>
+                            <span class="n">soc_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">terminal_trip_references</span><span class="p">[</span><span class="n">ev_name</span><span class="p">]),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">ceiling</span><span class="p">))</span>
+                        <span class="k">else</span><span class="p">:</span>
+                            <span class="n">soc_val</span><span class="p">,</span> <span class="n">unserved_kwh</span><span class="p">,</span> <span class="n">depleted_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_service</span><span class="o">.</span><span class="n">evaluate_trip_arrival</span><span class="p">(</span>
+                                <span class="n">ev</span><span class="o">.</span><span class="n">battery</span><span class="p">,</span> <span class="n">before_trip</span><span class="p">,</span> <span class="n">terminal_trips</span><span class="p">[</span><span class="n">ev_name</span><span class="p">],</span> <span class="n">degraded_capacity</span><span class="o">=</span><span class="n">previous_capacity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ev_name</span><span class="p">),</span>
+                            <span class="p">)</span>
+                            <span class="n">boundary_unserved_trip_kwh</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span><span class="n">unserved_kwh</span><span class="p">)</span>
+                            <span class="n">boundary_depleted_trips</span> <span class="o">+=</span> <span class="nb">int</span><span class="p">(</span><span class="n">depleted_count</span><span class="p">)</span>
+                        <span class="n">chain_trace_visits</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">ev_name</span><span class="p">)</span>
+                        <span class="n">gap_steps</span> <span class="o">-=</span> <span class="n">until_trip</span>
                     <span class="n">carried_soc</span><span class="p">[</span><span class="n">ev_name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">soc_val</span><span class="p">)</span> <span class="o">*</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">loss</span><span class="p">)</span> <span class="o">**</span> <span class="n">gap_steps</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">))</span>
                 <span class="n">carried_degraded_capacity</span> <span class="o">=</span> <span class="p">{</span>
                     <span class="n">ev_name</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">deg_val</span><span class="p">)</span>
-                    <span class="k">for</span> <span class="n">ev_name</span><span class="p">,</span> <span class="n">deg_val</span> <span class="ow">in</span> <span class="p">(</span><span class="n">previous_episode_end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'degraded_capacity'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="k">for</span> <span class="n">ev_name</span><span class="p">,</span> <span class="n">deg_val</span> <span class="ow">in</span> <span class="n">previous_capacity</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
                 <span class="p">}</span>
             <span class="n">next_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ev_soc_carryover_next_start</span><span class="p">()</span>
             <span class="n">context</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
@@ -2830,6 +2887,10 @@
                 <span class="n">soc</span><span class="o">=</span><span class="n">carried_soc</span><span class="p">,</span>
                 <span class="n">degraded_capacity</span><span class="o">=</span><span class="n">carried_degraded_capacity</span><span class="p">,</span>
                 <span class="n">continuing</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">continuing</span><span class="p">),</span>
+                <span class="n">chain_start</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">chain_start</span><span class="p">),</span>
+                <span class="n">trace_visits</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">chain_trace_visits</span><span class="p">),</span>
+                <span class="n">boundary_unserved_trip_kwh</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">boundary_unserved_trip_kwh</span><span class="p">),</span>
+                <span class="n">boundary_depleted_trips</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">boundary_depleted_trips</span><span class="p">),</span>
                 <span class="c1"># A session still connected on the next episode's first row is scored there, with the</span>
                 <span class="c1"># carried SOC, so the last step only counts those that leave before that row.</span>
                 <span class="n">last_step_countdown</span><span class="o">=</span><span class="p">(</span>
@@ -2855,34 +2916,56 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_configure_community_market</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="n">config</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-            <span class="n">config</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'community_market'</span><span class="p">,</span> <span class="p">{})</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="n">config</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'community_market'</span><span class="p">,</span> <span class="p">{})</span>
 
         <span class="c1"># Invalid settings raise instead of being ignored or replaced by defaults (#366).</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.market_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_community_market</span>
-        <span class="n">buildings</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'buildings'</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="n">parsed</span> <span class="o">=</span> <span class="n">parse_community_market</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">buildings</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">buildings</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_enabled</span> <span class="o">=</span> <span class="n">parse_bool</span><span class="p">(</span>
-            <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'enabled'</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
-            <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-            <span class="n">path</span><span class="o">=</span><span class="s1">'community_market.enabled'</span><span class="p">,</span>
+        <span class="n">known_names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">_known_building_names_from_schema</span><span class="p">(</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
         <span class="p">)</span>
+        <span class="n">parsed</span> <span class="o">=</span> <span class="n">parse_community_market</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">known_names</span> <span class="k">if</span> <span class="n">known_names</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_enabled</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">parsed</span><span class="p">[</span><span class="s1">'enabled'</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_type</span> <span class="o">=</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_sell_ratio</span> <span class="o">=</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'local_price_ratio_to_grid_import'</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_grid_export_price</span> <span class="o">=</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'grid_export_price'</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_settlement_version</span> <span class="o">=</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'settlement_version'</span><span class="p">]</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.community_dataset</span><span class="w"> </span><span class="kn">import</span> <span class="n">configure_tariffs</span>
-        <span class="n">configure_tariffs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+        <span class="n">configure_tariffs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'tariff_files'</span><span class="p">],</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'local_trading_enabled'</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">community_market_import_member_weights</span> <span class="o">=</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'import_member_weights'</span><span class="p">]</span>
-        <span class="n">kpis_config</span> <span class="o">=</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'kpis'</span><span class="p">]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_kpi_local_traded_enabled</span> <span class="o">=</span> <span class="n">parse_bool</span><span class="p">(</span>
-            <span class="n">kpis_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'community_local_traded_enabled'</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
-            <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">path</span><span class="o">=</span><span class="s1">'community_market.kpis.community_local_traded_enabled'</span><span class="p">,</span>
+        <span class="n">kpis_parsed</span> <span class="o">=</span> <span class="n">parsed</span><span class="p">[</span><span class="s1">'kpis'</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_kpi_local_traded_enabled</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">kpis_parsed</span><span class="p">[</span><span class="s1">'community_local_traded_enabled'</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_kpi_self_consumption_enabled</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">kpis_parsed</span><span class="p">[</span><span class="s1">'community_self_consumption_enabled'</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span>
+            <span class="n">enabled</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">community_market_enabled</span><span class="p">,</span>
+            <span class="n">mechanism_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">community_market_type</span><span class="p">,</span>
+            <span class="n">mechanism</span><span class="o">=</span><span class="n">parsed</span><span class="p">[</span><span class="s1">'mechanism'</span><span class="p">],</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">community_market_kpi_self_consumption_enabled</span> <span class="o">=</span> <span class="n">parse_bool</span><span class="p">(</span>
-            <span class="n">kpis_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'community_self_consumption_enabled'</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
-            <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">path</span><span class="o">=</span><span class="s1">'community_market.kpis.community_self_consumption_enabled'</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="n">all_buildings</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">all_buildings</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_community_market_service</span><span class="o">.</span><span class="n">initialize_buildings</span><span class="p">(</span><span class="n">all_buildings</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">community_market_mechanism</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Active or configured :class:`citylearn.market.MarketMechanism` instance (or ``None``)."""</span>
+        <span class="n">service</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_community_market_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">service</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">service</span><span class="o">.</span><span class="n">mechanism</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">community_market_settlement_history</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Detached step-by-step settlement records over executed intervals."""</span>
+        <span class="n">history</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_community_market_settlement_history'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">history</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">executed_end</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'time_step'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)),</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">history</span><span class="p">[:</span><span class="n">executed_end</span><span class="p">]</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">community_market_clearing_history</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Detached step-by-step auction clearing, bid, and order-book records over executed intervals."""</span>
+        <span class="n">service</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_community_market_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">service</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">return</span> <span class="n">service</span><span class="o">.</span><span class="n">clearing_history</span>
 
 <div class="viewcode-block" id="CityLearnEnv.update_variables">
 <a class="viewcode-back" href="../../api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.update_variables">[docs]</a>

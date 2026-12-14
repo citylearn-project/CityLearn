@@ -1,0 +1,475 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Community market and settlement modes &mdash; CityLearn 3.10.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-dropdown.css?v=995e94df" />
+      <link rel="stylesheet" type="text/css" href="../_static/panels-bootstrap.min.css?v=21c0b90a" />
+      <link rel="stylesheet" type="text/css" href="../_static/citylearn.css?v=cc618840" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=f281be69"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="EV mobility modes" href="mobility_modes.html" />
+    <link rel="prev" title="Dataset Reference" href="dataset_reference.html" />
+ 
+<script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
+
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            CityLearn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Your first simulation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../glossary.html">Glossary</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../overview/index.html">Core concepts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="features.html">Features and configuration</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Configure and run</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="running_simulations.html">Running Simulations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dataset_catalogue.html">Dataset catalogue</a></li>
+<li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Community market and settlement modes</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#grid-only-operation">Grid-only operation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#ex-post-community-settlement">Ex-post community settlement</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#step-ahead-p2p-uniform-double-auction">Step-ahead P2P uniform double auction</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#single-step-lifecycle">Single-step lifecycle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#bid-encoding-stepped-curves-and-observations">Bid encoding, stepped curves, and observations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#multi-building-teams-and-physical-provenance">Multi-building teams and physical provenance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#reference-policy-reward-and-histories">Reference policy, reward, and histories</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#write-a-custom-market-mechanism">Write a custom market mechanism</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#contract-of-marketmechanism">Contract of <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
+<li class="toctree-l1"><a class="reference internal" href="observations_reference.html">Observations Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="actions_reference.html">Actions Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="multi_community_reference.html">Multi-Community Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="robustness_reference.html">Robustness Reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Evaluate</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="baselines.html">Baselines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../kpis.html">KPIs</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Visualize</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../ui.html">CityLearn UI</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tutorials and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../usage/index.html">Examples and tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../python_api.html">Python API</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../publications.html">Publications and applications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contributing.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration.html">Moving an existing project to CityLearn v3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation and performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="developer_guide.html">Developer Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="publishing.html">Publishing CityLearn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="releases.html">Releases</a></li>
+<li class="toctree-l1"><a class="reference internal" href="releases_archive.html">Earlier releases</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">History</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../citylearn_challenge/index.html">The CityLearn Challenge</a></li>
+</ul>
+
+<div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
+  <ul id="citylearn-version-list"></ul>
+</div>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">CityLearn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Community market and settlement modes</li>
+      <li class="wy-breadcrumbs-aside">
+              <!-- User defined GitHub URL -->
+              <a href="https://github.com/citylearn-project/CityLearn/blob/master/docs/community_market_modes.md" class="fa fa-github"> Edit on GitHub</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<div class="admonition note citylearn-version-note" role="note">
+  <p><span class="citylearn-version-switcher" hidden>Version:
+  <select id="citylearn-version-select" data-release="true"
+          aria-label="Documentation version" style="margin-right: 1em;"></select></span>
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
+  development documentation (<code>dev</code>).</p>
+</div>
+
+           <div itemprop="articleBody">
+             
+  <section id="community-market-and-settlement-modes">
+<h1>Community market and settlement modes<a class="headerlink" href="#community-market-and-settlement-modes" title="Link to this heading"></a></h1>
+<p>CityLearn separates each building’s public electricity grid tariff (<code class="docutils literal notranslate"><span class="pre">pricing.csv</span></code>) from the community layer configured under <code class="docutils literal notranslate"><span class="pre">schema[&quot;community_market&quot;]</span></code>. Choose the mode that matches the decision problem of your study:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Mode</p></th>
+<th class="head"><p>Schema configuration</p></th>
+<th class="head"><p>Choose it when</p></th>
+<th class="head"><p>Added actions and observations</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Grid-only</p></td>
+<td><p>Omit <code class="docutils literal notranslate"><span class="pre">community_market</span></code> or set <code class="docutils literal notranslate"><span class="pre">{&quot;enabled&quot;:</span> <span class="pre">false}</span></code></p></td>
+<td><p>Each building settles independently with the electricity grid at its retail import and export tariffs.</p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ex-post community settlement</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;enabled&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;type&quot;:</span> <span class="pre">&quot;settlement&quot;,</span> <span class="pre">&quot;attributes&quot;:</span> <span class="pre">{...}}</span></code></p></td>
+<td><p>Same-step community surpluses and deficits are matched after physical execution using a tariff ratio, per-member tariffs, or importer weights, without bidding.</p></td>
+<td><p>None (<code class="docutils literal notranslate"><span class="pre">uses_bids</span> <span class="pre">=</span> <span class="pre">False</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p>Step-ahead P2P uniform double auction</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;enabled&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;type&quot;:</span> <span class="pre">&quot;uniform_double_auction&quot;,</span> <span class="pre">&quot;attributes&quot;:</span> <span class="pre">{...}}</span></code></p></td>
+<td><p>Controllers submit step-ahead buy and sell price-quantity bid curves, discover an endogenous clearing price, and dispatch storage or multi-building portfolios against locked forward contracts.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code>, <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code> (or <code class="docutils literal notranslate"><span class="pre">_1..K</span></code>); 6 <code class="docutils literal notranslate"><span class="pre">market_*</span></code> observations and <code class="docutils literal notranslate"><span class="pre">entity_market</span></code> bundle</p></td>
+</tr>
+<tr class="row-odd"><td><p>Custom market mechanism</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;enabled&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;type&quot;:</span> <span class="pre">&quot;package.CustomMechanism&quot;,</span> <span class="pre">&quot;attributes&quot;:</span> <span class="pre">{...}}</span></code></p></td>
+<td><p>You want to evaluate a custom clearing rule (such as pay-as-bid, midpoint pricing, or an operator spread) within CityLearn’s step lifecycle and KPI suite.</p></td>
+<td><p>Controlled by <code class="docutils literal notranslate"><span class="pre">uses_bids</span></code> and <code class="docutils literal notranslate"><span class="pre">bid_levels</span></code> on your <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code> subclass</p></td>
+</tr>
+</tbody>
+</table>
+<p>All modes are mutually exclusive within one community environment. In <code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, different communities in the same portfolio can run different configurations (<code class="docutils literal notranslate"><span class="pre">enabled:</span> <span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">settlement</span></code>, <code class="docutils literal notranslate"><span class="pre">uniform_double_auction</span></code>, or a custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>).</p>
+<section id="grid-only-operation">
+<h2>Grid-only operation<a class="headerlink" href="#grid-only-operation" title="Link to this heading"></a></h2>
+<p>Omit <code class="docutils literal notranslate"><span class="pre">community_market</span></code> or set <code class="docutils literal notranslate"><span class="pre">&quot;enabled&quot;:</span> <span class="pre">false</span></code> when buildings do not trade locally:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"community_market"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Each building pays the retail import price in <code class="docutils literal notranslate"><span class="pre">pricing.csv</span></code> for positive net consumption (<code class="docutils literal notranslate"><span class="pre">e_{i,t}</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>) and earns zero on exports unless a market mechanism with <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code> is active. No bidding actions or market observations are added, and runtime overhead is zero.</p>
+</section>
+<section id="ex-post-community-settlement">
+<h2>Ex-post community settlement<a class="headerlink" href="#ex-post-community-settlement" title="Link to this heading"></a></h2>
+<p>Ex-post settlement (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;settlement&quot;</span></code>, implemented by <code class="docutils literal notranslate"><span class="pre">citylearn.market.SettlementMechanism</span></code>) is an accounting rule applied after physical imports and exports are realized at interval <code class="docutils literal notranslate"><span class="pre">t</span></code>, rather than a bidding market. Controllers choose only physical equipment actions (<code class="docutils literal notranslate"><span class="pre">electrical_storage</span></code>, chargers, HVAC, flexible appliances). Once interval <code class="docutils literal notranslate"><span class="pre">t</span></code> finishes, CityLearn pools realized member exports <code class="docutils literal notranslate"><span class="pre">max(-e_{i,t},</span> <span class="pre">0)</span></code> against realized member imports <code class="docutils literal notranslate"><span class="pre">max(e_{i,t},</span> <span class="pre">0)</span></code> within the same step:</p>
+<ol class="arabic simple">
+<li><p>Local volume equals <code class="docutils literal notranslate"><span class="pre">min(total_export,</span> <span class="pre">total_import)</span></code> when <code class="docutils literal notranslate"><span class="pre">local_trading_enabled</span></code> is <code class="docutils literal notranslate"><span class="pre">true</span></code> (or <code class="docutils literal notranslate"><span class="pre">0</span></code> when <code class="docutils literal notranslate"><span class="pre">local_trading_enabled</span></code> is <code class="docutils literal notranslate"><span class="pre">false</span></code>, which prices pure grid operation with per-member tariffs and feed-in export revenue).</p></li>
+<li><p>Exporters share local sales proportionally to their physical export, while importers receive local supply proportionally to <code class="docutils literal notranslate"><span class="pre">max(e_{i,t},</span> <span class="pre">0)</span> <span class="pre">*</span> <span class="pre">weight_i</span></code> (<code class="docutils literal notranslate"><span class="pre">import_member_weights</span></code>).</p></li>
+<li><p>Each matched kWh is billed at <code class="docutils literal notranslate"><span class="pre">local_price_ratio_to_grid_import</span> <span class="pre">*</span> <span class="pre">grid_import_price</span></code> (or the local buy/sell columns in <code class="docutils literal notranslate"><span class="pre">tariff_files</span></code>), while unmatched imports pay the grid import tariff and unmatched exports receive <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code> when <code class="docutils literal notranslate"><span class="pre">&quot;settlement_version&quot;:</span> <span class="pre">2</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> under <code class="docutils literal notranslate"><span class="pre">&quot;settlement_version&quot;:</span> <span class="pre">1</span></code>).</p></li>
+</ol>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBCCommunityPolicy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataSet</span>
+
+<span class="n">schema</span> <span class="o">=</span> <span class="n">DataSet</span><span class="p">()</span><span class="o">.</span><span class="n">get_schema</span><span class="p">(</span><span class="s2">"citylearn_challenge_2022_phase_all_plus_evs"</span><span class="p">)</span>
+<span class="n">schema</span><span class="p">[</span><span class="s2">"community_market"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"enabled"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"settlement"</span><span class="p">,</span>
+    <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"local_price_ratio_to_grid_import"</span><span class="p">:</span> <span class="mf">0.8</span><span class="p">,</span>
+        <span class="s2">"settlement_version"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="s2">"grid_export_price"</span><span class="p">:</span> <span class="mf">0.04</span><span class="p">,</span>
+    <span class="p">},</span>
+<span class="p">}</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">episode_time_steps</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">render_mode</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">agent</span> <span class="o">=</span> <span class="n">RBCCommunityPolicy</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+    <span class="n">observations</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">env</span><span class="o">.</span><span class="n">terminated</span><span class="p">:</span>
+        <span class="n">observations</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">agent</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">observations</span><span class="p">))</span>
+    <span class="n">kpis</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">evaluate_v2</span><span class="p">(</span><span class="n">include_business_as_usual</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">savings</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">kpis</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span>
+            <span class="n">kpis</span><span class="p">[</span><span class="s2">"cost_function"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"district_cost_community_market_savings_total_eur"</span><span class="p">,</span>
+            <span class="s2">"value"</span><span class="p">,</span>
+        <span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="p">)</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>See <a class="reference internal" href="schema_reference.html#settlement-attributes-settlementmechanism"><span class="std std-ref">Settlement attributes</span></a> for every <code class="docutils literal notranslate"><span class="pre">attributes</span></code> key, including per-member <code class="docutils literal notranslate"><span class="pre">tariff_files</span></code> and <code class="docutils literal notranslate"><span class="pre">import_member_weights</span></code>. Legacy CityLearn 3.9 flat keys placed directly under <code class="docutils literal notranslate"><span class="pre">community_market</span></code> outside <code class="docutils literal notranslate"><span class="pre">attributes</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> at environment construction.</p>
+</section>
+<section id="step-ahead-p2p-uniform-double-auction">
+<h2>Step-ahead P2P uniform double auction<a class="headerlink" href="#step-ahead-p2p-uniform-double-auction" title="Link to this heading"></a></h2>
+<p>The uniform double auction (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code>, implemented by <code class="docutils literal notranslate"><span class="pre">citylearn.market.UniformDoubleAuction</span></code>) introduces endogenous price discovery while preserving the standard single-call Gymnasium <code class="docutils literal notranslate"><span class="pre">env.step(actions)</span></code> loop.</p>
+<section id="single-step-lifecycle">
+<h3>Single-step lifecycle<a class="headerlink" href="#single-step-lifecycle" title="Link to this heading"></a></h3>
+<p>Each building’s action vector bundles physical equipment commands for interval <code class="docutils literal notranslate"><span class="pre">t</span></code> with step-ahead market bids for interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>:</p>
+<ol class="arabic simple">
+<li><p><strong>Initial state (<code class="docutils literal notranslate"><span class="pre">env.reset()</span></code>):</strong> At <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>, no prior auction has cleared for the opening interval, so locked contracts start at zero (<code class="docutils literal notranslate"><span class="pre">q_{i,0}</span> <span class="pre">=</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_price</span> <span class="pre">=</span> <span class="pre">0.0</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span> <span class="pre">=</span> <span class="pre">0.0</span></code>) while <code class="docutils literal notranslate"><span class="pre">market_next_grid_import_price</span></code> and <code class="docutils literal notranslate"><span class="pre">market_next_grid_export_price</span></code> already publish the tariff bounds for slot <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">1</span></code>.</p></li>
+<li><p><strong>Physical execution (<code class="docutils literal notranslate"><span class="pre">t</span></code>):</strong> Calling <code class="docutils literal notranslate"><span class="pre">env.step(actions)</span></code> applies physical equipment commands at interval <code class="docutils literal notranslate"><span class="pre">t</span></code>. Stationary battery commands remain normalized power actions in <code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code>.</p></li>
+<li><p><strong>Contractual financial settlement (<code class="docutils literal notranslate"><span class="pre">t</span></code>):</strong> Each participant settles its locked forward quantity <code class="docutils literal notranslate"><span class="pre">q_{i,t}</span></code> at the locked clearing price <code class="docutils literal notranslate"><span class="pre">p*_t</span></code>, while any physical deviation <code class="docutils literal notranslate"><span class="pre">e_{i,t}</span> <span class="pre">-</span> <span class="pre">q_{i,t}</span></code> settles against the electricity grid (<code class="docutils literal notranslate"><span class="pre">max(e_{i,t}</span> <span class="pre">-</span> <span class="pre">q_{i,t},</span> <span class="pre">0)</span></code> at <code class="docutils literal notranslate"><span class="pre">grid_import_price</span></code>, <code class="docutils literal notranslate"><span class="pre">max(q_{i,t}</span> <span class="pre">-</span> <span class="pre">e_{i,t},</span> <span class="pre">0)</span></code> at <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>). Selling locally without exporting physical energy (<code class="docutils literal notranslate"><span class="pre">q_{i,t}</span> <span class="pre">&lt;</span> <span class="pre">0</span></code> with <code class="docutils literal notranslate"><span class="pre">e_{i,t}</span> <span class="pre">&gt;=</span> <span class="pre">0</span></code>) therefore triggers automatic grid buy-back at the retail import tariff.</p></li>
+<li><p><strong>Clock advance and step-ahead clearing (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>):</strong> CityLearn advances to <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>, applies any scheduled dynamic topology events, and clears the bids submitted during <code class="docutils literal notranslate"><span class="pre">step(actions)</span></code> across the active community members to lock <code class="docutils literal notranslate"><span class="pre">(p*_{t+1},</span> <span class="pre">q_{i,t+1})</span></code>. The observations returned by <code class="docutils literal notranslate"><span class="pre">step(actions)</span></code> expose this locked contract so the controller can adjust physical dispatch during interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>.</p></li>
+</ol>
+</section>
+<section id="bid-encoding-stepped-curves-and-observations">
+<h3>Bid encoding, stepped curves, and observations<a class="headerlink" href="#bid-encoding-stepped-curves-and-observations" title="Link to this heading"></a></h3>
+<p>When <code class="docutils literal notranslate"><span class="pre">bid_levels</span></code> is <code class="docutils literal notranslate"><span class="pre">1</span></code> (default), CityLearn appends <code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code> in <code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code> and <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code> in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code> to each building’s active actions. Setting <code class="docutils literal notranslate"><span class="pre">&quot;bid_levels&quot;:</span> <span class="pre">K</span></code> (<code class="docutils literal notranslate"><span class="pre">K</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>) appends <code class="docutils literal notranslate"><span class="pre">market_bid_quantity_1</span></code>, <code class="docutils literal notranslate"><span class="pre">market_bid_price_1</span></code>, …, <code class="docutils literal notranslate"><span class="pre">market_bid_quantity_K</span></code>, <code class="docutils literal notranslate"><span class="pre">market_bid_price_K</span></code> so an agent can submit a stepped marginal-value bid curve (for example, one price-quantity pair for inflexible solar surplus and another for discretionary battery arbitrage):</p>
+<ul class="simple">
+<li><p><strong>Quantity decoding:</strong> <code class="docutils literal notranslate"><span class="pre">quantity_kwh</span> <span class="pre">=</span> <span class="pre">action_q</span> <span class="pre">*</span> <span class="pre">scale_kwh</span></code>, where positive values buy (<code class="docutils literal notranslate"><span class="pre">&gt;</span> <span class="pre">0</span></code>) and negative values sell (<code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">0</span></code>). By default, <code class="docutils literal notranslate"><span class="pre">scale_kwh</span></code> is derived automatically from each building’s peak load, PV capacity, storage power, and EV charger limits over the step duration; set <code class="docutils literal notranslate"><span class="pre">attributes.max_bid_quantity_kwh</span></code> to impose an explicit uniform scale.</p></li>
+<li><p><strong>Limit-price decoding:</strong> <code class="docutils literal notranslate"><span class="pre">limit_price</span> <span class="pre">=</span> <span class="pre">p_exp</span> <span class="pre">+</span> <span class="pre">action_p</span> <span class="pre">*</span> <span class="pre">(p_imp</span> <span class="pre">-</span> <span class="pre">p_exp)</span></code>, using the target slot’s <code class="docutils literal notranslate"><span class="pre">market_next_grid_export_price</span></code> (<code class="docutils literal notranslate"><span class="pre">p_exp</span></code>) and <code class="docutils literal notranslate"><span class="pre">market_next_grid_import_price</span></code> (<code class="docutils literal notranslate"><span class="pre">p_imp</span></code>), snapped onto the discrete price grid <code class="docutils literal notranslate"><span class="pre">build_price_grid(p_imp,</span> <span class="pre">step=price_step,</span> <span class="pre">export_price=p_exp)</span></code>.</p></li>
+<li><p><strong>Clearing rule:</strong> <code class="docutils literal notranslate"><span class="pre">UniformDoubleAuction</span></code> nets opposing buy and sell bids within the same participant so nobody trades with itself, maximizes cleared volume <code class="docutils literal notranslate"><span class="pre">min(D(p),</span> <span class="pre">S(p))</span></code>, breaks ties by minimum imbalance <code class="docutils literal notranslate"><span class="pre">|D(p)</span> <span class="pre">-</span> <span class="pre">S(p)|</span></code> and then the midpoint grid index, fills the short side in full, and rations the long side pro rata.</p></li>
+<li><p><strong>Observations:</strong> In <code class="docutils literal notranslate"><span class="pre">flat</span></code> mode, every building receives <code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_import_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_last_clearing_price</span></code>, and <code class="docutils literal notranslate"><span class="pre">market_last_clearing_volume_kwh</span></code>. In <code class="docutils literal notranslate"><span class="pre">entity</span></code> mode, the <code class="docutils literal notranslate"><span class="pre">entity_market</span></code> bundle adds the building-level contract columns, district clearing columns, and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;community_market&quot;]</span></code> (<a class="reference internal" href="interfaces_flat_entity.html"><span class="std std-doc">Interfaces</span></a>, <a class="reference internal" href="observations_reference.html"><span class="std std-doc">Observations reference</span></a>).</p></li>
+</ul>
+</section>
+<section id="multi-building-teams-and-physical-provenance">
+<h3>Multi-building teams and physical provenance<a class="headerlink" href="#multi-building-teams-and-physical-provenance" title="Link to this heading"></a></h3>
+<p>To group several buildings into one bidding portfolio or student team, map participant identifiers to building lists under <code class="docutils literal notranslate"><span class="pre">attributes.participants</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"community_market"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"uniform_double_auction"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"price_step"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.01</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"bid_levels"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"grid_export_price"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.04</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"participants"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"team_alpha"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Building_1"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Building_2"</span><span class="p">]</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Unclaimed buildings trade individually. Within a multi-building participant, orders are aggregated before market clearing and opposing delivery mismatches (<code class="docutils literal notranslate"><span class="pre">e_{m,t}</span> <span class="pre">-</span> <span class="pre">q_{m,t}</span></code>) are pooled internally across teammates before any residual hits the grid, without affecting external peers.</p>
+<p>CityLearn keeps financial billing separate from physical energy and carbon provenance. While financial settlement prices forward contracts <code class="docutils literal notranslate"><span class="pre">q_{i,t}</span></code> and grid residuals <code class="docutils literal notranslate"><span class="pre">e_{i,t}</span> <span class="pre">-</span> <span class="pre">q_{i,t}</span></code>, physical solar self-consumption and carbon accounting track realized physical exports and imports <code class="docutils literal notranslate"><span class="pre">min(physical_export,</span> <span class="pre">physical_import)</span></code>. Unbacked financial sales never create synthetic solar energy or distort carbon emissions, and <code class="docutils literal notranslate"><span class="pre">*_community_market_backed_export_total_kwh</span></code> measures how much cleared local export was physically delivered (<a class="reference internal" href="kpis_reference.html#community-market"><span class="std std-ref">KPIs reference</span></a>).</p>
+</section>
+<section id="reference-policy-reward-and-histories">
+<h3>Reference policy, reward, and histories<a class="headerlink" href="#reference-policy-reward-and-histories" title="Link to this heading"></a></h3>
+<p>Use <code class="docutils literal notranslate"><span class="pre">citylearn.agents.baseline.RBCMarketPolicy</span></code> (<a class="reference internal" href="baselines.html#rule-based-baselines"><span class="std std-ref">Baselines</span></a>) as a causal non-learning reference controller when a bid-based market is active, and <code class="docutils literal notranslate"><span class="pre">citylearn.reward_function.CostReward</span></code> when training learning agents on settled electricity bills. After or during an episode, inspect <code class="docutils literal notranslate"><span class="pre">env.community_market_clearing_history</span></code> (order books, demand and supply curves, cleared prices, and volumes) and <code class="docutils literal notranslate"><span class="pre">env.community_market_settlement_history</span></code> (per-building settled costs, local/grid kWh, and counterfactual savings):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBCMarketPolicy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataSet</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.reward_function</span><span class="w"> </span><span class="kn">import</span> <span class="n">CostReward</span>
+
+<span class="n">schema</span> <span class="o">=</span> <span class="n">DataSet</span><span class="p">()</span><span class="o">.</span><span class="n">get_schema</span><span class="p">(</span><span class="s2">"citylearn_challenge_2022_phase_all_plus_evs"</span><span class="p">)</span>
+<span class="n">schema</span><span class="p">[</span><span class="s2">"community_market"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"enabled"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"uniform_double_auction"</span><span class="p">,</span>
+    <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"price_step"</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span>
+        <span class="s2">"bid_levels"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="s2">"grid_export_price"</span><span class="p">:</span> <span class="mf">0.04</span><span class="p">,</span>
+    <span class="p">},</span>
+<span class="p">}</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span>
+    <span class="n">schema</span><span class="p">,</span>
+    <span class="n">episode_time_steps</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span>
+    <span class="n">reward_function</span><span class="o">=</span><span class="n">CostReward</span><span class="p">,</span>
+    <span class="n">render_mode</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span>
+    <span class="n">random_seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">agent</span> <span class="o">=</span> <span class="n">RBCMarketPolicy</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+    <span class="n">observations</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">env</span><span class="o">.</span><span class="n">terminated</span><span class="p">:</span>
+        <span class="n">observations</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">agent</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">observations</span><span class="p">))</span>
+    <span class="n">kpis</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">evaluate_v2</span><span class="p">(</span><span class="n">include_business_as_usual</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">clearing_steps</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">community_market_clearing_history</span><span class="p">)</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="write-a-custom-market-mechanism">
+<h2>Write a custom market mechanism<a class="headerlink" href="#write-a-custom-market-mechanism" title="Link to this heading"></a></h2>
+<p>Just as <code class="docutils literal notranslate"><span class="pre">reward_function</span></code> accepts any <code class="docutils literal notranslate"><span class="pre">RewardFunction</span></code> subclass, <code class="docutils literal notranslate"><span class="pre">schema[&quot;community_market&quot;][&quot;type&quot;]</span></code> accepts any importable <code class="docutils literal notranslate"><span class="pre">citylearn.market.MarketMechanism</span></code> subclass (or an instantiated <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code> object in Python).</p>
+<section id="contract-of-marketmechanism">
+<h3>Contract of <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code><a class="headerlink" href="#contract-of-marketmechanism" title="Link to this heading"></a></h3>
+<p>Subclass <code class="docutils literal notranslate"><span class="pre">citylearn.market.MarketMechanism</span></code> (<code class="docutils literal notranslate"><span class="pre">uses_bids</span> <span class="pre">=</span> <span class="pre">True</span></code> by default) to implement a custom bidding and clearing rule:</p>
+<ol class="arabic simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">__init__(self,</span> <span class="pre">...,</span> <span class="pre">**kwargs)</span></code>:</strong> Accept your mechanism’s parameters from <code class="docutils literal notranslate"><span class="pre">community_market.attributes</span></code> and forward <code class="docutils literal notranslate"><span class="pre">**kwargs</span></code> to <code class="docutils literal notranslate"><span class="pre">super().__init__(**kwargs)</span></code> so <code class="docutils literal notranslate"><span class="pre">bid_levels</span></code>, <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">participants</span></code>, and <code class="docutils literal notranslate"><span class="pre">max_bid_quantity_kwh</span></code> remain configurable from the schema.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">clear(self,</span> <span class="pre">*,</span> <span class="pre">bids_by_building,</span> <span class="pre">grid_import_prices,</span> <span class="pre">grid_export_prices,</span> <span class="pre">building_names,</span> <span class="pre">time_step)</span> <span class="pre">-&gt;</span> <span class="pre">MarketClearingResult</span></code>:</strong> Receive decoded physical-unit bids <code class="docutils literal notranslate"><span class="pre">[(quantity_kwh,</span> <span class="pre">limit_price_eur_per_kwh),</span> <span class="pre">...]</span></code> per active building (<code class="docutils literal notranslate"><span class="pre">quantity_kwh</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> for buy orders, <code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">0</span></code> for sell orders) and return a <code class="docutils literal notranslate"><span class="pre">MarketClearingResult</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">building_quantities_kwh</span></code> must be finite and balance to zero across <code class="docutils literal notranslate"><span class="pre">building_names</span></code> (<code class="docutils literal notranslate"><span class="pre">abs(sum(building_quantities_kwh.values()))</span> <span class="pre">&lt;=</span> <span class="pre">1e-6</span></code>). Use <code class="docutils literal notranslate"><span class="pre">MarketClearingResult.empty(building_names=building_names)</span></code> when no trade clears.</p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">price</span></code> for uniform-price clearing. When buyers and sellers settle at distinct prices (such as pay-as-bid auctions or mechanisms with an operator fee), populate <code class="docutils literal notranslate"><span class="pre">building_prices={building_name:</span> <span class="pre">price_eur_per_kwh}</span></code>; CityLearn settles each building at its own price and records the net operator surplus or subsidy in <code class="docutils literal notranslate"><span class="pre">district_cost_community_market_operator_balance_total_eur</span></code>.</p></li>
+<li><p>Call <code class="docutils literal notranslate"><span class="pre">self.resolve_participants(building_names)</span></code> if you want your mechanism to support multi-building portfolios configured in <code class="docutils literal notranslate"><span class="pre">attributes.participants</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong>Optional hooks:</strong> Override <code class="docutils literal notranslate"><span class="pre">reset(self)</span></code> to clear episode-local state on stateful mechanisms, <code class="docutils literal notranslate"><span class="pre">price_bounds(self,</span> <span class="pre">grid_min,</span> <span class="pre">grid_max)</span></code> to tighten observation-space price bounds if your clearing prices obey known limits, and <code class="docutils literal notranslate"><span class="pre">get_metadata(self)</span></code> to record custom hyperparameters in exported experiment manifests.</p></li>
+</ol>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBCMarketPolicy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataSet</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.market</span><span class="w"> </span><span class="kn">import</span> <span class="n">MarketClearingResult</span><span class="p">,</span> <span class="n">MarketMechanism</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.reward_function</span><span class="w"> </span><span class="kn">import</span> <span class="n">CostReward</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MidpointAuction</span><span class="p">(</span><span class="n">MarketMechanism</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fee_eur_per_kwh</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fee_eur_per_kwh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">fee_eur_per_kwh</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">bids_by_building</span><span class="p">,</span> <span class="n">grid_import_prices</span><span class="p">,</span> <span class="n">grid_export_prices</span><span class="p">,</span> <span class="n">building_names</span><span class="p">,</span> <span class="n">time_step</span><span class="p">):</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">building_names</span><span class="p">]</span>
+        <span class="n">midpoint</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span>
+            <span class="nb">sum</span><span class="p">(</span><span class="n">grid_import_prices</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+            <span class="o">+</span> <span class="nb">sum</span><span class="p">(</span><span class="n">grid_export_prices</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">buy_p</span> <span class="o">=</span> <span class="n">midpoint</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">fee_eur_per_kwh</span>
+        <span class="n">sell_p</span> <span class="o">=</span> <span class="n">midpoint</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">fee_eur_per_kwh</span>
+        <span class="n">buys</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">q</span> <span class="k">for</span> <span class="n">q</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">bids_by_building</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="p">())</span> <span class="k">if</span> <span class="n">q</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">p</span> <span class="o">&gt;=</span> <span class="n">buy_p</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+        <span class="n">sells</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="o">-</span><span class="n">q</span> <span class="k">for</span> <span class="n">q</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">bids_by_building</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="p">())</span> <span class="k">if</span> <span class="n">q</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">p</span> <span class="o">&lt;=</span> <span class="n">sell_p</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+        <span class="n">net_buy</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">buys</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">-</span> <span class="n">sells</span><span class="p">[</span><span class="n">n</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+        <span class="n">net_sell</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">sells</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">-</span> <span class="n">buys</span><span class="p">[</span><span class="n">n</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+        <span class="n">vol</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">net_buy</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="nb">sum</span><span class="p">(</span><span class="n">net_sell</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+        <span class="k">if</span> <span class="n">vol</span> <span class="o">&lt;=</span> <span class="mf">1.0e-9</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">MarketClearingResult</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">building_names</span><span class="o">=</span><span class="n">names</span><span class="p">)</span>
+        <span class="n">b_fill</span> <span class="o">=</span> <span class="n">vol</span> <span class="o">/</span> <span class="nb">sum</span><span class="p">(</span><span class="n">net_buy</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">s_fill</span> <span class="o">=</span> <span class="n">vol</span> <span class="o">/</span> <span class="nb">sum</span><span class="p">(</span><span class="n">net_sell</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">quantities</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="p">:</span> <span class="n">net_buy</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">*</span> <span class="n">b_fill</span> <span class="o">-</span> <span class="n">net_sell</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">*</span> <span class="n">s_fill</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+        <span class="n">prices</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="p">:</span> <span class="p">(</span><span class="n">buy_p</span> <span class="k">if</span> <span class="n">quantities</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">sell_p</span> <span class="k">if</span> <span class="n">quantities</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">midpoint</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">MarketClearingResult</span><span class="p">(</span>
+            <span class="n">price</span><span class="o">=</span><span class="n">midpoint</span><span class="p">,</span>
+            <span class="n">volume_kwh</span><span class="o">=</span><span class="n">vol</span><span class="p">,</span>
+            <span class="n">participant_quantities_kwh</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">quantities</span><span class="p">),</span>
+            <span class="n">building_quantities_kwh</span><span class="o">=</span><span class="n">quantities</span><span class="p">,</span>
+            <span class="n">building_prices</span><span class="o">=</span><span class="n">prices</span><span class="p">,</span>
+        <span class="p">)</span>
+
+
+<span class="n">schema</span> <span class="o">=</span> <span class="n">DataSet</span><span class="p">()</span><span class="o">.</span><span class="n">get_schema</span><span class="p">(</span><span class="s2">"citylearn_challenge_2022_phase_all_plus_evs"</span><span class="p">)</span>
+<span class="n">schema</span><span class="p">[</span><span class="s2">"community_market"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"enabled"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">"type"</span><span class="p">:</span> <span class="n">MidpointAuction</span><span class="p">(</span><span class="n">fee_eur_per_kwh</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">bid_levels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">grid_export_price</span><span class="o">=</span><span class="mf">0.04</span><span class="p">),</span>
+<span class="p">}</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">episode_time_steps</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">reward_function</span><span class="o">=</span><span class="n">CostReward</span><span class="p">,</span> <span class="n">render_mode</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">agent</span> <span class="o">=</span> <span class="n">RBCMarketPolicy</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+    <span class="n">observations</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">env</span><span class="o">.</span><span class="n">terminated</span><span class="p">:</span>
+        <span class="n">observations</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">agent</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">observations</span><span class="p">))</span>
+    <span class="n">kpis</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">evaluate_v2</span><span class="p">(</span><span class="n">include_business_as_usual</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>To declare the same mechanism in a standalone <code class="docutils literal notranslate"><span class="pre">schema.json</span></code> file, place the class in an importable module (for example <code class="docutils literal notranslate"><span class="pre">my_project/markets.py</span></code>) and reference its dotted path:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"community_market"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"my_project.markets.MidpointAuction"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"fee_eur_per_kwh"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.01</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"bid_levels"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"grid_export_price"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.04</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>For a complete runnable script covering both <code class="docutils literal notranslate"><span class="pre">UniformDoubleAuction</span></code> and multi-building participant support in a custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>, see <code class="docutils literal notranslate"><span class="pre">examples/p2p_market_auction.py</span></code>.</p>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="dataset_reference.html" class="btn btn-neutral float-left" title="Dataset Reference" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="mobility_modes.html" class="btn btn-neutral float-right" title="EV mobility modes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

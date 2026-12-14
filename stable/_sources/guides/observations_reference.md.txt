@@ -103,6 +103,12 @@ The simulator does not assume fixed forecast horizons. They are whatever the dat
 | `power_outage` | binary | Power outage state. |
 | `power_outage_unserved_energy` | kWh/step | Load left unserved during a power outage, as in the `power_outage_normalized_unserved_energy_total` KPI. Zero without an outage. Flat interface only; the entity `building` table does not include it. |
 | `available_grid_power` | kW | Grid import limit for the coming interval: the smaller of the static `import_kw` and the [available grid power](schema_reference.md#available-grid-power) series. Only with a series. Flat interface only; under the entity interface the building headroom features follow the limit. |
+| `market_cleared_price` | currency/kWh | Cleared P2P market contract price locked for incoming interval `t` (`0.0` at `t = 0` or when interval `t` did not clear). Auto-activated when `community_market` uses bids. |
+| `market_cleared_quantity_kwh` | kWh/step | Building's cleared P2P net purchase (`> 0`) or sale (`< 0`) obligation locked for incoming interval `t` (`0.0` at `t = 0`). Auto-activated when `community_market` uses bids. |
+| `market_next_grid_import_price` | currency/kWh | Published public-grid import tariff ceiling for the upcoming bidding slot `t + 1` (used to decode `market_bid_price` in `[0, 1]`). Auto-activated when `community_market` uses bids. |
+| `market_next_grid_export_price` | currency/kWh | Published public-grid export tariff floor for the upcoming bidding slot `t + 1` (used to decode `market_bid_price` in `[0, 1]`). Auto-activated when `community_market` uses bids. |
+| `market_last_clearing_price` | currency/kWh | Public clearing price of the last settled interval `t - 1` (`0.0` at `t = 0` or when `t - 1` did not clear); shared once in `central_agent=True`. |
+| `market_last_clearing_volume_kwh` | kWh/step | Public total P2P volume cleared in the last settled interval `t - 1` (`0.0` at `t = 0`); shared once in `central_agent=True`. |
 
 ### EV and Charger Flat Observations
 
@@ -189,8 +195,9 @@ Entity mode returns `tables`, `edges` and `meta`. Feature availability depends o
 | `community_net_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | District 3-step rolling mean net energy. |
 | `hour_sin/cos`, `day_type_sin/cos`, `month_sin/cos`, `is_weekend` | `entity_temporal_derived` | unitless/flag | Cyclical calendar features (emitted on `district` only; `hour_sin/cos` use fractional time of day including minutes and seconds; `day_type == 8` maps to Sunday with `is_weekend = 1.0`). Raw `time_step` remains only in payload `meta`. |
 | `forecast_price_next_*`, `forecast_community_{load,pv,net}_next_*` | `entity_forecasts_derived` | mixed | Point forecasts at horizons `>= seconds_per_time_step` (e.g. 15m/1h/3h/6h/24h on 15-minute data, 1h/3h/6h/24h on hourly data); their source is declared in `meta.forecast_config`. |
+| `market_cleared_price`, `market_cleared_volume_kwh`, `market_last_clearing_price`, `market_last_clearing_volume_kwh` | `entity_market` | currency/kWh, kWh | District P2P clearing price and volume locked for incoming interval `t` plus settled `t - 1` clearing summary (`observations["meta"]["community_market"]` also exposes `enabled`, `type`, `uses_bids`, `cleared_price`, `cleared_volume_kwh`). |
 
-Demand-response `request_id` and structured request metadata are exposed in `observations["meta"]["demand_response"]` only when `demand_response` is enabled, while numeric baseline validity is emitted directly as `dr_baseline_valid` on `district`. Similarly, `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` are included only when robustness or `entity_robustness` is enabled (and withheld under `hidden_faults`). Explicit `active: false` toggles in `schema["observations"]` are respected across all flat, legacy, base, deferrable and bundle tables.
+Demand-response `request_id` and structured request metadata are exposed in `observations["meta"]["demand_response"]` only when `demand_response` is enabled, while numeric baseline validity is emitted directly as `dr_baseline_valid` on `district`. Similarly, `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` are included only when robustness or `entity_robustness` is enabled (and withheld under `hidden_faults`). Explicit `active: false` toggles in `schema["observations"]` are respected across all flat, legacy, base, deferrable and bundle tables (except for `market_*` channels, which auto-activate when an enabled bid-based `community_market` is configured unless suppressed via `inactive_observations` or `"observation_bundles": {"entity_market": false}`).
 
 ### `building`
 
@@ -205,6 +212,7 @@ Demand-response `request_id` and structured request metadata are exposed in `obs
 | `flexible_*_power_capacity_kw`, `flexible_energy_*_kwh` | `entity_core_electrical` | mixed | Aggregate BESS and connected-EV charge/discharge power capability and stored energy slack. |
 | `net_energy_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Building 3-step rolling mean net energy. |
 | `forecast_{load,pv,net}_next_*` | `entity_forecasts_derived` | kW | Building point forecasts at horizons `>= seconds_per_time_step`. |
+| `market_cleared_price`, `market_cleared_quantity_kwh`, `market_next_grid_import_price`, `market_next_grid_export_price` | `entity_market` | currency/kWh, kWh | Building's cleared P2P price and signed contract quantity locked for incoming interval `t`, plus the published grid import ceiling and export floor of the `t + 1` auction slot. |
 
 ### `charger`
 

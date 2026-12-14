@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KPI catalogue &mdash; CityLearn 3.9.3 documentation</title>
+  <title>KPI catalogue &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="KPIs Reference" href="kpis_reference.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -69,6 +78,8 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -145,7 +156,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -177,8 +188,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -220,7 +231,7 @@ Which rows appear depends on the scenario’s assets and services.</p>
 <td class="text-right"><p>38</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#community-market"><span class="std std-ref">Community market</span></a></p></td>
-<td class="text-right"><p>36</p></td>
+<td class="text-right"><p>42</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#batteries"><span class="std std-ref">Batteries</span></a></p></td>
 <td class="text-right"><p>40</p></td>
@@ -229,7 +240,7 @@ Which rows appear depends on the scenario’s assets and services.</p>
 <td class="text-right"><p>22</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#electric-vehicles"><span class="std std-ref">Electric vehicles</span></a></p></td>
-<td class="text-right"><p>72</p></td>
+<td class="text-right"><p>74</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ev-departure-audit"><span class="std std-ref">EV departure audit</span></a></p></td>
 <td class="text-right"><p>128</p></td>
@@ -815,11 +826,37 @@ district_solar_self_consumption_total_generation_kwh
 <td><p>ratio</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">local</span> <span class="pre">export</span> <span class="pre">/</span> <span class="pre">(local</span> <span class="pre">export</span> <span class="pre">+</span> <span class="pre">grid</span> <span class="pre">export</span> <span class="pre">after</span> <span class="pre">local)</span></code>: the share of the members’ gross export sold to other members.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_clearing_rate_ratio</span></code></p></td>
+<td><p>district</p></td>
+<td><p>ratio</p></td>
+<td><p>Share of executed auction-held steps (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>) in which a bid-based community market cleared a positive peer-to-peer volume; undefined when no auction step has executed yet. Emitted only when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses an enabled bid-based mechanism. No BAU row.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_clearing_price_mean_eur_per_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>EUR/kWh</p></td>
+<td><p>Arithmetic mean of the peer-to-peer clearing price over all executed steps that cleared a positive volume; undefined when no step traded. Emitted only for enabled bid-based mechanisms. No BAU row.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_clearing_price_volume_weighted_eur_per_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>EUR/kWh</p></td>
+<td><p>Volume-weighted mean peer-to-peer clearing price over executed steps, <code class="docutils literal notranslate"><span class="pre">sum(price</span> <span class="pre">·</span> <span class="pre">volume)</span> <span class="pre">/</span> <span class="pre">sum(volume)</span></code>; undefined when total traded volume is zero. Emitted only for enabled bid-based mechanisms. No BAU row.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_traded_volume_total_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>kWh</p></td>
+<td><p>Total peer-to-peer energy cleared across executed steps in an enabled bid-based community market. No BAU row.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_backed_export_total_kwh</span></code></p></td>
+<td><p>building, district</p></td>
+<td><p>kWh</p></td>
+<td><p>Peer-to-peer energy sold by a member that was backed by realized physical net export in the same step, <code class="docutils literal notranslate"><span class="pre">min(contractual</span> <span class="pre">sale,</span> <span class="pre">physical</span> <span class="pre">net</span> <span class="pre">export)</span></code>, summed over executed steps. Emitted only for enabled bid-based mechanisms. No BAU row.</p></td>
+</tr>
 </tbody>
 </table>
 <details>
-<summary>All 36 names</summary>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>building_cost_community_market_counterfactual_daily_average_eur
+<summary>All 42 names</summary>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>building_community_market_backed_export_total_kwh
+building_cost_community_market_counterfactual_daily_average_eur
 building_cost_community_market_counterfactual_total_eur
 building_cost_community_market_savings_daily_average_eur
 building_cost_community_market_savings_total_eur
@@ -835,6 +872,11 @@ building_energy_grid_community_market_local_import_daily_average_kwh
 building_energy_grid_community_market_local_import_total_kwh
 building_solar_self_consumption_community_market_local_share_of_demand_ratio
 building_solar_self_consumption_community_market_local_share_of_export_ratio
+district_community_market_backed_export_total_kwh
+district_community_market_clearing_price_mean_eur_per_kwh
+district_community_market_clearing_price_volume_weighted_eur_per_kwh
+district_community_market_clearing_rate_ratio
+district_community_market_traded_volume_total_kwh
 district_cost_community_market_counterfactual_daily_average_eur
 district_cost_community_market_counterfactual_total_eur
 district_cost_community_market_operator_balance_total_eur
@@ -1086,6 +1128,16 @@ district_electrical_service_phase_violations_event_count
 <td><p>kWh</p></td>
 <td><p>Per member, max(SOC gain − charge total, 0): SOC gain not explained by metered charging; the district value is the sum of the member values.</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ev_energy_accounting_unserved_trip_energy_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>kWh</p></td>
+<td><p>Trip energy exceeding the EV battery stock before arrival, summed over realized fixed-trip arrivals whose deficit exceeds max(1e-9, 1e-6 · nominal capacity) kWh while arrival SOC clamps at 0; emitted when fixed-trip replay (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) is active.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ev_energy_accounting_depleted_trips_count</span></code></p></td>
+<td><p>district</p></td>
+<td><p>count</p></td>
+<td><p>Number of realized fixed-trip arrivals whose trip energy exceeded the EV battery stock before arrival by more than max(1e-9, 1e-6 · nominal capacity) kWh; emitted when fixed-trip replay (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) is active.</p></td>
+</tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ev_window_net_exchange_control_kwh</span></code></p></td>
 <td><p>building, district</p></td>
 <td><p>kWh</p></td>
@@ -1114,7 +1166,7 @@ district_electrical_service_phase_violations_event_count
 </tbody>
 </table>
 <details>
-<summary>All 72 names</summary>
+<summary>All 74 names</summary>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>building_ev_battery_health_capacity_fade_kwh
 building_ev_battery_health_capacity_fade_ratio
 building_ev_battery_health_equivalent_full_cycles_count
@@ -1156,7 +1208,9 @@ district_ev_battery_health_capacity_fade_ratio
 district_ev_battery_health_equivalent_full_cycles_count
 district_ev_battery_health_terminal_soh_ratio
 district_ev_energy_accounting_connected_soc_gain_kwh
+district_ev_energy_accounting_depleted_trips_count
 district_ev_energy_accounting_shortfall_kwh
+district_ev_energy_accounting_unserved_trip_energy_kwh
 district_ev_events_departure_count
 district_ev_events_departure_met_count
 district_ev_events_departure_min_acceptable_count

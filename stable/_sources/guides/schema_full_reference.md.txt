@@ -236,7 +236,13 @@ observations are not listed here: `electrical_service.observations` switches the
     "escalator_power_kw": {"active": false, "shared_in_central_agent": false},
     "escalator_service_required": {"active": false, "shared_in_central_agent": false},
     "escalator_service_met": {"active": false, "shared_in_central_agent": false},
-    "escalator_unserved_passengers_15min": {"active": false, "shared_in_central_agent": false}
+    "escalator_unserved_passengers_15min": {"active": false, "shared_in_central_agent": false},
+    "market_cleared_price": {"active": false, "shared_in_central_agent": false},
+    "market_cleared_quantity_kwh": {"active": false, "shared_in_central_agent": false},
+    "market_next_grid_import_price": {"active": false, "shared_in_central_agent": false},
+    "market_next_grid_export_price": {"active": false, "shared_in_central_agent": false},
+    "market_last_clearing_price": {"active": false, "shared_in_central_agent": true},
+    "market_last_clearing_volume_kwh": {"active": false, "shared_in_central_agent": true}
   }
 }
 ```
@@ -258,7 +264,9 @@ See the [observation catalogue](schema_reference.md#observations) for what each 
     "electrical_storage": {"active": true},
     "electric_vehicle_storage": {"active": true},
     "deferrable_appliance": {"active": true},
-    "escalator": {"active": false}
+    "escalator": {"active": false},
+    "market_bid_quantity": {"active": false},
+    "market_bid_price": {"active": false}
   }
 }
 ```
@@ -271,6 +279,7 @@ See the [observation catalogue](schema_reference.md#observations) for what each 
 | `electric_vehicle_storage` | on | One action per charger: [-1, 1] × `max_charging_power` / `max_discharging_power`. |
 | `deferrable_appliance` | on | One action per appliance: start the next cycle above `trigger_threshold`. |
 | `escalator` | off | One action per escalator: standby, slow or normal. |
+| `market_bid_quantity`, `market_bid_price` | off | Normalized step-ahead market bid quantity in [-1, 1] and limit price in [0, 1]; auto-activated when `community_market` uses a bid-clearing mechanism (`bid_levels > 1` expands `market_bid_quantity_<k>` and `market_bid_price_<k>`). |
 
 ## Entity bundles and derived forecasts
 
@@ -286,7 +295,8 @@ These keys are read only with `"interface": "entity"`.
     "entity_temporal_derived": false,
     "entity_action_feedback": false,
     "entity_demand_response": false,
-    "entity_robustness": false
+    "entity_robustness": false,
+    "entity_market": false
   },
   "derived_forecasts": {
     "load_pv_method": "daily_persistence",
@@ -796,30 +806,34 @@ size them or use `"autosize": true`.
 {
   "community_market": {
     "enabled": false,
-    "local_price_ratio_to_grid_import": 0.8,
-    "settlement_version": 1,
-    "grid_export_price": 0.0,
-    "tariff_files": {},
-    "local_trading_enabled": true,
-    "import_member_weights": {},
-    "kpis": {"community_local_traded_enabled": true, "community_self_consumption_enabled": true},
-    "matching_granularity": "aggregate_building",
-    "counterfactual": "grid_only"
+    "type": "settlement",
+    "attributes": {
+      "local_price_ratio_to_grid_import": 0.8,
+      "settlement_version": 1,
+      "grid_export_price": 0.0,
+      "tariff_files": {},
+      "local_trading_enabled": true,
+      "import_member_weights": {},
+      "matching_granularity": "aggregate_building",
+      "counterfactual": "grid_only"
+    },
+    "kpis": {"community_local_traded_enabled": true, "community_self_consumption_enabled": true}
   }
 }
 ```
 
 | Key | Here | Default | Notes and alternatives |
 |---|---|---|---|
-| `enabled` | `false` | `false` | `true` settles imports and exports inside the community every step. |
-| `local_price_ratio_to_grid_import` | `0.8` | `0.8` | Local price as a fraction of the grid import price. |
-| `settlement_version` | `1` | `1` | `2` allows a non-zero `grid_export_price`. |
-| `grid_export_price` | `0.0` | `0.0` | EUR/kWh for residual exports. |
-| `tariff_files` | `{}` | `{}` | Per-member price files. |
-| `local_trading_enabled` | `true` | `true` | `false` keeps the settlement but trades nothing locally. |
-| `import_member_weights` | `{}` | every member 1.0 | Priority of importers for local energy. |
+| `enabled` | `false` | `false` | `true` activates the configured `community_market.type` mechanism every step. |
+| `type` | `"settlement"` | required when `enabled: true` | `"settlement"` (`SettlementMechanism`), `"uniform_double_auction"` (`UniformDoubleAuction`), or an import path to a custom `MarketMechanism` subclass. |
+| `attributes.local_price_ratio_to_grid_import` | `0.8` | `0.8` | Local price as a fraction of the grid import price (`settlement`). |
+| `attributes.settlement_version` | `1` | `1` | `2` allows a non-zero `grid_export_price` (`settlement`). |
+| `attributes.grid_export_price` | `0.0` | `0.0` | EUR/kWh for residual exports. |
+| `attributes.tariff_files` | `{}` | `{}` | Per-member price files (`settlement`). |
+| `attributes.local_trading_enabled` | `true` | `true` | `false` keeps the settlement but trades nothing locally (`settlement`). |
+| `attributes.import_member_weights` | `{}` | every member 1.0 | Priority of importers for local energy (`settlement`). |
+| `attributes.matching_granularity`, `attributes.counterfactual` | the only values | the same | `settlement` metadata keys. |
 | `kpis.*` | `true` | `true` | Report the local-traded and import-share KPIs. |
-| `matching_granularity`, `counterfactual` | the only values | the same | |
 
 ## Demand response
 
@@ -920,7 +934,8 @@ size them or use `"autosize": true`.
 | Train on random one-week episodes | `"episode_time_steps": 169`, `"random_episode_split": true` |
 | Control both buildings with one agent | `"central_agent": true` |
 | Use entity tables | `"interface": "entity"` and the `observation_bundles` you need |
-| Settle energy locally and pay exports | `community_market`: `"enabled": true`, `"settlement_version": 2`, `"grid_export_price": 0.05` |
+| Settle energy locally and pay exports | `community_market`: `"enabled": true`, `"type": "settlement"`, `"attributes": {"settlement_version": 2, "grid_export_price": 0.05}` |
+| Run a step-ahead P2P double auction | `community_market`: `"enabled": true`, `"type": "uniform_double_auction"`, `"attributes": {"price_step": 0.01}` |
 | Limit the grid connection of `Building_1` | `electrical_service.limits.total.import_kw` |
 | Allow V2G on `charger_4_1` only | set `max_discharging_power` to `0.0` on `charger_1_1` |
 | Simulate realistic outages | `"simulate_power_outage": true`, `"stochastic_power_outage": true` |

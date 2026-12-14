@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Observations Reference &mdash; CityLearn 3.9.3 documentation</title>
+  <title>Observations Reference &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="Flat and Entity Interfaces" href="interfaces_flat_entity.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -69,6 +78,8 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -136,7 +147,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -167,8 +178,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -499,6 +510,30 @@
 <td class="text-right"><p>kW</p></td>
 <td><p>Grid import limit for the coming interval: the smaller of the static <code class="docutils literal notranslate"><span class="pre">import_kw</span></code> and the <a class="reference internal" href="schema_reference.html#available-grid-power"><span class="std std-ref">available grid power</span></a> series. Only with a series. Flat interface only; under the entity interface the building headroom features follow the limit.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code></p></td>
+<td class="text-right"><p>currency/kWh</p></td>
+<td><p>Cleared P2P market contract price locked for incoming interval <code class="docutils literal notranslate"><span class="pre">t</span></code> (<code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> or when interval <code class="docutils literal notranslate"><span class="pre">t</span></code> did not clear). Auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses bids.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code></p></td>
+<td class="text-right"><p>kWh/step</p></td>
+<td><p>Building’s cleared P2P net purchase (<code class="docutils literal notranslate"><span class="pre">&gt;</span> <span class="pre">0</span></code>) or sale (<code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">0</span></code>) obligation locked for incoming interval <code class="docutils literal notranslate"><span class="pre">t</span></code> (<code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>). Auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses bids.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_next_grid_import_price</span></code></p></td>
+<td class="text-right"><p>currency/kWh</p></td>
+<td><p>Published public-grid import tariff ceiling for the upcoming bidding slot <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code> (used to decode <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code> in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>). Auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses bids.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">market_next_grid_export_price</span></code></p></td>
+<td class="text-right"><p>currency/kWh</p></td>
+<td><p>Published public-grid export tariff floor for the upcoming bidding slot <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code> (used to decode <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code> in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>). Auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses bids.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_last_clearing_price</span></code></p></td>
+<td class="text-right"><p>currency/kWh</p></td>
+<td><p>Public clearing price of the last settled interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> (<code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code> or when <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> did not clear); shared once in <code class="docutils literal notranslate"><span class="pre">central_agent=True</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">market_last_clearing_volume_kwh</span></code></p></td>
+<td class="text-right"><p>kWh/step</p></td>
+<td><p>Public total P2P volume cleared in the last settled interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> (<code class="docutils literal notranslate"><span class="pre">0.0</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">0</span></code>); shared once in <code class="docutils literal notranslate"><span class="pre">central_agent=True</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -797,9 +832,14 @@
 <td class="text-right"><p>mixed</p></td>
 <td><p>Point forecasts at horizons <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">seconds_per_time_step</span></code> (e.g. 15m/1h/3h/6h/24h on 15-minute data, 1h/3h/6h/24h on hourly data); their source is declared in <code class="docutils literal notranslate"><span class="pre">meta.forecast_config</span></code>.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_volume_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">market_last_clearing_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_last_clearing_volume_kwh</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">entity_market</span></code></p></td>
+<td class="text-right"><p>currency/kWh, kWh</p></td>
+<td><p>District P2P clearing price and volume locked for incoming interval <code class="docutils literal notranslate"><span class="pre">t</span></code> plus settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> clearing summary (<code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;community_market&quot;]</span></code> also exposes <code class="docutils literal notranslate"><span class="pre">enabled</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">uses_bids</span></code>, <code class="docutils literal notranslate"><span class="pre">cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">cleared_volume_kwh</span></code>).</p></td>
+</tr>
 </tbody>
 </table>
-<p>Demand-response <code class="docutils literal notranslate"><span class="pre">request_id</span></code> and structured request metadata are exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code> only when <code class="docutils literal notranslate"><span class="pre">demand_response</span></code> is enabled, while numeric baseline validity is emitted directly as <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code> on <code class="docutils literal notranslate"><span class="pre">district</span></code>. Similarly, <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> are included only when robustness or <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code> is enabled (and withheld under <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code>). Explicit <code class="docutils literal notranslate"><span class="pre">active:</span> <span class="pre">false</span></code> toggles in <code class="docutils literal notranslate"><span class="pre">schema[&quot;observations&quot;]</span></code> are respected across all flat, legacy, base, deferrable and bundle tables.</p>
+<p>Demand-response <code class="docutils literal notranslate"><span class="pre">request_id</span></code> and structured request metadata are exposed in <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;demand_response&quot;]</span></code> only when <code class="docutils literal notranslate"><span class="pre">demand_response</span></code> is enabled, while numeric baseline validity is emitted directly as <code class="docutils literal notranslate"><span class="pre">dr_baseline_valid</span></code> on <code class="docutils literal notranslate"><span class="pre">district</span></code>. Similarly, <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;robustness&quot;]</span></code> and <code class="docutils literal notranslate"><span class="pre">observations[&quot;meta&quot;][&quot;runtime_status&quot;]</span></code> are included only when robustness or <code class="docutils literal notranslate"><span class="pre">entity_robustness</span></code> is enabled (and withheld under <code class="docutils literal notranslate"><span class="pre">hidden_faults</span></code>). Explicit <code class="docutils literal notranslate"><span class="pre">active:</span> <span class="pre">false</span></code> toggles in <code class="docutils literal notranslate"><span class="pre">schema[&quot;observations&quot;]</span></code> are respected across all flat, legacy, base, deferrable and bundle tables (except for <code class="docutils literal notranslate"><span class="pre">market_*</span></code> channels, which auto-activate when an enabled bid-based <code class="docutils literal notranslate"><span class="pre">community_market</span></code> is configured unless suppressed via <code class="docutils literal notranslate"><span class="pre">inactive_observations</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;observation_bundles&quot;:</span> <span class="pre">{&quot;entity_market&quot;:</span> <span class="pre">false}</span></code>).</p>
 </section>
 <section id="building">
 <h3><code class="docutils literal notranslate"><span class="pre">building</span></code><a class="headerlink" href="#building" title="Link to this heading"></a></h3>
@@ -856,6 +896,11 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">entity_forecasts_derived</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
 <td><p>Building point forecasts at horizons <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">seconds_per_time_step</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_import_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_export_price</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">entity_market</span></code></p></td>
+<td class="text-right"><p>currency/kWh, kWh</p></td>
+<td><p>Building’s cleared P2P price and signed contract quantity locked for incoming interval <code class="docutils literal notranslate"><span class="pre">t</span></code>, plus the published grid import ceiling and export floor of the <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code> auction slot.</p></td>
 </tr>
 </tbody>
 </table>

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agents &mdash; CityLearn 3.9.3 documentation</title>
+  <title>Agents &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="Actions" href="actions.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -84,6 +93,8 @@
 <li class="toctree-l1"><a class="reference internal" href="../guides/schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../guides/schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../guides/dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guides/community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guides/mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../guides/data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../guides/interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -125,7 +136,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -156,8 +167,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -175,9 +186,11 @@ the controller, not just the number of vectors.</p>
 <li><p><a class="reference internal" href="../api/citylearn.agents.baseline.html#citylearn.agents.baseline.BusinessAsUsualAgent" title="citylearn.agents.baseline.BusinessAsUsualAgent"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.baseline.BusinessAsUsualAgent</span></code></a>: the operational
 reference described in <a class="reference internal" href="../guides/baselines.html"><span class="doc">Baselines</span></a>.</p></li>
 <li><p><a class="reference internal" href="../api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCBasicPolicy" title="citylearn.agents.baseline.RBCBasicPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.baseline.RBCBasicPolicy</span></code></a>,
-<a class="reference internal" href="../api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCSmartPolicy" title="citylearn.agents.baseline.RBCSmartPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code></a> and
-<a class="reference internal" href="../api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCCommunityPolicy" title="citylearn.agents.baseline.RBCCommunityPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code></a>: reference
-rule-based baselines with price, forecast and community information.</p></li>
+<a class="reference internal" href="../api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCSmartPolicy" title="citylearn.agents.baseline.RBCSmartPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code></a>,
+<a class="reference internal" href="../api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCCommunityPolicy" title="citylearn.agents.baseline.RBCCommunityPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code></a> and
+<a class="reference internal" href="../api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCMarketPolicy" title="citylearn.agents.baseline.RBCMarketPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCMarketPolicy</span></code></a>: reference
+rule-based policies with price, forecast, community and step-ahead P2P
+market bidding logic.</p></li>
 <li><p><a class="reference internal" href="../api/citylearn.agents.rbc.html#module-citylearn.agents.rbc" title="citylearn.agents.rbc"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.rbc</span></code></a>: classic hour-based rule-based controllers.</p></li>
 <li><p><a class="reference internal" href="../api/citylearn.agents.q_learning.html#module-citylearn.agents.q_learning" title="citylearn.agents.q_learning"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.q_learning</span></code></a>: tabular Q-learning.</p></li>
 <li><p><a class="reference internal" href="../api/citylearn.agents.sac.html#module-citylearn.agents.sac" title="citylearn.agents.sac"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.sac</span></code></a>: Soft Actor-Critic.</p></li>

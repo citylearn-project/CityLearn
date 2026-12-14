@@ -9,9 +9,10 @@ same scenarios, interfaces and performance indicators.
 
 CityLearn v3 extends this foundation to configurable renewable energy communities:
 buildings, PV, batteries, EVs and flexible loads can be studied with service
-deadlines, electrical limits, local settlement, changing members and assets,
-and data or equipment failures. It incorporates the extensions developed by
-the Soft-CPS Research Group alongside the project's building and thermal models.
+deadlines, electrical limits, local settlement and peer-to-peer markets, changing
+members and assets, and data or equipment failures. It incorporates the extensions
+developed by the Soft-CPS Research Group alongside the project's building and
+thermal models.
 
 Start here
 **********
@@ -85,6 +86,8 @@ for the bibliography.
    guides/schema_reference
    guides/schema_full_reference
    guides/dataset_reference
+   guides/community_market_modes
+   guides/mobility_modes
    guides/portugal_rec_datasets
    guides/data_unit_contract
    guides/interfaces_flat_entity

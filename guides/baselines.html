@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Baselines &mdash; CityLearn 3.9.3 documentation</title>
+  <title>Baselines &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="Robustness Reference" href="robustness_reference.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -69,6 +78,8 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -127,7 +138,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -158,8 +169,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -458,7 +469,7 @@ parameters from a separate agent created by the user.</p>
 </section>
 <section id="rule-based-baselines">
 <h2>Rule-based baselines<a class="headerlink" href="#rule-based-baselines" title="Link to this heading"></a></h2>
-<p>Three rule-based controllers give progressively better-informed references
+<p>Four rule-based controllers give progressively better-informed references
 between BAU and a learned controller. Run them on the same members, files,
 windows, seeds and market conditions as the candidate.</p>
 <table class="docutils align-default">
@@ -477,9 +488,12 @@ windows, seeds and market conditions as the candidate.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code></p></td>
 <td><p>Adds energy shareable between community members. When the community market is enabled, the batteries can support expensive periods once community import reaches <code class="docutils literal notranslate"><span class="pre">community_import_threshold_kw</span></code> (15 kW by default). This value triggers an action; the observed peak can exceed it. Without a community market it shares no energy and follows Smart’s economic rules, but, unlike Smart, it is not restricted to building-local observations.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RBCMarketPolicy</span></code></p></td>
+<td><p>Extends <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code> with causal step-ahead peer-to-peer market bidding and delivery tracking when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code> or custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>). At step <code class="docutils literal notranslate"><span class="pre">t</span></code>, it adjusts battery dispatch toward the building’s locked P2P contract <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code> when <code class="docutils literal notranslate"><span class="pre">deliver_cleared_contracts=True</span></code>, and submits step-ahead <code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code> / <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code> curves (<code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>) from forecast <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code> load/PV surplus, battery SOC headroom and price/SOC thresholds (<code class="docutils literal notranslate"><span class="pre">surplus_sell_price_ratio=0.08</span></code>, <code class="docutils literal notranslate"><span class="pre">deficit_buy_price_ratio=0.92</span></code>, <code class="docutils literal notranslate"><span class="pre">battery_buy_price_ratio=0.35</span></code>, <code class="docutils literal notranslate"><span class="pre">battery_sell_price_ratio=0.68</span></code>, <code class="docutils literal notranslate"><span class="pre">battery_buy_soc_threshold=0.85</span></code>, <code class="docutils literal notranslate"><span class="pre">battery_sell_soc_threshold=0.45</span></code>). When <code class="docutils literal notranslate"><span class="pre">uses_bids</span></code> is <code class="docutils literal notranslate"><span class="pre">false</span></code>, it behaves identically to <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
-<p>All three stop charging an EV 0.001 SOC below its target. In the last interval before departure they may draw up to 25% more AC energy than the battery-side gap (<code class="docutils literal notranslate"><span class="pre">EV_LAST_INTERVAL_LOSS_ALLOWANCE</span></code>), to cover the charger and battery losses they cannot observe, and at least the charger’s minimum power. Their own required charging rate is battery-side, with a deadline buffer and a service margin for those losses; with the <code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code> observations they also take the AC-side <code class="docutils literal notranslate"><span class="pre">min_required_action_normalized</span></code>, which already includes the losses at full charger power, and use the larger of the two without adding the margin to it.</p>
+<p>All four stop charging an EV 0.001 SOC below its target. In the last interval before departure they may draw up to 25% more AC energy than the battery-side gap (<code class="docutils literal notranslate"><span class="pre">EV_LAST_INTERVAL_LOSS_ALLOWANCE</span></code>), to cover the charger and battery losses they cannot observe, and at least the charger’s minimum power. Their own required charging rate is battery-side, with a deadline buffer and a service margin for those losses; with the <code class="docutils literal notranslate"><span class="pre">entity_core_electrical</span></code> observations they also take the AC-side <code class="docutils literal notranslate"><span class="pre">min_required_action_normalized</span></code>, which already includes the losses at full charger power, and use the larger of the two without adding the margin to it.</p>
 <section id="hvac-of-the-rule-based-baselines">
 <h3>HVAC of the rule-based baselines<a class="headerlink" href="#hvac-of-the-rule-based-baselines" title="Link to this heading"></a></h3>
 <p>The engines dispatch the batteries, EV chargers and flexible appliances. The
@@ -670,10 +684,9 @@ Choose the same evaluation condition when comparing controllers. During a
 simulated power outage the counterfactual, like the controlled run, exchanges
 no energy with the grid: its net, cost and emission values are zero at those
 time steps.</p>
-<p>With the community market enabled, both the control and the counterfactual
-costs are settled with the scenario’s market rules, in the legacy, v2 and
-equity-audit KPIs alike. Savings from local trading are then not credited to
-the controller.</p>
+<p>With the community market enabled under <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;settlement&quot;</span></code>, both the control and the counterfactual
+costs are settled with the scenario’s ex-post sharing rules, in the legacy, v2 and
+equity-audit KPIs alike. When <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code> or custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>), the passive <code class="docutils literal notranslate"><span class="pre">WITHOUT_STORAGE</span></code> counterfactual submits no bids (<code class="docutils literal notranslate"><span class="pre">q_i</span> <span class="pre">=</span> <span class="pre">0</span></code>) and settles at the grid tariff, while the <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code> sidecar also submits zero bids (<code class="docutils literal notranslate"><span class="pre">q_i</span> <span class="pre">=</span> <span class="pre">0</span></code>), so both <code class="docutils literal notranslate"><span class="pre">cost_ratio_to_baseline</span></code> and <code class="docutils literal notranslate"><span class="pre">cost_ratio_to_business_as_usual</span></code> credit an active controller for its equipment dispatch and its P2P market participation together.</p>
 <p>For example, <code class="docutils literal notranslate"><span class="pre">district_cost_ratio_to_baseline_total_ratio</span></code> and
 <code class="docutils literal notranslate"><span class="pre">district_cost_ratio_to_business_as_usual_total_ratio</span></code> have different
 denominators. A value below one means lower cost than the named reference.</p>

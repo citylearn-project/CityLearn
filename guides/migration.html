@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Moving an existing project to CityLearn v3 &mdash; CityLearn 3.9.3 documentation</title>
+  <title>Moving an existing project to CityLearn v3 &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="Contributing" href="../contributing.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -69,6 +78,8 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -102,6 +113,11 @@
 <li class="toctree-l2"><a class="reference internal" href="#choose-the-interface-and-timestep">Choose the interface and timestep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#choose-the-evaluation-api">Choose the evaluation API</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#resolve-public-and-local-data-separately">Resolve public and local data separately</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#upgrade-from-3-9-3-to-3-10-0">Upgrade from 3.9.3 to 3.10.0</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#configurable-community-market-type-attributes-and-p2p-double-auction">Configurable <code class="docutils literal notranslate"><span class="pre">community_market</span></code> (<code class="docutils literal notranslate"><span class="pre">type</span></code> + <code class="docutils literal notranslate"><span class="pre">attributes</span></code>) and P2P double auction</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#quebec-lstm-irradiance-inputs">Quebec LSTM irradiance inputs</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#upgrade-from-3-6-0-to-3-7-0">Upgrade from 3.6.0 to 3.7.0</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#dataset-cache-keyed-by-content">Dataset cache keyed by content</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#ev-charging-in-the-default-baseline">EV charging in the default baseline</a></li>
@@ -173,7 +189,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -204,8 +220,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -253,6 +269,46 @@ local schema and files for data that are not in the public catalogue; a
 repository-relative path is not created by <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code>.</p>
 <p>The <a class="reference internal" href="releases.html"><span class="std std-doc">release history</span></a> retains version-specific changes and the
 development-line history.</p>
+</section>
+<section id="upgrade-from-3-9-3-to-3-10-0">
+<span id="upgrade-from-393-to-3100"></span><h2>Upgrade from 3.9.3 to 3.10.0<a class="headerlink" href="#upgrade-from-3-9-3-to-3-10-0" title="Link to this heading"></a></h2>
+<section id="configurable-community-market-type-attributes-and-p2p-double-auction">
+<span id="configurable-community_market-type--attributes-and-p2p-double-auction"></span><h3>Configurable <code class="docutils literal notranslate"><span class="pre">community_market</span></code> (<code class="docutils literal notranslate"><span class="pre">type</span></code> + <code class="docutils literal notranslate"><span class="pre">attributes</span></code>) and P2P double auction<a class="headerlink" href="#configurable-community-market-type-attributes-and-p2p-double-auction" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">schema[&quot;community_market&quot;]</span></code> now uses an explicit <code class="docutils literal notranslate"><span class="pre">type</span></code> + <code class="docutils literal notranslate"><span class="pre">attributes</span></code> structure (<code class="docutils literal notranslate"><span class="pre">enabled</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">attributes</span></code>, <code class="docutils literal notranslate"><span class="pre">kpis</span></code>) instead of flat settlement keys at the top level of <code class="docutils literal notranslate"><span class="pre">community_market</span></code>:</p>
+<ul class="simple">
+<li><p><strong>Disabled (default):</strong> omit <code class="docutils literal notranslate"><span class="pre">community_market</span></code> or set <code class="docutils literal notranslate"><span class="pre">{&quot;enabled&quot;:</span> <span class="pre">false}</span></code>.</p></li>
+<li><p><strong>Ex-post community settlement (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;settlement&quot;</span></code>):</strong> move legacy top-level keys (<code class="docutils literal notranslate"><span class="pre">local_price_ratio_to_grid_import</span></code>, <code class="docutils literal notranslate"><span class="pre">settlement_version</span></code>, <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">tariff_files</span></code>, <code class="docutils literal notranslate"><span class="pre">local_trading_enabled</span></code>, <code class="docutils literal notranslate"><span class="pre">import_member_weights</span></code>, <code class="docutils literal notranslate"><span class="pre">matching_granularity</span></code>, <code class="docutils literal notranslate"><span class="pre">counterfactual</span></code>) under <code class="docutils literal notranslate"><span class="pre">community_market.attributes</span></code>, and replace the retired alias <code class="docutils literal notranslate"><span class="pre">intra_community_sell_ratio</span></code> with <code class="docutils literal notranslate"><span class="pre">local_price_ratio_to_grid_import</span></code>:</p></li>
+</ul>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"community_market"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"settlement"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"local_price_ratio_to_grid_import"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.8</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"settlement_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"grid_export_price"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"kpis"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"community_local_traded_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"community_self_consumption_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Step-ahead P2P uniform double auction (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code>) or custom <code class="docutils literal notranslate"><span class="pre">citylearn.market.MarketMechanism</span></code>:</strong> clears bids inside <code class="docutils literal notranslate"><span class="pre">env.step(actions)</span></code> (<code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code> / <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code>, or <code class="docutils literal notranslate"><span class="pre">_1..K</span></code> for <code class="docutils literal notranslate"><span class="pre">bid_levels:</span> <span class="pre">K</span></code>), exposes <code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_import_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_next_grid_export_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_last_clearing_price</span></code> and <code class="docutils literal notranslate"><span class="pre">market_last_clearing_volume_kwh</span></code> (plus the <code class="docutils literal notranslate"><span class="pre">entity_market</span></code> bundle and public <code class="docutils literal notranslate"><span class="pre">env.community_market_settlement_history</span></code> / <code class="docutils literal notranslate"><span class="pre">env.community_market_clearing_history</span></code> properties), supports multi-building aggregators via <code class="docutils literal notranslate"><span class="pre">attributes.participants</span></code>, provides <code class="docutils literal notranslate"><span class="pre">citylearn.agents.baseline.RBCMarketPolicy</span></code> and <code class="docutils literal notranslate"><span class="pre">citylearn.reward_function.CostReward</span></code>, and emits five auction diagnostics (<code class="docutils literal notranslate"><span class="pre">district_community_market_clearing_*</span></code>, <code class="docutils literal notranslate"><span class="pre">district_community_market_traded_volume_total_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">*_community_market_backed_export_total_kwh</span></code>). Legacy flat 3.9 keys at the top level of <code class="docutils literal notranslate"><span class="pre">community_market</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> at construction with a migration hint.</p></li>
+</ul>
+</section>
+<section id="quebec-lstm-irradiance-inputs">
+<h3>Quebec LSTM irradiance inputs<a class="headerlink" href="#quebec-lstm-irradiance-inputs" title="Link to this heading"></a></h3>
+<p>The Quebec neighborhood schemas use <code class="docutils literal notranslate"><span class="pre">dynamics.attributes.input_preprocessing_version:</span> <span class="pre">2</span></code>.
+This version maps an exact <code class="docutils literal notranslate"><span class="pre">-999.0</span></code> value in <code class="docutils literal notranslate"><span class="pre">direct_solar_irradiance</span></code> or
+<code class="docutils literal notranslate"><span class="pre">diffuse_solar_irradiance</span></code> to physical zero before the LSTM normalizes its input.
+It does not change the weather series or valid irradiance values. Version 1
+preserves the previous model inputs; set it on each LSTM dynamics block to
+reproduce older Quebec results. Schemas that omit the setting keep version 1.</p>
+<p>This correction addresses the missing-irradiance input mismatch. It does not
+retrain the LSTM or correct other model-fit errors under valid inputs.</p>
+</section>
 </section>
 <section id="upgrade-from-3-6-0-to-3-7-0">
 <span id="upgrade-from-360-to-370"></span><h2>Upgrade from 3.6.0 to 3.7.0<a class="headerlink" href="#upgrade-from-3-6-0-to-3-7-0" title="Link to this heading"></a></h2>

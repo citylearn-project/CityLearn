@@ -1,0 +1,7 @@
+citylearn.mobility.sumo\_trace module
+=====================================
+
+.. automodule:: citylearn.mobility.sumo_trace
+   :members:
+   :show-inheritance:
+   :undoc-members:

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Developer Guide &mdash; CityLearn 3.9.3 documentation</title>
+  <title>Developer Guide &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -31,6 +31,15 @@
     <link rel="prev" title="Validation and performance" href="validation.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
 
 </head>
 
@@ -69,6 +78,8 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
@@ -127,7 +138,7 @@
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Other versions</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
   <ul id="citylearn-version-list"></ul>
 </div>
 
@@ -158,8 +169,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This is the documentation of CityLearn 3.9.3<span id="citylearn-version-badge"></span>. Use the version
-  selector or <strong>Other versions</strong> in the left sidebar to switch to an earlier release or to the
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
   development documentation (<code>dev</code>).</p>
 </div>
 
@@ -267,19 +278,22 @@ the comparison reports <code class="docutils literal notranslate"><span class="p
 <tr class="row-odd"><td><p>Full test suite (several minutes; <code class="docutils literal notranslate"><span class="pre">-n</span> <span class="pre">4</span></code> with pytest-xdist)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.venv/bin/pytest</span> <span class="pre">-q</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Example notebooks</p></td>
+<tr class="row-even"><td><p>Schema, versioned-setting and documentation contracts</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.venv/bin/pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_schema_reference.py</span> <span class="pre">tests/test_versioned_settings.py</span> <span class="pre">tests/test_documentation_examples.py</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Example notebooks</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.venv/bin/python</span> <span class="pre">scripts/ci/run_notebooks.py</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Lint (rules in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, as in CI)</p></td>
+<tr class="row-even"><td><p>Lint (rules in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, as in CI)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.venv/bin/python</span> <span class="pre">-m</span> <span class="pre">ruff</span> <span class="pre">check</span> <span class="pre">citylearn</span> <span class="pre">tests</span> <span class="pre">scripts/manual</span> <span class="pre">scripts/ci</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Entity contract audit</p></td>
+<tr class="row-odd"><td><p>Entity contract audit</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.venv/bin/python</span> <span class="pre">scripts/audit/audit_entity_contract.py</span> <span class="pre">--strict</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Physics audit</p></td>
+<tr class="row-even"><td><p>Physics audit</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.venv/bin/python</span> <span class="pre">scripts/audit/audit_physics.py</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Diff whitespace check</p></td>
+<tr class="row-odd"><td><p>Diff whitespace check</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--check</span></code></p></td>
 </tr>
 </tbody>
@@ -382,6 +396,12 @@ locally, run these two commands and discard the changes in <code class="docutils
 <tbody>
 <tr class="row-even"><td><p>Keep schema/API changes documented in the same change.</p></td>
 <td><p>Algorithms and datasets depend on explicit contracts.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Register new schema keys and versioned settings in the contract tests.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tests/test_schema_reference.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/test_versioned_settings.py</span></code>, and the EN/PT guides prevent silent drift.</p></td>
+</tr>
+<tr class="row-even"><td><p>Leave <code class="docutils literal notranslate"><span class="pre">docs/releases.md</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/pt/releases.md</span></code> to maintainers.</p></td>
+<td><p>Release notes are compiled at release time, avoiding merge conflicts across pull requests.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Add tests for new physics or observations.</p></td>
 <td><p>Sub-hourly and entity behavior are easy to regress silently.</p></td>

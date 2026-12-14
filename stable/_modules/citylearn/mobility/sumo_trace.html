@@ -1,0 +1,747 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>citylearn.mobility.sumo_trace &mdash; CityLearn 3.10.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-dropdown.css?v=995e94df" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/panels-bootstrap.min.css?v=21c0b90a" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/citylearn.css?v=cc618840" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=f8d09eac"></script>
+      <script src="../../../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../_static/copybutton.js?v=f281be69"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+ 
+<script src="../../../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
+
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            CityLearn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Your first simulation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../glossary.html">Glossary</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../overview/index.html">Core concepts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/features.html">Features and configuration</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Configure and run</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/running_simulations.html">Running Simulations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/dataset_catalogue.html">Dataset catalogue</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/schema_reference.html">Schema Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/schema_full_reference.html">Full Reference Schema</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/mobility_modes.html">EV mobility modes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/data_unit_contract.html">Data Unit Contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/observations_reference.html">Observations Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/actions_reference.html">Actions Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/multi_community_reference.html">Multi-Community Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/robustness_reference.html">Robustness Reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Evaluate</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/baselines.html">Baselines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../kpis.html">KPIs</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Visualize</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../ui.html">CityLearn UI</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tutorials and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../usage/index.html">Examples and tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../cli.html">Command Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../python_api.html">Python API</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../publications.html">Publications and applications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../references.html">References</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../contributing.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration.html">Moving an existing project to CityLearn v3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation and performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/developer_guide.html">Developer Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/publishing.html">Publishing CityLearn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/releases.html">Releases</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/releases_archive.html">Earlier releases</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">History</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../citylearn_challenge/index.html">The CityLearn Challenge</a></li>
+</ul>
+
+<div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
+  <ul id="citylearn-version-list"></ul>
+</div>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">CityLearn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">citylearn.mobility.sumo_trace</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<div class="admonition note citylearn-version-note" role="note">
+  <p><span class="citylearn-version-switcher" hidden>Version:
+  <select id="citylearn-version-select" data-release="true"
+          aria-label="Documentation version" style="margin-right: 1em;"></select></span>
+  This is the documentation of CityLearn 3.10.0<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
+  development documentation (<code>dev</code>).</p>
+</div>
+
+           <div itemprop="articleBody">
+             
+  <h1>Source code for citylearn.mobility.sumo_trace</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Convert a zero-power SUMO run's stop and battery output to charger schedules.</span>
+
+<span class="sd">The schedules replay fixed trips through ``electric_vehicle_trip_energy_kwh``. Run the</span>
+<span class="sd">conversion with ``citylearn convert_sumo_trace`` or call :func:`convert`.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span><span class="p">,</span> <span class="n">InvalidOperation</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">gzip</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xml.etree</span><span class="w"> </span><span class="kn">import</span> <span class="n">ElementTree</span> <span class="k">as</span> <span class="n">ET</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">zlib</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"convert"</span><span class="p">]</span>
+
+<span class="n">COLUMNS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"electric_vehicle_charger_state"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_id"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_departure_time"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_required_soc_departure"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_estimated_arrival_time"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_estimated_soc_arrival"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_current_soc"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_session_id"</span><span class="p">,</span>
+    <span class="s2">"electric_vehicle_trip_energy_kwh"</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># SUMO marks waypoints, which vehicles pass without parking, and skipped on-demand stops.</span>
+<span class="n">IGNORED_STOP_STATES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"waypoint"</span><span class="p">,</span> <span class="s2">"waypointStopped"</span><span class="p">,</span> <span class="s2">"skippedOnDemand"</span><span class="p">})</span>
+
+<span class="c1"># pandas.read_csv reads these cells as missing values, so CityLearn would lose such vehicle IDs.</span>
+<span class="n">MISSING_ID_TEXTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"#N/A"</span><span class="p">,</span>
+        <span class="s2">"#N/A N/A"</span><span class="p">,</span>
+        <span class="s2">"#NA"</span><span class="p">,</span>
+        <span class="s2">"-1.#IND"</span><span class="p">,</span>
+        <span class="s2">"-1.#QNAN"</span><span class="p">,</span>
+        <span class="s2">"-NaN"</span><span class="p">,</span>
+        <span class="s2">"-nan"</span><span class="p">,</span>
+        <span class="s2">"1.#IND"</span><span class="p">,</span>
+        <span class="s2">"1.#QNAN"</span><span class="p">,</span>
+        <span class="s2">"&lt;NA&gt;"</span><span class="p">,</span>
+        <span class="s2">"N/A"</span><span class="p">,</span>
+        <span class="s2">"NA"</span><span class="p">,</span>
+        <span class="s2">"NULL"</span><span class="p">,</span>
+        <span class="s2">"NaN"</span><span class="p">,</span>
+        <span class="s2">"None"</span><span class="p">,</span>
+        <span class="s2">"n/a"</span><span class="p">,</span>
+        <span class="s2">"nan"</span><span class="p">,</span>
+        <span class="s2">"null"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Visit</span><span class="p">:</span>
+    <span class="n">stop_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">vehicle_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">start</span><span class="p">:</span> <span class="n">Decimal</span>
+    <span class="n">end</span><span class="p">:</span> <span class="n">Decimal</span>
+    <span class="n">first_step</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">next_step</span><span class="p">:</span> <span class="nb">int</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">elements</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">root_tag</span><span class="p">,</span> <span class="n">item_tag</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Stream top-level XML elements with their children and release processed data."""</span>
+    <span class="n">opener</span> <span class="o">=</span> <span class="n">gzip</span><span class="o">.</span><span class="n">open</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">".gz"</span> <span class="k">else</span> <span class="nb">open</span>
+    <span class="k">with</span> <span class="n">opener</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">events</span> <span class="o">=</span> <span class="n">ET</span><span class="o">.</span><span class="n">iterparse</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span> <span class="n">events</span><span class="o">=</span><span class="p">(</span><span class="s2">"start"</span><span class="p">,</span> <span class="s2">"end"</span><span class="p">))</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">root</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">events</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">root</span><span class="o">.</span><span class="n">tag</span> <span class="o">!=</span> <span class="n">root_tag</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> must have a &lt;</span><span class="si">{</span><span class="n">root_tag</span><span class="si">}</span><span class="s2">&gt; root element."</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">event</span><span class="p">,</span> <span class="n">element</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">event</span> <span class="o">==</span> <span class="s2">"end"</span> <span class="ow">and</span> <span class="n">element</span><span class="o">.</span><span class="n">tag</span> <span class="o">==</span> <span class="n">item_tag</span><span class="p">:</span>
+                    <span class="k">yield</span> <span class="n">element</span>
+                    <span class="n">root</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">EOFError</span><span class="p">,</span> <span class="n">zlib</span><span class="o">.</span><span class="n">error</span><span class="p">,</span> <span class="n">gzip</span><span class="o">.</span><span class="n">BadGzipFile</span><span class="p">,</span> <span class="n">ET</span><span class="o">.</span><span class="n">ParseError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="c1"># Truncated or corrupt gzip streams raise EOFError or zlib.error, outside OSError and ValueError.</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot read </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_attribute</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">element</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"A &lt;</span><span class="si">{</span><span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="si">}</span><span class="s2">&gt; element has no </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> attribute."</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_number</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_attribute</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">InvalidOperation</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"NaN"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">is_finite</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"A &lt;</span><span class="si">{</span><span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="si">}</span><span class="s2">&gt; element has an invalid </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> value: </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_vehicle_id</span><span class="p">(</span><span class="n">element</span><span class="p">):</span>
+    <span class="n">vehicle_id</span> <span class="o">=</span> <span class="n">_attribute</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">vehicle_id</span> <span class="o">!=</span> <span class="n">vehicle_id</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">vehicle_id</span> <span class="ow">in</span> <span class="n">MISSING_ID_TEXTS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"CityLearn cannot read the SUMO vehicle ID </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2">. Use IDs without "</span>
+            <span class="s2">"surrounding whitespace that pandas does not read as missing values."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">vehicle_id</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_positive</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">number</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+    <span class="k">except</span> <span class="n">InvalidOperation</span><span class="p">:</span>
+        <span class="n">number</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"NaN"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">number</span><span class="o">.</span><span class="n">is_finite</span><span class="p">()</span> <span class="ow">or</span> <span class="n">number</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a positive number, got </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">number</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_count</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">minimum</span><span class="p">):</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="n">minimum</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be an integer of at least </span><span class="si">{</span><span class="n">minimum</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ratio</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">Decimal</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a ratio within [0, 1], got </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="n">ratio</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">ratio</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a ratio within [0, 1], got </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ratio</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_departure_targets</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return a function giving the CSV cell of each vehicle's departure target."""</span>
+    <span class="k">if</span> <span class="n">required_soc_departure</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="k">lambda</span> <span class="n">vehicle_id</span><span class="p">:</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">_ratio</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">,</span> <span class="s2">"required_soc_departure"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="k">lambda</span> <span class="n">vehicle_id</span><span class="p">:</span> <span class="n">target</span>
+    <span class="n">targets</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">vehicle_id</span><span class="p">:</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">_ratio</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"required_soc_departure[</span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2">]"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">vehicle_id</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">required_soc_departure</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">target</span><span class="p">(</span><span class="n">vehicle_id</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">vehicle_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"required_soc_departure has no entry for </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">targets</span><span class="p">[</span><span class="n">vehicle_id</span><span class="p">]</span>
+
+    <span class="k">return</span> <span class="n">target</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_visits</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">stop_ids</span><span class="p">,</span> <span class="n">step_seconds</span><span class="p">,</span> <span class="n">steps</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return the mapped stops with a whole CityLearn interval, and the stop IDs that matched any stop."""</span>
+    <span class="n">candidates</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">matched</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">elements</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"stops"</span><span class="p">,</span> <span class="s2">"stopinfo"</span><span class="p">):</span>
+        <span class="n">matches</span> <span class="o">=</span> <span class="n">stop_ids</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parkingArea"</span><span class="p">),</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"chargingStation"</span><span class="p">))</span>
+        <span class="p">)</span>
+        <span class="n">matched</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">matches</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">IGNORED_STOP_STATES</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"One SUMO stop matches multiple chargers: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="n">stop_id</span> <span class="o">=</span> <span class="n">matches</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+        <span class="n">vehicle_id</span> <span class="o">=</span> <span class="n">_vehicle_id</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"started"</span><span class="p">),</span> <span class="n">_number</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"ended"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid stop times for </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> at </span><span class="si">{</span><span class="n">stop_id</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="n">first_step</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">start</span> <span class="o">/</span> <span class="n">step_seconds</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">first_step</span> <span class="o">&gt;=</span> <span class="n">steps</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="n">start</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Stop for </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> at </span><span class="si">{</span><span class="n">stop_id</span><span class="si">!r}</span><span class="s2"> is unfinished or has invalid times."</span>
+            <span class="p">)</span>
+        <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">Visit</span><span class="p">(</span>
+                <span class="n">stop_id</span><span class="p">,</span>
+                <span class="n">vehicle_id</span><span class="p">,</span>
+                <span class="n">start</span><span class="p">,</span>
+                <span class="n">end</span><span class="p">,</span>
+                <span class="n">first_step</span><span class="p">,</span>
+                <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">end</span> <span class="o">/</span> <span class="n">step_seconds</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="n">candidates</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span>
+        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">visit</span><span class="p">:</span> <span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">visit</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">visit</span><span class="o">.</span><span class="n">stop_id</span><span class="p">,</span> <span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">last_by_vehicle</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">visit</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
+        <span class="n">previous</span> <span class="o">=</span> <span class="n">last_by_vehicle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">previous</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">previous</span><span class="o">.</span><span class="n">end</span> <span class="o">&gt;</span> <span class="n">visit</span><span class="o">.</span><span class="n">start</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Overlapping stops for </span><span class="si">{</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="n">last_by_vehicle</span><span class="p">[</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">visit</span>
+    <span class="n">visits</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">visit</span> <span class="k">for</span> <span class="n">visit</span> <span class="ow">in</span> <span class="n">candidates</span> <span class="k">if</span> <span class="n">visit</span><span class="o">.</span><span class="n">first_step</span> <span class="o">&lt;</span> <span class="nb">min</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">next_step</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">visits</span><span class="p">,</span> <span class="n">matched</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_battery</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">sample_times</span><span class="p">,</span> <span class="n">last_time</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return (stored charge, capacity) in Wh per (time, vehicle ID) in ``sample_times``.</span>
+
+<span class="sd">    ``last_time`` maps each participating vehicle to its last needed sample time. A vehicle</span>
+<span class="sd">    that charges at any time, or whose battery is empty before its last needed sample, fails.</span>
+<span class="sd">    """</span>
+    <span class="n">samples</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">timestep</span> <span class="ow">in</span> <span class="n">elements</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"battery-export"</span><span class="p">,</span> <span class="s2">"timestep"</span><span class="p">):</span>
+        <span class="n">time</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">timestep</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">)</span>
+        <span class="n">selected</span> <span class="o">=</span> <span class="n">sample_times</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">time</span><span class="p">,</span> <span class="p">())</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">timestep</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"vehicle"</span><span class="p">):</span>
+            <span class="n">vehicle_id</span> <span class="o">=</span> <span class="n">_attribute</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">vehicle_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">last_time</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">charged</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"energyCharged"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">charged</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Expected zero SUMO charging for </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> at </span><span class="si">{</span><span class="n">time</span><span class="si">}</span><span class="s2"> s, got </span><span class="si">{</span><span class="n">charged</span><span class="si">}</span><span class="s2"> Wh."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">time</span> <span class="o">&gt;</span> <span class="n">last_time</span><span class="p">[</span><span class="n">vehicle_id</span><span class="p">]:</span>
+                <span class="k">continue</span>
+            <span class="n">charge</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"actualBatteryCapacity"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">charge</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="c1"># SUMO holds an empty battery at zero while the vehicle keeps driving.</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"The battery of </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> is empty at </span><span class="si">{</span><span class="n">time</span><span class="si">}</span><span class="s2"> s in the SUMO run, so its "</span>
+                    <span class="s2">"later trip energy is unknown. Raise its initial charge."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">vehicle_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">selected</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">capacity</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"maximumBatteryCapacity"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">charge</span> <span class="o">&lt;=</span> <span class="n">capacity</span> <span class="ow">or</span> <span class="n">capacity</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Invalid battery readings for </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> at </span><span class="si">{</span><span class="n">time</span><span class="si">}</span><span class="s2"> s."</span>
+                <span class="p">)</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">time</span><span class="p">,</span> <span class="n">vehicle_id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">samples</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Duplicate battery sample for </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> at </span><span class="si">{</span><span class="n">time</span><span class="si">}</span><span class="s2"> s."</span>
+                <span class="p">)</span>
+            <span class="n">samples</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">charge</span><span class="p">,</span> <span class="n">capacity</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">samples</span>
+
+
+<div class="viewcode-block" id="convert">
+<a class="viewcode-back" href="../../../api/citylearn.mobility.sumo_trace.html#citylearn.mobility.sumo_trace.convert">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span>
+    <span class="n">stops</span><span class="p">,</span>
+    <span class="n">battery</span><span class="p">,</span>
+    <span class="n">destinations</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">initial_charge_wh</span><span class="p">,</span>
+    <span class="n">step_seconds</span><span class="p">,</span>
+    <span class="n">steps</span><span class="p">,</span>
+    <span class="n">sumo_step_seconds</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">required_soc_departure</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">incoming_steps</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Write one charger schedule per mapped SUMO parking area or charging station.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    stops : str or Path</span>
+<span class="sd">        SUMO ``--stop-output`` file, as XML or gzip-compressed XML.</span>
+<span class="sd">    battery : str or Path</span>
+<span class="sd">        SUMO ``--battery-output`` file of the same run, as XML or gzip-compressed XML.</span>
+<span class="sd">    destinations : Mapping[str, str or Path]</span>
+<span class="sd">        Output CSV path for each SUMO parking area or charging station ID.</span>
+<span class="sd">    initial_charge_wh : Mapping[str, float]</span>
+<span class="sd">        Stored charge in Wh of each participating vehicle at SUMO time zero.</span>
+<span class="sd">    step_seconds : int</span>
+<span class="sd">        CityLearn seconds per dataset row.</span>
+<span class="sd">    steps : int</span>
+<span class="sd">        Number of CSV data rows. Row zero starts at SUMO time zero.</span>
+<span class="sd">    sumo_step_seconds : Decimal, default: 1</span>
+<span class="sd">        SUMO step length in seconds. It must not exceed ``step_seconds``.</span>
+<span class="sd">    required_soc_departure : float or Mapping[str, float], optional</span>
+<span class="sd">        Departure SOC target as a ratio in [0, 1] on every connected row, either one value</span>
+<span class="sd">        for all vehicles or one value per vehicle ID (``None`` leaves that vehicle blank).</span>
+<span class="sd">        Without a target, the departure KPIs skip the sessions, and the target-driven</span>
+<span class="sd">        baselines do not charge the EV.</span>
+<span class="sd">    incoming_steps : int, default: 0</span>
+<span class="sd">        Number of free rows before each arrival to mark as incoming (state 2) with the</span>
+<span class="sd">        arrival time and SOC. The rows start no earlier than the vehicle's departure row</span>
+<span class="sd">        from its previous visit and the end of the previous session at the same charger.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the inputs are invalid or inconsistent. The check runs before any file is written.</span>
+<span class="sd">    """</span>
+    <span class="n">stops</span><span class="p">,</span> <span class="n">battery</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">stops</span><span class="p">),</span> <span class="n">Path</span><span class="p">(</span><span class="n">battery</span><span class="p">)</span>
+    <span class="n">destinations</span> <span class="o">=</span> <span class="p">{</span><span class="n">stop_id</span><span class="p">:</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">stop_id</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">destinations</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">destinations</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Map at least one SUMO stop ID to an output file."</span><span class="p">)</span>
+    <span class="n">step_seconds</span> <span class="o">=</span> <span class="n">_positive</span><span class="p">(</span><span class="n">step_seconds</span><span class="p">,</span> <span class="s2">"step_seconds"</span><span class="p">)</span>
+    <span class="n">sumo_step_seconds</span> <span class="o">=</span> <span class="n">_positive</span><span class="p">(</span><span class="n">sumo_step_seconds</span><span class="p">,</span> <span class="s2">"sumo_step_seconds"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sumo_step_seconds</span> <span class="o">&gt;</span> <span class="n">step_seconds</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sumo_step_seconds must not exceed step_seconds."</span><span class="p">)</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="n">_count</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="s2">"steps"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">incoming_steps</span> <span class="o">=</span> <span class="n">_count</span><span class="p">(</span><span class="n">incoming_steps</span><span class="p">,</span> <span class="s2">"incoming_steps"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">departure_target</span> <span class="o">=</span> <span class="n">_departure_targets</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">)</span>
+    <span class="n">paths</span> <span class="o">=</span> <span class="p">{</span><span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">destinations</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">destinations</span><span class="p">)</span> <span class="ow">or</span> <span class="n">paths</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">stops</span><span class="o">.</span><span class="n">resolve</span><span class="p">(),</span> <span class="n">battery</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Output files must be distinct from one another and from both input files."</span>
+        <span class="p">)</span>
+
+    <span class="n">visits</span><span class="p">,</span> <span class="n">matched</span> <span class="o">=</span> <span class="n">read_visits</span><span class="p">(</span><span class="n">stops</span><span class="p">,</span> <span class="nb">set</span><span class="p">(</span><span class="n">destinations</span><span class="p">),</span> <span class="n">step_seconds</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span>
+    <span class="n">sample_times</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">set</span><span class="p">)</span>
+    <span class="n">last_time</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">previous_by_vehicle</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">previous_by_stop</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">departures</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">first_incoming</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">visit</span> <span class="ow">in</span> <span class="n">visits</span><span class="p">:</span>
+        <span class="n">previous</span> <span class="o">=</span> <span class="n">previous_by_vehicle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">)</span>
+        <span class="n">other</span> <span class="o">=</span> <span class="n">previous_by_stop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">stop_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">other</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">other</span><span class="o">.</span><span class="n">next_step</span> <span class="o">&gt;</span> <span class="n">visit</span><span class="o">.</span><span class="n">first_step</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Overlapping charger intervals at SUMO stop </span><span class="si">{</span><span class="n">visit</span><span class="o">.</span><span class="n">stop_id</span><span class="si">!r}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="n">lower</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="n">previous</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">departure</span> <span class="o">=</span> <span class="n">previous</span><span class="o">.</span><span class="n">end</span> <span class="o">-</span> <span class="n">sumo_step_seconds</span>
+            <span class="n">departures</span><span class="p">[</span><span class="n">visit</span><span class="p">]</span> <span class="o">=</span> <span class="n">departure</span>
+            <span class="n">sample_times</span><span class="p">[</span><span class="n">departure</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">)</span>
+            <span class="n">lower</span> <span class="o">=</span> <span class="n">previous</span><span class="o">.</span><span class="n">next_step</span>
+        <span class="k">if</span> <span class="n">other</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lower</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">lower</span><span class="p">,</span> <span class="n">other</span><span class="o">.</span><span class="n">next_step</span><span class="p">)</span>
+        <span class="n">first_incoming</span><span class="p">[</span><span class="n">visit</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">lower</span><span class="p">,</span> <span class="n">visit</span><span class="o">.</span><span class="n">first_step</span> <span class="o">-</span> <span class="n">incoming_steps</span><span class="p">)</span>
+        <span class="n">sample_times</span><span class="p">[</span><span class="n">visit</span><span class="o">.</span><span class="n">start</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">)</span>
+        <span class="n">last_time</span><span class="p">[</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">visit</span><span class="o">.</span><span class="n">start</span>
+        <span class="n">previous_by_vehicle</span><span class="p">[</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">visit</span>
+        <span class="n">previous_by_stop</span><span class="p">[</span><span class="n">visit</span><span class="o">.</span><span class="n">stop_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">visit</span>
+
+    <span class="n">samples</span> <span class="o">=</span> <span class="n">read_battery</span><span class="p">(</span><span class="n">battery</span><span class="p">,</span> <span class="n">sample_times</span><span class="p">,</span> <span class="n">last_time</span><span class="p">)</span>
+    <span class="n">missing</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="p">(</span><span class="n">time</span><span class="p">,</span> <span class="n">vehicle_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">time</span> <span class="ow">in</span> <span class="n">sample_times</span> <span class="k">for</span> <span class="n">vehicle_id</span> <span class="ow">in</span> <span class="n">sample_times</span><span class="p">[</span><span class="n">time</span><span class="p">]</span>
+    <span class="p">}</span> <span class="o">-</span> <span class="n">samples</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+        <span class="n">time</span><span class="p">,</span> <span class="n">vehicle_id</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Missing battery sample for </span><span class="si">{</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> at </span><span class="si">{</span><span class="n">time</span><span class="si">}</span><span class="s2"> s. Check the battery device and SUMO step length."</span>
+        <span class="p">)</span>
+
+    <span class="n">by_stop</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">session</span><span class="p">,</span> <span class="n">visit</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">visits</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">arrival</span><span class="p">,</span> <span class="n">capacity</span> <span class="o">=</span> <span class="n">samples</span><span class="p">[</span><span class="n">visit</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">visit</span> <span class="ow">in</span> <span class="n">departures</span><span class="p">:</span>
+            <span class="n">departure</span> <span class="o">=</span> <span class="n">samples</span><span class="p">[</span><span class="n">departures</span><span class="p">[</span><span class="n">visit</span><span class="p">],</span> <span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">departure</span> <span class="o">=</span> <span class="n">initial_charge_wh</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">departure</span><span class="p">,</span> <span class="p">(</span><span class="n">Decimal</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span>
+                <span class="n">departure</span><span class="p">,</span> <span class="nb">bool</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Missing or invalid initial charge in Wh for </span><span class="si">{</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2">."</span>
+                <span class="p">)</span>
+            <span class="n">departure</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">departure</span><span class="p">))</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">departure</span><span class="o">.</span><span class="n">is_finite</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">departure</span> <span class="o">&lt;=</span> <span class="n">capacity</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Initial charge for </span><span class="si">{</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="si">!r}</span><span class="s2"> must be within [0, </span><span class="si">{</span><span class="n">capacity</span><span class="si">}</span><span class="s2">] Wh."</span>
+                <span class="p">)</span>
+        <span class="n">trip_kwh</span> <span class="o">=</span> <span class="p">(</span><span class="n">departure</span> <span class="o">-</span> <span class="n">arrival</span><span class="p">)</span> <span class="o">/</span> <span class="mi">1000</span>
+        <span class="n">by_stop</span><span class="p">[</span><span class="n">visit</span><span class="o">.</span><span class="n">stop_id</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">(</span>
+                <span class="n">visit</span><span class="p">,</span>
+                <span class="n">session</span><span class="p">,</span>
+                <span class="n">trip_kwh</span><span class="p">,</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">arrival</span> <span class="o">/</span> <span class="n">capacity</span><span class="p">),</span>
+                <span class="n">departure_target</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">stop_id</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">destinations</span><span class="p">)</span> <span class="o">-</span> <span class="n">matched</span><span class="p">):</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"SUMO stop ID </span><span class="si">{</span><span class="n">stop_id</span><span class="si">!r}</span><span class="s2"> matches no stop in </span><span class="si">{</span><span class="n">stops</span><span class="si">}</span><span class="s2">, so its schedule has no visits."</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="n">away</span> <span class="o">=</span> <span class="p">(</span><span class="mi">3</span><span class="p">,)</span> <span class="o">+</span> <span class="p">(</span><span class="s2">""</span><span class="p">,)</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">COLUMNS</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">stop_id</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">destinations</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+            <span class="n">writer</span> <span class="o">=</span> <span class="n">csv</span><span class="o">.</span><span class="n">writer</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>
+            <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">(</span><span class="n">COLUMNS</span><span class="p">)</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="k">for</span> <span class="n">visit</span><span class="p">,</span> <span class="n">session</span><span class="p">,</span> <span class="n">trip_kwh</span><span class="p">,</span> <span class="n">arrival_soc</span><span class="p">,</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">by_stop</span><span class="p">[</span><span class="n">stop_id</span><span class="p">]:</span>
+                <span class="n">writer</span><span class="o">.</span><span class="n">writerows</span><span class="p">(</span><span class="n">away</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">first_incoming</span><span class="p">[</span><span class="n">visit</span><span class="p">]))</span>
+                <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">first_incoming</span><span class="p">[</span><span class="n">visit</span><span class="p">],</span> <span class="n">visit</span><span class="o">.</span><span class="n">first_step</span><span class="p">):</span>
+                    <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">(</span>
+                        <span class="p">(</span>
+                            <span class="mi">2</span><span class="p">,</span>
+                            <span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">,</span>
+                            <span class="s2">""</span><span class="p">,</span>
+                            <span class="s2">""</span><span class="p">,</span>
+                            <span class="n">visit</span><span class="o">.</span><span class="n">first_step</span> <span class="o">-</span> <span class="n">step</span><span class="p">,</span>
+                            <span class="n">arrival_soc</span><span class="p">,</span>
+                            <span class="s2">""</span><span class="p">,</span>
+                            <span class="n">session</span><span class="p">,</span>
+                            <span class="s2">""</span><span class="p">,</span>
+                        <span class="p">)</span>
+                    <span class="p">)</span>
+                <span class="n">row</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">visit</span><span class="o">.</span><span class="n">next_step</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">visit</span><span class="o">.</span><span class="n">first_step</span><span class="p">,</span> <span class="n">row</span><span class="p">):</span>
+                    <span class="n">first</span> <span class="o">=</span> <span class="n">step</span> <span class="o">==</span> <span class="n">visit</span><span class="o">.</span><span class="n">first_step</span>
+                    <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">(</span>
+                        <span class="p">(</span>
+                            <span class="mi">1</span><span class="p">,</span>
+                            <span class="n">visit</span><span class="o">.</span><span class="n">vehicle_id</span><span class="p">,</span>
+                            <span class="n">visit</span><span class="o">.</span><span class="n">next_step</span> <span class="o">-</span> <span class="n">step</span><span class="p">,</span>
+                            <span class="n">target</span><span class="p">,</span>
+                            <span class="s2">""</span><span class="p">,</span>
+                            <span class="n">arrival_soc</span> <span class="k">if</span> <span class="n">first</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                            <span class="c1"># Episodes that start during the visit begin from the recorded arrival SOC.</span>
+                            <span class="n">arrival_soc</span><span class="p">,</span>
+                            <span class="n">session</span><span class="p">,</span>
+                            <span class="n">trip_kwh</span> <span class="k">if</span> <span class="n">first</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                        <span class="p">)</span>
+                    <span class="p">)</span>
+            <span class="n">writer</span><span class="o">.</span><span class="n">writerows</span><span class="p">(</span><span class="n">away</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">steps</span><span class="p">))</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">configure_parser</span><span class="p">(</span><span class="n">parser</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Add the converter arguments to the CityLearn command parser."""</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"stops"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">Path</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"SUMO --stop-output XML or XML.gz"</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"battery"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">Path</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"SUMO --battery-output XML or XML.gz"</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--initial-charge-wh"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="n">Path</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">metavar</span><span class="o">=</span><span class="s2">"JSON"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"JSON object mapping SUMO vehicle IDs to initial stored charge in Wh"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--charger"</span><span class="p">,</span>
+        <span class="n">nargs</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"append"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">metavar</span><span class="o">=</span><span class="p">(</span><span class="s2">"SUMO_STOP_ID"</span><span class="p">,</span> <span class="s2">"CSV"</span><span class="p">),</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Write the schedule of a SUMO parking area or charging station to CSV; repeat for each charger"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--step-seconds"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"CityLearn seconds per dataset row"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--steps"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Number of CSV data rows"</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--sumo-step-seconds"</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="s2">"1"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"SUMO step length (default: 1 second)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--required-soc-departure"</span><span class="p">,</span>
+        <span class="n">metavar</span><span class="o">=</span><span class="s2">"RATIO_OR_JSON"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Departure SOC target on every connected row: a ratio in [0, 1], or a JSON "</span>
+            <span class="s2">"file that maps SUMO vehicle IDs to ratios or null (default: no target). "</span>
+            <span class="s2">"Without a target, the departure KPIs skip the sessions, and RBCBasicPolicy, "</span>
+            <span class="s2">"RBCSmartPolicy, RBCCommunityPolicy and "</span>
+            <span class="s2">"BusinessAsUsualAgent(ev_charge_target='requested') do not charge the EVs"</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--incoming-steps"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">metavar</span><span class="o">=</span><span class="s2">"N"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Mark up to N free rows before each arrival as incoming (default: 0)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">convert_from_cli</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_json_object</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">description</span><span class="p">):</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="n">parse_float</span><span class="o">=</span><span class="n">Decimal</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The </span><span class="si">{</span><span class="n">description</span><span class="si">}</span><span class="s2"> file must contain a JSON object."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">convert_from_cli</span><span class="p">(</span>
+    <span class="n">stops</span><span class="p">,</span>
+    <span class="n">battery</span><span class="p">,</span>
+    <span class="n">initial_charge_wh</span><span class="p">,</span>
+    <span class="n">charger</span><span class="p">,</span>
+    <span class="n">step_seconds</span><span class="p">,</span>
+    <span class="n">steps</span><span class="p">,</span>
+    <span class="n">sumo_step_seconds</span><span class="p">,</span>
+    <span class="n">required_soc_departure</span><span class="p">,</span>
+    <span class="n">incoming_steps</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Read the JSON inputs and run the converter from the CLI."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">destinations</span> <span class="o">=</span> <span class="p">{</span><span class="n">stop_id</span><span class="p">:</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">stop_id</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">charger</span><span class="p">}</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">destinations</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">charger</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Each SUMO stop ID may be mapped once."</span><span class="p">)</span>
+        <span class="n">manifests</span> <span class="o">=</span> <span class="p">[</span><span class="n">initial_charge_wh</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">required_soc_departure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">required_soc_departure</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">InvalidOperation</span><span class="p">:</span>
+                <span class="n">required_soc_departure</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">)</span>
+                <span class="n">manifests</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">)</span>
+        <span class="n">outputs</span> <span class="o">=</span> <span class="p">{</span><span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">destinations</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
+        <span class="k">if</span> <span class="n">outputs</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">manifests</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The JSON input files must be distinct from every output file."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">required_soc_departure</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
+            <span class="n">required_soc_departure</span> <span class="o">=</span> <span class="n">_json_object</span><span class="p">(</span>
+                <span class="n">required_soc_departure</span><span class="p">,</span> <span class="s2">"departure target"</span>
+            <span class="p">)</span>
+        <span class="n">convert</span><span class="p">(</span>
+            <span class="n">stops</span><span class="p">,</span>
+            <span class="n">battery</span><span class="p">,</span>
+            <span class="n">destinations</span><span class="p">,</span>
+            <span class="n">initial_charge_wh</span><span class="o">=</span><span class="n">_json_object</span><span class="p">(</span><span class="n">initial_charge_wh</span><span class="p">,</span> <span class="s2">"initial charge"</span><span class="p">),</span>
+            <span class="n">step_seconds</span><span class="o">=</span><span class="n">step_seconds</span><span class="p">,</span>
+            <span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">,</span>
+            <span class="n">sumo_step_seconds</span><span class="o">=</span><span class="n">sumo_step_seconds</span><span class="p">,</span>
+            <span class="n">required_soc_departure</span><span class="o">=</span><span class="n">required_soc_departure</span><span class="p">,</span>
+            <span class="n">incoming_steps</span><span class="o">=</span><span class="n">incoming_steps</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="sa">f</span><span class="s2">"citylearn convert_sumo_trace: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</pre></div>
+
+           </div>
+          </div>
+
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,9 +1,10 @@
-/* Version switcher & left-sidebar "Other versions" navigation (#296).
+/* Version switcher & left-sidebar "Versions" navigation (#296).
  *
  * The site root / (and /stable/) serves the latest final release; pinned releases live under /<version>/ and the
  * development branch under /dev/. Switching versions opens the equivalent page in the chosen version when it exists
- * there, or falls back to that version's start page when the page is missing. Without versions.json (for example in a
- * local single-version build) both controls stay hidden.
+ * there, or falls back to that version's start page when the page is missing. The sidebar lists stable, dev and the
+ * newest releases; older releases are collapsed behind an "Other versions" toggle. Without versions.json (for example
+ * in a local single-version build) both controls stay hidden.
  */
 (function (root) {
   'use strict';
@@ -75,14 +76,31 @@
     });
   }
 
+  /** Number of numbered releases listed in the sidebar before the collapsible "Other versions" list. */
+  var SIDEBAR_RECENT_RELEASES = 5;
+
+  /** Split entries (versions.json lists releases newest first) into those always shown in the sidebar (stable and dev
+   *  first, then the `limit` newest releases) and the older releases under the collapsible "Other versions" toggle. */
+  function splitSidebarEntries(entries, limit) {
+    var aliases = [];
+    var releases = [];
+    entries.forEach(function (entry) {
+      (entry.version === 'stable' || entry.version === 'dev' ? aliases : releases).push(entry);
+    });
+    return { recent: aliases.concat(releases.slice(0, limit)), older: releases.slice(limit) };
+  }
+
   function populateSidebar(listEl, containerEl, entries, current, siteRoot, page, fetchImpl, assignUrl) {
     if (!listEl || !containerEl) { return; }
+    var doc = listEl.ownerDocument;
+    var groups = splitSidebarEntries(entries, SIDEBAR_RECENT_RELEASES);
     listEl.innerHTML = '';
-    entries.forEach(function (entry) {
+
+    function appendEntry(targetList, entry) {
       var isCurrent = Boolean(current && entry.version === current.version);
-      var li = listEl.ownerDocument.createElement('li');
+      var li = doc.createElement('li');
       li.className = isCurrent ? 'toctree-l1 current' : 'toctree-l1';
-      var link = listEl.ownerDocument.createElement('a');
+      var link = doc.createElement('a');
       link.className = isCurrent ? 'reference internal current' : 'reference internal';
       link.href = targetUrl(siteRoot, entry, page);
       if (isCurrent) {
@@ -99,8 +117,38 @@
         navigateToEntry(siteRoot, entry, page, fetchImpl, assignUrl);
       });
       li.appendChild(link);
-      listEl.appendChild(li);
-    });
+      targetList.appendChild(li);
+    }
+
+    groups.recent.forEach(function (entry) { appendEntry(listEl, entry); });
+
+    if (groups.older.length) {
+      // Older releases sit in a sibling list (the theme hides lists nested in sidebar items), collapsed unless the
+      // reader is viewing one of them.
+      var olderList = doc.createElement('ul');
+      olderList.id = 'citylearn-older-version-list';
+      olderList.className = 'citylearn-older-versions';
+      groups.older.forEach(function (entry) { appendEntry(olderList, entry); });
+      var expanded = Boolean(current) && groups.older.some(function (entry) { return entry.version === current.version; });
+      olderList.hidden = !expanded;
+
+      var toggleItem = doc.createElement('li');
+      toggleItem.className = 'toctree-l1';
+      var toggle = doc.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'citylearn-version-toggle';
+      toggle.setAttribute('aria-controls', olderList.id);
+      toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      toggle.textContent = 'Other versions (' + groups.older.length + ')';
+      toggle.addEventListener('click', function () {
+        olderList.hidden = !olderList.hidden;
+        toggle.setAttribute('aria-expanded', olderList.hidden ? 'false' : 'true');
+      });
+      toggleItem.appendChild(toggle);
+      listEl.appendChild(toggleItem);
+      containerEl.appendChild(olderList);
+    }
+
     containerEl.hidden = false;
   }
 
@@ -149,6 +197,7 @@
       targetUrl: targetUrl,
       probeUrl: probeUrl,
       navigateToEntry: navigateToEntry,
+      splitSidebarEntries: splitSidebarEntries,
       populateSidebar: populateSidebar
     };
   } else {
