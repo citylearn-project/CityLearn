@@ -90,7 +90,11 @@ def test_run_refuses_platforms_without_resource_meters_before_writing(tmp_path, 
 def test_real_cli_exports_evidence_and_enforces_measured_resource_limit(tmp_path, dynamic):
     source=(ROOT/'tests/data/minute_ev_demo/schema.json').resolve()
     schema=json.loads(source.read_text());schema['root_directory']=str(source.parent)
-    schema['community_market']=dict(enabled=True,local_price_ratio_to_grid_import=.8,grid_export_price=0)
+    schema['community_market']=dict(
+        enabled=True,
+        type='settlement',
+        attributes=dict(local_price_ratio_to_grid_import=.8, grid_export_price=0),
+    )
     if dynamic:
         schema.update(interface='entity',topology_mode='dynamic',topology_events=[dict(id='replace_boundary',time_step=1,
                       operation='remove_asset',target_member_id='Building_1',target_asset_type='electrical_storage')])

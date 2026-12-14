@@ -52,11 +52,14 @@ def scenario(
     )
     schema["community_market"] = {
         "enabled": True,
-        "local_price_ratio_to_grid_import": 0.8,
-        # Version 1 pays nothing for exports and rejects a non-zero price (#366).
-        "grid_export_price": 0.05 if version == 2 else 0.0,
-        "settlement_version": version,
-        "import_member_weights": {"Building_1": 2.0, "Building_2": 1.0},
+        "type": "settlement",
+        "attributes": {
+            "local_price_ratio_to_grid_import": 0.8,
+            # Version 1 pays nothing for exports and rejects a non-zero price (#366).
+            "grid_export_price": 0.05 if version == 2 else 0.0,
+            "settlement_version": version,
+            "import_member_weights": {"Building_1": 2.0, "Building_2": 1.0},
+        },
     }
     first = schema["buildings"]["Building_1"]
     first["pv"] = {
@@ -132,7 +135,7 @@ def scenario(
             }
         first["chargers"]["charger_1_1"]["attributes"]["phase_connection"] = "L1"
     if tariff:
-        schema["community_market"]["tariff_files"] = {}
+        schema["community_market"]["attributes"]["tariff_files"] = {}
         for i, name in enumerate(schema["buildings"]):
             file = name + "_tariffs.csv"
             pd.DataFrame(
@@ -142,7 +145,7 @@ def scenario(
                     "community_sell_price": [0.12 + i * 0.02] * 8,
                 }
             ).to_csv(path.parent / file, index=False)
-            schema["community_market"]["tariff_files"][name] = file
+            schema["community_market"]["attributes"]["tariff_files"][name] = file
     if events is not None:
         schema.update(topology_mode="dynamic", topology_events=events)
     return CityLearnEnv(schema, random_seed=19, offline=True)

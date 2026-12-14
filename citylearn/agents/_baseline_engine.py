@@ -2930,17 +2930,21 @@ class RBCCommunityPolicy(_EconomicSmartPolicy):
             self.community_import_threshold_kw = COMMUNITY_IMPORT_THRESHOLD_KW
         market = dict((self._dataset_info or {}).get("community_market") or {})
         market.update(config.get("simulator", {}).get("community_market") or {})
+        market_attrs = dict(market.get("attributes") or {}) if isinstance(market.get("attributes"), Mapping) else {}
         self.community_market_enabled = bool(
             market.get("enabled", hyper.get("community_market_enabled", False))
         )
         self.community_local_price_ratio = float(
-            market.get(
+            market_attrs.get(
                 "local_price_ratio_to_grid_import",
-                market.get("intra_community_sell_ratio", self.community_local_price_ratio),
+                market.get("local_price_ratio_to_grid_import", self.community_local_price_ratio),
             )
         )
         self.community_grid_export_price = float(
-            market.get("grid_export_price", self.community_grid_export_price)
+            market_attrs.get(
+                "grid_export_price",
+                market.get("grid_export_price", self.community_grid_export_price),
+            )
         )
 
     def attach_environment(

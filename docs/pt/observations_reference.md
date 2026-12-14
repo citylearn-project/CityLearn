@@ -105,6 +105,12 @@ O simulador não assume horizontes de previsão fixos. São os que o dataset for
 | `power_outage` | binário | Estado de corte de energia. |
 | `power_outage_unserved_energy` | kWh/step | Carga não servida durante um corte de energia, como no KPI `power_outage_normalized_unserved_energy_total`. Zero sem corte. Apenas na interface flat; a tabela entity `building` não a inclui. |
 | `available_grid_power` | kW | Limite de importação da rede para o intervalo seguinte: o menor entre o `import_kw` estático e a série de [potência de rede disponível](schema_reference.md#potência-de-rede-disponível). Apenas com uma série. Apenas na interface flat; na interface entity, as features de margem (headroom) do edifício seguem o limite. |
+| `market_cleared_price` | moeda/kWh | Preço contratual P2P fechado para o intervalo que começa em `t` (`0.0` em `t = 0` ou quando `t` não teve troca). Ativada automaticamente quando `community_market` usa lances. |
+| `market_cleared_quantity_kwh` | kWh/step | Obrigação líquida de compra (`> 0`) ou venda (`< 0`) P2P do edifício fechada para o intervalo `t` (`0.0` em `t = 0`). Ativada automaticamente quando `community_market` usa lances. |
+| `market_next_grid_import_price` | moeda/kWh | Teto tarifário publicado de importação da rede pública para o intervalo de licitação `t + 1` (usado para descodificar `market_bid_price` em `[0, 1]`). Ativada automaticamente quando `community_market` usa lances. |
+| `market_next_grid_export_price` | moeda/kWh | Piso tarifário publicado de exportação para a rede pública no intervalo de licitação `t + 1` (usado para descodificar `market_bid_price` em `[0, 1]`). Ativada automaticamente quando `community_market` usa lances. |
+| `market_last_clearing_price` | moeda/kWh | Preço público de clearing do último intervalo liquidado `t - 1` (`0.0` em `t = 0` ou sem troca em `t - 1`); partilhada uma vez em `central_agent=True`. |
+| `market_last_clearing_volume_kwh` | kWh/step | Volume total P2P transacionado no último intervalo liquidado `t - 1` (`0.0` em `t = 0`); partilhada uma vez em `central_agent=True`. |
 
 ### Observações flat de VE e carregadores
 
@@ -191,8 +197,9 @@ O modo entity devolve `tables`, `edges` e `meta`. As features disponíveis depen
 | `community_net_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Média móvel de 3 passos da energia líquida comunitária. |
 | `hour_sin/cos`, `day_type_sin/cos`, `month_sin/cos`, `is_weekend` | `entity_temporal_derived` | adimensional/flag | Features cíclicas de calendário (emitidas apenas em `district`; `hour_sin/cos` usam a hora fracionária incluindo minutos e segundos; `day_type == 8` mapeia para domingo com `is_weekend = 1.0`). O `time_step` em bruto fica apenas no `meta` do payload. |
 | `forecast_price_next_*`, `forecast_community_{load,pv,net}_next_*` | `entity_forecasts_derived` | misto | Previsões pontuais em horizontes `>= seconds_per_time_step` (por exemplo 15m/1h/3h/6h/24h em dados de 15 minutos, 1h/3h/6h/24h em dados horários); a sua origem é declarada em `meta.forecast_config`. |
+| `market_cleared_price`, `market_cleared_volume_kwh`, `market_last_clearing_price`, `market_last_clearing_volume_kwh` | `entity_market` | moeda/kWh, kWh | Preço e volume P2P do distrito fechados para o intervalo `t`, mais o resumo liquidado de `t - 1` (`observations["meta"]["community_market"]` expõe também `enabled`, `type`, `uses_bids`, `cleared_price`, `cleared_volume_kwh`). |
 
-O `request_id` da resposta à procura e os metadados estruturados do pedido são expostos em `observations["meta"]["demand_response"]` apenas quando `demand_response` está ativa, enquanto a validade numérica da referência é emitida diretamente como `dr_baseline_valid` em `district`. Do mesmo modo, `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` só são incluídos quando a robustez ou `entity_robustness` está ativa (e são omitidos em `hidden_faults`). As definições explícitas `active: false` em `schema["observations"]` são respeitadas em todas as tabelas flat, legacy, base, diferíveis e bundles.
+O `request_id` da resposta à procura e os metadados estruturados do pedido são expostos em `observations["meta"]["demand_response"]` apenas quando `demand_response` está ativa, enquanto a validade numérica da referência é emitida diretamente como `dr_baseline_valid` em `district`. Do mesmo modo, `observations["meta"]["robustness"]` e `observations["meta"]["runtime_status"]` só são incluídos quando a robustez ou `entity_robustness` está ativa (e são omitidos em `hidden_faults`). As definições explícitas `active: false` em `schema["observations"]` são respeitadas em todas as tabelas flat, legacy, base, diferíveis e bundles (exceto nos canais `market_*`, que são ativados automaticamente quando `community_market` usa um mecanismo ativo com lances, salvo se desativados em `inactive_observations` ou `"observation_bundles": {"entity_market": false}`).
 
 ### `building`
 
@@ -207,6 +214,7 @@ O `request_id` da resposta à procura e os metadados estruturados do pedido são
 | `flexible_*_power_capacity_kw`, `flexible_energy_*_kwh` | `entity_core_electrical` | misto | Capacidade agregada de potência flexível de carregamento/descarga e folga de energia do BESS e dos VE ligados. |
 | `net_energy_prev_3_mean_kwh_step` | `entity_temporal_derived` | kWh/step | Média móvel de 3 passos da energia líquida do edifício. |
 | `forecast_{load,pv,net}_next_*` | `entity_forecasts_derived` | kW | Previsões pontuais do edifício em horizontes `>= seconds_per_time_step`. |
+| `market_cleared_price`, `market_cleared_quantity_kwh`, `market_next_grid_import_price`, `market_next_grid_export_price` | `entity_market` | moeda/kWh, kWh | Preço contratual P2P e quantidade com sinal fechados para o edifício no intervalo `t`, mais o teto de importação e piso de exportação da rede publicados para o leilão de `t + 1`. |
 
 ### `charger`
 

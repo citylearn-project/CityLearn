@@ -1449,6 +1449,33 @@ class CityLearnRobustnessService:
                         }
                     )
 
+            # Market bid actions are building-level targets named by their action (`market_bid_*`).
+            market_bid_actions = mutable.get("market_bid_actions", {})
+            if isinstance(market_bid_actions, Mapping):
+                for action_name in list(market_bid_actions.keys()):
+                    feature = str(action_name)
+
+                    def getter(container=market_bid_actions, action_key=action_name):
+                        return float(container.get(action_key, 0.0))
+
+                    def setter(updated, container=market_bid_actions, action_key=action_name):
+                        container[action_key] = float(updated)
+
+                    descriptors.append(
+                        {
+                            "target_type": "building",
+                            "target_id": building.name,
+                            "target_feature": feature,
+                            "building": building.name,
+                            "raw_id": feature,
+                            "global_id": building.name,
+                            "target_key": f"building:{building.name}:{feature}",
+                            "bounds": bounds_by_action.get(feature),
+                            "get": getter,
+                            "set": setter,
+                        }
+                    )
+
             deferrable_actions = mutable.get("deferrable_appliance_actions", {})
             if isinstance(deferrable_actions, Mapping):
                 for action_name in list(deferrable_actions.keys()):

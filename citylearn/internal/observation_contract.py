@@ -122,6 +122,10 @@ _BUILDING_EXPORT_HEADROOM_ALIASES = {
     ('building', 'charging_building_export_headroom_kw'),
     ('building', 'building_export_headroom_kw'),
 }
+_MARKET_CLEARED_PRICE_ALIASES = {
+    ('building', 'market_cleared_price'),
+    ('district', 'market_cleared_price'),
+}
 
 ALIASES = (
     _BUILDING_LOAD_ALIASES,
@@ -146,6 +150,7 @@ ALIASES = (
     _BUILDING_EXPORT_ALIASES,
     _BUILDING_IMPORT_HEADROOM_ALIASES,
     _BUILDING_EXPORT_HEADROOM_ALIASES,
+    _MARKET_CLEARED_PRICE_ALIASES,
     _DISTRICT_NET_ALIASES,
     _DISTRICT_IMPORT_ALIASES,
     _DISTRICT_EXPORT_ALIASES,

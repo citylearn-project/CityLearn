@@ -821,6 +821,31 @@ class BuildingOpsService:
         if requested is None or 'washing_machines_dict' in requested:
             observations['washing_machines_dict'] = deferrable_appliances_dict
 
+        from citylearn.market import MARKET_OBSERVATION_NAMES
+        market_service = getattr(building, '_community_market_service', None)
+        market_meta = getattr(building, 'observation_metadata', None) or {}
+        if (
+            (requested is not None and any(k in requested for k in MARKET_OBSERVATION_NAMES))
+            or (
+                requested is None
+                and (
+                    bool(getattr(market_service, 'uses_bids', False))
+                    or any(k in market_meta for k in MARKET_OBSERVATION_NAMES)
+                )
+            )
+        ):
+            market_obs = (
+                market_service.observation_values_for_building(building.name)
+                if market_service is not None
+                else {k: 0.0 for k in MARKET_OBSERVATION_NAMES}
+            )
+            if requested is None:
+                observations.update(market_obs)
+            else:
+                for key, val in market_obs.items():
+                    if key in requested:
+                        observations[key] = val
+
         if (
             getattr(building, '_charging_constraints_enabled', False)
             and getattr(building, '_expose_charging_constraints', False)

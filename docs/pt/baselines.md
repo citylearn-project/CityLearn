@@ -221,7 +221,7 @@ herda parâmetros de um agente separado criado pelo utilizador.
 
 ## Referências baseadas em regras
 
-Três controladores baseados em regras dão referências progressivamente mais
+Quatro controladores baseados em regras dão referências progressivamente mais
 informadas entre o BAU e um controlador aprendido. Execute-os com os mesmos
 membros, ficheiros, janelas, sementes e condições de mercado que o candidato.
 
@@ -230,8 +230,9 @@ membros, ficheiros, janelas, sementes e condições de mercado que o candidato.
 | `RBCBasicPolicy` | Usa o preço atual e a urgência do serviço para os VE e os aparelhos flexíveis. Os VE recebem o carregamento mínimo que cumpre o seu alvo de partida, aumentado quando o preço é baixo. Os aparelhos arrancam quando há urgência ou o preço é baixo. A bateria faz autoconsumo. |
 | `RBCSmartPolicy` | Usa previsões de preço e o excedente FV local previsto para agendar o carregamento dos VE e os arranques dos aparelhos. A bateria combina autoconsumo, arbitragem de preços e uma reserva de serviço. Usa apenas observações locais do edifício e públicas. |
 | `RBCCommunityPolicy` | Acrescenta a energia partilhável entre membros da comunidade. Com o mercado comunitário ativo, as baterias podem apoiar os períodos caros quando a importação da comunidade atinge `community_import_threshold_kw` (15 kW por omissão). Este valor desencadeia uma ação; o pico observado pode excedê-lo. Sem mercado comunitário, não partilha energia e segue as regras económicas da Smart mas, ao contrário da Smart, não está restrita a observações locais do edifício. |
+| `RBCMarketPolicy` | Estende a `RBCSmartPolicy` com licitação P2P causal para o passo seguinte e acompanhamento da entrega quando `community_market` usa um mecanismo com lances (`type: "uniform_double_auction"` ou `MarketMechanism` próprio). No passo `t`, ajusta o despacho da bateria em direção ao contrato P2P fechado `market_cleared_quantity_kwh` quando `deliver_cleared_contracts=True`, e submete curvas `market_bid_quantity` / `market_bid_price` (`bid_levels >= 1`) para `t + 1` a partir da previsão de carga/FV, folga de SOC da bateria e limiares de preço/SOC (`surplus_sell_price_ratio=0.08`, `deficit_buy_price_ratio=0.92`, `battery_buy_price_ratio=0.35`, `battery_sell_price_ratio=0.68`, `battery_buy_soc_threshold=0.85`, `battery_sell_soc_threshold=0.45`). Quando `uses_bids` é `false`, comporta-se de forma idêntica à `RBCSmartPolicy`. |
 
-Os três param de carregar um VE 0,001 de SOC abaixo do alvo. No último intervalo antes da partida podem pedir até mais 25% de energia AC do que a energia em falta do lado da bateria (`EV_LAST_INTERVAL_LOSS_ALLOWANCE`), para cobrir as perdas do carregador e da bateria que não observam, e pelo menos a potência mínima do carregador. A sua própria taxa de carregamento necessária é do lado da bateria, com uma folga de prazo e uma margem de serviço para essas perdas; com as observações de `entity_core_electrical` usam também `min_required_action_normalized`, do lado AC, que já inclui as perdas à potência máxima do carregador, e usam a maior das duas sem lhe somar a margem.
+Os quatro param de carregar um VE 0,001 de SOC abaixo do alvo. No último intervalo antes da partida podem pedir até mais 25% de energia AC do que a energia em falta do lado da bateria (`EV_LAST_INTERVAL_LOSS_ALLOWANCE`), para cobrir as perdas do carregador e da bateria que não observam, e pelo menos a potência mínima do carregador. A sua própria taxa de carregamento necessária é do lado da bateria, com uma folga de prazo e uma margem de serviço para essas perdas; com as observações de `entity_core_electrical` usam também `min_required_action_normalized`, do lado AC, que já inclui as perdas à potência máxima do carregador, e usam a maior das duas sem lhe somar a margem.
 
 ### AVAC das referências baseadas em regras
 
@@ -442,10 +443,9 @@ controladores. Durante um corte de energia simulado, o contrafactual, tal como a
 execução controlada, não troca energia com a rede: os seus valores de net, custo
 e emissões são zero nesses passos de tempo.
 
-Com o mercado comunitário ativo, os custos do controlo e do contrafactual são
-liquidados com as regras de mercado do cenário, tanto nos KPIs antigos como nos
-v2 e nos de auditoria de equidade. As poupanças da troca local não são então
-creditadas ao controlador.
+Com o mercado comunitário ativo em `type: "settlement"`, os custos do controlo e do contrafactual são
+liquidados com as regras de partilha a posteriori do cenário, tanto nos KPIs antigos como nos
+v2 e nos de auditoria de equidade. Quando `community_market` usa um mecanismo com lances (`type: "uniform_double_auction"` ou `MarketMechanism` próprio), o contrafactual passivo `WITHOUT_STORAGE` não submete lances (`q_i = 0`) e liquida na tarifa da rede, tal como o sidecar `BusinessAsUsualAgent` (`q_i = 0`), pelo que `cost_ratio_to_baseline` e `cost_ratio_to_business_as_usual` creditam conjuntamente o despacho físico e a participação ativa no mercado P2P.
 
 Por exemplo, `district_cost_ratio_to_baseline_total_ratio` e
 `district_cost_ratio_to_business_as_usual_total_ratio` têm denominadores

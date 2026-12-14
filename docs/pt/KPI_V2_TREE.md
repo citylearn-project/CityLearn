@@ -23,7 +23,7 @@ ou `deprecated`) e `replacement`, e os manifestos das exportações registam-nos
 | [Energia da rede e forma da carga](#energia-da-rede-e-forma-da-carga) | 136 |
 | [Emissões](#emissões) | 28 |
 | [Autoconsumo solar](#autoconsumo-solar) | 38 |
-| [Mercado comunitário](#mercado-comunitário) | 36 |
+| [Mercado comunitário](#mercado-comunitário) | 42 |
 | [Baterias](#baterias) | 40 |
 | [Serviço elétrico e fases](#serviço-elétrico-e-fases) | 22 |
 | [Veículos elétricos](#veículos-elétricos) | 74 |
@@ -387,11 +387,17 @@ Equações e regras: [Mercado comunitário](kpis_reference.md#mercado-comunitár
 | `solar_self_consumption_community_market_local_share_of_demand_ratio` | building | ratio | Importação local sobre importação local mais importação da rede depois da troca local (emitido em todas as simulações, indefinido só quando o denominador é 0); a única quota da procura ao nível do edifício. |
 | `solar_self_consumption_community_market_local_share_of_demand_ratio` | district | ratio | **Obsoleta**, alias de `solar_self_consumption_community_market_import_share_ratio`. Alias obsoleto, mantido por compatibilidade: a mesma fórmula de `import_share` (emitido em todas as simulações, indefinido só quando o denominador é 0). |
 | `solar_self_consumption_community_market_local_share_of_export_ratio` | building, district | ratio | `exportação local / (exportação local + exportação para a rede depois da troca local)`: a parte da exportação bruta dos membros vendida a outros membros. |
+| `community_market_clearing_rate_ratio` | district | ratio | Fração dos passos executados com leilão realizado (`t >= 1`) em que um mercado comunitário baseado em lances fechou volume peer-to-peer positivo; indefinida quando nenhum passo com leilão foi ainda executado. Só é emitido quando `community_market` usa um mecanismo ativo com lances. Sem linha BAU. |
+| `community_market_clearing_price_mean_eur_per_kwh` | district | EUR/kWh | Média aritmética do preço de fecho peer-to-peer nos passos executados com volume transacionado positivo; indefinida quando nenhum passo transacionou. Só é emitida para mecanismos ativos com lances. Sem linha BAU. |
+| `community_market_clearing_price_volume_weighted_eur_per_kwh` | district | EUR/kWh | Preço médio de fecho peer-to-peer ponderado pelo volume nos passos executados, `soma(preço · volume) / soma(volume)`; indefinido quando o volume total transacionado é nulo. Só é emitido para mecanismos ativos com lances. Sem linha BAU. |
+| `community_market_traded_volume_total_kwh` | district | kWh | Energia peer-to-peer total fechada nos passos executados num mercado comunitário ativo baseado em lances. Sem linha BAU. |
+| `community_market_backed_export_total_kwh` | building, district | kWh | Energia peer-to-peer vendida por um membro que foi suportada por exportação líquida física real no mesmo passo, `min(venda contratual, exportação líquida física)`, somada nos passos executados. Só é emitida para mecanismos ativos com lances. Sem linha BAU. |
 
 <details>
-<summary>Todos os 36 nomes</summary>
+<summary>Todos os 42 nomes</summary>
 
 ```text
+building_community_market_backed_export_total_kwh
 building_cost_community_market_counterfactual_daily_average_eur
 building_cost_community_market_counterfactual_total_eur
 building_cost_community_market_savings_daily_average_eur
@@ -408,6 +414,11 @@ building_energy_grid_community_market_local_import_daily_average_kwh
 building_energy_grid_community_market_local_import_total_kwh
 building_solar_self_consumption_community_market_local_share_of_demand_ratio
 building_solar_self_consumption_community_market_local_share_of_export_ratio
+district_community_market_backed_export_total_kwh
+district_community_market_clearing_price_mean_eur_per_kwh
+district_community_market_clearing_price_volume_weighted_eur_per_kwh
+district_community_market_clearing_rate_ratio
+district_community_market_traded_volume_total_kwh
 district_cost_community_market_counterfactual_daily_average_eur
 district_cost_community_market_counterfactual_total_eur
 district_cost_community_market_operator_balance_total_eur

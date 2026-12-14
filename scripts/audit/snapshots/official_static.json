@@ -127,6 +127,9 @@
     "entity_forecasts_existing": {
       "active": true
     },
+    "entity_market": {
+      "active": false
+    },
     "entity_robustness": {
       "active": false
     },

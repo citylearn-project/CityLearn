@@ -25,13 +25,25 @@
       },
       "export_conditions": {
         "community_market": {
+          "attributes": {
+            "counterfactual": "grid_only",
+            "grid_export_price": 0.0,
+            "import_member_weights": {
+              "Building_1": 2.0,
+              "Building_2": 1.0
+            },
+            "local_price_ratio_to_grid_import": 0.8,
+            "local_trading_enabled": true,
+            "matching_granularity": "aggregate_building",
+            "settlement_version": 1,
+            "uses_bids": false
+          },
           "enabled": true,
           "grid_export_price": 0.0,
           "import_member_weights": {
             "Building_1": 2.0,
             "Building_2": 1.0
           },
-          "intra_community_sell_ratio": 0.8,
           "kpis": {
             "community_local_traded_enabled": true,
             "community_self_consumption_enabled": true
@@ -39,7 +51,9 @@
           "local_price_ratio_to_grid_import": 0.8,
           "local_trading_enabled": true,
           "matching_granularity": "aggregate_building",
-          "settlement_version": 1
+          "settlement_version": 1,
+          "type": "settlement",
+          "uses_bids": false
         },
         "completed_intervals": 7,
         "energy_accounting": {
@@ -5442,7 +5456,7 @@
           }
         }
       },
-      "input_fingerprint": "1eca62db6f8f85adb50cf53054bb6da3ec9dc247d4dc7a04613a6c4c5a750eae",
+      "input_fingerprint": "2dc573e09a754379980b90adf95df38b474e3b60a3a90d580e82113abf23dca6",
       "kpis": {
         "building/Building_1/building_battery_health_capacity_fade_ratio": 0.0,
         "building/Building_1/building_battery_health_equivalent_full_cycles_count": 1.258587157726288,
@@ -7326,6 +7340,9 @@
                 "active": false
               },
               "entity_forecasts_existing": {
+                "active": false
+              },
+              "entity_market": {
                 "active": false
               },
               "entity_robustness": {
@@ -12380,13 +12397,25 @@
       },
       "export_conditions": {
         "community_market": {
+          "attributes": {
+            "counterfactual": "grid_only",
+            "grid_export_price": 0.0,
+            "import_member_weights": {
+              "Building_1": 2.0,
+              "Building_2": 1.0
+            },
+            "local_price_ratio_to_grid_import": 0.8,
+            "local_trading_enabled": true,
+            "matching_granularity": "aggregate_building",
+            "settlement_version": 1,
+            "uses_bids": false
+          },
           "enabled": true,
           "grid_export_price": 0.0,
           "import_member_weights": {
             "Building_1": 2.0,
             "Building_2": 1.0
           },
-          "intra_community_sell_ratio": 0.8,
           "kpis": {
             "community_local_traded_enabled": true,
             "community_self_consumption_enabled": true
@@ -12394,7 +12423,9 @@
           "local_price_ratio_to_grid_import": 0.8,
           "local_trading_enabled": true,
           "matching_granularity": "aggregate_building",
-          "settlement_version": 1
+          "settlement_version": 1,
+          "type": "settlement",
+          "uses_bids": false
         },
         "completed_intervals": 7,
         "energy_accounting": {
@@ -17796,7 +17827,7 @@
           }
         }
       },
-      "input_fingerprint": "011ef0521b5e94851186318ff9cf7efb36568b5e6cf73b63e428539ff04d65bf",
+      "input_fingerprint": "dc309a2979f916f12db3c0e4335865175020926e4b363624e90771d22db1fadc",
       "kpis": {
         "building/Building_1/building_battery_health_capacity_fade_ratio": 0.0,
         "building/Building_1/building_battery_health_equivalent_full_cycles_count": 0.007500000298023224,
@@ -19680,6 +19711,9 @@
                 "active": false
               },
               "entity_forecasts_existing": {
+                "active": false
+              },
+              "entity_market": {
                 "active": false
               },
               "entity_robustness": {
@@ -24761,13 +24795,25 @@
       },
       "export_conditions": {
         "community_market": {
+          "attributes": {
+            "counterfactual": "grid_only",
+            "grid_export_price": 0.0,
+            "import_member_weights": {
+              "Building_1": 2.0,
+              "Building_2": 1.0
+            },
+            "local_price_ratio_to_grid_import": 0.8,
+            "local_trading_enabled": true,
+            "matching_granularity": "aggregate_building",
+            "settlement_version": 1,
+            "uses_bids": false
+          },
           "enabled": true,
           "grid_export_price": 0.0,
           "import_member_weights": {
             "Building_1": 2.0,
             "Building_2": 1.0
           },
-          "intra_community_sell_ratio": 0.8,
           "kpis": {
             "community_local_traded_enabled": true,
             "community_self_consumption_enabled": true
@@ -24775,7 +24821,9 @@
           "local_price_ratio_to_grid_import": 0.8,
           "local_trading_enabled": true,
           "matching_granularity": "aggregate_building",
-          "settlement_version": 1
+          "settlement_version": 1,
+          "type": "settlement",
+          "uses_bids": false
         },
         "completed_intervals": 7,
         "energy_accounting": {
@@ -30171,7 +30219,7 @@
           }
         }
       },
-      "input_fingerprint": "c1b6236883d290c4afb3969349cd5551bee26956f6ad951d671dadc7065f01c9",
+      "input_fingerprint": "64f9bdc51317909f340bee281e68a88db016b17ddf38ef70b9b7c2df7ad61c53",
       "kpis": {
         "building/Building_1/building_battery_health_capacity_fade_ratio": 0.0,
         "building/Building_1/building_battery_health_equivalent_full_cycles_count": 0.35301690101623534,
@@ -32055,6 +32103,9 @@
                 "active": false
               },
               "entity_forecasts_existing": {
+                "active": false
+              },
+              "entity_market": {
                 "active": false
               },
               "entity_robustness": {
@@ -37113,13 +37164,25 @@
       },
       "export_conditions": {
         "community_market": {
+          "attributes": {
+            "counterfactual": "grid_only",
+            "grid_export_price": 0.0,
+            "import_member_weights": {
+              "Building_1": 2.0,
+              "Building_2": 1.0
+            },
+            "local_price_ratio_to_grid_import": 0.8,
+            "local_trading_enabled": true,
+            "matching_granularity": "aggregate_building",
+            "settlement_version": 1,
+            "uses_bids": false
+          },
           "enabled": true,
           "grid_export_price": 0.0,
           "import_member_weights": {
             "Building_1": 2.0,
             "Building_2": 1.0
           },
-          "intra_community_sell_ratio": 0.8,
           "kpis": {
             "community_local_traded_enabled": true,
             "community_self_consumption_enabled": true
@@ -37127,7 +37190,9 @@
           "local_price_ratio_to_grid_import": 0.8,
           "local_trading_enabled": true,
           "matching_granularity": "aggregate_building",
-          "settlement_version": 1
+          "settlement_version": 1,
+          "type": "settlement",
+          "uses_bids": false
         },
         "completed_intervals": 7,
         "energy_accounting": {
@@ -42798,7 +42863,7 @@
           }
         }
       },
-      "input_fingerprint": "2fb2a332b7a20fbc442daf3b5a16f65b260573658878ebe48249fc446a6f8398",
+      "input_fingerprint": "38e7854a7e42a682dd9258ba26ef70e10194917f7822d60e39161724f1d9dde6",
       "kpis": {
         "building/Building_1/building_battery_health_capacity_fade_ratio": 0.0,
         "building/Building_1/building_battery_health_equivalent_full_cycles_count": 0.23499999642372132,
@@ -44623,6 +44688,9 @@
               "entity_forecasts_existing": {
                 "active": false
               },
+              "entity_market": {
+                "active": false
+              },
               "entity_robustness": {
                 "active": false
               },
@@ -46214,6 +46282,9 @@
               "entity_forecasts_existing": {
                 "active": false
               },
+              "entity_market": {
+                "active": false
+              },
               "entity_robustness": {
                 "active": false
               },
@@ -47724,6 +47795,9 @@
                 "active": false
               },
               "entity_forecasts_existing": {
+                "active": false
+              },
+              "entity_market": {
                 "active": false
               },
               "entity_robustness": {
@@ -49315,6 +49389,9 @@
                 "active": false
               },
               "entity_forecasts_existing": {
+                "active": false
+              },
+              "entity_market": {
                 "active": false
               },
               "entity_robustness": {
@@ -54874,13 +54951,25 @@
       },
       "export_conditions": {
         "community_market": {
+          "attributes": {
+            "counterfactual": "grid_only",
+            "grid_export_price": 0.0,
+            "import_member_weights": {
+              "Building_1": 2.0,
+              "Building_2": 1.0
+            },
+            "local_price_ratio_to_grid_import": 0.8,
+            "local_trading_enabled": true,
+            "matching_granularity": "aggregate_building",
+            "settlement_version": 1,
+            "uses_bids": false
+          },
           "enabled": true,
           "grid_export_price": 0.0,
           "import_member_weights": {
             "Building_1": 2.0,
             "Building_2": 1.0
           },
-          "intra_community_sell_ratio": 0.8,
           "kpis": {
             "community_local_traded_enabled": true,
             "community_self_consumption_enabled": true
@@ -54888,7 +54977,9 @@
           "local_price_ratio_to_grid_import": 0.8,
           "local_trading_enabled": true,
           "matching_granularity": "aggregate_building",
-          "settlement_version": 1
+          "settlement_version": 1,
+          "type": "settlement",
+          "uses_bids": false
         },
         "completed_intervals": 7,
         "energy_accounting": {
@@ -60280,7 +60371,7 @@
           }
         }
       },
-      "input_fingerprint": "1c13c442a8b46b1f3e3ffe8e52fd670aa75ac0fbd392f10ddf7b0f8178439f39",
+      "input_fingerprint": "e456980078d5c3f7cd3cbcf85dcb227c046bd6ab7f0ca59751f0108b1dc33651",
       "kpis": {
         "building/Building_1/building_battery_health_capacity_fade_ratio": 0.0,
         "building/Building_1/building_battery_health_equivalent_full_cycles_count": 0.075,
@@ -62164,6 +62255,9 @@
                 "active": false
               },
               "entity_forecasts_existing": {
+                "active": false
+              },
+              "entity_market": {
                 "active": false
               },
               "entity_robustness": {
@@ -67232,13 +67326,25 @@
       },
       "export_conditions": {
         "community_market": {
+          "attributes": {
+            "counterfactual": "grid_only",
+            "grid_export_price": 0.0,
+            "import_member_weights": {
+              "Building_1": 2.0,
+              "Building_2": 1.0
+            },
+            "local_price_ratio_to_grid_import": 0.8,
+            "local_trading_enabled": true,
+            "matching_granularity": "aggregate_building",
+            "settlement_version": 1,
+            "uses_bids": false
+          },
           "enabled": true,
           "grid_export_price": 0.0,
           "import_member_weights": {
             "Building_1": 2.0,
             "Building_2": 1.0
           },
-          "intra_community_sell_ratio": 0.8,
           "kpis": {
             "community_local_traded_enabled": true,
             "community_self_consumption_enabled": true
@@ -67246,7 +67352,9 @@
           "local_price_ratio_to_grid_import": 0.8,
           "local_trading_enabled": true,
           "matching_granularity": "aggregate_building",
-          "settlement_version": 1
+          "settlement_version": 1,
+          "type": "settlement",
+          "uses_bids": false
         },
         "completed_intervals": 7,
         "energy_accounting": {
@@ -72317,7 +72425,7 @@
           }
         }
       ],
-      "input_fingerprint": "46f165db896cf659aecb02b2871817c95c25df97ec1a45b712c125ceeed08132",
+      "input_fingerprint": "4a5b75a46d6c742d99535aaedc60e32c104ba74dbd0b96bdf2f03a672a2c3a3d",
       "kpis": {
         "building/Building_1/building_battery_health_capacity_fade_ratio": 0.0,
         "building/Building_1/building_battery_health_equivalent_full_cycles_count": 0.35301690101623534,

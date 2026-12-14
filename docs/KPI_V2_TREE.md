@@ -23,7 +23,7 @@ Rows marked **Legacy** keep an older definition so earlier results stay comparab
 | [Grid energy and load shape](#grid-energy-and-load-shape) | 136 |
 | [Emissions](#emissions) | 28 |
 | [Solar self-consumption](#solar-self-consumption) | 38 |
-| [Community market](#community-market) | 36 |
+| [Community market](#community-market) | 42 |
 | [Batteries](#batteries) | 40 |
 | [Electrical service and phases](#electrical-service-and-phases) | 22 |
 | [Electric vehicles](#electric-vehicles) | 74 |
@@ -387,11 +387,17 @@ Equations and rules: [Community market](kpis_reference.md#community-market).
 | `solar_self_consumption_community_market_local_share_of_demand_ratio` | building | ratio | Local import over local import plus grid import after local trading (emitted in every run, undefined only when the denominator is 0); the only share of demand at building level. |
 | `solar_self_consumption_community_market_local_share_of_demand_ratio` | district | ratio | **Deprecated** alias of `solar_self_consumption_community_market_import_share_ratio`. Deprecated alias, kept for compatibility: same formula as `import_share` (emitted in every run, undefined only when the denominator is 0). |
 | `solar_self_consumption_community_market_local_share_of_export_ratio` | building, district | ratio | `local export / (local export + grid export after local)`: the share of the members' gross export sold to other members. |
+| `community_market_clearing_rate_ratio` | district | ratio | Share of executed auction-held steps (`t >= 1`) in which a bid-based community market cleared a positive peer-to-peer volume; undefined when no auction step has executed yet. Emitted only when `community_market` uses an enabled bid-based mechanism. No BAU row. |
+| `community_market_clearing_price_mean_eur_per_kwh` | district | EUR/kWh | Arithmetic mean of the peer-to-peer clearing price over all executed steps that cleared a positive volume; undefined when no step traded. Emitted only for enabled bid-based mechanisms. No BAU row. |
+| `community_market_clearing_price_volume_weighted_eur_per_kwh` | district | EUR/kWh | Volume-weighted mean peer-to-peer clearing price over executed steps, `sum(price · volume) / sum(volume)`; undefined when total traded volume is zero. Emitted only for enabled bid-based mechanisms. No BAU row. |
+| `community_market_traded_volume_total_kwh` | district | kWh | Total peer-to-peer energy cleared across executed steps in an enabled bid-based community market. No BAU row. |
+| `community_market_backed_export_total_kwh` | building, district | kWh | Peer-to-peer energy sold by a member that was backed by realized physical net export in the same step, `min(contractual sale, physical net export)`, summed over executed steps. Emitted only for enabled bid-based mechanisms. No BAU row. |
 
 <details>
-<summary>All 36 names</summary>
+<summary>All 42 names</summary>
 
 ```text
+building_community_market_backed_export_total_kwh
 building_cost_community_market_counterfactual_daily_average_eur
 building_cost_community_market_counterfactual_total_eur
 building_cost_community_market_savings_daily_average_eur
@@ -408,6 +414,11 @@ building_energy_grid_community_market_local_import_daily_average_kwh
 building_energy_grid_community_market_local_import_total_kwh
 building_solar_self_consumption_community_market_local_share_of_demand_ratio
 building_solar_self_consumption_community_market_local_share_of_export_ratio
+district_community_market_backed_export_total_kwh
+district_community_market_clearing_price_mean_eur_per_kwh
+district_community_market_clearing_price_volume_weighted_eur_per_kwh
+district_community_market_clearing_rate_ratio
+district_community_market_traded_volume_total_kwh
 district_cost_community_market_counterfactual_daily_average_eur
 district_cost_community_market_counterfactual_total_eur
 district_cost_community_market_operator_balance_total_eur

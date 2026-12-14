@@ -274,6 +274,7 @@ charger_units = specs["tables"]["charger"]["units"]
 | `entity_action_feedback` | desativado | charger, storage, deferrable_appliance | Feedback das ações pedidas, limitadas e aplicadas, com flags do motivo do corte. |
 | `entity_demand_response` | desativado | district | Campos do pedido ativo de resposta à procura, baseline congelada (`dr_baseline_power_kw`, `0.0` quando inativo ou inválido) com flag explícita `dr_baseline_valid`, e entrega/falta do passo anterior. |
 | `entity_robustness` | desativado | district | Estado ativo de robustez e contadores de corrupção do passo anterior. |
+| `entity_market` | desativado (`ativo` quando `uses_bids: true`) | district, building | Contrato P2P fechado para o passo seguinte (`market_cleared_price`, `market_cleared_quantity_kwh` / `market_cleared_volume_kwh`), resumo liquidado de `t - 1` (`market_last_clearing_*`) e `meta["community_market"]`. |
 
 ## Ações entity
 

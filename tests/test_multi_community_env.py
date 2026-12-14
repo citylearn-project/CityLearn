@@ -607,7 +607,13 @@ def _pt_rec_4_portfolio(markets: Mapping[str, Optional[dict]]) -> MultiCommunity
         if market is None:
             schema["community_market"]["enabled"] = False
         else:
-            schema["community_market"].update(market)
+            for k, v in market.items():
+                if k in {"enabled", "type", "kpis"}:
+                    schema["community_market"][k] = v
+                elif k == "attributes" and isinstance(v, dict):
+                    schema["community_market"].setdefault("attributes", {}).update(v)
+                else:
+                    schema["community_market"].setdefault("attributes", {})[k] = v
         communities.append(_community(
             community_id, schema=schema, interface="flat", episode_time_steps=[PT_REC_4_WINDOW],
         ))

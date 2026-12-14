@@ -527,6 +527,18 @@ local_share_of_demand = soma li / (soma li + soma gi)        indefinida se o den
 local_share_of_export = soma le / (soma le + soma ge)        indefinida se o denominador <= 0
 ```
 
+Quando `community_market` usa um mecanismo com lances (`type: "uniform_double_auction"` ou `MarketMechanism` próprio, `uses_bids: true`), `li_i = max(q_i, 0)`, `le_i = max(-q_i, 0)`, `gi_i = max(n_i - q_i, 0)` e `ge_i = max(q_i - n_i, 0)` seguem o contrato P2P fechado `(p*, q_i)` de cada participante (com compensação interna quando `participants` agrupa vários edifícios), `operator_balance` é identicamente `0` porque `soma_i q_i = 0` a preço uniforme, e são emitidos cinco KPIs adicionais de leilão:
+
+```text
+district_community_market_clearing_rate_ratio                         = passos_com_clearing / passos_com_leilao
+district_community_market_clearing_price_mean_eur_per_kwh             = (Σ_{t cleared} p*_t) / passos_com_clearing
+district_community_market_clearing_price_volume_weighted_eur_per_kwh  = (Σ_{t cleared} p*_t · V_t) / (Σ_{t cleared} V_t)
+district_community_market_traded_volume_total_kwh                     = Σ_{t cleared} V_t
+{building,district}_community_market_backed_export_total_kwh          = Σ_t min(max(−q_i,t, 0), max(−n_i,t, 0))
+```
+
+Note que `energy_provenance_*` e `district_emissions_*` compensadas seguem sempre estritamente as exportações e importações físicas realizadas (`min(Σ imp_i, Σ exp_i)`), pelo que uma venda P2P não suportada fisicamente ("venda fantasma") sofre o custo financeiro de recompra à rede `p_imp` sem criar poupanças físicas fantasma de FV ou carbono.
+
 As somas percorrem os passos executados e, para o valor do distrito, os membros. O denominador da quota da procura é a importação bruta dos membros (a soma dos consumos líquidos positivos), não o seu consumo.
 
 Distrito e portefólio:

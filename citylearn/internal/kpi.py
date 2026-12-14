@@ -2193,20 +2193,26 @@ class CityLearnKPIService:
         return kpi_equipment.compute_phase_metrics(self, building, t_start=t_start, t_final=t_final)
 
     def _collect_market_totals(self, building_names: List[str]) -> Tuple[Mapping[str, Mapping[str, float]], Mapping[str, float]]:
+        zero_fields = {
+            'community_local_import_total_kwh': 0.0,
+            'community_local_export_total_kwh': 0.0,
+            'community_grid_import_after_local_total_kwh': 0.0,
+            'community_grid_export_after_local_total_kwh': 0.0,
+            'community_settled_cost_total_eur': 0.0,
+            'community_counterfactual_cost_total_eur': 0.0,
+            'community_market_savings_total_eur': 0.0,
+            'community_operator_balance_total_eur': 0.0,
+        }
+        raw_ts = getattr(self.env, 'time_step', None)
+        if raw_ts is not None and int(raw_ts) <= 0:
+            return {name: dict(zero_fields) for name in building_names}, dict(zero_fields)
         history = getattr(self.env, '_community_market_settlement_history', []) or []
+        if raw_ts is not None and int(raw_ts) < len(history):
+            history = history[:int(raw_ts)]
         if isinstance(history, MarketSettlementHistory):
             return history.market_totals(building_names)
         by_building = {
-            name: {
-                'community_local_import_total_kwh': 0.0,
-                'community_local_export_total_kwh': 0.0,
-                'community_grid_import_after_local_total_kwh': 0.0,
-                'community_grid_export_after_local_total_kwh': 0.0,
-                'community_settled_cost_total_eur': 0.0,
-                'community_counterfactual_cost_total_eur': 0.0,
-                'community_market_savings_total_eur': 0.0,
-                'community_operator_balance_total_eur': 0.0,
-            }
+            name: dict(zero_fields)
             for name in building_names
         }
 
@@ -2764,6 +2770,60 @@ class CityLearnKPIService:
             return series
 
         final_t = int(max(getattr(env, 'time_step', 0), 0))
+        market_service = getattr(env, '_community_market_service', None)
+        if bool(getattr(market_service, 'uses_bids', False)):
+            steps = min(final_t + 1, int(env.time_step))
+            export_price = float(getattr(getattr(market_service, 'mechanism', None), 'grid_export_price', 0.0) or 0.0)
+            if steps > 0:
+                counterfactual_buildings = []
+                net_by_b: Dict[str, np.ndarray] = {}
+                imp_by_b: Dict[str, np.ndarray] = {}
+                mask_by_b: Dict[str, np.ndarray] = {}
+                is_dynamic = getattr(env, 'topology_mode', 'static') == 'dynamic'
+                population = current_population(self) if is_dynamic else None
+
+                for building in buildings:
+                    condition = condition_by_building.get(building.name)
+                    if condition is None:
+                        continue
+                    t_start, t_end = windows.get(building.name, (0, -1))
+                    start, end = max(int(t_start), 0), min(int(t_end), steps - 1)
+                    if end < start:
+                        continue
+                    suffix = getattr(condition, 'value', str(condition))
+                    if suffix == '':
+                        settled_vals = self._energy_values(building, building.net_electricity_consumption_cost)
+                        series[building.name][:steps] = self._finite_step_values(settled_vals, steps)
+                    else:
+                        counterfactual_buildings.append((building, start, end))
+                        net_by_b[building.name] = self._finite_step_values(
+                            self._energy_values(building, getattr(building, f'net_electricity_consumption{suffix}')),
+                            steps,
+                        )
+                        imp_by_b[building.name] = self._finite_step_values(building.pricing.electricity_pricing, steps)
+                        if is_dynamic:
+                            if population is not None:
+                                mask_by_b[building.name] = np.asarray(population.mask(building.name, final_t)[:steps], dtype=bool)
+                            else:
+                                mask_by_b[building.name] = np.array(
+                                    [building.name in env._topology_service.active_member_ids_at(t) for t in range(steps)],
+                                    dtype=bool,
+                                )
+
+                if counterfactual_buildings:
+                    pooled_costs = market_service.pooled_grid_only_cost_series(
+                        net_series_by_building=net_by_b,
+                        imp_price_by_building=imp_by_b,
+                        export_price=export_price,
+                        active_mask_by_building=mask_by_b if is_dynamic else None,
+                        steps=steps,
+                    )
+                    for building, start, end in counterfactual_buildings:
+                        series[building.name][start:end + 1] = pooled_costs[building.name][start:end + 1]
+            if cache is not None:
+                cache[cache_key] = series
+            return series
+
         ratio = self._to_scalar(getattr(env, 'community_market_sell_ratio', 0.8), 0.8)
         ratio = min(max(ratio, 0.0), 1.0)
         weights_config = getattr(env, 'community_market_import_member_weights', {}) or {}
@@ -3166,6 +3226,9 @@ class CityLearnKPIService:
         components[v2(level, 'solar_self_consumption', 'community_market', 'local_share_of_export', None, 'ratio')] = (
             v2(level, 'energy_grid', 'community_market', 'local_export', 'total', 'kwh'),
             v2(level, 'energy_grid', 'community_market', 'grid_export_after_local', 'total', 'kwh'),
+        )
+        components[f'{level}_community_market_clearing_price_volume_weighted_eur_per_kwh'] = (
+            f'{level}_community_market_traded_volume_total_kwh',
         )
         # Demand response: credited over valid requested energy, and the audit coverage ratios.
         components[f'{level}_demand_response_compliance_ratio'] = (f'{level}_demand_response_valid_requested_total_kwh',)
@@ -4022,6 +4085,19 @@ class CityLearnKPIService:
                         'District',
                         v2('district', 'solar_self_consumption', 'community_market', 'import_share', None, 'ratio'),
                         share,
+                    )
+
+            market_service = getattr(env, '_community_market_service', None)
+            if market_service is not None and getattr(market_service, 'uses_bids', False):
+                backed_by_building, auction_district = market_service.auction_kpi_summary(building_names)
+                for suffix, value in auction_district.items():
+                    put('district', 'District', f'district_community_market_{suffix}', value)
+                for building_name in building_names:
+                    put(
+                        'building',
+                        building_name,
+                        'building_community_market_backed_export_total_kwh',
+                        backed_by_building.get(building_name, 0.0),
                     )
 
         family_audit = run(progress, 'thermal_equity_audit', self.family_audit,comfort_band=comfort_band, control_condition=control_condition, baseline_condition=baseline_condition, progress=progress)

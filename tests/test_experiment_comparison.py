@@ -14,7 +14,11 @@ def export_run(path, output, *, seed=0, ratio=.8, identity='controller-a'):
     env=CityLearnEnv(str(path), episode_time_steps=4, random_seed=seed,
                      render_directory=output, export_kpis_on_episode_end=False,
                      ev_departure_service_tolerance=.07)
-    env.schema['community_market']={'enabled':True,'local_price_ratio_to_grid_import':ratio,'grid_export_price':0.}
+    env.schema['community_market']={
+        'enabled': True,
+        'type': 'settlement',
+        'attributes': {'local_price_ratio_to_grid_import': ratio, 'grid_export_price': 0.},
+    }
     env._configure_community_market()
     env.reset()
     env.set_experiment_identity(identity,'test-v1',{'action':0.})

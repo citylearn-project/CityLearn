@@ -9,6 +9,7 @@ _LAZY_EXPORTS = {
     "RBCBasicPolicy": ("citylearn.agents.baseline", "RBCBasicPolicy"),
     "RBCSmartPolicy": ("citylearn.agents.baseline", "RBCSmartPolicy"),
     "RBCCommunityPolicy": ("citylearn.agents.baseline", "RBCCommunityPolicy"),
+    "RBCMarketPolicy": ("citylearn.agents.baseline", "RBCMarketPolicy"),
     "ZeroActionAgent": ("citylearn.agents.baseline", "ZeroActionAgent"),
     "RBC": ("citylearn.agents.rbc", "RBC"),
     "HourRBC": ("citylearn.agents.rbc", "HourRBC"),

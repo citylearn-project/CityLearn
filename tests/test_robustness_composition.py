@@ -226,7 +226,7 @@ def test_unavailability_composes_with_bias_and_preserves_independent_balances(
         events_file, index=False
     )
     schema["robustness"] = {"enabled": True, "events_file": str(events_file), "random_seed": 7}
-    schema["community_market"]["grid_export_price"] = 0.0
+    schema["community_market"]["attributes"]["grid_export_price"] = 0.0
     env = CityLearnEnv(schema, random_seed=19, offline=True)
     try:
         env.reset(seed=19)

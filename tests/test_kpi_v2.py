@@ -375,8 +375,11 @@ def _build_two_building_market_schema(tmp_path: Path) -> Path:
         },
         "community_market": {
             "enabled": True,
-            "intra_community_sell_ratio": 0.8,
-            "grid_export_price": 0.0,
+            "type": "settlement",
+            "attributes": {
+                "local_price_ratio_to_grid_import": 0.8,
+                "grid_export_price": 0.0,
+            },
         },
         "buildings": {
             "Building_A": {

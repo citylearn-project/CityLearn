@@ -418,6 +418,51 @@
       to other members.'
     pt: '`exportação local / (exportação local + exportação para a rede depois da troca local)`: a parte da exportação
       bruta dos membros vendida a outros membros.'
+  - names: community_market_clearing_rate_ratio
+    levels:
+    - district
+    unit: ratio
+    en: Share of executed auction-held steps (`t >= 1`) in which a bid-based community market cleared a positive
+      peer-to-peer volume; undefined when no auction step has executed yet. Emitted only when `community_market`
+      uses an enabled bid-based mechanism. No BAU row.
+    pt: Fração dos passos executados com leilão realizado (`t >= 1`) em que um mercado comunitário baseado em lances
+      fechou volume peer-to-peer positivo; indefinida quando nenhum passo com leilão foi ainda executado. Só é emitido
+      quando `community_market` usa um mecanismo ativo com lances. Sem linha BAU.
+  - names: community_market_clearing_price_mean_eur_per_kwh
+    levels:
+    - district
+    unit: EUR/kWh
+    en: Arithmetic mean of the peer-to-peer clearing price over all executed steps that cleared a positive volume;
+      undefined when no step traded. Emitted only for enabled bid-based mechanisms. No BAU row.
+    pt: Média aritmética do preço de fecho peer-to-peer nos passos executados com volume transacionado positivo;
+      indefinida quando nenhum passo transacionou. Só é emitida para mecanismos ativos com lances. Sem linha BAU.
+  - names: community_market_clearing_price_volume_weighted_eur_per_kwh
+    levels:
+    - district
+    unit: EUR/kWh
+    en: Volume-weighted mean peer-to-peer clearing price over executed steps, `sum(price · volume) / sum(volume)`;
+      undefined when total traded volume is zero. Emitted only for enabled bid-based mechanisms. No BAU row.
+    pt: Preço médio de fecho peer-to-peer ponderado pelo volume nos passos executados, `soma(preço · volume) /
+      soma(volume)`; indefinido quando o volume total transacionado é nulo. Só é emitido para mecanismos ativos
+      com lances. Sem linha BAU.
+  - names: community_market_traded_volume_total_kwh
+    levels:
+    - district
+    unit: kWh
+    en: Total peer-to-peer energy cleared across executed steps in an enabled bid-based community market. No BAU row.
+    pt: Energia peer-to-peer total fechada nos passos executados num mercado comunitário ativo baseado em lances.
+      Sem linha BAU.
+  - names: community_market_backed_export_total_kwh
+    levels:
+    - building
+    - district
+    unit: kWh
+    en: Peer-to-peer energy sold by a member that was backed by realized physical net export in the same step,
+      `min(contractual sale, physical net export)`, summed over executed steps. Emitted only for enabled bid-based
+      mechanisms. No BAU row.
+    pt: Energia peer-to-peer vendida por um membro que foi suportada por exportação líquida física real no mesmo
+      passo, `min(venda contratual, exportação líquida física)`, somada nos passos executados. Só é emitida para
+      mecanismos ativos com lances. Sem linha BAU.
 - id: battery
   title:
     en: Batteries

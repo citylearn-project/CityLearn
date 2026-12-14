@@ -131,7 +131,13 @@
     "escalator_power_kw": {"active": false, "shared_in_central_agent": false},
     "escalator_service_required": {"active": false, "shared_in_central_agent": false},
     "escalator_service_met": {"active": false, "shared_in_central_agent": false},
-    "escalator_unserved_passengers_15min": {"active": false, "shared_in_central_agent": false}
+    "escalator_unserved_passengers_15min": {"active": false, "shared_in_central_agent": false},
+    "market_cleared_price": {"active": false, "shared_in_central_agent": false},
+    "market_cleared_quantity_kwh": {"active": false, "shared_in_central_agent": false},
+    "market_next_grid_import_price": {"active": false, "shared_in_central_agent": false},
+    "market_next_grid_export_price": {"active": false, "shared_in_central_agent": false},
+    "market_last_clearing_price": {"active": false, "shared_in_central_agent": true},
+    "market_last_clearing_volume_kwh": {"active": false, "shared_in_central_agent": true}
   },
   "actions": {
     "cooling_or_heating_device": {"active": false},
@@ -143,7 +149,9 @@
     "electrical_storage": {"active": true},
     "electric_vehicle_storage": {"active": true},
     "deferrable_appliance": {"active": true},
-    "escalator": {"active": false}
+    "escalator": {"active": false},
+    "market_bid_quantity": {"active": false},
+    "market_bid_price": {"active": false}
   },
   "observation_bundles": {
     "entity_core_electrical": false,
@@ -153,7 +161,8 @@
     "entity_temporal_derived": false,
     "entity_action_feedback": false,
     "entity_demand_response": false,
-    "entity_robustness": false
+    "entity_robustness": false,
+    "entity_market": false
   },
   "derived_forecasts": {
     "load_pv_method": "daily_persistence",
@@ -420,15 +429,18 @@
   "business_as_usual_ev_charge_target": "full",
   "community_market": {
     "enabled": false,
-    "local_price_ratio_to_grid_import": 0.8,
-    "settlement_version": 1,
-    "grid_export_price": 0.0,
-    "tariff_files": {},
-    "local_trading_enabled": true,
-    "import_member_weights": {},
-    "kpis": {"community_local_traded_enabled": true, "community_self_consumption_enabled": true},
-    "matching_granularity": "aggregate_building",
-    "counterfactual": "grid_only"
+    "type": "settlement",
+    "attributes": {
+      "local_price_ratio_to_grid_import": 0.8,
+      "settlement_version": 1,
+      "grid_export_price": 0.0,
+      "tariff_files": {},
+      "local_trading_enabled": true,
+      "import_member_weights": {},
+      "matching_granularity": "aggregate_building",
+      "counterfactual": "grid_only"
+    },
+    "kpis": {"community_local_traded_enabled": true, "community_self_consumption_enabled": true}
   },
   "demand_response": {
     "enabled": false,

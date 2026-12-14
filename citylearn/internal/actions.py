@@ -9,6 +9,7 @@ from typing import Any, Dict, Iterable, Mapping
 ELECTRIC_VEHICLE_ACTION_PREFIX = 'electric_vehicle_storage_'
 DEFERRABLE_APPLIANCE_ACTION_PREFIX = 'deferrable_appliance_'
 ESCALATOR_ACTION_PREFIX = 'escalator_'
+MARKET_BID_ACTION_PREFIX = 'market_bid_'
 
 
 def building_action_kwargs(names: Iterable[str], values: Iterable[Any]) -> Mapping[str, Any]:
@@ -19,6 +20,7 @@ def building_action_kwargs(names: Iterable[str], values: Iterable[Any]) -> Mappi
     - ``electric_vehicle_storage_<charger_id>`` goes to ``electric_vehicle_storage_actions`` keyed by charger id;
     - ``deferrable_appliance_<id>`` goes to ``deferrable_appliance_actions`` keyed by the full action name;
     - ``escalator_<id>`` goes to ``escalator_actions`` keyed by the full action name;
+    - ``market_bid_<field>`` goes to ``market_bid_actions`` keyed by the full action name;
     - any other name ``<name>`` becomes the keyword ``<name>_action``.
 
     Values are passed through unchanged, so clipping and type conversion stay with the caller. The grouped
@@ -29,6 +31,7 @@ def building_action_kwargs(names: Iterable[str], values: Iterable[Any]) -> Mappi
     electric_vehicle_actions: Dict[str, Any] = {}
     deferrable_appliance_actions: Dict[str, Any] = {}
     escalator_actions: Dict[str, Any] = {}
+    market_bid_actions: Dict[str, Any] = {}
 
     for name, value in zip(names, values):
         if name.startswith(ELECTRIC_VEHICLE_ACTION_PREFIX):
@@ -37,6 +40,8 @@ def building_action_kwargs(names: Iterable[str], values: Iterable[Any]) -> Mappi
             deferrable_appliance_actions[name] = value
         elif name.startswith(ESCALATOR_ACTION_PREFIX):
             escalator_actions[name] = value
+        elif name.startswith(MARKET_BID_ACTION_PREFIX):
+            market_bid_actions[name] = value
         else:
             kwargs[f'{name}_action'] = value
 
@@ -46,6 +51,8 @@ def building_action_kwargs(names: Iterable[str], values: Iterable[Any]) -> Mappi
         kwargs['deferrable_appliance_actions'] = deferrable_appliance_actions
     if escalator_actions:
         kwargs['escalator_actions'] = escalator_actions
+    if market_bid_actions:
+        kwargs['market_bid_actions'] = market_bid_actions
 
     return kwargs
 
