@@ -112,6 +112,12 @@ complement the default selection:
 The absolute peaks are `district_energy_grid_shape_quality_peak_all_time_average_control_kw`
 and its `_business_as_usual_kw` counterpart; do not label a peak ratio as kW.
 For DR experiments add request, delivery, compliance, shortfall and net revenue;
+for P2P auction experiments add clearing rate, volume-weighted clearing price,
+traded volume and physically backed export
+(`district_community_market_clearing_rate_ratio`,
+`district_community_market_clearing_price_volume_weighted_eur_per_kwh`,
+`district_community_market_traded_volume_total_kwh`,
+`district_community_market_backed_export_total_kwh`);
 for thermal studies add `district_thermal_service_audit_discomfort_ratio`, the
 canonical discomfort KPI, with its coverage counts; for failure studies add the
 robustness counters.

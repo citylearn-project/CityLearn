@@ -10,6 +10,7 @@ Start with a complete episode, then adapt the parts needed for your study.
    load_environment
    simulate
    custom_controller
+   p2p_market
    agents
    rl_training
    rllib_training
