@@ -116,7 +116,12 @@ do settlement. Complementam a seleção predefinida:
 Os picos absolutos são `district_energy_grid_shape_quality_peak_all_time_average_control_kw`
 e o correspondente `_business_as_usual_kw`; não rotule um rácio de pico como kW.
 Em experiências de demand response, acrescente pedido, entrega, cumprimento,
-shortfall e receita líquida; em estudos térmicos, acrescente
+shortfall e receita líquida; em experiências com leilão P2P, acrescente taxa de
+fecho, preço médio ponderado pelo volume, volume transacionado e exportação com
+cobertura física (`district_community_market_clearing_rate_ratio`,
+`district_community_market_clearing_price_volume_weighted_eur_per_kwh`,
+`district_community_market_traded_volume_total_kwh`,
+`district_community_market_backed_export_total_kwh`); em estudos térmicos, acrescente
 `district_thermal_service_audit_discomfort_ratio`, o KPI de desconforto canónico,
 com as suas contagens de cobertura; em estudos de falhas, acrescente os
 contadores de robustez.

@@ -503,3 +503,41 @@ def test_portugal_rec_docs_clarify_contract_version_vs_edition(rel):
     assert "dataset_contract_version" in text
     assert "portugal-native-2023-2024-v3.3" in text
     assert "v3.4" in text
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+@pytest.mark.parametrize("directory", ["docs", "docs/pt"])
+def test_community_market_modes_guide_examples(index, directory, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    blocks = python_blocks(ROOT / directory / "community_market_modes.md")
+    assert len(blocks) == 3
+    scope = {}
+    try:
+        exec(compile(blocks[index], "community_market_modes.md", "exec"), scope)
+        assert "kpis" in scope
+        assert "district_cost_community_market_savings_total_eur" in set(scope["kpis"]["cost_function"])
+    finally:
+        if "env" in scope:
+            scope["env"].close()
+
+
+def test_p2p_market_auction_example(monkeypatch, tmp_path):
+    from examples.p2p_market_auction import run_custom_mechanism, run_uniform_double_auction
+
+    monkeypatch.chdir(tmp_path)
+    kpis, clearing_history = run_uniform_double_auction(episode_time_steps=25)
+    assert len(clearing_history) == 24
+    assert {
+        "district_community_market_clearing_rate_ratio",
+        "district_community_market_traded_volume_total_kwh",
+        "district_cost_community_market_savings_total_eur",
+    } <= set(kpis["cost_function"])
+
+    custom_kpis = run_custom_mechanism(episode_time_steps=25, operator_fee_eur_per_kwh=0.01)
+    op_balance = float(
+        custom_kpis.loc[
+            custom_kpis["cost_function"] == "district_cost_community_market_operator_balance_total_eur",
+            "value",
+        ].iloc[0]
+    )
+    assert op_balance >= 0.0

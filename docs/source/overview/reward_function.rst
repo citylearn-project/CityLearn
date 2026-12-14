@@ -7,9 +7,11 @@ whereas :doc:`../kpis` assess the completed episode. A reward and a reported
 KPI do not have to be the same quantity.
 
 The default :py:class:`citylearn.reward_function.RewardFunction` penalizes
-positive grid imports. Other supplied rewards cover objectives such as thermal
-comfort and EV charging. See :py:mod:`citylearn.reward_function` for constructors
-and formulas.
+positive grid imports. :py:class:`citylearn.reward_function.CostReward` scores
+the settled electricity bill (grid tariffs, ex-post community settlement, or
+peer-to-peer auction contracts), and other supplied rewards cover objectives
+such as thermal comfort and EV charging. See :py:mod:`citylearn.reward_function`
+for constructors and formulas.
 
 Choose a reward
 ***************

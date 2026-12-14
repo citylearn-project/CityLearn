@@ -101,7 +101,7 @@ Cada chave é lida num só nível. Uma definição de edifício colocada na raiz
 
 Todos os nomes de ficheiro do schema (`energy_simulation`, `charger_simulation`, `requests_file`, ...) são resolvidos a
 partir de `root_directory`, salvo se forem absolutos. O argumento `root_directory` de `CityLearnEnv` substitui o valor
-do schema para todos os ficheiros exceto `community_market.tariff_files`, que são sempre resolvidos a partir do
+do schema para todos os ficheiros exceto `community_market.attributes.tariff_files`, que são sempre resolvidos a partir do
 `root_directory` do próprio schema.
 
 ### Chaves do schema e argumentos do construtor
@@ -243,7 +243,7 @@ lista as diferenças em relação ao CityLearn 3.6.0.
 | `baseline_version` | chave da raiz, argumento do construtor, `env.baseline_version = v` | `2` | `2` | Definição da baseline dos KPIs (séries `*_without_storage`) e do AVAC do BAU: a baseline volta a somar o carregamento dos VE do BAU e, nos datasets com ações de AVAC, o BAU fornece a procura de aquecimento e de arrefecimento do dataset. |
 | `random_stream_version` | chave da raiz, argumento do construtor | `v2` (também `2`, `"2"`) | `v2` | Como os números aleatórios são tirados de `random_seed`. |
 | `version` da recompensa | `reward_function.attributes` de `ComfortReward`, `SolarPenaltyAndComfortReward` e `Electric_Vehicles_Reward_Function` | `2` | `2` | Definição da recompensa; consulte [Função de recompensa](#função-de-recompensa). |
-| `settlement_version` | `community_market` | `1`, `2` | `1` | `2` paga as exportações residuais para a rede a `grid_export_price`; consulte [Mercado comunitário](#mercado-comunitário-e-liquidação). |
+| `settlement_version` | `community_market.attributes` (`settlement`) | `1`, `2` | `1` | `2` paga as exportações residuais para a rede a `grid_export_price`; consulte [Mercado comunitário](#mercado-comunitário-e-liquidação). |
 
 As versões que reproduziam o CityLearn 3.6.0, `physics_version` 1, `baseline_version` 1, `random_stream_version`
 `v1` e a versão 1 das recompensas, foram removidas no CityLearn 3.8.1: escolher uma delas lança `ValueError`. O
@@ -361,7 +361,7 @@ fora desse hash.
 
 | Argumento | Chave do schema | Notas |
 |---|---|---|
-| `root_directory` | `root_directory` | Não é usado para `community_market.tariff_files`. |
+| `root_directory` | `root_directory` | Não é usado para `community_market.attributes.tariff_files`. |
 | `buildings` | `buildings.<b>.include` | Nomes, índices ou objetos `Building`; substitui a seleção por `include`. |
 | `simulation_start_time_step`, `simulation_end_time_step`, `episode_time_steps`, `rolling_episode_split`, `random_episode_split`, `episode_split_boundary`, `ev_soc_carryover`, `seconds_per_time_step`, `time_step_ratio_mode` | a mesma | |
 | `central_agent`, `interface`, `topology_mode`, `random_seed`, `random_stream_version`, `physics_version`, `baseline_version` | a mesma | |
@@ -1086,7 +1086,7 @@ deixá-los por servir.
 
 ## Mercado comunitário e liquidação
 
-O CityLearn configura a partilha comunitária de energia e o clearing de mercados peer-to-peer (P2P) através de uma única secção `community_market` na raiz, com `type` explícito e `attributes` específicos do mecanismo:
+O CityLearn configura a partilha comunitária de energia e o clearing de mercados peer-to-peer (P2P) através de uma única secção `community_market` na raiz, com `type` explícito e `attributes` específicos do mecanismo (consulte os [Modos de mercado comunitário](community_market_modes.md) para escolher o modo adequado e implementar um `MarketMechanism` personalizado):
 
 ```json
 {"community_market": {
@@ -1462,7 +1462,7 @@ dispositivos, a deriva dos VE, o comportamento dos ocupantes e as falhas estocá
 
 ### `settlement_version`
 
-`community_market.settlement_version: 2` só permite um `grid_export_price` diferente de zero; as fórmulas da liquidação
+`community_market.attributes.settlement_version: 2` só permite um `grid_export_price` diferente de zero; as fórmulas da liquidação
 são as mesmas.
 
 ## Erros comuns e o que evitar

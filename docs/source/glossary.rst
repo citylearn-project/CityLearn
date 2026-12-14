@@ -37,9 +37,17 @@ carries.
       :term:`Demand response` settlement, the request's baseline is its pre-event reference power.
 
    Reference controllers
-      The rule-based policies ``RBCBasicPolicy``, ``RBCSmartPolicy`` and ``RBCCommunityPolicy`` in
-      :py:mod:`citylearn.agents.baseline`, used as comparison points for new controllers. See
-      :doc:`guides/baselines`.
+      The rule-based policies ``RBCBasicPolicy``, ``RBCSmartPolicy``, ``RBCCommunityPolicy`` and
+      ``RBCMarketPolicy`` in :py:mod:`citylearn.agents.baseline`, used as comparison points for new
+      controllers. See :doc:`guides/baselines`.
+
+   Community market
+      The optional local electricity exchange configured under ``schema['community_market']``. With
+      ``type='settlement'`` (:py:class:`~citylearn.market.SettlementMechanism`), realized member exports
+      and imports are matched ex post without bids. With ``type='uniform_double_auction'``
+      (:py:class:`~citylearn.market.UniformDoubleAuction`) or a custom
+      :py:class:`~citylearn.market.MarketMechanism` subclass, controllers submit step-ahead buy and sell
+      bids cleared inside ``env.step()``. See :doc:`guides/community_market_modes`.
 
    Dataset
       A folder with a ``schema.json`` and the data files it names: building loads, weather, prices,

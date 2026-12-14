@@ -51,6 +51,8 @@ At each step, ``reset()`` and ``step()`` return:
            },
            "forecast_config": dict,
            "topology_version": int,
+           # Included only when an enabled bid-based community_market is active:
+           "community_market": dict,
            # Included only when demand_response is enabled:
            "demand_response": dict,
            # Included only when robustness or entity_robustness is enabled (and not hidden_faults):

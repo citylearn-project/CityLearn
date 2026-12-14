@@ -102,18 +102,27 @@ o limite do próximo intervalo como `available_grid_power`.
 
 ## Partilha local de energia e liquidação
 
-Ative `community_market.enabled` para fazer corresponder o excedente e a procura
-do mesmo passo entre membros. Os preços locais e os pesos dos importadores
-determinam a repartição financeira; os exports expõem os custos liquidados, o
-contrafactual só com a rede e as poupanças de cada membro e da comunidade. A
-liquidação valoriza a trajetória física registada.
+Ative `community_market.enabled` e escolha `community_market.type` consoante a
+forma como a energia local é preçada e alocada
+([modos de mercado comunitário](community_market_modes.md)):
 
-Configure o [mercado comunitário](schema_reference.md#mercado-comunitário-e-liquidação). Por
-omissão, as exportações residuais para a rede não são remuneradas; com
-`"settlement_version": 2` recebem `grid_export_price`, e `tariff_files` dá a
-cada membro os seus próprios preços. Definições inválidas do mercado dão erro
-quando o env é construído. A liquidação local é feita dentro de uma comunidade;
-os resultados de várias comunidades são descritos abaixo.
+- **Liquidação comunitária ex-post (`type: "settlement"`):** cruza excedentes e
+  défices físicos do mesmo passo sem submissão de lances, usando
+  `attributes.local_price_ratio_to_grid_import`, `attributes.import_member_weights`
+  opcionais, `attributes.tariff_files` e `attributes.grid_export_price`
+  (remunerado na exportação residual quando `attributes.settlement_version` é `2`).
+- **Leilão duplo peer-to-peer no passo anterior (`type: "uniform_double_auction"`)
+  ou `citylearn.market.MarketMechanism` personalizado:** acrescenta ações de
+  quantidade e preço-limite para o passo seguinte (`bid_levels >= 1`), descobre
+  endogenamente o preço de fecho dentro de `env.step(actions)`, suporta equipas
+  multi-edifício em `attributes.participants` e expõe observações `market_*` e o
+  bundle `entity_market`.
+
+Configure o [schema do mercado comunitário](schema_reference.md#mercado-comunitário-e-liquidação).
+Definições inválidas ou planas legadas lançam erro quando o env é construído. As
+exportações reportam custos liquidados, contrafactual só com a rede, poupanças e
+KPIs de fecho do leilão por membro e comunidade; os resultados de várias
+comunidades são descritos abaixo.
 
 ## Pedidos de resposta à procura
 
