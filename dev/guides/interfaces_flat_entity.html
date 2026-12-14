@@ -550,6 +550,11 @@ float32 rounding.</p>
 <td><p>district</p></td>
 <td><p>Active robustness state and previous-step corruption counters.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entity_market</span></code></p></td>
+<td class="text-right"><p>off (<code class="docutils literal notranslate"><span class="pre">on</span></code> when <code class="docutils literal notranslate"><span class="pre">uses_bids:</span> <span class="pre">true</span></code>)</p></td>
+<td><p>district, building</p></td>
+<td><p>Step-ahead cleared P2P contract (<code class="docutils literal notranslate"><span class="pre">market_cleared_price</span></code>, <code class="docutils literal notranslate"><span class="pre">market_cleared_quantity_kwh</span></code> / <code class="docutils literal notranslate"><span class="pre">market_cleared_volume_kwh</span></code>), settled <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span></code> market summary (<code class="docutils literal notranslate"><span class="pre">market_last_clearing_*</span></code>) and <code class="docutils literal notranslate"><span class="pre">meta[&quot;community_market&quot;]</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 </section>

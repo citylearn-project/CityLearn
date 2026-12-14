@@ -205,9 +205,14 @@ community market is enabled, batteries support expensive
 periods once community import reaches a trigger
 (15 kW by default). Without a market it shares no energy.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#citylearn.agents.baseline.RBCMarketPolicy" title="citylearn.agents.baseline.RBCMarketPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCMarketPolicy</span></code></a></p></td>
+<td><p>Smart local equipment dispatch plus rational peer-to-peer
+bidding and cleared-contract battery delivery when a
+bid-based <code class="docutils literal notranslate"><span class="pre">community_market</span></code> mechanism is active.</p></td>
+</tr>
 </tbody>
 </table>
-<p>The three RBCs also run the HVAC (<code class="docutils literal notranslate"><span class="pre">heating_device</span></code>, <code class="docutils literal notranslate"><span class="pre">cooling_device</span></code>,
+<p>The four RBCs also run the HVAC (<code class="docutils literal notranslate"><span class="pre">heating_device</span></code>, <code class="docutils literal notranslate"><span class="pre">cooling_device</span></code>,
 <code class="docutils literal notranslate"><span class="pre">cooling_or_heating_device</span></code>) at the dataset’s heating and cooling demand, as the
 BAU does (<code class="docutils literal notranslate"><span class="pre">hvac='dataset_demand'</span></code>, the default; pass <code class="docutils literal notranslate"><span class="pre">hvac='off'</span></code> for zero HVAC actions).
 They do not optimise the HVAC.
@@ -341,6 +346,74 @@ is not restricted to building-local observations.</p>
 <dt class="sig sig-object py" id="citylearn.agents.baseline.RBCCommunityPolicy.ENGINE_CLASS">
 <span class="sig-name descname"><span class="pre">ENGINE_CLASS</span></span><a class="headerlink" href="#citylearn.agents.baseline.RBCCommunityPolicy.ENGINE_CLASS" title="Link to this definition"></a></dt>
 <dd><p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code></p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="citylearn.agents.baseline.RBCMarketPolicy">
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">citylearn.agents.baseline.</span></span><span class="sig-name descname"><span class="pre">RBCMarketPolicy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv" title="citylearn.citylearn.CityLearnEnv"><span class="pre">CityLearnEnv</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">hvac</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'dataset_demand'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">hyperparameters</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/agents/baseline.html#RBCMarketPolicy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.agents.baseline.RBCMarketPolicy" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="#citylearn.agents.baseline.RBCSmartPolicy" title="citylearn.agents.baseline.RBCSmartPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code></a></p>
+<p>Rule-based controller for bid-based peer-to-peer electricity markets.</p>
+<p>Combines <a class="reference internal" href="#citylearn.agents.baseline.RBCSmartPolicy" title="citylearn.agents.baseline.RBCSmartPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code></a> device scheduling (BESS, EV chargers,
+deferrable appliances, and <code class="docutils literal notranslate"><span class="pre">dataset_demand</span></code> HVAC) with:</p>
+<ol class="arabic simple">
+<li><p><strong>Contract-aware battery dispatch for step</strong> <code class="docutils literal notranslate"><span class="pre">t</span></code>: when a positive P2P
+sale <code class="docutils literal notranslate"><span class="pre">q_{i,t}</span> <span class="pre">&lt;</span> <span class="pre">0</span></code> cleared at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">-</span> <span class="pre">1</span> <span class="pre">-&gt;</span> <span class="pre">t</span></code>, discharges available
+battery energy to back the contracted export rather than paying the
+higher grid import price on a shortfall; when a positive P2P purchase
+<code class="docutils literal notranslate"><span class="pre">q_{i,t}</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> exceeds local demand, charges the battery to absorb the
+contracted energy instead of curtailing it.</p></li>
+<li><p><strong>Causal P2P bidding for step</strong> <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>: submits normalized
+<code class="docutils literal notranslate"><span class="pre">(market_bid_quantity,</span> <span class="pre">market_bid_price)</span></code> (or stepped levels <code class="docutils literal notranslate"><span class="pre">1..K</span></code>
+when <code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>) offering expected passive PV surplus near the
+export floor, bidding expected passive load deficit below the grid
+import tariff, and placing optional storage charge/discharge arbitrage
+offers according to current battery state of charge.</p></li>
+</ol>
+<p>Works identically under both <code class="docutils literal notranslate"><span class="pre">flat</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code> interfaces and with
+<code class="docutils literal notranslate"><span class="pre">central_agent=True</span></code> or <code class="docutils literal notranslate"><span class="pre">central_agent=False</span></code>. When no bid-based market
+is active, reduces identically to <a class="reference internal" href="#citylearn.agents.baseline.RBCSmartPolicy" title="citylearn.agents.baseline.RBCSmartPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code></a>.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="citylearn.agents.baseline.RBCMarketPolicy.DEFINITION_VERSION">
+<span class="sig-name descname"><span class="pre">DEFINITION_VERSION</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'market-p2p-v1'</span></em><a class="headerlink" href="#citylearn.agents.baseline.RBCMarketPolicy.DEFINITION_VERSION" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="citylearn.agents.baseline.RBCMarketPolicy.MARKET_HYPERPARAMETER_DEFAULTS">
+<span class="sig-name descname"><span class="pre">MARKET_HYPERPARAMETER_DEFAULTS</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'battery_buy_price_ratio':</span> <span class="pre">0.35,</span> <span class="pre">'battery_buy_soc_threshold':</span> <span class="pre">0.85,</span> <span class="pre">'battery_sell_price_ratio':</span> <span class="pre">0.68,</span> <span class="pre">'battery_sell_soc_threshold':</span> <span class="pre">0.45,</span> <span class="pre">'deficit_buy_price_ratio':</span> <span class="pre">0.92,</span> <span class="pre">'deliver_cleared_contracts':</span> <span class="pre">True,</span> <span class="pre">'surplus_sell_price_ratio':</span> <span class="pre">0.08}</span></em><a class="headerlink" href="#citylearn.agents.baseline.RBCMarketPolicy.MARKET_HYPERPARAMETER_DEFAULTS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="citylearn.agents.baseline.RBCMarketPolicy.comparison_identity">
+<span class="sig-name descname"><span class="pre">comparison_identity</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/agents/baseline.html#RBCMarketPolicy.comparison_identity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.agents.baseline.RBCMarketPolicy.comparison_identity" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="citylearn.agents.baseline.RBCMarketPolicy.hyperparameters">
+<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">hyperparameters</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#citylearn.agents.baseline.RBCMarketPolicy.hyperparameters" title="Link to this definition"></a></dt>
+<dd><p>Hyperparameters passed to the policy engine (explicit overrides only).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="citylearn.agents.baseline.RBCMarketPolicy.predict">
+<span class="sig-name descname"><span class="pre">predict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">observations</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deterministic</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/citylearn/agents/baseline.html#RBCMarketPolicy.predict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.agents.baseline.RBCMarketPolicy.predict" title="Link to this definition"></a></dt>
+<dd><p>Provide actions for current time step.</p>
+<p>Return randomly sampled actions from <cite>action_space</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>observations</strong> (<em>List</em><em>[</em><em>List</em><em>[</em><em>float</em><em>]</em><em>]</em>) – Environment observations</p></li>
+<li><p><strong>deterministic</strong> (<em>bool</em><em>, </em><em>default: False</em>) – Wether to return purely exploitatative deterministic actions.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>actions</strong> – Action values</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>List[List[float]]</p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>

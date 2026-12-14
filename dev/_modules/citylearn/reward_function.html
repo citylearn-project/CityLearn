@@ -1180,6 +1180,45 @@
         <span class="k">return</span> <span class="n">reward</span></div>
 </div>
 
+
+
+<div class="viewcode-block" id="CostReward">
+<a class="viewcode-back" href="../../api/citylearn.reward_function.html#citylearn.reward_function.CostReward">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CostReward</span><span class="p">(</span><span class="n">RewardFunction</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Negative settled electricity bill (EUR) per step, including community settlement or P2P market contracts.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    env_metadata: Mapping[str, Any]</span>
+<span class="sd">        General static information about the environment.</span>
+<span class="sd">    scale: float, default: 1.0</span>
+<span class="sd">        Positive multiplier applied to the negative step electricity cost.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env_metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">env_metadata</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span>
+
+<div class="viewcode-block" id="CostReward.get_required_observation_names">
+<a class="viewcode-back" href="../../api/citylearn.reward_function.html#citylearn.reward_function.CostReward.get_required_observation_names">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_required_observation_names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s1">'net_electricity_consumption_cost'</span><span class="p">,</span> <span class="s1">'charging_constraint_violation_kwh'</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="CostReward.calculate">
+<a class="viewcode-back" href="../../api/citylearn.reward_function.html#citylearn.reward_function.CostReward.calculate">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">calculate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observations</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+        <span class="n">penalty_coeff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">charging_constraint_penalty_coefficient</span><span class="p">)</span>
+        <span class="n">reward_list</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'net_electricity_consumption_cost'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="o">-</span> <span class="n">penalty_coeff</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'charging_constraint_violation_kwh'</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">observations</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_agent</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">reward_list</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))]</span>
+        <span class="k">return</span> <span class="n">reward_list</span></div>
+</div>
+
 </pre></div>
 
            </div>

@@ -223,7 +223,7 @@ Which rows appear depends on the scenario’s assets and services.</p>
 <td class="text-right"><p>38</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#community-market"><span class="std std-ref">Community market</span></a></p></td>
-<td class="text-right"><p>36</p></td>
+<td class="text-right"><p>42</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#batteries"><span class="std std-ref">Batteries</span></a></p></td>
 <td class="text-right"><p>40</p></td>
@@ -818,11 +818,37 @@ district_solar_self_consumption_total_generation_kwh
 <td><p>ratio</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">local</span> <span class="pre">export</span> <span class="pre">/</span> <span class="pre">(local</span> <span class="pre">export</span> <span class="pre">+</span> <span class="pre">grid</span> <span class="pre">export</span> <span class="pre">after</span> <span class="pre">local)</span></code>: the share of the members’ gross export sold to other members.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_clearing_rate_ratio</span></code></p></td>
+<td><p>district</p></td>
+<td><p>ratio</p></td>
+<td><p>Share of executed auction-held steps (<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>) in which a bid-based community market cleared a positive peer-to-peer volume; undefined when no auction step has executed yet. Emitted only when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses an enabled bid-based mechanism. No BAU row.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_clearing_price_mean_eur_per_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>EUR/kWh</p></td>
+<td><p>Arithmetic mean of the peer-to-peer clearing price over all executed steps that cleared a positive volume; undefined when no step traded. Emitted only for enabled bid-based mechanisms. No BAU row.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_clearing_price_volume_weighted_eur_per_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>EUR/kWh</p></td>
+<td><p>Volume-weighted mean peer-to-peer clearing price over executed steps, <code class="docutils literal notranslate"><span class="pre">sum(price</span> <span class="pre">·</span> <span class="pre">volume)</span> <span class="pre">/</span> <span class="pre">sum(volume)</span></code>; undefined when total traded volume is zero. Emitted only for enabled bid-based mechanisms. No BAU row.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_traded_volume_total_kwh</span></code></p></td>
+<td><p>district</p></td>
+<td><p>kWh</p></td>
+<td><p>Total peer-to-peer energy cleared across executed steps in an enabled bid-based community market. No BAU row.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">community_market_backed_export_total_kwh</span></code></p></td>
+<td><p>building, district</p></td>
+<td><p>kWh</p></td>
+<td><p>Peer-to-peer energy sold by a member that was backed by realized physical net export in the same step, <code class="docutils literal notranslate"><span class="pre">min(contractual</span> <span class="pre">sale,</span> <span class="pre">physical</span> <span class="pre">net</span> <span class="pre">export)</span></code>, summed over executed steps. Emitted only for enabled bid-based mechanisms. No BAU row.</p></td>
+</tr>
 </tbody>
 </table>
 <details>
-<summary>All 36 names</summary>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>building_cost_community_market_counterfactual_daily_average_eur
+<summary>All 42 names</summary>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>building_community_market_backed_export_total_kwh
+building_cost_community_market_counterfactual_daily_average_eur
 building_cost_community_market_counterfactual_total_eur
 building_cost_community_market_savings_daily_average_eur
 building_cost_community_market_savings_total_eur
@@ -838,6 +864,11 @@ building_energy_grid_community_market_local_import_daily_average_kwh
 building_energy_grid_community_market_local_import_total_kwh
 building_solar_self_consumption_community_market_local_share_of_demand_ratio
 building_solar_self_consumption_community_market_local_share_of_export_ratio
+district_community_market_backed_export_total_kwh
+district_community_market_clearing_price_mean_eur_per_kwh
+district_community_market_clearing_price_volume_weighted_eur_per_kwh
+district_community_market_clearing_rate_ratio
+district_community_market_traded_volume_total_kwh
 district_cost_community_market_counterfactual_daily_average_eur
 district_cost_community_market_counterfactual_total_eur
 district_cost_community_market_operator_balance_total_eur

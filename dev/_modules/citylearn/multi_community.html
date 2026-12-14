@@ -197,7 +197,7 @@
     <span class="n">_COMMUNITY_ID_PATTERN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]+$"</span><span class="p">)</span>
     <span class="n">_COMMUNITY_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"community_id"</span><span class="p">,</span> <span class="s2">"schema"</span><span class="p">,</span> <span class="s2">"env_kwargs"</span><span class="p">,</span> <span class="s2">"weight"</span><span class="p">)</span>
     <span class="n">_SUM_SUFFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_kwh"</span><span class="p">,</span> <span class="s2">"_eur"</span><span class="p">,</span> <span class="s2">"_kgco2"</span><span class="p">,</span> <span class="s2">"_count"</span><span class="p">)</span>
-    <span class="n">_WEIGHTED_MEAN_SUFFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_ratio"</span><span class="p">,</span> <span class="s2">"_percent"</span><span class="p">)</span>
+    <span class="n">_WEIGHTED_MEAN_SUFFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_ratio"</span><span class="p">,</span> <span class="s2">"_percent"</span><span class="p">,</span> <span class="s2">"_eur_per_kwh"</span><span class="p">)</span>
     <span class="n">_MARKET_ENERGY</span> <span class="o">=</span> <span class="s2">"district_energy_grid_community_market_"</span>
     <span class="n">_MARKET_COST</span> <span class="o">=</span> <span class="s2">"district_cost_community_market_"</span>
     <span class="n">_MARKET_SHARE</span> <span class="o">=</span> <span class="s2">"district_solar_self_consumption_community_market_"</span>
@@ -1219,12 +1219,23 @@
             <span class="n">row</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">PORTFOLIO_NAME</span>
             <span class="n">row</span><span class="p">[</span><span class="s2">"level"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"portfolio"</span>
             <span class="n">row</span><span class="p">[</span><span class="s2">"community_id"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">PORTFOLIO_COMMUNITY_ID</span>
+            <span class="n">auction_only_metrics</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"district_community_market_clearing_rate_ratio"</span><span class="p">,</span>
+                <span class="s2">"district_community_market_clearing_price_mean_eur_per_kwh"</span><span class="p">,</span>
+                <span class="s2">"district_community_market_clearing_price_volume_weighted_eur_per_kwh"</span><span class="p">,</span>
+                <span class="s2">"district_community_market_traded_volume_total_kwh"</span><span class="p">,</span>
+                <span class="s2">"district_community_market_backed_export_total_kwh"</span><span class="p">,</span>
+            <span class="p">}</span>
             <span class="k">if</span> <span class="s2">"unit"</span> <span class="ow">in</span> <span class="n">row</span><span class="p">:</span>
                 <span class="n">row</span><span class="p">[</span><span class="s2">"unit"</span><span class="p">]</span> <span class="o">=</span> <span class="n">group</span><span class="p">[</span><span class="s2">"unit"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
                 <span class="n">row</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portfolio_description</span><span class="p">(</span>
                     <span class="n">rules</span><span class="p">[</span><span class="n">name</span><span class="p">],</span>
                     <span class="n">group</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-                    <span class="n">mixed_market_settlement</span><span class="o">=</span><span class="n">mixed_market</span> <span class="ow">and</span> <span class="s2">"_community_market_"</span> <span class="ow">in</span> <span class="n">metric</span><span class="p">,</span>
+                    <span class="n">mixed_market_settlement</span><span class="o">=</span><span class="p">(</span>
+                        <span class="n">mixed_market</span>
+                        <span class="ow">and</span> <span class="s2">"_community_market_"</span> <span class="ow">in</span> <span class="n">metric</span>
+                        <span class="ow">and</span> <span class="n">metric</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">auction_only_metrics</span>
+                    <span class="p">),</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="s2">"status"</span> <span class="ow">in</span> <span class="n">row</span><span class="p">:</span>
                 <span class="c1"># The status of the district row, with the portfolio name of its replacement (#433).</span>

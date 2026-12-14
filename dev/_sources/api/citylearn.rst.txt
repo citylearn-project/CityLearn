@@ -35,6 +35,7 @@ Submodules
    citylearn.electric_vehicle_charger
    citylearn.energy_model
    citylearn.exporter
+   citylearn.market
    citylearn.multi_community
    citylearn.occupant
    citylearn.power_outage

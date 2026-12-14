@@ -261,6 +261,16 @@
 <td><p>escalator</p></td>
 <td><p>Selects standby, slow or normal operation.</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code> (<code class="docutils literal notranslate"><span class="pre">market_bid_quantity_{level}</span></code> when <code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>)</p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code></p></td>
+<td><p>building</p></td>
+<td><p>Step-ahead P2P market buy (<code class="docutils literal notranslate"><span class="pre">&gt;</span> <span class="pre">0</span></code>) or sell (<code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">0</span></code>) quantity for interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>, scaled by <code class="docutils literal notranslate"><span class="pre">max_bid_quantity_kwh</span></code> (or the building’s physical single-step exchange bound). Auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code> (<code class="docutils literal notranslate"><span class="pre">market_bid_price_{level}</span></code> when <code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>)</p></td>
+<td class="text-right"><p><code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code></p></td>
+<td><p>building</p></td>
+<td><p>Step-ahead P2P market limit price for interval <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>, mapped linearly into <code class="docutils literal notranslate"><span class="pre">[grid_export_price,</span> <span class="pre">grid_import_price]</span></code> at <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">1</span></code>. Auto-activated when <code class="docutils literal notranslate"><span class="pre">community_market</span></code> uses a bid-clearing mechanism.</p></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -343,7 +353,7 @@ not simulate passenger queues or capacity limits.</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">building</span></code></p></td>
 <td><p>building action names</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">electrical_storage</span></code>, etc.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cooling_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">dhw_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">electrical_storage</span></code>, <code class="docutils literal notranslate"><span class="pre">market_bid_quantity</span></code>, <code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code>, etc.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">charger</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">electric_vehicle_storage</span></code></p></td>
