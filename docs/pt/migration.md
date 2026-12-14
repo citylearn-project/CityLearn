@@ -50,7 +50,7 @@ repositório não é criado por `pip install`.
 O [histórico de versões](releases.md) mantém as alterações específicas de cada
 versão e o histórico da linha de desenvolvimento.
 
-## Por publicar
+## Atualizar da 3.9.3 para a 3.10.0
 
 ### `community_market` configurável (`type` + `attributes`) e leilão duplo P2P
 

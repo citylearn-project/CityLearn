@@ -48,7 +48,7 @@ repository-relative path is not created by `pip install`.
 The [release history](releases.md) retains version-specific changes and the
 development-line history.
 
-## Unreleased
+## Upgrade from 3.9.3 to 3.10.0
 
 ### Configurable `community_market` (`type` + `attributes`) and P2P double auction
 
