@@ -131,10 +131,16 @@ máscara, e age com um `Dict` das suas tabelas de ações ou com o seu vetor de 
 `env.simulation.observations` continua a ter as tabelas do distrito. Veja
 [Um agente por membro](interfaces_flat_entity.md#um-agente-por-membro-citylearnparallelenv).
 
-**Topologia dinâmica.** `possible_agents` tem todos os membros que podem participar no episódio e
-`agents` os que estão ativos. Um membro que sai recebe `terminations[agent] = True` no passo que o
-remove; um membro que entra aparece em `agents`, com a sua primeira observação e uma recompensa de
-0, no passo que o adiciona. `step_many()` não está disponível com topologia dinâmica.
+**Topologia dinâmica.** Na 3.x, as listas cresciam e encolhiam à medida que os membros entravam e
+saíam. No `CityLearnParallelEnv`, todas as observações de entidades têm um indicador `active`, a 0
+enquanto o membro não está na comunidade, e `departed_members` define como os agentes veem esse
+membro. Por omissão (`"mask"`), `agents` tem todos os membros que podem participar no episódio
+durante todo o episódio, e um membro que não está na comunidade tem `active` a 0, recompensa 0 e a
+ação ignorada. Com `"terminate"`, um membro que sai recebe `terminations[agent] = True` no passo
+que o remove, um membro que entra aparece em `agents` com recompensa 0, e um membro que volta é um
+agente novo, `<membro>#2`. Os dois dão a mesma simulação e os mesmos KPIs. `step_many()` não está
+disponível com topologia dinâmica. Veja
+[Um agente por membro](interfaces_flat_entity.md#um-agente-por-membro-citylearnparallelenv).
 
 **Várias comunidades.** O `MultiCommunityEnv` mantém um agente central por comunidade e lança um
 `ValueError` com `central_agent=False`; use o `MultiCommunityParallelEnv`, cujo `evaluate_v2()`

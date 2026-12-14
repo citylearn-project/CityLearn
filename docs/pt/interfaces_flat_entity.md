@@ -336,7 +336,7 @@ from citylearn import CityLearnParallelEnv
 env = CityLearnParallelEnv("pt_rec_4", interface="entity")
 observations, infos = env.reset()
 observations["Member_001"]
-# {"district": array (1, F), "building": array (1, F),
+# {"district": array (1, F), "building": array (1, F), "active": array (1,),
 #  "charger": array (1, F), "charger_mask": array (1,),
 #  "connected_ev": array (1, F), "connected_ev_mask": array (1,),
 #  "incoming_ev": array (1, F), "incoming_ev_mask": array (1,),
@@ -352,6 +352,7 @@ de entidades com o mesmo nome em `env.simulation.entity_specs["tables"]`:
 |---|---|
 | `district` | A linha do distrito, igual para todos os agentes: meteorologia, preços, calendário e totais da comunidade. |
 | `building` | A linha do edifício do próprio membro. |
+| `active` | 1 enquanto o membro está na comunidade, 0 caso contrário. |
 | `charger`, `storage`, `pv`, `deferrable_appliance` | Uma linha por posição dos ativos desse tipo do membro. |
 | `connected_ev`, `incoming_ev` | Uma linha por posição de carregador: o VE ligado a esse carregador, ou a chegar a ele (`incoming_ev` só quando o dataset tem dados de chegada). |
 | `<tabela>_mask` | Um valor por posição: 1 se a posição tem uma entidade neste passo, 0 caso contrário. Uma linha mascarada é zeros. |
@@ -361,7 +362,7 @@ com topologia estática e, com topologia dinâmica, cada carregador e eletrodom�
 começa ou que recebe num evento de topologia, mais uma posição de bateria e uma de PV. Um ativo
 mantém a sua posição durante o episódio, pelo que os espaços nunca mudam. `env.entity_slots(agent)`
 dá o ID do ativo em cada posição. Uma tabela sem posições fica de fora, pelo que um membro sem
-ativos observa só `district` e `building`. Os limites das observações são os da simulação para cada
+ativos observa só `district`, `building` e `active`. Os limites das observações são os da simulação para cada
 entidade com topologia estática e ilimitados com topologia dinâmica, porque os ativos futuros não
 são conhecidos; a interface de entidades não normaliza, por isso mantenha estatísticas por
 variável.
@@ -371,16 +372,32 @@ A ação de um agente é um `Dict` com uma linha `building` e uma linha por posi
 posições vazias são ignoradas. Um agente também pode dar o seu vetor de ações flat, pela ordem de
 `env.action_names[agent]`. Ambos chegam só aos equipamentos do próprio membro, com precisão total.
 
-Com `topology_mode="dynamic"`, `env.possible_agents` tem todos os membros que podem participar no
-episódio e `env.agents` os que estão ativos. Um membro que entra está em `env.agents` a partir do
-passo que o adiciona, cujo retorno tem a sua primeira observação e uma recompensa de 0. Um membro
-que sai recebe `terminations[agent] = True` no passo que o remove, com uma última observação cujas
-máscaras são 0. Um membro que sai e volta a entrar regressa com o mesmo ID, o que o teste da API do
-PettingZoo não prevê. Os ativos que entram e saem só alteram as máscaras do seu membro. Os KPIs e as
-séries do distrito mantêm o histórico dos membros que saíram.
+Com `topology_mode="dynamic"`, os membros entram e saem da comunidade durante o episódio. Os ativos
+que entram e saem só alteram as máscaras do seu membro, e os KPIs e as séries do distrito mantêm o
+histórico dos membros que saíram. Enquanto um membro não está na comunidade, porque ainda não
+entrou ou porque saiu, a sua observação tem só a linha do distrito, com `active` e todas as máscaras
+a 0. O argumento `departed_members` define o que mais os agentes veem; não altera a simulação nem
+os KPIs:
+
+| | `departed_members="mask"` (por omissão) | `departed_members="terminate"` |
+|---|---|---|
+| `env.agents` | Todos os membros que podem participar no episódio, durante todo o episódio, como `env.possible_agents`. | Os membros que estão na comunidade. |
+| Um membro que sai | Continua a ser um agente, com `active` a 0, recompensa 0 e a ação ignorada (pode ficar de fora). | Recebe `terminations[agent] = True` no passo que o remove e sai de `env.agents`. |
+| Um membro que entra | O seu `active` passa a 1. | Está em `env.agents` a partir do passo que o adiciona, com a primeira observação e uma recompensa de 0. |
+| Um membro que volta | O mesmo ID de agente, com `active` de novo a 1. | Um agente novo por estadia: `Building_3`, depois `Building_3#2`, `Building_3#3`... |
+| `terminations`, `truncations` | `False` até ao fim do episódio. | Como acima; `truncations` a `True` para todos os agentes no fim. |
+| Indicado para | Bibliotecas com um conjunto fixo de agentes, como o EPyMARL ou o BenchMARL. | Bibliotecas cujos agentes podem terminar e aparecer durante um episódio, como o RLlib. |
+
+Com `"terminate"`, as estadias contam-se no período de simulação (de `simulation_start_time_step` a
+`simulation_end_time_step`), pelo que uma estadia tem o mesmo ID em todos os episódios, e
+`env.possible_agents` tem todas as estadias que os eventos de topologia permitem. A informação de
+cada agente tem o nome do membro, `infos[agent]["member_id"]`, e a estadia, `infos[agent]["stint"]`,
+para partilhar uma política entre estadias. Uma estadia tem os espaços do seu membro.
 
 Os wrappers de vetores flat de `citylearn.wrappers` precisam da interface flat; o
-`RLlibMultiAgentEnv` e os agentes de `citylearn.agents.baseline` funcionam com as duas. Com as mesmas
+`RLlibMultiAgentEnv` e os agentes de `citylearn.agents.baseline` funcionam com as duas. O
+`RLlibMultiAgentEnv` usa `departed_members="terminate"`, exceto se os seus `env_kwargs` definirem
+outro valor. Com as mesmas
 ações, uma execução dá a mesma simulação, as mesmas recompensas e os mesmos KPIs que o modo
 descentralizado de entidades do CityLearn 3.x.
 

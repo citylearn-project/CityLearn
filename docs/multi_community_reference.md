@@ -146,11 +146,13 @@ kpis = env.evaluate_v2()  # community and portfolio rows, as MultiCommunityEnv.e
 env.close()
 ```
 
-It takes the same arguments as `MultiCommunityEnv`, except `central_agent` in `env_kwargs`. Each
+It takes the same arguments as `MultiCommunityEnv`, except `central_agent` in `env_kwargs`, plus
+`departed_members` (`"mask"`, the default, or `"terminate"`), which applies to every community. Each
 community is a `CityLearnParallelEnv` in `env.communities[community_id]`, with its own physics,
 reward, KPIs, interface and topology, and the agents and spaces described in
 [One agent per member](interfaces_flat_entity.md#one-agent-per-member-citylearnparallelenv):
-members of a dynamic community join and leave as there. Every agent's info holds its community's
+members of a dynamic community join and leave as there, and a member's later stints under
+`"terminate"` are `<community_id>/<member>#2`, `#3`... Every agent's info holds its community's
 step information; the wrapper information of `MultiCommunityEnv.step()`, such as `reward_total`, is
 in `env.portfolio_info`. `evaluate_v2()`, `scorecard()` and `export_final_kpis()` add the portfolio
 rows described below, and `env.simulation` is the `MultiCommunityEnv` that runs the communities.

@@ -127,10 +127,16 @@ asset table with a mask, and acts with a `Dict` of its own action tables or its 
 `env.simulation.observations` still holds the district's tables. See
 [One agent per member](interfaces_flat_entity.md#one-agent-per-member-citylearnparallelenv).
 
-**Dynamic topology.** `possible_agents` holds every member that can take part in the episode and
-`agents` the active ones. A member that leaves gets `terminations[agent] = True` in the step that
-removes it; a member that joins appears in `agents`, with its first observation and a reward of 0,
-in the step that adds it. `step_many()` is not available with a dynamic topology.
+**Dynamic topology.** In 3.x, the lists grew and shrank as members joined and left. In
+`CityLearnParallelEnv`, every entity observation has an `active` flag, 0 while the member is not in
+the community, and `departed_members` sets how the agents see such a member. By default
+(`"mask"`), `agents` holds every member that can take part in the episode for the whole episode,
+and a member that is not in the community has `active` 0, a reward of 0 and its action ignored.
+With `"terminate"`, a member that leaves gets `terminations[agent] = True` in the step that removes
+it, a member that joins appears in `agents` with a reward of 0, and a member that comes back is a
+new agent, `<member>#2`. Both give the same simulation and KPIs. `step_many()` is not available
+with a dynamic topology. See
+[One agent per member](interfaces_flat_entity.md#one-agent-per-member-citylearnparallelenv).
 
 **Multiple communities.** `MultiCommunityEnv` keeps one central agent per community and raises a
 `ValueError` for `central_agent=False`; use `MultiCommunityParallelEnv`, whose `evaluate_v2()` adds

@@ -146,11 +146,13 @@ kpis = env.evaluate_v2()  # linhas das comunidades e do portefólio, como MultiC
 env.close()
 ```
 
-Aceita os mesmos argumentos que o `MultiCommunityEnv`, exceto `central_agent` nos `env_kwargs`.
-Cada comunidade é um `CityLearnParallelEnv` em `env.communities[community_id]`, com a sua física,
-recompensa, KPIs, interface e topologia, e os agentes e espaços descritos em
+Aceita os mesmos argumentos que o `MultiCommunityEnv`, exceto `central_agent` nos `env_kwargs`, e
+ainda `departed_members` (`"mask"`, por omissão, ou `"terminate"`), que se aplica a todas as
+comunidades. Cada comunidade é um `CityLearnParallelEnv` em `env.communities[community_id]`, com a
+sua física, recompensa, KPIs, interface e topologia, e os agentes e espaços descritos em
 [Um agente por membro](interfaces_flat_entity.md#um-agente-por-membro-citylearnparallelenv): os
-membros de uma comunidade dinâmica entram e saem como aí. A informação de cada agente tem a
+membros de uma comunidade dinâmica entram e saem como aí, e as estadias seguintes de um membro com
+`"terminate"` são `<community_id>/<membro>#2`, `#3`... A informação de cada agente tem a
 informação do passo da sua comunidade; a informação do `MultiCommunityEnv.step()`, como
 `reward_total`, está em `env.portfolio_info`. `evaluate_v2()`, `scorecard()` e `export_final_kpis()`
 acrescentam as linhas de portefólio descritas abaixo, e `env.simulation` é o `MultiCommunityEnv` que

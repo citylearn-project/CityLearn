@@ -331,7 +331,7 @@ from citylearn import CityLearnParallelEnv
 env = CityLearnParallelEnv("pt_rec_4", interface="entity")
 observations, infos = env.reset()
 observations["Member_001"]
-# {"district": (1, F) array, "building": (1, F) array,
+# {"district": (1, F) array, "building": (1, F) array, "active": (1,) array,
 #  "charger": (1, F) array, "charger_mask": (1,) array,
 #  "connected_ev": (1, F) array, "connected_ev_mask": (1,) array,
 #  "incoming_ev": (1, F) array, "incoming_ev_mask": (1,) array,
@@ -347,6 +347,7 @@ entity table of the same name in `env.simulation.entity_specs["tables"]`:
 |---|---|
 | `district` | The district row, the same for every agent: weather, prices, calendar and community totals. |
 | `building` | The member's own building row. |
+| `active` | 1 while the member is in the community, 0 otherwise. |
 | `charger`, `storage`, `pv`, `deferrable_appliance` | One row per slot of the member's assets of that type. |
 | `connected_ev`, `incoming_ev` | One row per charger slot: the EV plugged into, or arriving at, that charger (`incoming_ev` only when the dataset has arrival data). |
 | `<table>_mask` | One value per slot: 1 if the slot holds an entity at this step, 0 otherwise. A masked row is zeros. |
@@ -355,8 +356,8 @@ A member has as many slots as assets it can hold during the episode: the assets 
 static topology, and under a dynamic one every charger and deferrable appliance it starts with or
 receives from a topology event, plus one battery and one PV slot. An asset keeps its slot for the
 episode, so the spaces never change. `env.entity_slots(agent)` gives the ID of the asset in each
-slot. A table without slots is left out, so a member without assets observes `district` and
-`building` only. Observation bounds are the simulation's for each entity under a static topology,
+slot. A table without slots is left out, so a member without assets observes `district`,
+`building` and `active` only. Observation bounds are the simulation's for each entity under a static topology,
 and unbounded under a dynamic one, since future assets are not known; the entity interface does
 not normalise, so keep running statistics per feature.
 
@@ -365,16 +366,31 @@ An agent's action is a `Dict` with a `building` row and one row per `charger` an
 empty slots are ignored. An agent can also give its flat action vector, in the order of
 `env.action_names[agent]`. Both reach only the member's own equipment, at full precision.
 
-With `topology_mode="dynamic"`, `env.possible_agents` holds every member that can take part in the
-episode and `env.agents` the active ones. A member that joins is in `env.agents` from the step
-that adds it, whose return holds its first observation and a reward of 0. A member that leaves
-gets `terminations[agent] = True` in the step that removes it, with a last observation whose masks
-are 0. A member that leaves and joins again comes back under the same ID, which PettingZoo's API
-test does not expect. Assets that come and go only change their member's masks. KPIs and district
-series keep the history of members that have left.
+With `topology_mode="dynamic"`, members join and leave the community during the episode. Assets
+that come and go only change their member's masks, and KPIs and district series keep the history of
+members that have left. While a member is not in the community, because it has not joined yet or
+has left, its observation holds only the district row, with `active` and every mask 0. The
+`departed_members` argument sets what else the agents see; it does not change the simulation or the
+KPIs:
+
+| | `departed_members="mask"` (default) | `departed_members="terminate"` |
+|---|---|---|
+| `env.agents` | Every member that can take part in the episode, for the whole episode, as `env.possible_agents`. | The members in the community. |
+| A member that leaves | Stays an agent with `active` 0, a reward of 0 and its action ignored (it can be left out). | Gets `terminations[agent] = True` in the step that removes it and leaves `env.agents`. |
+| A member that joins | Its `active` flag becomes 1. | Is in `env.agents` from the step that adds it, with its first observation and a reward of 0. |
+| A member that comes back | Same agent ID, `active` 1 again. | A new agent per stint: `Building_3`, then `Building_3#2`, `Building_3#3`... |
+| `terminations`, `truncations` | False until the episode ends. | As above; `truncations` True for every agent at the end. |
+| Suits | Libraries with a fixed set of agents, such as EPyMARL or BenchMARL. | Libraries whose agents can end and appear during an episode, such as RLlib. |
+
+Under `"terminate"`, stints are counted over the simulation period (`simulation_start_time_step`
+to `simulation_end_time_step`), so a stint has the same ID in every episode, and
+`env.possible_agents` holds every stint the topology events allow. Every info has the member's
+name, `infos[agent]["member_id"]`, and its stint, `infos[agent]["stint"]`, to share one policy
+across stints. A stint has its member's spaces.
 
 The flat-vector wrappers of `citylearn.wrappers` need the flat interface; `RLlibMultiAgentEnv` and
-the agents of `citylearn.agents.baseline` work with both. With the same actions, a rollout gives
+the agents of `citylearn.agents.baseline` work with both. `RLlibMultiAgentEnv` uses
+`departed_members="terminate"` unless its `env_kwargs` say otherwise. With the same actions, a rollout gives
 the same simulation, rewards and KPIs as the decentralised entity mode of CityLearn 3.x.
 
 ## Dynamic Topology Guidance
