@@ -951,7 +951,6 @@ class BuildingOpsService:
         washing_machine_actions: dict = None,
         escalator_actions: dict = None,
         electric_vehicle_storage_actions: dict = None,
-        market_bid_actions: dict = None,
     ):
         """Update demand and charge/discharge storage devices."""
 
@@ -1305,7 +1304,6 @@ class BuildingOpsService:
         washing_machine_actions: dict = None,
         escalator_actions: dict = None,
         electric_vehicle_storage_actions: dict = None,
-        market_bid_actions: dict = None,
     ):
         """Full dispatch path used during power outages or when dispatch hooks are overridden."""
 

@@ -1961,7 +1961,6 @@ class Building(Environment):
             deferrable_appliance_actions=deferrable_appliance_actions if deferrable_appliance_actions is not None else washing_machine_actions,
             escalator_actions=escalator_actions,
             electric_vehicle_storage_actions=electric_vehicle_storage_actions,
-            market_bid_actions=market_bid_actions,
         )
 
     def clear_step_electric_loads_for_action(self):
