@@ -54,9 +54,9 @@ on the current page.
    - **Post-release documentation checklist:**
      1. Confirm the `Sphinx build` (`build` and `deploy`) jobs succeeded for `vX.Y.Z`.
      2. Open `https://www.citylearn.net/X.Y.Z/` and verify the version banner and the
-        left-sidebar **Other versions** section show `X.Y.Z` as `(current)`.
+        left-sidebar **Versions** section show `X.Y.Z` as `(current)`.
      3. Open `https://www.citylearn.net/versions.json` and confirm `X.Y.Z` is listed
-        and selectable from both the top selector and **Other versions** in the sidebar.
+        and selectable from both the top selector and the **Versions** section in the sidebar.
      4. For a **final release** (no `a`/`b`/`rc` suffix), open both
         `https://www.citylearn.net/` and `https://www.citylearn.net/stable/` and
         confirm both serve `CityLearn X.Y.Z` (`stable (X.Y.Z)`), while
@@ -88,12 +88,14 @@ publishes to GitHub Pages (the `gh-pages` branch, custom domain from the `CUSTOM
 | `/stable/` | Explicit alias of the latest final (non-prerelease) release. | Together with that release. |
 | `/<version>/` (for example `/3.6.0/`) | Pinned documentation at tag `v<version>`. | A tag `v*` is pushed, or the workflow is run manually with `tag=v<version>`. |
 | `/dev/` | Development documentation from `master` (includes `Unreleased` changes). | Every push to `master`. |
-| `/versions.json` | Published versions read by the top selector and the **Other versions** sidebar section. | Every `master` or release deployment. |
+| `/versions.json` | Published versions read by the top selector and the **Versions** sidebar section. | Every `master` or release deployment. |
 
-Every page provides both a top version selector and an **Other versions** section in the left sidebar
+Every page provides both a top version selector and a **Versions** section in the left sidebar
 (`docs/source/_static/version_switcher.js`, `docs/source/_templates/layout.html`), built from `/versions.json`.
 Both show which version the reader is viewing and switch to the equivalent page in the chosen version when that
 page exists (`HTTP HEAD`), or to that version's home page when the page was added or renamed in another release.
+The sidebar lists `stable`, `dev` and the five newest releases; older releases are collapsed under an
+**Other versions** toggle, which opens automatically when the reader is viewing one of them.
 
 ### Initial rollout tags
 
@@ -112,7 +114,7 @@ first** and backfilling older releases one at a time:
 Deploying `v3.6.0` first ensures `versions.json` already records `3.6.0` before any historical tag runs, so older
 tags never temporarily become `stable`. Earlier `v3.0.0` to `v3.3.1` tags can also be backfilled one at a time on
 demand. A release build copies `layout.html` and `version_switcher.js` from `master`, so tags cut before this change
-still include both the banner selector and the **Other versions** sidebar section, while skipping notebook execution
+still include both the banner selector and the **Versions** sidebar section, while skipping notebook execution
 when `scripts/ci/run_notebooks.py --output-dir` is absent.
 
 Site staging details (`scripts/ci/prepare_docs_site.py`):
