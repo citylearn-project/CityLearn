@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Moving an existing project to CityLearn v3 &mdash; CityLearn 3.9.3 documentation</title>
+  <title>Moving an existing project to CityLearn v3 &mdash; CityLearn 3.10.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -18,7 +18,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d2a2d18c"></script>
+      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -113,7 +113,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#choose-the-interface-and-timestep">Choose the interface and timestep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#choose-the-evaluation-api">Choose the evaluation API</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#resolve-public-and-local-data-separately">Resolve public and local data separately</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#unreleased">Unreleased</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#upgrade-from-3-9-3-to-3-10-0">Upgrade from 3.9.3 to 3.10.0</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#configurable-community-market-type-attributes-and-p2p-double-auction">Configurable <code class="docutils literal notranslate"><span class="pre">community_market</span></code> (<code class="docutils literal notranslate"><span class="pre">type</span></code> + <code class="docutils literal notranslate"><span class="pre">attributes</span></code>) and P2P double auction</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#quebec-lstm-irradiance-inputs">Quebec LSTM irradiance inputs</a></li>
 </ul>
@@ -224,7 +224,7 @@
   changes listed under <a href="releases.html">Unreleased</a> that are not yet in a PyPI release.
   Use the version selector or the <strong>Versions</strong> section of the left sidebar to switch to the latest stable
   release or an earlier release (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on
-  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.9.3/docs">v3.9.3</a>.</p>
+  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.10.0/docs">v3.10.0</a>.</p>
 </div>
 
            <div itemprop="articleBody">
@@ -272,8 +272,8 @@ repository-relative path is not created by <code class="docutils literal notrans
 <p>The <a class="reference internal" href="releases.html"><span class="std std-doc">release history</span></a> retains version-specific changes and the
 development-line history.</p>
 </section>
-<section id="unreleased">
-<h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading"></a></h2>
+<section id="upgrade-from-3-9-3-to-3-10-0">
+<span id="upgrade-from-393-to-3100"></span><h2>Upgrade from 3.9.3 to 3.10.0<a class="headerlink" href="#upgrade-from-3-9-3-to-3-10-0" title="Link to this heading"></a></h2>
 <section id="configurable-community-market-type-attributes-and-p2p-double-auction">
 <span id="configurable-community_market-type--attributes-and-p2p-double-auction"></span><h3>Configurable <code class="docutils literal notranslate"><span class="pre">community_market</span></code> (<code class="docutils literal notranslate"><span class="pre">type</span></code> + <code class="docutils literal notranslate"><span class="pre">attributes</span></code>) and P2P double auction<a class="headerlink" href="#configurable-community-market-type-attributes-and-p2p-double-auction" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">schema[&quot;community_market&quot;]</span></code> now uses an explicit <code class="docutils literal notranslate"><span class="pre">type</span></code> + <code class="docutils literal notranslate"><span class="pre">attributes</span></code> structure (<code class="docutils literal notranslate"><span class="pre">enabled</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">attributes</span></code>, <code class="docutils literal notranslate"><span class="pre">kpis</span></code>) instead of flat settlement keys at the top level of <code class="docutils literal notranslate"><span class="pre">community_market</span></code>:</p>
