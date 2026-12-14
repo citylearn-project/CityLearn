@@ -32,7 +32,7 @@ Agent                                       Behaviour
                                             bid-based ``community_market`` mechanism is active.
 ==========================================  ==========================================================
 
-The three RBCs also run the HVAC (``heating_device``, ``cooling_device``,
+The four RBCs also run the HVAC (``heating_device``, ``cooling_device``,
 ``cooling_or_heating_device``) at the dataset's heating and cooling demand, as the
 BAU does (``hvac='dataset_demand'``, the default; pass ``hvac='off'`` for zero HVAC actions).
 They do not optimise the HVAC.
@@ -611,6 +611,17 @@ class RBCMarketPolicy(RBCSmartPolicy):
                         values_per_building[idx].tolist() if idx < len(values_per_building) else (),
                     )
                 )
+                if (
+                    getattr(env, 'interface', 'flat') == 'flat'
+                    and not env.central_agent
+                    and isinstance(observations, (list, tuple, np.ndarray))
+                    and idx < len(observations)
+                    and idx < len(env.observation_names)
+                    and len(observations[idx]) == len(env.observation_names[idx])
+                ):
+                    for k_flat, v_flat in zip(env.observation_names[idx], observations[idx]):
+                        if str(k_flat).startswith('market_'):
+                            obs_map[str(k_flat)] = float(v_flat)
                 self._apply_market_rules(
                     building=building,
                     actions=full,
@@ -639,20 +650,37 @@ class RBCMarketPolicy(RBCSmartPolicy):
         low = building.action_space.low
         high = building.action_space.high
 
+        obs_meta = getattr(building, 'observation_metadata', None) or {}
+        rob_svc = getattr(self.env.unwrapped, '_robustness_service', None)
+        missing_val = float(getattr(rob_svc, 'missing_replacement_value', -9999.0))
+
+        def _valid_obs(key: str) -> Optional[float]:
+            if key not in obs_map:
+                return None
+            if key in obs_meta and not bool(obs_meta[key]):
+                return None
+            val = float(obs_map[key])
+            if not np.isfinite(val) or abs(val - missing_val) <= 1.0e-6 or abs(val - (-9999.0)) <= 1.0e-6:
+                return None
+            return val
+
         # Causal estimate of passive non-battery net load (kWh/step): prefer derived 1h forecast when active,
         # falling back to settled previous-step non-shiftable load minus PV generation.
         ts_ratio = float(getattr(building, 'time_step_ratio', 1.0) or 1.0)
-        if 'forecast_net_next_1h_kw' in obs_map and float(obs_map.get('forecast_net_next_1h_kw', 0.0)) > -1.0e3:
-            passive_net_kwh = float(obs_map.get('forecast_net_next_1h_kw', 0.0)) * step_hours
+        f_net = _valid_obs('forecast_net_next_1h_kw')
+        if f_net is not None and f_net != -1.0:
+            passive_net_kwh = f_net * step_hours
         else:
-            if 'non_shiftable_load' in obs_map and float(obs_map.get('non_shiftable_load', 0.0)) > -1.0e3:
-                load_prev = float(obs_map.get('non_shiftable_load', 0.0)) * ts_ratio
-            elif 'load_power_kw' in obs_map and float(obs_map.get('load_power_kw', 0.0)) > -1.0e3:
-                load_prev = float(obs_map.get('load_power_kw', 0.0)) * step_hours
+            ns_load = _valid_obs('non_shiftable_load')
+            lp_kw = _valid_obs('load_power_kw')
+            if ns_load is not None:
+                load_prev = ns_load * ts_ratio
+            elif lp_kw is not None and lp_kw >= 0.0:
+                load_prev = lp_kw * step_hours
             else:
                 load_prev = 0.0
-            raw_pv = float(obs_map.get('solar_generation', 0.0))
-            pv_prev = raw_pv if raw_pv > -1.0e3 else 0.0
+            pv_val = _valid_obs('solar_generation')
+            pv_prev = pv_val if pv_val is not None and pv_val >= 0.0 else 0.0
             passive_net_kwh = load_prev - pv_prev
         if not np.isfinite(passive_net_kwh):
             passive_net_kwh = 0.0
@@ -698,8 +726,8 @@ class RBCMarketPolicy(RBCSmartPolicy):
         min_soc = max(0.0, 1.0 - dod)
 
         # 1. Step t contract backing via electrical_storage action (strictly from agent observation payload).
-        raw_q_cleared = float(obs_map.get('market_cleared_quantity_kwh', 0.0))
-        q_cleared_t = raw_q_cleared if np.isfinite(raw_q_cleared) and abs(raw_q_cleared) < 1.0e6 and raw_q_cleared > -9000.0 else 0.0
+        q_obs = _valid_obs('market_cleared_quantity_kwh')
+        q_cleared_t = q_obs if q_obs is not None and abs(q_obs) < 1.0e6 else 0.0
         bess_pos = pos_by_name.get('electrical_storage')
         if (
             self.deliver_cleared_contracts

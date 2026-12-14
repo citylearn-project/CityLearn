@@ -530,7 +530,7 @@ local_share_of_export = soma le / (soma le + soma ge)        indefinida se o den
 Quando `community_market` usa um mecanismo com lances (`type: "uniform_double_auction"` ou `MarketMechanism` próprio, `uses_bids: true`), `li_i = max(q_i, 0)`, `le_i = max(-q_i, 0)`, `gi_i = max(n_i - q_i, 0)` e `ge_i = max(q_i - n_i, 0)` seguem o contrato P2P fechado `(p*, q_i)` de cada participante (com compensação interna quando `participants` agrupa vários edifícios), `operator_balance` é identicamente `0` porque `soma_i q_i = 0` a preço uniforme, e são emitidos cinco KPIs adicionais de leilão:
 
 ```text
-district_community_market_clearing_rate_ratio                         = passos_com_clearing / passos_executados
+district_community_market_clearing_rate_ratio                         = passos_com_clearing / passos_com_leilao
 district_community_market_clearing_price_mean_eur_per_kwh             = (Σ_{t cleared} p*_t) / passos_com_clearing
 district_community_market_clearing_price_volume_weighted_eur_per_kwh  = (Σ_{t cleared} p*_t · V_t) / (Σ_{t cleared} V_t)
 district_community_market_traded_volume_total_kwh                     = Σ_{t cleared} V_t

@@ -1791,3 +1791,234 @@ def test_blind_audit_regressions_and_scientific_invariants(tmp_path):
     assert env_m4.community_market_mechanism.clear_calls == 2
     assert env_m4._community_market_service.current_contract.traded is False
 
+
+class _HighPriceCustomAuction(MarketMechanism):
+    """Custom mechanism clearing at 0.55 EUR/kWh (> 0.20 grid tariff) to verify observation_space bounds (`MED-4`)."""
+
+    uses_bids = True
+
+    def clear(self, *, bids_by_building, grid_import_prices, grid_export_prices, building_names, time_step):
+        b_names = [str(n) for n in building_names]
+        if len(b_names) < 2:
+            return MarketClearingResult.empty(b_names)
+        b0, b1 = b_names[0], b_names[1]
+        return MarketClearingResult(
+            price=0.50,
+            volume_kwh=1.0,
+            participant_quantities_kwh={b0: 1.0, b1: -1.0, **{n: 0.0 for n in b_names[2:]}},
+            building_quantities_kwh={b0: 1.0, b1: -1.0, **{n: 0.0 for n in b_names[2:]}},
+            building_prices={b0: 0.55, b1: 0.45, **{n: 0.50 for n in b_names[2:]}},
+        )
+
+
+def test_postfix_blind_audit_float32_and_edge_invariants(tmp_path):
+    """Verify every item uncovered by the post-fix differential Annex 96 and merge-gate blind audits:
+    - DEFECT-1: `np.float32` Gymnasium/entity action vectors and `float32`-cast `Pricing` series snap exact
+      discrete grid prices (`$0.10/kWh` on `$0.30/kWh` tariff and across 100 random tariffs) with 0 level shifts,
+      while off-grid limit prices still preserve strict individual rationality (`buy <= limit`, `sell >= limit`).
+    - MED-1: `RBCMarketPolicy` in `interface='flat'` produces identical trajectories regardless of
+      `schema['observation_bundles']['entity_market'] = False`.
+    - MED-2: Per-building `inactive_observations=['market_cleared_quantity_kwh']` (`-1.0` sentinel) does not
+      trigger a hallucinated `-1.0 kWh` battery discharge at `t = 0`.
+    - MED-3: Dynamic topology `add_member` cloning resets `_bid_scales_kwh` and `observation_space` cleanly across `env.reset()`.
+    - MED-4: Custom `MarketMechanism` clearing outside public grid tariffs satisfies `observation_space.contains(obs)`.
+    - MED-6a: Per-building `building_community_market_backed_export_total_kwh` never exceeds realized physical export
+      in multi-building `participants` teams even when one member phantom-sells and a 0-bidding teammate exports.
+    - LOW-1: `IndependentBalanceAudit` passes when `community_market.type` is an instantiated `SettlementMechanism`.
+    """
+    from citylearn.market import SettlementMechanism
+
+    # DEFECT-1a: Exhaustive float32 grid-snapping across 100 tariffs + strict off-grid IR check
+    uda = UniformDoubleAuction(price_step=0.01, grid_export_price=0.0)
+    for p_imp_raw in np.linspace(0.05, 0.95, 100):
+        p_imp_f32 = float(np.float32(p_imp_raw))
+        grid = build_price_grid(p_imp_f32, step=0.01, export_price=0.0)
+        for k, target_p in enumerate(grid):
+            # Encode via float32 action normalized against both float32 obs price and float64 CSV price
+            for denom in (p_imp_f32, float(p_imp_raw)):
+                p_norm_f32 = float(np.float32(target_p / denom))
+                decoded_p = min(p_norm_f32, 1.0) * p_imp_f32
+                buy_vec = uda._steps_to_grid_vector([(2.0, decoded_p)], grid)
+                sell_vec = uda._steps_to_grid_vector([(-2.0, decoded_p)], grid)
+                assert buy_vec[k] == pytest.approx(2.0, abs=1e-9)
+                if target_p <= p_imp_f32 + 1e-7:
+                    assert sell_vec[k] == pytest.approx(-2.0, abs=1e-9)
+        # Strict off-grid midpoint (0.015 -> buy must floor to 0.01, sell must ceil to 0.02)
+        if grid.size >= 3:
+            mid_p = float(grid[1]) + 0.004  # 40% into interval -> well outside price_tol (<= 1% of step)
+            assert uda._steps_to_grid_vector([(1.0, mid_p)], grid)[1] == pytest.approx(1.0, abs=1e-9)
+            assert uda._steps_to_grid_vector([(-1.0, mid_p)], grid)[2] == pytest.approx(-1.0, abs=1e-9)
+
+    # DEFECT-1b: Native float32 entity table action at $0.10 on $0.30 tariff clears 5.0 kWh at $0.10
+    f32_dir = tmp_path / "f32"
+    f32_dir.mkdir()
+    f32_schema = _write_synthetic_p2p_dataset(
+        f32_dir,
+        building_specs=[
+            {"name": "B1", "load_kwh": np.full(3, 5.0)},
+            {"name": "B2", "load_kwh": np.full(3, 0.5), "pv_nominal_power_kw": 6.0, "solar_w_per_kw": np.full(3, 1000.0)},
+        ],
+        n_steps=2,
+        prices=np.full(3, 0.30),
+        interface="entity",
+        community_market={"enabled": True, "type": "uniform_double_auction", "attributes": {"price_step": 0.01, "max_bid_quantity_kwh": 10.0}},
+    )
+    env_f32 = CityLearnEnv(f32_schema)
+    obs_e, _ = env_f32.reset()
+    p_next_col = env_f32.entity_specs["tables"]["building"]["features"].index("market_next_grid_import_price")
+    p_next_val = float(obs_e["tables"]["building"][0, p_next_col])
+    act_e = {
+        "tables": {
+            "building": np.array(
+                [[0.5, 0.10 / p_next_val], [-0.5, 0.10 / p_next_val]],
+                dtype=np.float32,
+            ),
+            "charger": np.zeros((0, 0), dtype=np.float32),
+            "deferrable_appliance": np.zeros((0, 0), dtype=np.float32),
+        }
+    }
+    assert env_f32.action_space.contains(act_e)
+    obs_e1, _, _, _, _ = env_f32.step(act_e)
+    assert obs_e1["meta"]["community_market"]["cleared_price"] == pytest.approx(0.10, abs=1e-9)
+    assert obs_e1["meta"]["community_market"]["cleared_volume_kwh"] == pytest.approx(5.0, abs=1e-6)
+
+    # MED-1 + MED-2: flat RBCMarketPolicy unaffected by entity_market=False; inactive_observations sentinel safe
+    m1_dir = tmp_path / "m1"
+    m1_dir.mkdir()
+    m1_base = _write_synthetic_p2p_dataset(
+        m1_dir,
+        building_specs=[
+            {"name": "B1", "load_kwh": np.array([1.5, 2.0, 2.5, 1.5]), "battery_capacity_kwh": 10.0, "battery_power_kw": 5.0},
+            {"name": "B2", "load_kwh": np.array([0.5, 0.5, 0.5, 0.5]), "pv_nominal_power_kw": 6.0, "solar_w_per_kw": np.full(4, 1000.0), "battery_capacity_kwh": 10.0, "battery_power_kw": 5.0},
+        ],
+        n_steps=3,
+        prices=np.full(4, 0.15),
+        community_market={"enabled": True, "type": "uniform_double_auction", "attributes": {"price_step": 0.01, "max_bid_quantity_kwh": 10.0}},
+    )
+    m1_with_false_bundle = deepcopy(m1_base)
+    m1_with_false_bundle["observation_bundles"] = {"entity_market": False}
+    costs_pair = []
+    for sc in (m1_base, m1_with_false_bundle):
+        e = CityLearnEnv(sc)
+        pol = RBCMarketPolicy(e)
+        o, _ = e.reset()
+        while not e.terminated:
+            o, _, _, _, _ = e.step(pol.predict(o))
+        costs_pair.append(sum(float(sum(b.net_electricity_consumption_cost[:e.time_step])) for b in e.buildings))
+    assert costs_pair[0] == pytest.approx(costs_pair[1], abs=1e-12)
+
+    m2_sc = deepcopy(m1_base)
+    m2_sc["buildings"]["B1"]["inactive_observations"] = ["market_cleared_quantity_kwh"]
+    env_m2 = CityLearnEnv(m2_sc)
+    pol_m2 = RBCMarketPolicy(env_m2)
+    obs_m2, _ = env_m2.reset()
+    act_m2_t0 = pol_m2.predict(obs_m2)
+    bess_idx = env_m2.action_names[0].index("electrical_storage")
+    assert act_m2_t0[0][bess_idx] == pytest.approx(0.0, abs=1e-9)
+
+    # MED-3: dynamic add_member cloning leaves zero leaked member in Episode 2 metadata or observation_space
+    dyn_dir = tmp_path / "dyn_reset"
+    dyn_dir.mkdir()
+    dyn_sc = _write_synthetic_p2p_dataset(
+        dyn_dir,
+        building_specs=[
+            {"name": "B1", "load_kwh": np.full(5, 2.0)},
+            {"name": "B2", "load_kwh": np.full(5, 1.0), "pv_nominal_power_kw": 5.0, "solar_w_per_kw": np.full(5, 1000.0)},
+        ],
+        n_steps=4,
+        interface="entity",
+        community_market={"enabled": True, "type": "uniform_double_auction", "attributes": {"price_step": 0.01}},
+    )
+    dyn_sc["topology_mode"] = "dynamic"
+    dyn_sc["topology_events"] = [
+        {"time_step": 2, "operation": "add_member", "source_member_id": "B2", "target_member_id": "Clone_99"},
+    ]
+    env_dyn = CityLearnEnv(dyn_sc)
+    env_dyn.reset()
+    ep1_t0_scales = dict(env_dyn.get_metadata()["community_market"]["bid_quantity_scale_kwh"])
+    ep1_t0_high = env_dyn.observation_space["tables"]["district"].high.copy()
+    pol_dyn = RBCMarketPolicy(env_dyn)
+    obs_d = env_dyn.observations
+    while not env_dyn.terminated:
+        obs_d, _, _, _, _ = env_dyn.step(pol_dyn.predict(obs_d))
+    assert "Clone_99" in env_dyn.get_metadata()["community_market"]["bid_quantity_scale_kwh"]
+    env_dyn.reset()
+    ep2_t0_scales = dict(env_dyn.get_metadata()["community_market"]["bid_quantity_scale_kwh"])
+    ep2_t0_high = env_dyn.observation_space["tables"]["district"].high.copy()
+    assert ep2_t0_scales == ep1_t0_scales
+    assert np.allclose(ep2_t0_high, ep1_t0_high)
+
+    # MED-4: custom mechanism clearing above grid tariff satisfies observation_space.contains(obs) in flat and entity
+    for iface in ("flat", "entity"):
+        hp_dir = tmp_path / f"hp_{iface}"
+        hp_dir.mkdir()
+        hp_sc = _write_synthetic_p2p_dataset(
+            hp_dir,
+            building_specs=[
+                {"name": "B1", "load_kwh": np.full(3, 2.0)},
+                {"name": "B2", "load_kwh": np.full(3, 1.0)},
+            ],
+            n_steps=2,
+            prices=np.full(3, 0.20),
+            interface=iface,
+            community_market={"enabled": True, "type": f"{__name__}._HighPriceCustomAuction", "attributes": {"max_bid_quantity_kwh": 5.0}},
+        )
+        env_hp = CityLearnEnv(hp_sc)
+        env_hp.reset()
+        pol_hp = RBCMarketPolicy(env_hp)
+        o_hp, _, _, _, _ = env_hp.step(pol_hp.predict(env_hp.observations))
+        if iface == "flat":
+            for i in range(2):
+                assert env_hp.observation_space[i].contains(np.asarray(o_hp[i], dtype=env_hp.observation_space[i].dtype))
+        else:
+            assert env_hp.observation_space["tables"]["building"].contains(o_hp["tables"]["building"])
+            assert env_hp.observation_space["tables"]["district"].contains(o_hp["tables"]["district"])
+
+    # MED-6a: in multi-building participants, phantom seller T1 (physically importing +1 kWh) gets 0.0 backed export!
+    bk_dir = tmp_path / "bk"
+    bk_dir.mkdir()
+    bk_sc = _write_synthetic_p2p_dataset(
+        bk_dir,
+        building_specs=[
+            {"name": "T1", "load_kwh": np.full(3, 1.0), "pv_nominal_power_kw": 0.0},
+            {"name": "T2", "load_kwh": np.full(3, 0.0), "pv_nominal_power_kw": 4.0, "solar_w_per_kw": np.full(3, 1000.0)},
+            {"name": "Buyer", "load_kwh": np.full(3, 4.0), "pv_nominal_power_kw": 0.0},
+        ],
+        n_steps=2,
+        community_market={
+            "enabled": True,
+            "type": "uniform_double_auction",
+            "attributes": {"price_step": 0.01, "participants": {"team": ["T1", "T2"]}, "max_bid_quantity_kwh": 10.0},
+        },
+    )
+    env_bk = CityLearnEnv(bk_sc)
+    env_bk.reset()
+    env_bk.step([[-0.4, 0.10], [0.0, 0.50], [0.4, 0.90]])
+    env_bk.step([[0.0, 0.50], [0.0, 0.50], [0.0, 0.50]])
+    df_bk = env_bk.evaluate_v2(include_business_as_usual=False)
+    t1_backed = float(df_bk.loc[(df_bk["name"] == "T1") & (df_bk["cost_function"] == "building_community_market_backed_export_total_kwh"), "value"].iloc[0])
+    t2_backed = float(df_bk.loc[(df_bk["name"] == "T2") & (df_bk["cost_function"] == "building_community_market_backed_export_total_kwh"), "value"].iloc[0])
+    assert t1_backed == pytest.approx(0.0, abs=1e-9)
+    assert t2_backed == pytest.approx(3.0, abs=1e-6)
+
+    # LOW-1: instantiated SettlementMechanism object passes IndependentBalanceAudit
+    sm_dir = tmp_path / "sm_obj"
+    sm_dir.mkdir()
+    sm_sc = _write_synthetic_p2p_dataset(
+        sm_dir,
+        building_specs=[
+            {"name": "B1", "load_kwh": np.full(3, 2.0)},
+            {"name": "B2", "load_kwh": np.full(3, 0.5), "pv_nominal_power_kw": 3.0, "solar_w_per_kw": np.full(3, 1000.0)},
+        ],
+        n_steps=2,
+        community_market={
+            "enabled": True,
+            "type": SettlementMechanism(local_price_ratio_to_grid_import=0.6, settlement_version=2, grid_export_price=0.04),
+        },
+    )
+    env_sm = CityLearnEnv(sm_sc)
+    env_sm.reset()
+    with IndependentBalanceAudit(env_sm) as audit_sm:
+        while not env_sm.terminated:
+            env_sm.step([[], []])
+        assert audit_sm.finish()["status"] == "pass"

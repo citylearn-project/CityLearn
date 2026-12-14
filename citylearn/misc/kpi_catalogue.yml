@@ -422,10 +422,12 @@
     levels:
     - district
     unit: ratio
-    en: Share of executed steps in which a bid-based community market cleared a positive peer-to-peer volume.
-      Emitted only when `community_market` uses an enabled bid-based mechanism. No BAU row.
-    pt: Fração dos passos executados em que um mercado comunitário baseado em lances fechou volume peer-to-peer
-      positivo. Só é emitido quando `community_market` usa um mecanismo ativo com lances. Sem linha BAU.
+    en: Share of executed auction-held steps (`t >= 1`) in which a bid-based community market cleared a positive
+      peer-to-peer volume; undefined when no auction step has executed yet. Emitted only when `community_market`
+      uses an enabled bid-based mechanism. No BAU row.
+    pt: Fração dos passos executados com leilão realizado (`t >= 1`) em que um mercado comunitário baseado em lances
+      fechou volume peer-to-peer positivo; indefinida quando nenhum passo com leilão foi ainda executado. Só é emitido
+      quando `community_market` usa um mecanismo ativo com lances. Sem linha BAU.
   - names: community_market_clearing_price_mean_eur_per_kwh
     levels:
     - district

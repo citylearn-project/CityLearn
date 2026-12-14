@@ -523,7 +523,7 @@ local_share_of_export = sum le / (sum le + sum ge)        undefined if the denom
 When `community_market` uses a bid-clearing mechanism (`type: "uniform_double_auction"` or custom `MarketMechanism`, `uses_bids: true`), `li_i = max(q_i, 0)`, `le_i = max(-q_i, 0)`, `gi_i = max(n_i - q_i, 0)` and `ge_i = max(q_i - n_i, 0)` follow each participant's locked P2P contract `(p*, q_i)` (with intra-aggregator netting when `participants` groups multiple buildings), `operator_balance` is identically `0` because `sum_i q_i = 0` at a uniform clearing price, and five additional auction diagnostics are emitted:
 
 ```text
-district_community_market_clearing_rate_ratio                         = cleared_steps / executed_steps
+district_community_market_clearing_rate_ratio                         = cleared_steps / auction_held_steps
 district_community_market_clearing_price_mean_eur_per_kwh             = (Σ_{t cleared} p*_t) / cleared_steps
 district_community_market_clearing_price_volume_weighted_eur_per_kwh  = (Σ_{t cleared} p*_t · V_t) / (Σ_{t cleared} V_t)
 district_community_market_traded_volume_total_kwh                     = Σ_{t cleared} V_t

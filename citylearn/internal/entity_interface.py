@@ -862,8 +862,12 @@ class CityLearnEntityInterfaceService:
 
         resolved = dict(self.DEFAULT_OBSERVATION_BUNDLES)
         market_uses_bids = bool(getattr(getattr(self.env, "_community_market_service", None), "uses_bids", False))
+        is_flat = getattr(self.env, "interface", "flat") == "flat"
         for bundle_name in resolved:
             default_flag = True if (bundle_name == self.MARKET_BUNDLE and market_uses_bids) else False
+            if is_flat and bundle_name == self.MARKET_BUNDLE and market_uses_bids:
+                resolved[bundle_name] = True
+                continue
             value = raw.get(bundle_name, default_flag)
             if isinstance(value, Mapping):
                 value = value.get("active", default_flag)

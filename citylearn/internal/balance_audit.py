@@ -345,9 +345,17 @@ class IndependentBalanceAudit:
         self._tariffs = {}
         root = Path(getattr(env, "root_directory", None) or env.schema.get("root_directory") or ".")
         market_cfg = env.schema.get("community_market") or {}
-        market_attrs = market_cfg.get("attributes") if isinstance(market_cfg.get("attributes"), dict) else {}
+        market_service = getattr(env, "_community_market_service", None)
+        mech = getattr(market_service, "mechanism", None)
+        mech_meta = mech.get_metadata() if mech is not None else {}
+        mech_tariffs = getattr(mech, "tariff_files", None) or {}
+        market_attrs = (
+            market_cfg.get("attributes")
+            if isinstance(market_cfg.get("attributes"), dict)
+            else mech_meta
+        )
         for name, filename in (
-            (market_attrs.get("tariff_files") or market_cfg.get("tariff_files") or {}).items()
+            (market_attrs.get("tariff_files") or mech_tariffs or market_cfg.get("tariff_files") or {}).items()
         ):
             with (root / filename).open() as stream:
                 self._tariffs[name] = list(csv.DictReader(stream))
@@ -798,8 +806,13 @@ class IndependentBalanceAudit:
                 float(row["community_sell_price"]),
             )
         config = self.env.schema.get("community_market") or {}
-        attrs = config.get("attributes") if isinstance(config.get("attributes"), dict) else config
         market_service = getattr(self.env, "_community_market_service", None)
+        mech_meta = (
+            market_service.mechanism.get_metadata()
+            if getattr(market_service, "mechanism", None) is not None
+            else {}
+        )
+        attrs = config.get("attributes") if isinstance(config.get("attributes"), dict) else (mech_meta or config)
         if bool(getattr(market_service, "uses_bids", False)):
             export = float(getattr(getattr(market_service, "mechanism", None), "grid_export_price", 0.0) or 0.0)
             return price, export, 0.0, 0.0
@@ -939,9 +952,14 @@ class IndependentBalanceAudit:
         imports = np.maximum([rows[n]["net"] for n in names], 0.0)
         exports = np.maximum([-rows[n]["net"] for n in names], 0.0)
         config = env.schema.get("community_market") or {}
-        attrs = config.get("attributes") if isinstance(config.get("attributes"), dict) else config
-        financial = bool(env.community_market_enabled)
         market_service = getattr(env, "_community_market_service", None)
+        mech_meta = (
+            market_service.mechanism.get_metadata()
+            if getattr(market_service, "mechanism", None) is not None
+            else {}
+        )
+        attrs = config.get("attributes") if isinstance(config.get("attributes"), dict) else (mech_meta or config)
+        financial = bool(env.community_market_enabled)
         uses_bids = financial and bool(getattr(market_service, "uses_bids", False))
         physical_trading = (not financial) or uses_bids or bool(
             getattr(env, "community_market_local_enabled", attrs.get("local_trading_enabled", True))

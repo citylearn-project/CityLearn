@@ -2349,6 +2349,9 @@ class CityLearnEnv(Environment, Env):
         self._comparison_initial_configuration = reference_configuration(self)
         # Taken here because the dynamic topology adds and removes devices during the episode.
         self._comparison_initial_equipment = equipment(self)
+        self._last_community_market_settlement = []
+        self._community_market_settlement_history = MarketSettlementHistory()
+        self._community_market_service.reset()
         from citylearn.internal.market_config import market_configuration
         self._comparison_initial_market = market_configuration(self)
 
@@ -2379,9 +2382,6 @@ class CityLearnEnv(Environment, Env):
             self._feeder_import_exceedance_kw = None
             self._feeder_export_exceedance_kw = None
             self._feeder_recorded_length = 0
-        self._last_community_market_settlement = []
-        self._community_market_settlement_history = MarketSettlementHistory()
-        self._community_market_service.reset()
         self._observations_cache = None
         self._observations_cache_time_step = -1
         self._reset_seed_explicit = seed is not None

@@ -323,6 +323,10 @@ class MarketMechanism:
         """Reset episode-local state for stateful custom mechanisms."""
         pass
 
+    def price_bounds(self, grid_min: float, grid_max: float) -> Tuple[float, float]:
+        """Allowed observation-space price bounds ``(low, high)`` for cleared P2P prices."""
+        return (min(-1.0e6, float(grid_min)), max(1.0e6, float(grid_max)))
+
     def clear(
         self,
         *,
@@ -507,24 +511,29 @@ class UniformDoubleAuction(MarketMechanism):
             return vec
         low_grid = float(price_grid[0])
         high_grid = float(price_grid[-1])
+        grid_step = float(price_grid[1] - price_grid[0]) if price_grid.size > 1 else 1.0
+        price_tol = min(max(TOL, 5.0e-7 * max(1.0, abs(high_grid), abs(low_grid))), 0.01 * max(grid_step, TOL))
         for raw_qty, raw_price in steps:
             qty = float(raw_qty)
             price = float(raw_price)
             if not (math.isfinite(qty) and math.isfinite(price)) or abs(qty) <= TOL:
                 continue
             if qty > 0.0:
-                if price < low_grid - TOL:
+                if price < low_grid - price_tol:
                     continue
-                idx = int(np.searchsorted(price_grid, price + TOL, side='right')) - 1
+                idx = int(np.searchsorted(price_grid, price + price_tol, side='right')) - 1
                 idx = min(max(idx, 0), price_grid.size - 1)
                 vec[idx] += qty
             else:
-                if price > high_grid + TOL:
+                if price > high_grid + price_tol:
                     continue
-                idx = int(np.searchsorted(price_grid, price - TOL, side='left'))
+                idx = int(np.searchsorted(price_grid, price - price_tol, side='left'))
                 idx = min(max(idx, 0), price_grid.size - 1)
                 vec[idx] += qty
         return vec
+
+    def price_bounds(self, grid_min: float, grid_max: float) -> Tuple[float, float]:
+        return (min(0.0, float(grid_min)), max(0.0, float(grid_max)))
 
     @staticmethod
     def _eligible_net_at_level(vec: np.ndarray, level_idx: int) -> float:
@@ -643,7 +652,10 @@ class CityLearnCommunityMarketService:
         self.mechanism_type: Optional[str] = None
         self.mechanism: Optional[MarketMechanism] = None
         self._bid_scales_kwh: Dict[str, float] = {}
+        self._initial_buildings: List[Any] = []
         self._known_buildings: List[Any] = []
+        self._scales_topology_version: int = -1
+        self._had_dynamic_scale_mutation: bool = False
         self._current_contract: MarketClearingResult = MarketClearingResult.empty()
         self._auction_held_current_step: bool = False
         self._last_settled_clearing: Optional[MarketClearingResult] = None
@@ -676,7 +688,10 @@ class CityLearnCommunityMarketService:
         self.mechanism_type = mechanism_type
         self.mechanism = mechanism
         self._bid_scales_kwh = {}
+        self._initial_buildings = []
         self._known_buildings = []
+        self._scales_topology_version = -1
+        self._had_dynamic_scale_mutation = False
         self.reset()
 
     def action_names(self) -> Tuple[str, ...]:
@@ -720,8 +735,11 @@ class CityLearnCommunityMarketService:
 
     def initialize_buildings(self, buildings: Sequence[Any]) -> None:
         """Compute fixed, deterministic per-building bid quantity scales (kWh/step)."""
+        self._initial_buildings = list(buildings)
         self._bid_scales_kwh = {}
         self._known_buildings = self._collect_all_known_buildings(buildings)
+        self._scales_topology_version = int(getattr(self.env, 'topology_version', 0) or 0)
+        self._had_dynamic_scale_mutation = False
         if self.mechanism is None:
             return
         known_names = self._known_building_names_from_schema(self._known_buildings)
@@ -811,6 +829,8 @@ class CityLearnCommunityMarketService:
             if finite.size > 0:
                 lo = min(lo, float(np.min(finite)))
                 hi = max(hi, float(np.max(finite)))
+        if self.mechanism is not None:
+            return self.mechanism.price_bounds(lo, hi)
         return float(lo), float(hi)
 
     def clear_terminal_state(self) -> None:
@@ -824,6 +844,22 @@ class CityLearnCommunityMarketService:
     def reset(self) -> None:
         if self.mechanism is not None:
             self.mechanism.reset()
+        if self.uses_bids and (self._initial_buildings or getattr(self.env, '_all_buildings', None)):
+            seed_buildings = self._initial_buildings or list(getattr(self.env, 'buildings', ()) or ())
+            was_mutated = self._had_dynamic_scale_mutation
+            self._bid_scales_kwh = {}
+            self._known_buildings = self._collect_all_known_buildings(seed_buildings)
+            self._scales_topology_version = int(getattr(self.env, 'topology_version', 0) or 0)
+            self._had_dynamic_scale_mutation = False
+            fixed = self.mechanism.max_bid_quantity_kwh if self.mechanism is not None else None
+            for building in self._known_buildings:
+                if fixed is not None:
+                    self._bid_scales_kwh[str(building.name)] = float(fixed)
+                else:
+                    self._bid_scales_kwh[str(building.name)] = self._estimate_building_exchange_limit_kwh(building)
+            if was_mutated:
+                for building in self._known_buildings:
+                    building.observation_space = building.estimate_observation_space()
         self.clear_terminal_state()
         self._last_settled_clearing = None
         self._step_auction_records = []
@@ -971,21 +1007,38 @@ class CityLearnCommunityMarketService:
             return self._current_contract
 
         t_next = int(getattr(self.env, 'time_step', 0))
+        cur_topo_ver = int(getattr(self.env, 'topology_version', 0) or 0)
+        topo_changed = cur_topo_ver != self._scales_topology_version
         grid_import_prices: Dict[str, float] = {}
         grid_export_prices: Dict[str, float] = {}
         bids_by_building: Dict[str, List[Tuple[float, float]]] = {}
-        added_new_member = False
+        scales_mutated = False
         for building in buildings:
             name = str(building.name)
-            if name not in self._bid_scales_kwh:
-                self._bid_scales_kwh[name] = (
+            if name not in self._bid_scales_kwh or (topo_changed and self.mechanism.max_bid_quantity_kwh is None):
+                new_scale = (
                     float(self.mechanism.max_bid_quantity_kwh)
                     if self.mechanism.max_bid_quantity_kwh is not None
                     else self._estimate_building_exchange_limit_kwh(building)
                 )
-                self._known_buildings = self._collect_all_known_buildings(buildings)
-                building.observation_space = building.estimate_observation_space()
-                added_new_member = True
+                if self._bid_scales_kwh.get(name) != new_scale:
+                    self._bid_scales_kwh[name] = new_scale
+                    scales_mutated = True
+        if topo_changed:
+            self._scales_topology_version = cur_topo_ver
+        if scales_mutated:
+            self._had_dynamic_scale_mutation = True
+            self._known_buildings = self._collect_all_known_buildings(buildings)
+            for b_existing in self._known_buildings:
+                b_existing.observation_space = b_existing.estimate_observation_space()
+            entity_svc = getattr(self.env, '_entity_service', None)
+            if entity_svc is not None:
+                entity_svc.invalidate()
+            rf = getattr(self.env, 'reward_function', None)
+            if rf is not None:
+                rf.env_metadata = self.env.get_metadata()
+        for building in buildings:
+            name = str(building.name)
             p_imp, p_exp = self._grid_prices_at(building, t_next)
             grid_import_prices[name] = p_imp
             grid_export_prices[name] = p_exp
@@ -995,12 +1048,6 @@ class CityLearnCommunityMarketService:
                 grid_import_price=p_imp,
                 grid_export_price=p_exp,
             )
-        if added_new_member:
-            for b_existing in self._known_buildings:
-                b_existing.observation_space = b_existing.estimate_observation_space()
-            rf = getattr(self.env, 'reward_function', None)
-            if rf is not None:
-                rf.env_metadata = self.env.get_metadata()
 
         result = self.mechanism.clear(
             bids_by_building=bids_by_building,
@@ -1207,8 +1254,23 @@ class CityLearnCommunityMarketService:
                 team_ext_sell = max(-q_pid, 0.0)
                 team_net_export = max(-float(e_vec.sum()), 0.0)
                 team_backed = min(team_ext_sell, team_net_export)
+                phys_exports = np.maximum(-e_vec, 0.0)
                 member_ext_sells = np.maximum(-q_shares, 0.0)
-                sell_sum = float(member_ext_sells.sum())
+                # First credit each selling member up to its own realized physical export; attribute any
+                # remaining team-backed export across physically exporting teammates up to their remaining export.
+                direct_cap = np.minimum(member_ext_sells, phys_exports)
+                direct_sum = float(direct_cap.sum())
+                if team_backed <= TOL:
+                    backed_vec = np.zeros(len(members), dtype='float64')
+                elif direct_sum >= team_backed - TOL and direct_sum > TOL:
+                    backed_vec = direct_cap * (team_backed / direct_sum)
+                else:
+                    backed_vec = direct_cap.copy()
+                    rem_backed = max(team_backed - direct_sum, 0.0)
+                    rem_cap = np.maximum(phys_exports - backed_vec, 0.0)
+                    rem_cap_sum = float(rem_cap.sum())
+                    if rem_backed > TOL and rem_cap_sum > TOL:
+                        backed_vec += rem_cap * min(1.0, rem_backed / rem_cap_sum)
 
                 for idx, name in enumerate(members):
                     p_imp = float(p_imp_vec[idx])
@@ -1235,10 +1297,7 @@ class CityLearnCommunityMarketService:
                     )
                     cost = external_p2p_cost + internal_and_grid_cost
                     counterfactual = float(counterfactual_vec[idx])
-                    if sell_sum > TOL:
-                        step_backed[name] = float(team_backed * (float(member_ext_sells[idx]) / sell_sum))
-                    else:
-                        step_backed[name] = 0.0
+                    step_backed[name] = float(backed_vec[idx])
                     rows_by_name[name] = {
                         'building': name,
                         'local_import_kwh': float(local_in),
