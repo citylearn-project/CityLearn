@@ -706,7 +706,8 @@ def main():
     subparser_simulate.add_argument('-ke', '--env_kwargs', dest='env_kwargs', type=json.loads, help=(
         'Initialization parameters for `citylearn.citylearn.CityLearnEnv`. The key `central_agent`, which defaults '
         'to the schema key of the same name, picks the environment: true for `CityLearnEnv`, with one central agent, '
-        'false for `citylearn.parallel_env.CityLearnParallelEnv`, with one agent per building.'))
+        'false for `citylearn.parallel_env.CityLearnParallelEnv`, with one agent per building, which also takes '
+        '`departed_members` ("mask" or "terminate"). The built-in agents act the same in both.'))
     subparser_simulate.add_argument('-ka', '--agent_kwargs', dest='agent_kwargs', type=json.loads, help=(
         'Initialization parameters for agent class.'))
     subparser_simulate.add_argument('-w', '--wrappers', dest='wrappers', type=str, nargs='+', help=(

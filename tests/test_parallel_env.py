@@ -187,15 +187,40 @@ def _dynamic_schema(start, end):
     return schema
 
 
+def _rejoin_schema():
+    """The dynamic demo around Building_18 leaving at 3200, with Building_5 leaving at 3199 and coming back at 3203."""
+
+    schema = _dynamic_schema(3196, 3207)
+    schema['topology_events'] = [
+        *schema['topology_events'],
+        {'id': 'leave_5', 'time_step': 3199, 'operation': 'remove_member', 'target_member_id': 'Building_5'},
+        {'id': 'rejoin_5', 'time_step': 3203, 'operation': 'add_member', 'target_member_id': 'Building_5'},
+    ]
+    return schema
+
+
+def _sample(env, agents=None):
+    return {a: env.action_space(a).sample() for a in (env.agents if agents is None else agents)}
+
+
 def test_parallel_api_test_passes_on_the_entity_interface():
     env = CityLearnParallelEnv(_schema('pt_rec_4'), episode_time_steps=24, random_seed=0, render_mode='none')
     parallel_api_test(env, num_cycles=30)
 
 
-@pytest.mark.parametrize('window', [(996, 1007), (1497, 1504), (3196, 3207)], ids=['join', 'assets', 'leave'])
-def test_parallel_api_test_passes_on_a_dynamic_topology(window):
-    env = CityLearnParallelEnv(_dynamic_schema(*window), random_seed=0, render_mode='none')
+@pytest.mark.parametrize('departed_members', ['mask', 'terminate'])
+@pytest.mark.parametrize('schema', [
+    lambda: _dynamic_schema(996, 1007), lambda: _dynamic_schema(1497, 1504), lambda: _dynamic_schema(3196, 3207),
+    _rejoin_schema,
+], ids=['join', 'assets', 'leave', 'rejoin'])
+def test_parallel_api_test_passes_on_a_dynamic_topology(schema, departed_members):
+    env = CityLearnParallelEnv(schema(), random_seed=0, render_mode='none', departed_members=departed_members)
     parallel_api_test(env, num_cycles=30)
+
+
+def test_departed_members_must_be_mask_or_terminate():
+    with pytest.raises(ValueError, match='departed_members'):
+        CityLearnParallelEnv(_dynamic_schema(996, 1000), departed_members='drop')
 
 
 def test_entity_agents_observe_their_own_rows_and_masks():
@@ -203,19 +228,21 @@ def test_entity_agents_observe_their_own_rows_and_masks():
     observations, _ = env.reset()
 
     assert env.possible_agents == ['Member_001', 'Member_002', 'Member_003', 'Member_004']
-    # Member_004 has no assets: it observes the district and its building only.
-    assert set(env.observation_space('Member_004').spaces) == {'district', 'building'}
+    # Member_004 has no assets: it observes the district, its building and its active flag only.
+    assert set(env.observation_space('Member_004').spaces) == {'district', 'building', 'active'}
     assert set(env.action_space('Member_002').spaces) == {'building', 'deferrable_appliance'}
     assert env.entity_slots('Member_002') == {
         'deferrable_appliance': ['Member_002/DEF-M002-01', 'Member_002/DEF-M002-02'],
     }
     assert env.observation_names['Member_001']['connected_ev'] == env.simulation.entity_specs['tables']['ev']['features']
+    assert 'active' not in env.observation_names['Member_001']
 
     payload = env.simulation.observations
     building_ids = env.simulation.entity_specs['tables']['building']['ids']
 
     for agent, observation in observations.items():
         assert env.observation_space(agent).contains(observation)
+        assert observation['active'].tolist() == [1.0]
         assert np.array_equal(observation['district'][0], payload['tables']['district'][0])
         assert np.array_equal(observation['building'][0], payload['tables']['building'][building_ids.index(agent)])
 
@@ -236,32 +263,128 @@ def test_entity_actions_reach_their_own_assets():
     assert parsed['Member_003']['electric_vehicle_storage_actions'] == {'CHG-M003-01': 0.0}
 
 
-def test_a_member_that_leaves_terminates_and_one_that_joins_appears():
+def test_masked_members_stay_agents_while_out_of_the_community():
     env = CityLearnParallelEnv(_dynamic_schema(996, 1003), random_seed=0, render_mode='none')
+    observations, _ = env.reset()
+
+    assert env.departed_members == 'mask'
+    assert env.agents == env.possible_agents and 'Building_18' in env.agents
+    assert observations['Building_18']['active'].tolist() == [0.0]
+    assert not observations['Building_18']['charger_mask'].any() and not observations['Building_18']['building'].any()
+    assert np.array_equal(observations['Building_18']['district'], observations['Building_1']['district'])
+
+    # The action of a member out of the community is ignored and can be left out.
+    while 'Building_18' not in [b.name for b in env.buildings]:
+        observations, rewards, terminations, truncations, _ = env.step(_sample(env, [a for a in env.agents if a != 'Building_18']))
+        assert env.agents == env.possible_agents
+        assert not any(terminations.values()) and not any(truncations.values())
+
+    assert observations['Building_18']['active'].tolist() == [1.0]
+    assert observations['Building_18']['charger_mask'].tolist() == [1.0]
+    assert rewards['Building_18'] == 0.0
+
+    with pytest.raises(KeyError, match='Missing actions'):
+        env.step(_sample(env, [a for a in env.agents if a != 'Building_18']))
+
+    env = CityLearnParallelEnv(_rejoin_schema(), random_seed=0, render_mode='none')
+    env.reset()
+    seen = []
+
+    while env.agents:
+        observations, rewards, terminations, truncations, _ = env.step(_sample(env))
+        seen.append(observations['Building_5']['active'][0])
+        assert set(observations) == set(env.possible_agents)
+
+        if not observations['Building_5']['active'][0]:
+            assert not observations['Building_5']['building'].any()
+
+    # Building_5 leaves at 3199 and comes back at 3203 under the same agent ID; the episode ends with truncations.
+    assert seen == [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    assert all(truncations.values()) and not any(terminations.values())
+
+
+def test_terminated_members_end_and_come_back_as_a_new_stint():
+    env = CityLearnParallelEnv(_dynamic_schema(996, 1003), random_seed=0, render_mode='none', departed_members='terminate')
     env.reset()
     assert 'Building_18' in env.possible_agents and 'Building_18' not in env.agents
 
     while 'Building_18' not in env.agents:
-        observations, rewards, terminations, truncations, _ = env.step({a: env.action_space(a).sample() for a in env.agents})
+        observations, rewards, terminations, truncations, _ = env.step(_sample(env))
 
     assert observations['Building_18']['charger_mask'].tolist() == [1.0]
     assert rewards['Building_18'] == 0.0 and terminations['Building_18'] is False
 
-    env = CityLearnParallelEnv(_dynamic_schema(3196, 3203), random_seed=0, render_mode='none')
+    env = CityLearnParallelEnv(_rejoin_schema(), random_seed=0, render_mode='none', departed_members='terminate')
+    assert [a for a in env.possible_agents if a.startswith('Building_5')] == ['Building_5', 'Building_5#2']
+    assert env.observation_space('Building_5#2') is env.observation_space('Building_5')
     env.reset()
 
-    while 'Building_18' in env.agents:
-        observations, rewards, terminations, truncations, _ = env.step({a: env.action_space(a).sample() for a in env.agents})
+    while 'Building_5' in env.agents:
+        observations, rewards, terminations, truncations, infos = env.step(_sample(env))
 
-    assert terminations['Building_18'] is True and truncations['Building_18'] is False
-    assert not observations['Building_18']['charger_mask'].any()
-    assert 'Building_18' in rewards
+    assert terminations['Building_5'] is True and truncations['Building_5'] is False
+    assert observations['Building_5']['active'].tolist() == [0.0] and not observations['Building_5']['building'].any()
+    assert 'Building_5' in rewards and infos['Building_5']['member_id'] == 'Building_5'
 
     with pytest.raises(KeyError, match='not active'):
-        env.step({a: env.action_space(a).sample() for a in env.possible_agents})
+        env.step(_sample(env, env.possible_agents))
 
     with pytest.raises(NotImplementedError, match='step_many'):
-        env.step_many({a: env.action_space(a).sample() for a in env.agents}, repeat_steps=2)
+        env.step_many(_sample(env), repeat_steps=2)
+
+    while 'Building_5#2' not in env.agents:
+        observations, rewards, terminations, truncations, infos = env.step(_sample(env))
+
+    assert observations['Building_5#2']['active'].tolist() == [1.0]
+    assert rewards['Building_5#2'] == 0.0
+    assert infos['Building_5#2']['member_id'] == 'Building_5' and infos['Building_5#2']['stint'] == 2
+    assert env.action_names['Building_5#2'] == list(next(b for b in env.buildings if b.name == 'Building_5').active_actions)
+
+
+def test_departed_members_does_not_change_the_simulation():
+    """The same actions give the same simulation, rewards and KPIs in both modes."""
+
+    results = {}
+
+    for mode in ['mask', 'terminate']:
+        env = CityLearnParallelEnv(_rejoin_schema(), random_seed=0, render_mode='none', departed_members=mode)
+        env.reset()
+        rewards, tables, time_step = [], [], 0
+
+        while env.agents:
+            members = env._member_agents()
+            actions = {
+                agent: np.full(len(env.action_names[agent]), 0.4 * np.sin(time_step + i), dtype='float32')
+                for i, agent in enumerate(members.values())
+            }
+            _, step_rewards, _, _, _ = env.step(actions)
+            rewards.append({member: step_rewards[agent] for member, agent in members.items()})
+            tables.append({k: np.array(v) for k, v in env.simulation.observations['tables'].items()})
+            time_step += 1
+
+        results[mode] = rewards, tables, env.evaluate_v2()
+        env.close()
+
+    (mask_rewards, mask_tables, mask_kpis), (terminate_rewards, terminate_tables, terminate_kpis) = results.values()
+    assert mask_rewards == terminate_rewards
+    assert all(
+        np.array_equal(a[k], b[k], equal_nan=True) for a, b in zip(mask_tables, terminate_tables, strict=True) for k in a
+    )
+    assert mask_kpis.equals(terminate_kpis)
+
+
+@pytest.mark.parametrize('departed_members', ['mask', 'terminate'])
+def test_entity_agents_predict_take_and_return_agent_dictionaries(departed_members):
+    from citylearn.agents.baseline import BusinessAsUsualAgent
+
+    env = CityLearnParallelEnv(_rejoin_schema(), random_seed=0, render_mode='none', departed_members=departed_members)
+    agent = BusinessAsUsualAgent(env)
+    observations, _ = env.reset()
+
+    while env.agents:
+        actions = agent.predict(observations)
+        assert set(actions) == set(env._member_agents().values())
+        observations, _, _, _, _ = env.step(actions)
 
 
 # --- CityLearnEnv is central-only ---------------------------------------------------------------------------------

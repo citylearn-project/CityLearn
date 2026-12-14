@@ -82,7 +82,7 @@ def _assert_tables_close(actual, expected, label):
         np.testing.assert_allclose(actual[name], table, rtol=RTOL, atol=ATOL, equal_nan=True, err_msg=f'{label} {name}')
 
 
-def _make_env(case):
+def _make_env(case, departed_members='mask'):
     if 'window' in case:
         schema = DataSet().get_schema(case['dataset'])
         schema['simulation_start_time_step'], schema['simulation_end_time_step'] = case['window']
@@ -92,7 +92,9 @@ def _make_env(case):
         schema = case['dataset']
         kwargs = {'episode_time_steps': case['episode_time_steps']}
 
-    return CityLearnParallelEnv(schema, interface='entity', random_seed=0, render_mode='none', **kwargs)
+    return CityLearnParallelEnv(
+        schema, interface='entity', random_seed=0, render_mode='none', departed_members=departed_members, **kwargs,
+    )
 
 
 def _action_tables(env, agent, values):
@@ -126,11 +128,11 @@ def _tables(env):
     return {name: np.array(table, dtype=np.float64) for name, table in env.simulation.observations['tables'].items()}
 
 
-def _rollout(case, as_tables=True):
-    env = _make_env(case)
+def _rollout(case, as_tables=True, departed_members='mask'):
+    env = _make_env(case, departed_members)
     observations, _ = env.reset()
     record = {
-        'members': [list(env.agents)],
+        'members': [[b.name for b in env.buildings]],
         'table_ids': [{name: spec['ids'] for name, spec in env.simulation.entity_specs['tables'].items()}],
         'observations': [observations],
         'tables': [_tables(env)],
@@ -149,9 +151,9 @@ def _rollout(case, as_tables=True):
             ]
             actions[building.name] = _action_tables(env, building.name, values) if as_tables else np.array(values)
 
-        acting = list(env.agents)
+        # The reference holds the rewards of the members in the community at the start of each step.
+        acting = [b.name for b in env.buildings]
         observations, rewards, terminations, _, _ = env.step(actions)
-        assert list(rewards)[:len(acting)] == acting
         record['members'].append([b.name for b in env.buildings])
         record['table_ids'].append({name: spec['ids'] for name, spec in env.simulation.entity_specs['tables'].items()})
         record['observations'].append(observations)
@@ -163,11 +165,14 @@ def _rollout(case, as_tables=True):
     return env, record
 
 
-@pytest.fixture(scope='module', params=CASES)
+@pytest.fixture(scope='module', params=[
+    (name, mode) for name in CASES for mode in (['mask', 'terminate'] if name.startswith('dynamic') else ['mask'])
+], ids=lambda param: '-'.join(param))
 def case_rollout(request):
-    case = _REFERENCE['cases'][request.param]
-    env, record = _rollout(case)
-    yield request.param, case, env, record
+    name, mode = request.param
+    case = _REFERENCE['cases'][name]
+    env, record = _rollout(case, departed_members=mode)
+    yield name, case, env, record
     env.close()
 
 
@@ -209,9 +214,12 @@ def test_agent_observations_are_their_rows_of_the_entity_tables(case_rollout):
     for observations, tables, ids in zip(record['observations'], record['tables'], record['table_ids']):
         for agent, observation in observations.items():
             if agent not in ids['building']:
-                # A member that left in this step: its last observation has masks 0.
+                # A member out of the community: its observation has the active flag and masks 0.
+                assert observation['active'].tolist() == [0.0] and not observation['building'].any()
                 assert all(not observation[k].any() for k in observation if k.endswith('_mask'))
                 continue
+
+            assert observation['active'].tolist() == [1.0]
 
             assert np.array_equal(observation['district'][0], np.float32(tables['district'][0]))
             assert np.array_equal(observation['building'][0], np.float32(tables['building'][ids['building'].index(agent)]))
@@ -226,20 +234,21 @@ def test_agent_observations_are_their_rows_of_the_entity_tables(case_rollout):
 
 def test_departed_and_joined_members(case_rollout):
     name, _, env, record = case_rollout
+    masked = env.departed_members == 'mask'
 
     if name == 'dynamic_join':
         step = next(i for i, members in enumerate(record['members']) if 'Building_18' in members)
         assert step > 0
-        assert 'Building_18' in record['observations'][step]
+        assert ('Building_18' in record['observations'][step - 1]) is masked
+        assert record['observations'][step]['Building_18']['active'].tolist() == [1.0]
         assert record['terminations'][step - 1]['Building_18'] is False
 
     elif name == 'dynamic_leave':
         step = next(i for i, members in enumerate(record['members']) if 'Building_18' not in members)
-        assert record['terminations'][step - 1]['Building_18'] is True
+        assert record['terminations'][step - 1]['Building_18'] is not masked
         assert not any(v for k, v in record['terminations'][step - 1].items() if k != 'Building_18')
-        observation = record['observations'][step]['Building_18']
-        assert all(not observation[k].any() for k in observation if k.endswith('_mask'))
-        assert all('Building_18' not in observations for observations in record['observations'][step + 1:])
+        assert record['observations'][step]['Building_18']['active'].tolist() == [0.0]
+        assert all(('Building_18' in observations) is masked for observations in record['observations'][step + 1:])
         # The member that left keeps its history in the KPIs.
         assert 'Building_18' in set(env.evaluate_v2()['name'])
 

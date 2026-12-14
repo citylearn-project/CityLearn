@@ -1,6 +1,7 @@
 """Multi-agent CityLearn: one agent per community member through the PettingZoo Parallel API."""
 
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Sequence, Tuple, Union
+from bisect import bisect_right
+from typing import Any, Callable, Dict, Iterable, List, Literal, Mapping, Sequence, Tuple, Union
 
 from gymnasium import Env, spaces
 import numpy as np
@@ -13,6 +14,7 @@ from citylearn.citylearn import CityLearnEnv
 __all__ = ['CityLearnParallelEnv']
 
 AgentID = str
+DEPARTED_MEMBERS = ('mask', 'terminate')
 
 
 class _PerBuildingCityLearnEnv(CityLearnEnv):
@@ -49,6 +51,10 @@ class CityLearnParallelEnv(ParallelEnv):
         :py:class:`citylearn.wrappers.ClippedObservationWrapper`, applied in order to the per-building simulation
         before it is exposed as a ``ParallelEnv``. They see the per-building lists that the simulation returns, and
         need the flat interface.
+    departed_members: {'mask', 'terminate'}, default: 'mask'
+        How a dynamic topology shows a member that is not in the community, because it has not joined yet or has
+        left: as an agent whose ``active`` flag is 0 (``'mask'``), or by ending its agent (``'terminate'``). See
+        Notes. It changes only the agents' view; the simulation and KPIs are the same.
     **kwargs: Any
         Other :py:class:`citylearn.citylearn.CityLearnEnv` arguments, e.g. `buildings`, `episode_time_steps`,
         `reward_function`, `random_seed`, `interface` or `topology_mode`. `central_agent` is not accepted.
@@ -78,38 +84,60 @@ class CityLearnParallelEnv(ParallelEnv):
     Observation bounds are the simulation's for each entity under a static topology, and unbounded under a dynamic
     one, whose future assets are not known in advance; the entity interface does not normalize observations.
 
-    **Dynamic topology** (``topology_mode='dynamic'``). :py:attr:`possible_agents` holds every member that can
-    take part in the episode and :py:attr:`agents` the active ones. A member that leaves gets ``terminations`` True
-    in the step that removes it, with a last observation whose masks are 0, and leaves :py:attr:`agents`. A member that
-    joins is in :py:attr:`agents` from the step that adds it, whose return holds its first observation and a reward
-    of 0. Assets that come and go inside a member only change that member's masks. A member that leaves and later
-    joins again comes back with the same agent ID; PettingZoo's API test does not expect an agent to come back.
-    The simulation, KPIs and district series keep the history of members that have left.
+    Every entity observation also has ``active``, one value: 1 while the member is in the community, 0 otherwise, in
+    which case the observation holds only the district row and every mask is 0.
+
+    **Dynamic topology** (``topology_mode='dynamic'``). Members join and leave the community during the episode.
+    Assets that come and go inside a member only change that member's masks. The simulation, KPIs and district series
+    keep the history of members that have left. `departed_members` sets how the agents see a member that is not in
+    the community:
+
+    * ``'mask'`` (default): :py:attr:`possible_agents` and :py:attr:`agents` hold every member that can take part in
+      the episode, for the whole episode, as libraries with a fixed set of agents expect. While a member is not in
+      the community, its ``active`` flag is 0, its reward is 0 and its action is ignored (it can be left out), and
+      `terminations` and `truncations` stay False until the episode ends. A member that joins or comes back keeps its
+      agent ID, with ``active`` 1 again.
+    * ``'terminate'``: :py:attr:`agents` holds the members in the community. A member that leaves gets
+      `terminations` True in the step that removes it, with a last observation whose ``active`` flag is 0, and leaves
+      :py:attr:`agents`. A member that joins is in :py:attr:`agents` from the step that adds it, whose return holds
+      its first observation and a reward of 0. Each stay of a member in the community (a stint) is its own agent,
+      because PettingZoo does not let an agent come back: the member's name for its first stint in the simulation
+      period (from `simulation_start_time_step` to `simulation_end_time_step`), then ``'<member>#2'``,
+      ``'<member>#3'``... :py:attr:`possible_agents` holds every stint that the topology events allow, so a stint has
+      the same ID in every episode, and every info has the member's name, ``member_id``, and its stint, ``stint``.
     """
 
     metadata = {'name': 'citylearn_parallel_v0', 'render_modes': ['none', 'during', 'end'], 'is_parallelizable': True}
 
-    def __init__(self, schema: Any, *, wrappers: Sequence[Callable[[Env], Env]] = None, **kwargs: Any):
+    def __init__(
+        self, schema: Any, *, wrappers: Sequence[Callable[[Env], Env]] = None,
+        departed_members: Literal['mask', 'terminate'] = 'mask', **kwargs: Any,
+    ):
         if 'central_agent' in kwargs:
             raise TypeError(
                 'CityLearnParallelEnv has one agent per building and does not take central_agent. '
                 'For one central agent, use citylearn.CityLearnEnv.'
             )
 
-        self._attach(_PerBuildingCityLearnEnv(schema, **kwargs), wrappers)
+        _check_departed_members(departed_members)
+        self._attach(_PerBuildingCityLearnEnv(schema, **kwargs), wrappers, departed_members)
 
     @classmethod
     def _from_simulation(
         cls, simulation: _PerBuildingCityLearnEnv, wrappers: Sequence[Callable[[Env], Env]] = None,
+        departed_members: Literal['mask', 'terminate'] = 'mask',
     ) -> 'CityLearnParallelEnv':
         """A CityLearnParallelEnv over an existing per-building simulation, e.g. a community of MultiCommunityEnv."""
 
         env = cls.__new__(cls)
-        env._attach(simulation, wrappers)
+        env._attach(simulation, wrappers, departed_members)
 
         return env
 
-    def _attach(self, simulation: _PerBuildingCityLearnEnv, wrappers: Sequence[Callable[[Env], Env]] = None):
+    def _attach(
+        self, simulation: _PerBuildingCityLearnEnv, wrappers: Sequence[Callable[[Env], Env]] = None,
+        departed_members: str = 'mask',
+    ):
         env: Env = simulation
 
         try:
@@ -119,13 +147,25 @@ class CityLearnParallelEnv(ParallelEnv):
             self._env = env
             self._simulation = simulation
             self.render_mode = simulation.render_mode
+            self.departed_members = departed_members
             self._entity = _EntityAgentLayout(simulation) if simulation.interface == 'entity' else None
-            self.possible_agents: List[AgentID] = (
-                [b.name for b in simulation.buildings] if self._entity is None else list(self._entity.possible_agents)
+            members = [b.name for b in simulation.buildings] if self._entity is None else list(self._entity.members)
+            # Under 'terminate', the time steps at which each member enters the community, which number its stints.
+            self._entries = (
+                _member_entries(simulation, members)
+                if departed_members == 'terminate' and simulation.topology_mode == 'dynamic' else None
             )
+            pairs = [
+                (_stint_agent(member, stint), member)
+                for member in members
+                for stint in range(1, 1 + (1 if self._entries is None else max(1, len(self._entries[member]))))
+            ]
+            self.possible_agents: List[AgentID] = [agent for agent, _ in pairs]
 
             if len(set(self.possible_agents)) != len(self.possible_agents):
                 raise ValueError(f'Building names must be unique to serve as agent IDs, got {self.possible_agents}.')
+
+            self._member_of: Dict[AgentID, str] = dict(pairs)
 
         except Exception:
             simulation.close()
@@ -162,10 +202,11 @@ class CityLearnParallelEnv(ParallelEnv):
     ]:
         """Apply one action per agent and advance the simulation by one control step.
 
-        `actions` maps every agent in :py:attr:`agents` to an action in its :py:meth:`action_space`.
+        `actions` maps every agent in :py:attr:`agents` to an action in its :py:meth:`action_space`; the action of a
+        member that is not in the community is ignored and can be left out.
         """
 
-        acting = list(self.agents)
+        acting = self._member_agents()
         observations, rewards, terminated, truncated, info = self._env.step(self._simulation_actions(actions))
 
         return self._transition(acting, observations, rewards, terminated, truncated, info)
@@ -176,7 +217,8 @@ class CityLearnParallelEnv(ParallelEnv):
 
         self.agents = self._active_agents()
         self._sync_spaces()
-        observations = self._observation_dict(observations, self.agents)
+        current = self._member_agents()
+        observations = self._observation_dict(observations, self.agents, current)
 
         return observations, self._info_dict(info, self.agents)
 
@@ -220,7 +262,7 @@ class CityLearnParallelEnv(ParallelEnv):
                 'repeated steps: call step() once per step.'
             )
 
-        acting = list(self.agents)
+        acting = self._member_agents()
         observations, rewards, terminated, truncated, info = self._env.step_many(
             self._simulation_actions(actions),
             repeat_steps=repeat_steps,
@@ -230,7 +272,7 @@ class CityLearnParallelEnv(ParallelEnv):
 
         if isinstance(info, Mapping) and 'substep_rewards' in info:
             info = dict(info)
-            info['substep_rewards'] = [self._reward_dict(acting, r) for r in info['substep_rewards']]
+            info['substep_rewards'] = [self._reward_dict(list(acting.values()), r) for r in info['substep_rewards']]
 
         return self._transition(acting, observations, rewards, terminated, truncated, info)
 
@@ -246,11 +288,13 @@ class CityLearnParallelEnv(ParallelEnv):
 
     def state(self) -> np.ndarray:
         """Global state: every possible agent's last observation, flattened and concatenated in
-        :py:attr:`possible_agents` order. Under the entity interface, an agent that is not active contributes its
-        observation with masks 0."""
+        :py:attr:`possible_agents` order. Under the entity interface, an agent whose member is not in the community,
+        or is in it as another stint, contributes an observation whose ``active`` flag is 0."""
 
         if self._entity is not None:
-            observations = self._entity.observations(self._simulation.observations, self.possible_agents)
+            observations = self._observation_dict(
+                self._simulation.observations, self.possible_agents, self._member_agents(),
+            )
 
             return np.concatenate([
                 spaces.flatten(self.observation_spaces[a], observations[a]).astype('float32') for a in self.possible_agents
@@ -309,15 +353,18 @@ class CityLearnParallelEnv(ParallelEnv):
         the columns of each table of its observation under the entity interface."""
 
         if self._entity is not None:
-            return {agent: self._entity.observation_columns(agent) for agent in self.possible_agents}
+            return {agent: self._entity.observation_columns(self._member_of[agent]) for agent in self.possible_agents}
 
         return dict(zip(self.possible_agents, self._wrapper_attr('observation_names')))
 
     @property
     def action_names(self) -> Dict[AgentID, List[str]]:
-        """Names of each active agent's actions, in the order of its flat action vector."""
+        """Names of the actions of each agent whose member is in the community, in the order of its flat action
+        vector."""
 
-        return {b.name: list(b.active_actions) for b in self._simulation.buildings}
+        agents = self._member_agents()
+
+        return {agents[b.name]: list(b.active_actions) for b in self._simulation.buildings}
 
     def entity_slots(self, agent: AgentID) -> Dict[str, List[Union[str, None]]]:
         """Under the entity interface, the canonical ID of the asset in each slot of `agent`'s asset tables, None for
@@ -326,7 +373,7 @@ class CityLearnParallelEnv(ParallelEnv):
         if self._entity is None:
             raise ValueError("entity_slots is only available with interface='entity'.")
 
-        return self._entity.slot_ids(agent)
+        return self._entity.slot_ids(self._member_of[agent])
 
     def evaluate(self, **kwargs) -> pd.DataFrame:
         """KPIs of the episode, as :py:meth:`citylearn.citylearn.CityLearnEnv.evaluate`."""
@@ -367,7 +414,22 @@ class CityLearnParallelEnv(ParallelEnv):
         if self._simulation.terminated or self._simulation.truncated:
             return []
 
-        return [b.name for b in self._simulation.buildings]
+        if self.departed_members == 'mask':
+            return list(self.possible_agents)
+
+        return list(self._member_agents().values())
+
+    def _member_agents(self) -> Dict[str, AgentID]:
+        """The agent of every member in the community, in the order of the simulation's buildings."""
+
+        members = [b.name for b in self._simulation.buildings]
+
+        if self._entries is None:
+            return {member: member for member in members}
+
+        time_step = self._simulation.episode_tracker.episode_start_time_step + self._simulation.time_step
+
+        return {member: _stint_agent(member, bisect_right(self._entries[member], time_step)) for member in members}
 
     def _wrapper_attr(self, name: str) -> Any:
         getter = getattr(self._env, 'get_wrapper_attr', None)
@@ -379,8 +441,8 @@ class CityLearnParallelEnv(ParallelEnv):
 
         if self._entity is not None:
             for agent in self.possible_agents:
-                self.observation_spaces[agent] = self._entity.observation_spaces[agent]
-                self.action_spaces[agent] = self._entity.action_spaces[agent]
+                self.observation_spaces[agent] = self._entity.observation_spaces[self._member_of[agent]]
+                self.action_spaces[agent] = self._entity.action_spaces[self._member_of[agent]]
 
             return
 
@@ -405,7 +467,7 @@ class CityLearnParallelEnv(ParallelEnv):
 
         unknown = sorted(set(actions) - set(self.possible_agents), key=str)
         inactive = sorted((set(actions) & set(self.possible_agents)) - set(self.agents), key=str)
-        missing = [a for a in self.agents if a not in actions]
+        missing = [a for a in self._member_agents().values() if a not in actions]
 
         if unknown:
             raise KeyError(f'Unknown agent ID(s) in actions: {unknown}. Agents are the building names: {self.possible_agents}.')
@@ -417,16 +479,37 @@ class CityLearnParallelEnv(ParallelEnv):
             raise KeyError(f'Missing actions for agent(s) {missing}: every agent acts at every step.')
 
     def _simulation_actions(self, actions: Mapping[AgentID, Any]) -> Any:
+        """The actions of the members in the community, as the simulation takes them."""
+
         self._check_actions(actions)
+        member_actions = {member: actions[agent] for member, agent in self._member_agents().items()}
 
         if self._entity is not None:
-            return self._entity.simulation_actions(actions)
+            return self._entity.simulation_actions(member_actions)
 
-        return [_as_action_vector(actions[agent]) for agent in self.possible_agents]
+        return [_as_action_vector(member_actions[b.name]) for b in self._simulation.buildings]
 
-    def _observation_dict(self, observations: Any, agents: Sequence[AgentID]) -> Dict[AgentID, Any]:
+    def _actions_by_agent(self, actions: Sequence[Any]) -> Dict[AgentID, Any]:
+        """One action per member in the community, in the order of the simulation's buildings, keyed by agent."""
+
+        return dict(zip(self._member_agents().values(), actions))
+
+    def _observation_dict(
+        self, observations: Any, agents: Sequence[AgentID], current: Mapping[str, AgentID],
+    ) -> Dict[AgentID, Any]:
+        """Each of `agents`' observation; `current` maps every member in the community to its agent."""
+
         if self._entity is not None:
-            return self._entity.observations(observations, agents)
+            # An agent whose member is not in the community, or is in it as another stint, sees itself as inactive.
+            present = {a: self._member_of[a] for a in agents if current.get(self._member_of[a]) == a}
+            absent = {a: self._member_of[a] for a in agents if a not in present}
+            present_observations = self._entity.observations(observations, list(present.values()))
+            absent_observations = self._entity.observations(observations, list(set(absent.values())), active=False)
+
+            return {
+                a: present_observations[present[a]] if a in present else absent_observations[absent[a]]
+                for a in agents
+            }
 
         observations = list(observations)
 
@@ -444,27 +527,45 @@ class CityLearnParallelEnv(ParallelEnv):
         return {agent: float(reward) for agent, reward in zip(agents, rewards)}
 
     def _info_dict(self, info: Mapping[str, Any], agents: Sequence[AgentID]) -> Dict[AgentID, dict]:
-        # Every agent gets its own dictionary with the step's shared information.
-        return {agent: dict(info) for agent in agents}
+        # Every agent gets its own dictionary with the step's shared information; under 'terminate', also its
+        # member and stint.
+        if self.departed_members == 'mask':
+            return {agent: dict(info) for agent in agents}
 
-    def _transition(self, acting: Sequence[AgentID], observations, rewards, terminated, truncated, info):
+        return {
+            agent: {**info, 'member_id': self._member_of[agent], 'stint': _stint_number(agent, self._member_of[agent])}
+            for agent in agents
+        }
+
+    def _transition(self, acting: Mapping[str, AgentID], observations, rewards, terminated, truncated, info):
+        """The per-agent return of a step; `acting` maps every member that was in the community at the start of the
+        step, and acted, to its agent."""
+
         terminated, truncated = bool(terminated), bool(truncated)
-        active = [b.name for b in self._simulation.buildings]
-        joined = [a for a in active if a not in acting]
-        departed = set(acting) - set(active)
-        agents = list(acting) + joined
-        observations = self._observation_dict(observations, agents)
-        rewards = {**self._reward_dict(acting, rewards), **dict.fromkeys(joined, 0.0)}
+        current = self._member_agents()
+        rewards = self._reward_dict(list(acting.values()), rewards)
+
+        if self.departed_members == 'mask':
+            agents = list(self.possible_agents)
+            departed = set()
+
+        else:
+            departed = {agent for member, agent in acting.items() if current.get(member) != agent}
+            agents = list(acting.values()) + [a for a in current.values() if a not in rewards]
+
+        observations = self._observation_dict(observations, agents, current)
+        rewards = {agent: rewards.get(agent, 0.0) for agent in agents}
         terminations = {agent: terminated or agent in departed for agent in agents}
         truncations = dict.fromkeys(agents, truncated)
         infos = self._info_dict(info, agents)
-        self.agents = [] if terminated or truncated else active
+        self.agents = [] if terminated or truncated else self._active_agents()
 
         return observations, rewards, terminations, truncations, infos
 
 
 class _EntityAgentLayout:
-    """Splits the entity tables of the per-building simulation into one observation and one action per member.
+    """Splits the entity tables of the per-building simulation into one observation and one action per member; its
+    spaces, slots, observations and actions are keyed by member (building) name.
 
     Each member has a fixed number of slots per asset table: the assets it has under a static topology, or every
     asset it can hold during the episode under a dynamic one. An asset keeps its slot for the whole episode; the
@@ -485,13 +586,13 @@ class _EntityAgentLayout:
         self.ev_relations = [
             (key, edge) for key, edge in self.EV_RELATIONS if edge in observation_space['edges'].spaces
         ]
-        self.possible_agents, capacity = self._members_and_capacity()
+        self.members, capacity = self._members_and_capacity()
         self.capacity = capacity
         self._slots: Dict[AgentID, Dict[str, Dict[str, int]]] = {}
         self._topology_version = None
         self.reset()
-        self.observation_spaces = {a: self._observation_space(a) for a in self.possible_agents}
-        self.action_spaces = {a: self._action_space(a) for a in self.possible_agents}
+        self.observation_spaces = {m: self._observation_space(m) for m in self.members}
+        self.action_spaces = {m: self._action_space(m) for m in self.members}
 
     # Layout -------------------------------------------------------------
 
@@ -559,7 +660,7 @@ class _EntityAgentLayout:
         }
 
     def reset(self):
-        self._slots = {a: {t: {} for t in self.ASSET_TABLES} for a in self.possible_agents}
+        self._slots = {m: {t: {} for t in self.ASSET_TABLES} for m in self.members}
         self._topology_version = None
         self._update_slots()
 
@@ -659,6 +760,7 @@ class _EntityAgentLayout:
             'building': spaces.Box(
                 *self._bounds(tables['building'], [] if building_row is None else [building_row], 1), dtype=np.float32,
             ),
+            'active': _mask_space(1),
         }
 
         for table in self._observed_asset_tables(agent):
@@ -705,7 +807,7 @@ class _EntityAgentLayout:
         columns = {}
 
         for key in self.observation_spaces[agent].spaces:
-            if key.endswith('_mask'):
+            if key.endswith('_mask') or key == 'active':
                 continue
 
             table = 'ev' if key in dict(self.ev_relations) else key
@@ -715,26 +817,30 @@ class _EntityAgentLayout:
 
     # Observations -------------------------------------------------------
 
-    def observations(self, payload: Mapping[str, Any], agents: Sequence[AgentID]) -> Dict[AgentID, Dict[str, np.ndarray]]:
-        """Each agent's observation from the simulation's entity payload; an inactive agent's has masks 0."""
+    def observations(
+        self, payload: Mapping[str, Any], agents: Sequence[AgentID], active: bool = True,
+    ) -> Dict[AgentID, Dict[str, np.ndarray]]:
+        """Each member's observation from the simulation's entity payload. A member that is not in the community, or
+        every member when `active` is False, gets only the district row, with the ``active`` flag and masks 0."""
 
         self._update_slots()
         tables = payload['tables']
         edges = payload.get('edges', {})
         observations = {}
+        wanted = set()
 
         for agent in agents:
             space = self.observation_spaces[agent]
             observation = {key: np.zeros(box.shape, dtype=np.float32) for key, box in space.spaces.items()}
             observation['district'][0] = tables['district'][0]
-            building_row = self._building_rows.get(agent)
+            building_row = self._building_rows.get(agent) if active else None
 
             if building_row is not None:
                 observation['building'][0] = tables['building'][building_row]
+                observation['active'][0] = 1.0
+                wanted.add(agent)
 
             observations[agent] = observation
-
-        wanted = set(agents)
 
         for table in self.ASSET_TABLES:
             for row, (owner, slot) in self._rows.get(table, {}).items():
@@ -807,6 +913,60 @@ class _EntityAgentLayout:
             vectors.append(vector)
 
         return vectors
+
+
+def _check_departed_members(value: Any):
+    if value not in DEPARTED_MEMBERS:
+        raise ValueError(f'departed_members must be one of {list(DEPARTED_MEMBERS)}, got {value!r}.')
+
+
+def _stint_agent(member: str, stint: int) -> AgentID:
+    """The agent ID of a member's `stint`-th stay in the community: its name, then '<member>#2', '<member>#3'..."""
+
+    return member if stint <= 1 else f'{member}#{stint}'
+
+
+def _stint_number(agent: AgentID, member: str) -> int:
+    return 1 if agent == member else int(agent[len(member) + 1:])
+
+
+def _member_entries(simulation: CityLearnEnv, members: Sequence[str]) -> Dict[str, List[int]]:
+    """The time steps, in the data set's timeline, at which each member enters the community during the simulation
+    period: its start for a member that is in the community then, and every applied ``add_member`` event after it.
+
+    It replays the topology events as the simulation applies them: events up to `simulation_start_time_step` set the
+    community at its start, and ``add_member`` and ``remove_member`` only change a member that is out, or in.
+    """
+
+    topology = simulation._topology_service
+    tracker = simulation.episode_tracker
+    start, end = tracker.simulation_start_time_step, tracker.simulation_end_time_step
+    active = set(topology._initial_active_member_ids)
+    entries = {member: [] for member in members}
+    started = False
+
+    for event in [*topology._events, None]:
+        if not started and (event is None or event.time_step > start):
+            for member in active:
+                entries[member].append(start)
+
+            started = True
+
+        if event is None or event.time_step > end:
+            break
+
+        member = event.target_member_id
+
+        if event.operation == 'add_member' and member not in active:
+            active.add(member)
+
+            if started:
+                entries[member].append(event.time_step)
+
+        elif event.operation == 'remove_member':
+            active.discard(member)
+
+    return entries
 
 
 def _mask_space(count: int) -> spaces.Box:

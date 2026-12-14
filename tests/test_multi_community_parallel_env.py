@@ -138,24 +138,58 @@ def test_each_community_runs_as_its_own_parallel_env_and_the_portfolio_adds_its_
             community.close()
 
 
-def test_a_dynamic_community_has_members_that_join():
+def _dynamic_community(start, end, extra_events=()):
     schema = _schema('citylearn_three_phase_dynamic_topology_demo')
-    schema['simulation_start_time_step'], schema['simulation_end_time_step'] = 996, 1003
-    env = MultiCommunityParallelEnv(communities=[
-        {'community_id': 'demo', 'schema': schema, 'env_kwargs': {'render_mode': 'none', 'random_seed': 0}},
-    ])
+    schema['simulation_start_time_step'], schema['simulation_end_time_step'] = start, end
+    schema['topology_events'] = [*schema['topology_events'], *extra_events]
+
+    return {'community_id': 'demo', 'schema': schema, 'env_kwargs': {'render_mode': 'none', 'random_seed': 0}}
+
+
+def test_a_dynamic_community_has_members_that_join():
+    env = MultiCommunityParallelEnv(communities=[_dynamic_community(996, 1003)])
 
     try:
-        env.reset()
-        assert 'demo/Building_18' in env.possible_agents and 'demo/Building_18' not in env.agents
+        observations, _ = env.reset()
+        # Under 'mask', a member out of the community is an agent with the active flag 0.
+        assert env.agents == env.possible_agents and 'demo/Building_18' in env.agents
+        assert observations['demo/Building_18']['active'].tolist() == [0.0]
 
-        while 'demo/Building_18' not in env.agents:
+        while not observations['demo/Building_18']['active'][0]:
             observations, rewards, *_ = env.step({a: env.action_space(a).sample() for a in env.agents})
 
-        assert rewards['demo/Building_18'] == 0.0 and 'demo/Building_18' in observations
+        assert rewards['demo/Building_18'] == 0.0
 
     finally:
         env.close()
+
+
+def test_a_member_that_comes_back_is_a_new_stint_under_terminate():
+    events = [
+        {'id': 'leave_5', 'time_step': 3199, 'operation': 'remove_member', 'target_member_id': 'Building_5'},
+        {'id': 'rejoin_5', 'time_step': 3203, 'operation': 'add_member', 'target_member_id': 'Building_5'},
+    ]
+    env = MultiCommunityParallelEnv(communities=[_dynamic_community(3196, 3207, events)], departed_members='terminate')
+
+    try:
+        assert 'demo/Building_5#2' in env.possible_agents
+        parallel_api_test(env, num_cycles=20)
+        env.reset()
+
+        while 'demo/Building_5#2' not in env.agents:
+            observations, rewards, terminations, _, infos = env.step({a: env.action_space(a).sample() for a in env.agents})
+
+        assert rewards['demo/Building_5#2'] == 0.0
+        assert infos['demo/Building_5#2']['member_id'] == 'Building_5' and infos['demo/Building_5#2']['stint'] == 2
+
+    finally:
+        env.close()
+
+    with pytest.raises(TypeError, match='departed_members'):
+        MultiCommunityParallelEnv(communities=[_community('rec_a', _schema('pt_rec_4'), departed_members='terminate')])
+
+    with pytest.raises(ValueError, match='departed_members'):
+        MultiCommunityParallelEnv(communities=[_community('rec_a', _schema('pt_rec_4'))], departed_members='drop')
 
 
 def test_central_agent_picks_the_environment():

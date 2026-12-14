@@ -7,7 +7,7 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -18,7 +18,7 @@ from citylearn.citylearn import CityLearnEnv, EvaluationCondition
 from citylearn.utilities import parse_bool
 from citylearn.internal.kpi import BATTERY_NOMINAL_CAPACITY_ATTR, CityLearnKPIService
 from citylearn.internal.kpi_catalogue import kpi_status
-from citylearn.parallel_env import CityLearnParallelEnv, _PerBuildingCityLearnEnv
+from citylearn.parallel_env import CityLearnParallelEnv, _PerBuildingCityLearnEnv, _check_departed_members
 
 
 __all__ = ["MultiCommunityEnv", "MultiCommunityParallelEnv"]
@@ -1311,6 +1311,12 @@ class _PerMemberMultiCommunityEnv(MultiCommunityEnv):
                     "and does not take central_agent. For one central agent per community, use MultiCommunityEnv."
                 )
 
+            if "departed_members" in config.env_kwargs:
+                raise TypeError(
+                    f"Community {config.community_id!r}: pass departed_members to MultiCommunityParallelEnv, which "
+                    "applies it to every community, not in env_kwargs."
+                )
+
 
 class MultiCommunityParallelEnv(ParallelEnv):
     r"""Several independent communities as one PettingZoo ``ParallelEnv``, with one agent per community member.
@@ -1325,7 +1331,11 @@ class MultiCommunityParallelEnv(ParallelEnv):
     ----------
     communities: Sequence[Mapping[str, Any]]
         The communities, as for :py:class:`MultiCommunityEnv`: ``community_id``, ``schema``, ``env_kwargs`` and
-        ``weight``. `env_kwargs` does not take `central_agent`.
+        ``weight``. `env_kwargs` does not take `central_agent` or `departed_members`.
+    departed_members: {'mask', 'terminate'}, default: 'mask'
+        How the agents see a member of a dynamic community that is not in it, as for
+        :py:class:`citylearn.parallel_env.CityLearnParallelEnv`; the same for every community. Under
+        ``'terminate'``, a stint's agent ID is ``'<community_id>/<member>#<stint>'`` from the second stint on.
     render_directory, render_session_name, evaluation_window:
         As for :py:class:`MultiCommunityEnv`.
 
@@ -1342,10 +1352,12 @@ class MultiCommunityParallelEnv(ParallelEnv):
         self,
         *,
         communities: Sequence[Mapping[str, Any]],
+        departed_members: Literal['mask', 'terminate'] = 'mask',
         render_directory: Union[str, Path] = None,
         render_session_name: str = None,
         evaluation_window: Any = None,
     ):
+        _check_departed_members(departed_members)
         self._simulation = _PerMemberMultiCommunityEnv(
             communities=communities, render_directory=render_directory, render_session_name=render_session_name,
             evaluation_window=evaluation_window,
@@ -1353,7 +1365,7 @@ class MultiCommunityParallelEnv(ParallelEnv):
 
         try:
             self.communities: "OrderedDict[str, CityLearnParallelEnv]" = OrderedDict(
-                (community_id, CityLearnParallelEnv._from_simulation(env))
+                (community_id, CityLearnParallelEnv._from_simulation(env, departed_members=departed_members))
                 for community_id, env in self._simulation.envs.items()
             )
 
@@ -1422,7 +1434,8 @@ class MultiCommunityParallelEnv(ParallelEnv):
     def step(self, actions: Mapping[str, Any]) -> Tuple[
         Dict[str, Any], Dict[str, float], Dict[str, bool], Dict[str, bool], Dict[str, dict]
     ]:
-        """Apply one action per agent and advance every community by one control step."""
+        """Apply one action per agent and advance every community by one control step; the action of a member that
+        is not in its community is ignored and can be left out."""
 
         if not isinstance(actions, Mapping):
             raise TypeError(f'MultiCommunityParallelEnv.step expects a mapping of agent ID to action, got {type(actions).__name__}.')
@@ -1432,7 +1445,10 @@ class MultiCommunityParallelEnv(ParallelEnv):
 
         unknown = sorted(set(actions) - set(self.possible_agents), key=str)
         inactive = sorted((set(actions) & set(self.possible_agents)) - set(self.agents), key=str)
-        missing = [a for a in self.agents if a not in actions]
+        missing = [
+            self._agent_id(c, a) for c, env in self.communities.items() for a in env._member_agents().values()
+            if self._agent_id(c, a) not in actions
+        ]
 
         if unknown:
             raise KeyError(f"Unknown agent ID(s) in actions: {unknown}. Agent IDs are '<community_id>/<member name>'.")
@@ -1448,7 +1464,7 @@ class MultiCommunityParallelEnv(ParallelEnv):
         for community_id, env in self.communities.items():
             prefix = self._agent_id(community_id, '')
             community_actions = {a[len(prefix):]: v for a, v in actions.items() if a.startswith(prefix)}
-            acting[community_id] = list(env.agents)
+            acting[community_id] = env._member_agents()
             simulation_actions[community_id] = env._simulation_actions(community_actions)
 
         observations, rewards, _, _, info = self._simulation.step(simulation_actions)

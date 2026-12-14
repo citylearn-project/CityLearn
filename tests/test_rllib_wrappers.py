@@ -137,6 +137,40 @@ def test_multi_agent_env_routes_actions_by_building_name():
         assert set(np.round(list(parsed.values()), 6)) <= {round(0.1*i, 6)}
 
 
+def _rejoin_schema():
+    from citylearn.data import DataSet
+
+    schema = DataSet().get_schema('citylearn_three_phase_dynamic_topology_demo')
+    schema['simulation_start_time_step'], schema['simulation_end_time_step'] = 3196, 3207
+    schema['topology_events'] = [
+        *schema['topology_events'],
+        {'id': 'leave_5', 'time_step': 3199, 'operation': 'remove_member', 'target_member_id': 'Building_5'},
+        {'id': 'rejoin_5', 'time_step': 3203, 'operation': 'add_member', 'target_member_id': 'Building_5'},
+    ]
+    return schema
+
+
+def test_multi_agent_env_ends_members_that_leave_and_starts_their_next_stint():
+    env = RLlibMultiAgentEnv({'env_kwargs': {'schema': _rejoin_schema(), 'random_seed': 0}})
+    assert env.env.departed_members == 'terminate'
+    assert {'Building_5', 'Building_5#2'} <= set(env.possible_agents)
+    env.reset()
+    ended = started = False
+
+    while env.agents:
+        _, _, terminateds, truncateds, infos = env.step({a: env.action_spaces[a].sample() for a in env.agents})
+        ended = ended or terminateds.get('Building_5', False)
+        started = started or 'Building_5#2' in infos
+
+        if not truncateds['__all__']:
+            assert terminateds['__all__'] is False
+
+    assert ended and started and infos['Building_5#2']['member_id'] == 'Building_5'
+
+    env = RLlibMultiAgentEnv({'env_kwargs': {'schema': _rejoin_schema(), 'departed_members': 'mask'}})
+    assert env.agents == env.possible_agents and 'Building_5#2' not in env.possible_agents
+
+
 def test_list_based_multi_agent_wrappers_were_removed():
     with pytest.raises(TypeError, match='CityLearnParallelEnv'):
         RLlibMultiAgentActionWrapper(None)

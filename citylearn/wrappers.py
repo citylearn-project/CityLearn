@@ -1140,6 +1140,11 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
     -----
     Up to CityLearn 3.x, agent IDs were ``agent_0``, ``agent_1``, ... in building order, and a missing agent's
     action defaulted to zeros; every agent now acts at every step. A `central_agent` key in `env_kwargs` is ignored.
+
+    `departed_members` defaults to ``'terminate'`` here, not ``'mask'``: RLlib lets agents end and new ones appear
+    during an episode, so a member that is not in its community takes no step, and its stints are separate agents.
+    Map them to one policy through ``infos[agent]['member_id']`` or the part of the agent ID before ``'#'``. Set
+    ``'departed_members': 'mask'`` in `env_kwargs` for a fixed set of agents.
     """
     
     def __init__(self, env_config: Mapping[str, Any]):
@@ -1156,6 +1161,7 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
         super().__init__()
         env_kwargs = dict(env_config['env_kwargs'])
         env_kwargs.pop('central_agent', None)
+        env_kwargs.setdefault('departed_members', 'terminate')
         assert 'schema' in env_kwargs, 'missing schema key in env_kwargs.'
         self.env = CityLearnParallelEnv(wrappers=env_config.get('wrappers'), **env_kwargs)
         self._agent_ids = list(self.env.possible_agents)
