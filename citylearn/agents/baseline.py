@@ -620,8 +620,8 @@ class RBCMarketPolicy(RBCSmartPolicy):
                     and len(observations[idx]) == len(env.observation_names[idx])
                 ):
                     for k_flat, v_flat in zip(env.observation_names[idx], observations[idx]):
-                        if str(k_flat).startswith('market_'):
-                            obs_map[str(k_flat)] = float(v_flat)
+                        if str(k_flat).startswith('market_') and str(k_flat) not in obs_map:
+                            obs_map[str(k_flat)] = float(np.float32(v_flat))
                 self._apply_market_rules(
                     building=building,
                     actions=full,
