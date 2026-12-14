@@ -56,10 +56,10 @@ evidência de validação.
      1. Confirmar que os jobs `build` e `deploy` do workflow `Sphinx build` passaram
         para `vX.Y.Z`.
      2. Abrir `https://www.citylearn.net/X.Y.Z/` e confirmar que o aviso de versão e a
-        secção **Other versions** na barra lateral esquerda indicam `X.Y.Z` como a
+        secção **Versions** na barra lateral esquerda indicam `X.Y.Z` como a
         versão atual (`(current)`).
      3. Abrir `https://www.citylearn.net/versions.json` e confirmar que `X.Y.Z` consta
-        da lista e surge tanto no seletor superior como em **Other versions**.
+        da lista e surge tanto no seletor superior como na secção **Versions**.
      4. Para uma **versão final**, abrir `https://www.citylearn.net/` e
         `https://www.citylearn.net/stable/` e confirmar que ambos servem `CityLearn X.Y.Z`
         (`stable (X.Y.Z)`), mantendo `https://www.citylearn.net/dev/` para `master`.
@@ -84,12 +84,14 @@ publica no GitHub Pages (ramo `gh-pages`, domínio próprio do segredo `CUSTOM_D
 | `/stable/` | Alias explícito da última versão final (não pré-lançamento). | Em conjunto com essa versão. |
 | `/<versão>/` (por exemplo `/3.6.0/`) | Documentação fixa da tag `v<versão>`. | Ao enviar uma tag `v*` ou ao executar o workflow manualmente com `tag=v<versão>`. |
 | `/dev/` | Documentação de desenvolvimento (`master`, inclui alterações `Unreleased`). | Em cada push para `master`. |
-| `/versions.json` | Versões publicadas, lidas pelo seletor superior e pela secção **Other versions** na barra lateral. | Em cada publicação de `master` ou de uma versão. |
+| `/versions.json` | Versões publicadas, lidas pelo seletor superior e pela secção **Versions** na barra lateral. | Em cada publicação de `master` ou de uma versão. |
 
-Cada página inclui um seletor no topo e uma secção **Other versions** na barra lateral esquerda
+Cada página inclui um seletor no topo e uma secção **Versions** na barra lateral esquerda
 (`docs/source/_static/version_switcher.js`, `docs/source/_templates/layout.html`), alimentados por
 `/versions.json`. Ao mudar de versão, abre-se a página equivalente nessa versão se existir (`HTTP HEAD`), ou a
-página inicial dessa versão caso a página não exista nela.
+página inicial dessa versão caso a página não exista nela. A barra lateral mostra `stable`, `dev` e as cinco
+versões mais recentes; as versões mais antigas ficam recolhidas em **Other versions**, que abre automaticamente
+quando o leitor está numa delas.
 
 ### Tags iniciais no lançamento do esquema
 
