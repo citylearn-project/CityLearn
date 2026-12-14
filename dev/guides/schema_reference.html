@@ -164,6 +164,7 @@
 </li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
@@ -495,7 +496,7 @@ and the <a class="reference internal" href="schema_full_reference.html"><span cl
 </table>
 <p>Every file name in the schema (<code class="docutils literal notranslate"><span class="pre">energy_simulation</span></code>, <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code>, <code class="docutils literal notranslate"><span class="pre">requests_file</span></code>, …) is resolved from
 <code class="docutils literal notranslate"><span class="pre">root_directory</span></code> unless it is absolute. The <code class="docutils literal notranslate"><span class="pre">root_directory</span></code> argument of <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code> replaces the schema value for
-every file except <code class="docutils literal notranslate"><span class="pre">community_market.tariff_files</span></code>, which is always resolved from the schema’s own <code class="docutils literal notranslate"><span class="pre">root_directory</span></code>.</p>
+every file except <code class="docutils literal notranslate"><span class="pre">community_market.attributes.tariff_files</span></code>, which is always resolved from the schema’s own <code class="docutils literal notranslate"><span class="pre">root_directory</span></code>.</p>
 </section>
 <section id="schema-keys-and-constructor-arguments">
 <h3>Schema keys and constructor arguments<a class="headerlink" href="#schema-keys-and-constructor-arguments" title="Link to this heading"></a></h3>
@@ -881,7 +882,7 @@ differences from CityLearn 3.6.0.</p>
 <td><p>Reward definition; see <a class="reference internal" href="#reward-function"><span class="std std-ref">Reward function</span></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">settlement_version</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">community_market</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">community_market.attributes</span></code> (<code class="docutils literal notranslate"><span class="pre">settlement</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">2</span></code> pays residual grid exports at <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>; see <a class="reference internal" href="#community-market-and-settlement"><span class="std std-ref">Community market</span></a>.</p></td>
@@ -1233,7 +1234,7 @@ reported as incompatible. Start the name of a comment or note key with <code cla
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">root_directory</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">root_directory</span></code></p></td>
-<td><p>Not used for <code class="docutils literal notranslate"><span class="pre">community_market.tariff_files</span></code>.</p></td>
+<td><p>Not used for <code class="docutils literal notranslate"><span class="pre">community_market.attributes.tariff_files</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">buildings</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">buildings.&lt;b&gt;.include</span></code></p></td>
@@ -2841,7 +2842,7 @@ and the non-shiftable load, and could leave them unserved.</p>
 </section>
 <section id="community-market-and-settlement">
 <h2>Community market and settlement<a class="headerlink" href="#community-market-and-settlement" title="Link to this heading"></a></h2>
-<p>CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level <code class="docutils literal notranslate"><span class="pre">community_market</span></code> section with an explicit <code class="docutils literal notranslate"><span class="pre">type</span></code> and mechanism-specific <code class="docutils literal notranslate"><span class="pre">attributes</span></code>:</p>
+<p>CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level <code class="docutils literal notranslate"><span class="pre">community_market</span></code> section with an explicit <code class="docutils literal notranslate"><span class="pre">type</span></code> and mechanism-specific <code class="docutils literal notranslate"><span class="pre">attributes</span></code> (see <a class="reference internal" href="community_market_modes.html"><span class="std std-doc">Community market modes</span></a> for when to choose each mode and how to write a custom <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code>):</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"community_market"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"settlement"</span><span class="p">,</span>
@@ -3589,7 +3590,7 @@ building). See the <a class="reference internal" href="migration.html#random-str
 </section>
 <section id="settlement-version">
 <span id="settlement_version"></span><h3><code class="docutils literal notranslate"><span class="pre">settlement_version</span></code><a class="headerlink" href="#settlement-version" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">community_market.settlement_version:</span> <span class="pre">2</span></code> only allows a non-zero <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>; the settlement formulas are the
+<p><code class="docutils literal notranslate"><span class="pre">community_market.attributes.settlement_version:</span> <span class="pre">2</span></code> only allows a non-zero <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>; the settlement formulas are the
 same.</p>
 </section>
 </section>

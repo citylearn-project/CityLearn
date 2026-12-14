@@ -99,7 +99,7 @@ Each key is read at one level only. A building setting placed at the root (for e
 
 Every file name in the schema (`energy_simulation`, `charger_simulation`, `requests_file`, ...) is resolved from
 `root_directory` unless it is absolute. The `root_directory` argument of `CityLearnEnv` replaces the schema value for
-every file except `community_market.tariff_files`, which is always resolved from the schema's own `root_directory`.
+every file except `community_market.attributes.tariff_files`, which is always resolved from the schema's own `root_directory`.
 
 ### Schema keys and constructor arguments
 
@@ -239,7 +239,7 @@ differences from CityLearn 3.6.0.
 | `baseline_version` | root key, constructor argument, `env.baseline_version = v` | `2` | `2` | Definition of the KPI baseline (`*_without_storage` series) and of the BAU HVAC: the baseline adds back the BAU EV charging, and on datasets with HVAC actions the BAU delivers the dataset heating and cooling demand. |
 | `random_stream_version` | root key, constructor argument | `v2` (also `2`, `"2"`) | `v2` | How random numbers are drawn from `random_seed`. |
 | reward `version` | `reward_function.attributes` of `ComfortReward`, `SolarPenaltyAndComfortReward` and `Electric_Vehicles_Reward_Function` | `2` | `2` | Reward definition; see [Reward function](#reward-function). |
-| `settlement_version` | `community_market` | `1`, `2` | `1` | `2` pays residual grid exports at `grid_export_price`; see [Community market](#community-market-and-settlement). |
+| `settlement_version` | `community_market.attributes` (`settlement`) | `1`, `2` | `1` | `2` pays residual grid exports at `grid_export_price`; see [Community market](#community-market-and-settlement). |
 
 The versions that reproduced CityLearn 3.6.0, `physics_version` 1, `baseline_version` 1, `random_stream_version`
 `v1` and reward version 1, were removed in CityLearn 3.8.1: selecting one raises `ValueError`. CityLearn 3.7
@@ -355,7 +355,7 @@ reported as incompatible. Start the name of a comment or note key with `_` to ke
 
 | Argument | Schema key | Notes |
 |---|---|---|
-| `root_directory` | `root_directory` | Not used for `community_market.tariff_files`. |
+| `root_directory` | `root_directory` | Not used for `community_market.attributes.tariff_files`. |
 | `buildings` | `buildings.<b>.include` | Names, indices or `Building` objects; replaces the `include` selection. |
 | `simulation_start_time_step`, `simulation_end_time_step`, `episode_time_steps`, `rolling_episode_split`, `random_episode_split`, `episode_split_boundary`, `ev_soc_carryover`, `seconds_per_time_step`, `time_step_ratio_mode` | same | |
 | `central_agent`, `interface`, `topology_mode`, `random_seed`, `random_stream_version`, `physics_version`, `baseline_version` | same | |
@@ -1067,7 +1067,7 @@ and the non-shiftable load, and could leave them unserved.
 
 ## Community market and settlement
 
-CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level `community_market` section with an explicit `type` and mechanism-specific `attributes`:
+CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level `community_market` section with an explicit `type` and mechanism-specific `attributes` (see [Community market modes](community_market_modes.md) for when to choose each mode and how to write a custom `MarketMechanism`):
 
 ```json
 {"community_market": {
@@ -1440,7 +1440,7 @@ building). See the [migration guide](migration.md#random-streams).
 
 ### `settlement_version`
 
-`community_market.settlement_version: 2` only allows a non-zero `grid_export_price`; the settlement formulas are the
+`community_market.attributes.settlement_version: 2` only allows a non-zero `grid_export_price`; the settlement formulas are the
 same.
 
 ## Common mistakes and what to avoid

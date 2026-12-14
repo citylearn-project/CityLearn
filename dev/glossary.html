@@ -69,6 +69,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/community_market_modes.html">Community market and settlement modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/data_unit_contract.html">Data Unit Contract</a></li>
@@ -181,6 +182,13 @@ See <a class="reference internal" href="guides/baselines.html"><span class="doc"
 <dt id="term-Community">Community<a class="headerlink" href="#term-Community" title="Link to this term"></a></dt><dt id="term-District">District<a class="headerlink" href="#term-District" title="Link to this term"></a></dt><dd><p>The set of buildings simulated together, which share a grid connection and, when enabled, a
 local market. District KPIs (<code class="docutils literal notranslate"><span class="pre">level</span> <span class="pre">==</span> <span class="pre">'district'</span></code>) describe the community as a whole.</p>
 </dd>
+<dt id="term-Community-market">Community market<a class="headerlink" href="#term-Community-market" title="Link to this term"></a></dt><dd><p>The optional local electricity exchange configured under <code class="docutils literal notranslate"><span class="pre">schema['community_market']</span></code>. With
+<code class="docutils literal notranslate"><span class="pre">type='settlement'</span></code> (<a class="reference internal" href="api/citylearn.market.html#citylearn.market.SettlementMechanism" title="citylearn.market.SettlementMechanism"><code class="xref py py-class docutils literal notranslate"><span class="pre">SettlementMechanism</span></code></a>), realized member exports
+and imports are matched ex post without bids. With <code class="docutils literal notranslate"><span class="pre">type='uniform_double_auction'</span></code>
+(<a class="reference internal" href="api/citylearn.market.html#citylearn.market.UniformDoubleAuction" title="citylearn.market.UniformDoubleAuction"><code class="xref py py-class docutils literal notranslate"><span class="pre">UniformDoubleAuction</span></code></a>) or a custom
+<a class="reference internal" href="api/citylearn.market.html#citylearn.market.MarketMechanism" title="citylearn.market.MarketMechanism"><code class="xref py py-class docutils literal notranslate"><span class="pre">MarketMechanism</span></code></a> subclass, controllers submit step-ahead buy and sell
+bids cleared inside <code class="docutils literal notranslate"><span class="pre">env.step()</span></code>. See <a class="reference internal" href="guides/community_market_modes.html"><span class="doc">Community market and settlement modes</span></a>.</p>
+</dd>
 <dt id="term-Dataset">Dataset<a class="headerlink" href="#term-Dataset" title="Link to this term"></a></dt><dd><p>A folder with a <code class="docutils literal notranslate"><span class="pre">schema.json</span></code> and the data files it names: building loads, weather, prices,
 carbon intensity, EV schedules and events. Public datasets are resolved by name and downloaded
 on first use; the <a class="reference internal" href="guides/dataset_catalogue.html"><span class="doc">Dataset catalogue</span></a> lists them.</p>
@@ -232,9 +240,9 @@ CityLearn 3.6.0. See <a class="reference internal" href="guides/migration.html">
 <dt id="term-Portfolio">Portfolio<a class="headerlink" href="#term-Portfolio" title="Link to this term"></a></dt><dd><p>Several communities run in step by <code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>; portfolio KPIs aggregate them. See
 <a class="reference internal" href="guides/multi_community_reference.html"><span class="doc">Multi-Community Reference</span></a>.</p>
 </dd>
-<dt id="term-Reference-controllers">Reference controllers<a class="headerlink" href="#term-Reference-controllers" title="Link to this term"></a></dt><dd><p>The rule-based policies <code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code> and <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> in
-<a class="reference internal" href="api/citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>, used as comparison points for new controllers. See
-<a class="reference internal" href="guides/baselines.html"><span class="doc">Baselines</span></a>.</p>
+<dt id="term-Reference-controllers">Reference controllers<a class="headerlink" href="#term-Reference-controllers" title="Link to this term"></a></dt><dd><p>The rule-based policies <code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> and
+<code class="docutils literal notranslate"><span class="pre">RBCMarketPolicy</span></code> in <a class="reference internal" href="api/citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>, used as comparison points for new
+controllers. See <a class="reference internal" href="guides/baselines.html"><span class="doc">Baselines</span></a>.</p>
 </dd>
 <dt id="term-Scenario">Scenario<a class="headerlink" href="#term-Scenario" title="Link to this term"></a></dt><dd><p>One configuration of a <a class="reference internal" href="#term-Dataset"><span class="xref std std-term">Dataset</span></a>: the schema plus the constructor arguments, such as the
 time window, services, physics version and random seed. Results are comparable only between runs

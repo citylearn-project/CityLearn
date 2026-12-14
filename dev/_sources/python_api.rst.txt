@@ -26,13 +26,21 @@ they change.
        attributed to the controller or to local sharing.
    * - :py:mod:`citylearn.multi_community`
      - ``MultiCommunityEnv``, several communities run in step, with portfolio KPIs.
+   * - :py:mod:`citylearn.market`
+     - Community market mechanisms: ``MarketMechanism`` (base class for custom
+       mechanisms), ``SettlementMechanism`` (ex-post sharing),
+       ``UniformDoubleAuction`` (step-ahead P2P double auction),
+       ``MarketClearingResult``, ``build_price_grid`` and ``clear_price_grid``.
    * - :py:mod:`citylearn.agents`
      - Controllers: ``Agent``, ``NoControlAgent``, ``BusinessAsUsualAgent`` and
-       the reference rule-based policies from :py:mod:`citylearn.agents.baseline`,
-       the flat-interface rule-based controllers from :py:mod:`citylearn.agents.rbc`,
-       and the reinforcement-learning agents in their submodules.
+       the reference rule-based policies (``RBCBasicPolicy``, ``RBCSmartPolicy``,
+       ``RBCCommunityPolicy`` and ``RBCMarketPolicy``) from
+       :py:mod:`citylearn.agents.baseline`, the flat-interface rule-based
+       controllers from :py:mod:`citylearn.agents.rbc`, and the
+       reinforcement-learning agents in their submodules.
    * - :py:mod:`citylearn.reward_function`
-     - Built-in rewards and the ``RewardFunction`` base class.
+     - Built-in rewards (including ``CostReward`` for settled tariff and P2P
+       market costs) and the ``RewardFunction`` base class.
    * - :py:mod:`citylearn.wrappers`
      - Gymnasium wrappers: normalised and discrete spaces, Stable-Baselines3 and RLlib adapters.
    * - :py:mod:`citylearn.data`

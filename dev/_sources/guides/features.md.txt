@@ -89,16 +89,26 @@ observe the limit for the coming interval as `available_grid_power`.
 
 ## Local energy sharing and settlement
 
-Enable `community_market.enabled` to match same-timestep surplus and demand
-among members. Local prices and importer weights determine financial allocation;
-exports expose settled costs, the grid-only counterfactual and savings for each
-member and the community. Settlement values the recorded physical trajectory.
+Enable `community_market.enabled` and choose `community_market.type` according
+to how local energy is priced and allocated ([community market modes](community_market_modes.md)):
 
-Configure the [community market](schema_reference.md#community-market-and-settlement).
-Residual grid exports earn nothing by default; with `"settlement_version": 2`
-they are paid `grid_export_price`, and `tariff_files` give each member its own
-prices. Invalid market settings raise an error when the env is built. Local
-settlement is within a community; multi-community reporting is described below.
+- **Ex-post community settlement (`type: "settlement"`):** matches same-timestep
+  realized surpluses and deficits without bidding, using
+  `attributes.local_price_ratio_to_grid_import`, optional `attributes.import_member_weights`,
+  `attributes.tariff_files`, and `attributes.grid_export_price` (paid on residual
+  exports when `attributes.settlement_version` is `2`).
+- **Step-ahead peer-to-peer double auction (`type: "uniform_double_auction"`) or
+  custom `citylearn.market.MarketMechanism`:** adds step-ahead quantity and
+  limit-price bid actions (`bid_levels >= 1`), clears an endogenous market price
+  inside `env.step(actions)`, supports multi-building portfolios via
+  `attributes.participants`, and exposes `market_*` observations alongside the
+  `entity_market` bundle.
+
+Configure the [community market schema](schema_reference.md#community-market-and-settlement).
+Invalid or legacy flat settings raise an error when the env is built. Exports
+report settled costs, the grid-only counterfactual, savings, and auction
+clearing KPIs for each member and the community; multi-community reporting is
+described below.
 
 ## Demand-response requests
 

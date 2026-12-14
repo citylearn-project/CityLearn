@@ -86,6 +86,7 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
@@ -249,15 +250,26 @@ observe the limit for the coming interval as <code class="docutils literal notra
 </section>
 <section id="local-energy-sharing-and-settlement">
 <h2>Local energy sharing and settlement<a class="headerlink" href="#local-energy-sharing-and-settlement" title="Link to this heading"></a></h2>
-<p>Enable <code class="docutils literal notranslate"><span class="pre">community_market.enabled</span></code> to match same-timestep surplus and demand
-among members. Local prices and importer weights determine financial allocation;
-exports expose settled costs, the grid-only counterfactual and savings for each
-member and the community. Settlement values the recorded physical trajectory.</p>
-<p>Configure the <a class="reference internal" href="schema_reference.html#community-market-and-settlement"><span class="std std-ref">community market</span></a>.
-Residual grid exports earn nothing by default; with <code class="docutils literal notranslate"><span class="pre">&quot;settlement_version&quot;:</span> <span class="pre">2</span></code>
-they are paid <code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code>, and <code class="docutils literal notranslate"><span class="pre">tariff_files</span></code> give each member its own
-prices. Invalid market settings raise an error when the env is built. Local
-settlement is within a community; multi-community reporting is described below.</p>
+<p>Enable <code class="docutils literal notranslate"><span class="pre">community_market.enabled</span></code> and choose <code class="docutils literal notranslate"><span class="pre">community_market.type</span></code> according
+to how local energy is priced and allocated (<a class="reference internal" href="community_market_modes.html"><span class="std std-doc">community market modes</span></a>):</p>
+<ul class="simple">
+<li><p><strong>Ex-post community settlement (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;settlement&quot;</span></code>):</strong> matches same-timestep
+realized surpluses and deficits without bidding, using
+<code class="docutils literal notranslate"><span class="pre">attributes.local_price_ratio_to_grid_import</span></code>, optional <code class="docutils literal notranslate"><span class="pre">attributes.import_member_weights</span></code>,
+<code class="docutils literal notranslate"><span class="pre">attributes.tariff_files</span></code>, and <code class="docutils literal notranslate"><span class="pre">attributes.grid_export_price</span></code> (paid on residual
+exports when <code class="docutils literal notranslate"><span class="pre">attributes.settlement_version</span></code> is <code class="docutils literal notranslate"><span class="pre">2</span></code>).</p></li>
+<li><p><strong>Step-ahead peer-to-peer double auction (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&quot;uniform_double_auction&quot;</span></code>) or
+custom <code class="docutils literal notranslate"><span class="pre">citylearn.market.MarketMechanism</span></code>:</strong> adds step-ahead quantity and
+limit-price bid actions (<code class="docutils literal notranslate"><span class="pre">bid_levels</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>), clears an endogenous market price
+inside <code class="docutils literal notranslate"><span class="pre">env.step(actions)</span></code>, supports multi-building portfolios via
+<code class="docutils literal notranslate"><span class="pre">attributes.participants</span></code>, and exposes <code class="docutils literal notranslate"><span class="pre">market_*</span></code> observations alongside the
+<code class="docutils literal notranslate"><span class="pre">entity_market</span></code> bundle.</p></li>
+</ul>
+<p>Configure the <a class="reference internal" href="schema_reference.html#community-market-and-settlement"><span class="std std-ref">community market schema</span></a>.
+Invalid or legacy flat settings raise an error when the env is built. Exports
+report settled costs, the grid-only counterfactual, savings, and auction
+clearing KPIs for each member and the community; multi-community reporting is
+described below.</p>
 </section>
 <section id="demand-response-requests">
 <h2>Demand-response requests<a class="headerlink" href="#demand-response-requests" title="Link to this heading"></a></h2>

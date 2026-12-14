@@ -13,9 +13,11 @@ Controller choices
 * :py:class:`citylearn.agents.baseline.BusinessAsUsualAgent`: the operational
   reference described in :doc:`../guides/baselines`.
 * :py:class:`citylearn.agents.baseline.RBCBasicPolicy`,
-  :py:class:`~citylearn.agents.baseline.RBCSmartPolicy` and
-  :py:class:`~citylearn.agents.baseline.RBCCommunityPolicy`: reference
-  rule-based baselines with price, forecast and community information.
+  :py:class:`~citylearn.agents.baseline.RBCSmartPolicy`,
+  :py:class:`~citylearn.agents.baseline.RBCCommunityPolicy` and
+  :py:class:`~citylearn.agents.baseline.RBCMarketPolicy`: reference
+  rule-based policies with price, forecast, community and step-ahead P2P
+  market bidding logic.
 * :py:mod:`citylearn.agents.rbc`: classic hour-based rule-based controllers.
 * :py:mod:`citylearn.agents.q_learning`: tabular Q-learning.
 * :py:mod:`citylearn.agents.sac`: Soft Actor-Critic.

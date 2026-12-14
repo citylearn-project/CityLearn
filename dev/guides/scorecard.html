@@ -69,6 +69,7 @@
 <li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
@@ -327,6 +328,12 @@ complement the default selection:</p>
 <p>The absolute peaks are <code class="docutils literal notranslate"><span class="pre">district_energy_grid_shape_quality_peak_all_time_average_control_kw</span></code>
 and its <code class="docutils literal notranslate"><span class="pre">_business_as_usual_kw</span></code> counterpart; do not label a peak ratio as kW.
 For DR experiments add request, delivery, compliance, shortfall and net revenue;
+for P2P auction experiments add clearing rate, volume-weighted clearing price,
+traded volume and physically backed export
+(<code class="docutils literal notranslate"><span class="pre">district_community_market_clearing_rate_ratio</span></code>,
+<code class="docutils literal notranslate"><span class="pre">district_community_market_clearing_price_volume_weighted_eur_per_kwh</span></code>,
+<code class="docutils literal notranslate"><span class="pre">district_community_market_traded_volume_total_kwh</span></code>,
+<code class="docutils literal notranslate"><span class="pre">district_community_market_backed_export_total_kwh</span></code>);
 for thermal studies add <code class="docutils literal notranslate"><span class="pre">district_thermal_service_audit_discomfort_ratio</span></code>, the
 canonical discomfort KPI, with its coverage counts; for failure studies add the
 robustness counters.</p>

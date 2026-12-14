@@ -69,6 +69,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/schema_reference.html">Schema Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/schema_full_reference.html">Full Reference Schema</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/community_market_modes.html">Community market and settlement modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/mobility_modes.html">EV mobility modes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/data_unit_contract.html">Data Unit Contract</a></li>
@@ -187,34 +188,43 @@ attributed to the controller or to local sharing.</p></td>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.multi_community.html#module-citylearn.multi_community" title="citylearn.multi_community"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.multi_community</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, several communities run in step, with portfolio KPIs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.agents.html#module-citylearn.agents" title="citylearn.agents"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.market.html#module-citylearn.market" title="citylearn.market"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.market</span></code></a></p></td>
+<td><p>Community market mechanisms: <code class="docutils literal notranslate"><span class="pre">MarketMechanism</span></code> (base class for custom
+mechanisms), <code class="docutils literal notranslate"><span class="pre">SettlementMechanism</span></code> (ex-post sharing),
+<code class="docutils literal notranslate"><span class="pre">UniformDoubleAuction</span></code> (step-ahead P2P double auction),
+<code class="docutils literal notranslate"><span class="pre">MarketClearingResult</span></code>, <code class="docutils literal notranslate"><span class="pre">build_price_grid</span></code> and <code class="docutils literal notranslate"><span class="pre">clear_price_grid</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.agents.html#module-citylearn.agents" title="citylearn.agents"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents</span></code></a></p></td>
 <td><p>Controllers: <code class="docutils literal notranslate"><span class="pre">Agent</span></code>, <code class="docutils literal notranslate"><span class="pre">NoControlAgent</span></code>, <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent</span></code> and
-the reference rule-based policies from <a class="reference internal" href="api/citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>,
-the flat-interface rule-based controllers from <a class="reference internal" href="api/citylearn.agents.rbc.html#module-citylearn.agents.rbc" title="citylearn.agents.rbc"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.rbc</span></code></a>,
-and the reinforcement-learning agents in their submodules.</p></td>
+the reference rule-based policies (<code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code>,
+<code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> and <code class="docutils literal notranslate"><span class="pre">RBCMarketPolicy</span></code>) from
+<a class="reference internal" href="api/citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>, the flat-interface rule-based
+controllers from <a class="reference internal" href="api/citylearn.agents.rbc.html#module-citylearn.agents.rbc" title="citylearn.agents.rbc"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.rbc</span></code></a>, and the
+reinforcement-learning agents in their submodules.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.reward_function.html#module-citylearn.reward_function" title="citylearn.reward_function"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.reward_function</span></code></a></p></td>
-<td><p>Built-in rewards and the <code class="docutils literal notranslate"><span class="pre">RewardFunction</span></code> base class.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.reward_function.html#module-citylearn.reward_function" title="citylearn.reward_function"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.reward_function</span></code></a></p></td>
+<td><p>Built-in rewards (including <code class="docutils literal notranslate"><span class="pre">CostReward</span></code> for settled tariff and P2P
+market costs) and the <code class="docutils literal notranslate"><span class="pre">RewardFunction</span></code> base class.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.wrappers.html#module-citylearn.wrappers" title="citylearn.wrappers"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.wrappers</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.wrappers.html#module-citylearn.wrappers" title="citylearn.wrappers"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.wrappers</span></code></a></p></td>
 <td><p>Gymnasium wrappers: normalised and discrete spaces, Stable-Baselines3 and RLlib adapters.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.data.html#module-citylearn.data" title="citylearn.data"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.data</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.data.html#module-citylearn.data" title="citylearn.data"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.data</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">DataSet</span></code>: list, download and cache the public datasets.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.mobility.sumo_trace.html#module-citylearn.mobility.sumo_trace" title="citylearn.mobility.sumo_trace"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.mobility.sumo_trace</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.mobility.sumo_trace.html#module-citylearn.mobility.sumo_trace" title="citylearn.mobility.sumo_trace"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.mobility.sumo_trace</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">convert</span></code>: charger schedules with fixed trip energy from a zero-power
 SUMO run, also available as <code class="docutils literal notranslate"><span class="pre">citylearn</span> <span class="pre">convert_sumo_trace</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.building.html#module-citylearn.building" title="citylearn.building"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.building</span></code></a>, <a class="reference internal" href="api/citylearn.energy_model.html#module-citylearn.energy_model" title="citylearn.energy_model"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.energy_model</span></code></a>,
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.building.html#module-citylearn.building" title="citylearn.building"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.building</span></code></a>, <a class="reference internal" href="api/citylearn.energy_model.html#module-citylearn.energy_model" title="citylearn.energy_model"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.energy_model</span></code></a>,
 <a class="reference internal" href="api/citylearn.electric_vehicle.html#module-citylearn.electric_vehicle" title="citylearn.electric_vehicle"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.electric_vehicle</span></code></a>, <a class="reference internal" href="api/citylearn.electric_vehicle_charger.html#module-citylearn.electric_vehicle_charger" title="citylearn.electric_vehicle_charger"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.electric_vehicle_charger</span></code></a></p></td>
 <td><p>The simulated buildings and devices, for reading their state and series
 during and after an episode.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.cost_function.html#module-citylearn.cost_function" title="citylearn.cost_function"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.cost_function</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.cost_function.html#module-citylearn.cost_function" title="citylearn.cost_function"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.cost_function</span></code></a></p></td>
 <td><p>The legacy cost functions behind <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.random_streams.html#module-citylearn.random_streams" title="citylearn.random_streams"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.random_streams</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.random_streams.html#module-citylearn.random_streams" title="citylearn.random_streams"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.random_streams</span></code></a></p></td>
 <td><p>The random stream versions selected by <code class="docutils literal notranslate"><span class="pre">random_stream_version</span></code>.</p></td>
 </tr>
 </tbody>
