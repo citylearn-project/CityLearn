@@ -453,6 +453,35 @@ def test_entity_interface_shows_incoming_vehicles_of_external_chargers():
     assert _charger(env, "charger_2_1").incoming_electric_vehicle is _vehicle(env)
 
 
+def test_comparison_evidence_records_the_provider_identity():
+    class Identified(Scripted):
+        def __init__(self, identity):
+            super().__init__()
+            self.identity = identity
+
+        def comparison_identity(self):
+            return self.identity
+
+    first = context(CityLearnEnv(_schema(), central_agent=True, mobility_provider=Identified({"seed": 1})), {})
+    same = context(CityLearnEnv(_schema(), central_agent=True, mobility_provider=Identified({"seed": 1})), {})
+    other = context(CityLearnEnv(_schema(), central_agent=True, mobility_provider=Identified({"seed": 2})), {})
+    assert first["mobility"]["provider_identity"] == {"seed": 1}
+    assert "mobility" not in compare_manifests(
+        {"comparison_context": first}, {"comparison_context": same})["mismatches"]
+    assert "mobility" in compare_manifests(
+        {"comparison_context": first}, {"comparison_context": other})["mismatches"]
+    # Without an identity the mobility inputs are unknown, so the comparison gives no controller claim.
+    plain = context(CityLearnEnv(_schema(), central_agent=True, mobility_provider=Scripted()), {})
+    assert "mobility_provider_identity" in compare_manifests(
+        {"comparison_context": plain}, {"comparison_context": plain})["missing_evidence"]
+    assert "mobility_provider_identity" not in compare_manifests(
+        {"comparison_context": first}, {"comparison_context": same})["missing_evidence"]
+
+    env = CityLearnEnv(_schema(), central_agent=True, mobility_provider=Identified({"seed": float("nan")}))
+    with pytest.raises(ValueError, match="comparison_identity"):
+        context(env, {})
+
+
 # ----------------------------------------------------------------------- errors
 
 
@@ -571,6 +600,7 @@ def test_mobility_comparison_evidence_records_the_active_provider():
     assert live["mobility"] == {
         "source": "external",
         "provider": f"{Scripted.__module__}.{Scripted.__qualname__}",
+        "provider_identity": None,
         "external_chargers": ["charger_1_1", "charger_2_1"],
         "external_vehicles": [EV],
         "business_as_usual": "observed_mobility_replay",

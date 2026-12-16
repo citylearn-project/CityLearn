@@ -18,6 +18,10 @@ The provider writes through :attr:`citylearn.citylearn.CityLearnEnv.mobility`, a
   already show the connections written here.
 * An optional ``finalize(env)`` method reads the settled energy and SOC at the terminal
   transition. Schedule writes are accepted only in ``reset`` and ``update``.
+* An optional ``comparison_identity()`` method returns JSON data that identifies the mobility
+  inputs, e.g. a hash of the SUMO configuration and the seed. The export comparison evidence
+  records it. Runs with different identities do not pair, and runs without one give no
+  controller claim.
 
 A vehicle whose charger schedule replays fixed trip energy (``electric_vehicle_trip_energy_kwh``)
 follows that schedule; the provider cannot connect it, announce it or set its SOC.

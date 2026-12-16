@@ -160,6 +160,17 @@ def source_sha256(source_root):
     return digest(code)
 
 
+def _provider_identity(provider):
+    """JSON data from the provider's optional ``comparison_identity()`` that names its mobility inputs."""
+    method = getattr(provider, 'comparison_identity', None)
+    if not callable(method):
+        return None
+    try:
+        return json.loads(json.dumps(method(), sort_keys=True, allow_nan=False))
+    except (TypeError, ValueError) as error:
+        raise ValueError('mobility_provider.comparison_identity() must return finite JSON data.') from error
+
+
 def mobility_configuration(env):
     """Mobility source and reference semantics for the current episode."""
     service = getattr(env, '_mobility_service', None)
@@ -169,6 +180,7 @@ def mobility_configuration(env):
     return dict(
         source='external',
         provider=None if provider is None else f'{type(provider).__module__}.{type(provider).__qualname__}',
+        provider_identity=_provider_identity(provider),
         external_chargers=sorted(service.external_charger_ids),
         external_vehicles=sorted(service.external_vehicle_ids),
         business_as_usual='observed_mobility_replay' if provider is not None else 'native',
@@ -402,6 +414,10 @@ def compare_manifests(left, right, mode='controller'):
             mismatches.append('ev_soc_carryover')
         if a.get('mobility') != b.get('mobility'):
             mismatches.append('mobility')
+        # A live provider's mobility inputs are unknown unless it reports them.
+        if any(block and block.get('provider') is not None and block.get('provider_identity') is None
+               for block in (a.get('mobility'), b.get('mobility'))):
+            missing.append('mobility_provider_identity')
         # Two stream namespaces draw different random values from the same seed; exports from before
         # the option existed had none.
         if a.get('random_stream_namespace') != b.get('random_stream_namespace'):

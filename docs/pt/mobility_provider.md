@@ -42,7 +42,7 @@ O controlador recebe as observações habituais dos carregadores após a associa
 
 A referência business-as-usual do CityLearn repete as ligações observadas e aplica as variações de SOC registadas pelo fornecedor ao seu próprio histórico de carga. Esta comparação fixa a mobilidade observada. Para avaliar como outra política de carregamento afeta os percursos ou o estacionamento, execute um episódio separado em tempo real no SUMO com essa política.
 
-Os dados de comparação exportados registam a classe do fornecedor e os identificadores dos carregadores e veículos externos. Também registam que a referência business-as-usual repete a mobilidade observada.
+Os dados de comparação exportados registam a classe do fornecedor e os identificadores dos carregadores e veículos externos. Também registam que a referência business-as-usual repete a mobilidade observada. Um fornecedor pode definir `comparison_identity()`, que devolve dados JSON que identificam as suas entradas de mobilidade, por exemplo um hash da configuração do SUMO e a semente. Os dados de comparação registam esse valor, e `compare_manifests` não emparelha execuções cujos fornecedores indicam identidades diferentes. Sem este método, `compare_manifests` indica `mobility_provider_identity` como evidência em falta e classifica a comparação como `unknown`.
 
 ## Amostragem das ligações
 
