@@ -6,7 +6,7 @@ A mobility provider lets a simulator such as SUMO decide where and when electric
 
 ## Configuration
 
-CityLearn uses the charger schedule file by default. In a static topology, set `"charger_simulation": {"source": "external"}` on each charger the provider should control. Give each charger a unique ID and each vehicle a name in `electric_vehicles_def`. Set `"external": true` on vehicles whose SOC the provider tracks during driving. CityLearn applies charging and standby loss to these vehicles and skips random driving SOC drift.
+CityLearn uses the charger schedule file by default. In a static topology, set `"charger_simulation": {"source": "external"}` on each charger the provider should control. Give each charger a unique ID and each vehicle a name in `electric_vehicles_def`. Set `"external": true` on vehicles whose SOC the provider tracks during driving. CityLearn applies charging and standby loss to these vehicles and skips random driving SOC drift. A vehicle whose charger schedule replays fixed trip energy (`electric_vehicle_trip_energy_kwh`) follows that schedule, so the provider cannot connect it, announce it or set its SOC. `topology_mode="dynamic"` rejects external chargers, external vehicles and a provider.
 
 Implement `citylearn.mobility.MobilityProvider` and assign the integration object to `env.mobility_provider` before `env.reset()`. Passing `mobility_provider` to the `CityLearnEnv` constructor also calls the provider during the constructor's reset.
 
@@ -32,11 +32,11 @@ The first two callbacks can write through `env.mobility`. The terminal callback 
 | `charger_energy_kwh(charger_id)` | Reads signed AC energy settled in the last finished interval. Positive values are charging. |
 | `charger_power_kw(charger_id)` | Reads the average AC power over the last finished CityLearn interval. |
 
-A connection persists until a provider write releases or replaces it. Arrival and departure countdowns decrease to zero. The provider controls when a vehicle disconnects. The `external_charger_ids`, `external_vehicle_ids` and `vehicle_ids` properties list the known identifiers.
+A connection persists until a provider write releases or replaces it. Arrival and departure countdowns decrease to zero. The provider controls when a vehicle disconnects. The provider writes no row at the terminal transition, so the KPIs count a session that is still connected at the last control step as a departure when its departure countdown is 1 or less, for every episode split and with or without `ev_soc_carryover`. The `external_charger_ids`, `external_vehicle_ids` and `vehicle_ids` properties list the known identifiers.
 
 At the start of a session, `connect(..., soc=...)` can supply arrival SOC. Otherwise, CityLearn uses the vehicle’s current SOC. `departure_steps` and `required_soc` set the departure forecast and target. The vehicle’s `Battery` sets its physical SOC bounds. An optional `session_id` distinguishes consecutive sessions for the same EV and charger. Unknown SOC forecasts and targets use `-1.0`.
 
-The controller sees the usual charger observations after association, and the entity interface shows vehicle SOC while connected. The provider can read a vehicle’s SOC while it is away.
+The controller sees the usual charger observations after association, and the entity interface shows vehicle SOC while connected. The provider can read a vehicle’s SOC while it is away. In `update`, `vehicle_soc()` returns the SOC after the charging and standby loss of the finished interval. CityLearn applies random driving drift after the callback to a vehicle that is neither external nor written in the callback.
 
 ## Evaluation
 

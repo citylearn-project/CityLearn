@@ -19,6 +19,9 @@ The provider writes through :attr:`citylearn.citylearn.CityLearnEnv.mobility`, a
 * An optional ``finalize(env)`` method reads the settled energy and SOC at the terminal
   transition. Schedule writes are accepted only in ``reset`` and ``update``.
 
+A vehicle whose charger schedule replays fixed trip energy (``electric_vehicle_trip_energy_kwh``)
+follows that schedule; the provider cannot connect it, announce it or set its SOC.
+
 See ``docs/mobility_provider.md`` for the contract, the schema keys and an example.
 """
 
@@ -182,8 +185,9 @@ class MobilityInterface:
     def vehicle_soc(self, ev_id: str) -> float:
         """Current SOC of ``ev_id`` as CityLearn holds it.
 
-        In :meth:`MobilityProvider.update` this is the SOC the vehicle starts the new interval
-        with: after the charging of the finished interval and the battery's standby loss.
+        In :meth:`MobilityProvider.update` this is the SOC after the charging of the finished
+        interval and the battery's standby loss. For a vehicle that is neither declared external nor
+        written in this callback, CityLearn applies its random driving SOC drift after the callback.
         """
 
         return self._service.vehicle_soc(ev_id)

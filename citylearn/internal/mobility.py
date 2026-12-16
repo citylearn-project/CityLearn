@@ -58,9 +58,14 @@ def external_charger_simulation(rows: int) -> ChargerSimulation:
     return simulation
 
 
-def is_external(charger: Any) -> bool:
-    simulation = getattr(charger, 'charger_simulation', None)
+def is_external_schedule(simulation: Any) -> bool:
+    """Whether a provider writes this charger schedule while the episode runs."""
+
     return getattr(simulation, 'source', None) == EXTERNAL_SOURCE
+
+
+def is_external(charger: Any) -> bool:
+    return is_external_schedule(getattr(charger, 'charger_simulation', None))
 
 
 def is_external_connection_boundary(charger: Any, time_step: int) -> bool:
@@ -112,6 +117,9 @@ class CityLearnMobilityService:
 
         if provider is not None and getattr(provider, 'finalize', None) is not None and not callable(provider.finalize):
             raise TypeError('mobility_provider.finalize must be callable.')
+        if provider is not None and getattr(self.env, 'topology_mode', 'static') == 'dynamic':
+            # The provider indexes vehicles at reset, and suspended vehicles would drift.
+            raise ValueError('mobility_provider is not supported with topology_mode="dynamic".')
         self._provider = provider
 
     @property
@@ -316,6 +324,15 @@ class CityLearnMobilityService:
 
         return None
 
+    def _require_provider_vehicle(self, ev: 'ElectricVehicle'):
+        # A fixed-trip schedule deducts the vehicle's driving energy at its recorded arrivals. Provider
+        # writes would count driving twice or start sessions that the replayed visits do not know.
+        if ev.name in getattr(self.env, '_trip_energy_vehicle_ids', ()):
+            raise ValueError(
+                f"'{ev.name}' follows a fixed-trip charger schedule (electric_vehicle_trip_energy_kwh). "
+                'A mobility provider cannot connect it, announce it or set its SOC.'
+            )
+
     def _countdown(self, value: Any, name: str) -> int:
         steps = _steps(value, name)
         return min(steps, max(int(self.env.time_steps), 1))
@@ -328,6 +345,7 @@ class CityLearnMobilityService:
         self._require_writes('connect')
         key, charger = self._resolve_charger(charger_id, external=True)
         ev = self._resolve_vehicle(ev_id)
+        self._require_provider_vehicle(ev)
         t = int(self.env.time_step)
         simulation = charger.charger_simulation
 
@@ -385,6 +403,7 @@ class CityLearnMobilityService:
         self._require_writes('incoming')
         _, charger = self._resolve_charger(charger_id, external=True)
         ev = self._resolve_vehicle(ev_id)
+        self._require_provider_vehicle(ev)
         t = int(self.env.time_step)
         simulation = charger.charger_simulation
         arrival_steps = None if arrival_steps is None else self._countdown(arrival_steps, 'arrival_steps')
@@ -415,6 +434,7 @@ class CityLearnMobilityService:
     def set_vehicle_soc(self, ev_id, soc):
         self._require_writes('set_vehicle_soc')
         ev = self._resolve_vehicle(ev_id)
+        self._require_provider_vehicle(ev)
         soc = _fraction(soc, 'soc')
         t = int(self.env.time_step)
         running = self._in_running_session(ev.name, t)

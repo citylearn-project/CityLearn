@@ -3,8 +3,10 @@
 import copy
 import json
 from pathlib import Path
+import shutil
 
 import numpy as np
+import pandas as pd
 import pytest
 
 pytest.importorskip("gymnasium")
@@ -393,6 +395,64 @@ def test_departure_kpis_and_business_as_usual_replay_follow_the_written_sessions
     assert bau_consumption[3] == pytest.approx(7.2 * STEP_SECONDS / 3600.0, rel=1e-5)
 
 
+@pytest.mark.parametrize("departure_steps, departures", [(10, 0), (3, 1)])
+def test_disjoint_split_counts_a_live_departure_only_from_the_provider_countdown(departure_steps, departures):
+    # No provider row exists after the episode. A session still connected at its end departs in it only
+    # when the countdown ends at the terminal row, also when a capped countdown reaches 2 there.
+    plan = {0: lambda env: env.mobility.connect("charger_1_1", EV, departure_steps=departure_steps,
+                                                required_soc=0.9, session_id="s1")}
+    env = CityLearnEnv(_schema(), central_agent=True, random_seed=0, episode_time_steps=4,
+                       episode_split_boundary="disjoint", mobility_provider=Scripted(plan))
+    env.reset()
+    while not env.terminated:
+        env.step(_flat_actions(env))
+
+    kpis = env.evaluate_v2(include_business_as_usual=False)
+    district = kpis[kpis["level"] == "district"].set_index("cost_function")["value"]
+    assert district["district_ev_events_departure_count"] == departures
+    assert district["district_ev_departure_audit_departures_count"] == departures
+
+
+@pytest.mark.parametrize("boundary", ["shared", "disjoint"])
+@pytest.mark.parametrize("carryover", [False, True])
+def test_a_live_session_that_ends_at_the_episode_boundary_departs_once(boundary, carryover):
+    class Provider:
+        """Connects the EV on global rows 0 to 2 (countdown 3, 2, 1) and frees the charger from row 3."""
+
+        def reset(self, env):
+            self.update(env, 0)
+
+        def update(self, env, time_step):
+            row = int(env.episode_tracker.episode_start_time_step) + int(time_step)
+            if row == 0:
+                env.mobility.connect("charger_1_1", EV, departure_steps=3, required_soc=0.9, session_id="s1")
+            elif row >= 3:
+                env.mobility.away("charger_1_1")
+
+    env = CityLearnEnv(_schema(), central_agent=True, random_seed=0, episode_time_steps=4,
+                       episode_split_boundary=boundary, ev_soc_carryover=carryover, mobility_provider=Provider())
+    departures = []
+    for _ in range(2):
+        env.reset()
+        while not env.terminated:
+            env.step(_flat_actions(env, ev=1.0))
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+        district = kpis[kpis["level"] == "district"].set_index("cost_function")["value"]
+        departures.append(float(district["district_ev_events_departure_count"]))
+    assert departures == [1.0, 0.0]
+
+
+def test_entity_interface_shows_incoming_vehicles_of_external_chargers():
+    plan = {1: lambda env: env.mobility.incoming("charger_2_1", EV, arrival_steps=2, soc_on_arrival=0.3)}
+    env = CityLearnEnv(_schema(), central_agent=True, interface="entity", random_seed=0,
+                       mobility_provider=Scripted(plan))
+    env.reset()
+    env.step(_entity_actions(env))
+    features = env.entity_specs["tables"]["charger"]["features"]
+    assert "incoming_state" in features
+    assert _charger(env, "charger_2_1").incoming_electric_vehicle is _vehicle(env)
+
+
 # ----------------------------------------------------------------------- errors
 
 
@@ -451,6 +511,38 @@ def test_writes_to_running_sessions_and_file_chargers_are_rejected():
     env.reset()
     with pytest.raises(ValueError, match="continues its charging session"):
         env.step(_flat_actions(env))
+
+
+def _fixed_trip_schema(tmp_path):
+    """Building_1 replays charger_1_1.csv with fixed trip energy for EV; charger_2_1 stays external."""
+
+    root = tmp_path / "trace"
+    shutil.copytree(DEMO, root)
+    schedule = pd.read_csv(root / "charger_1_1.csv")
+    schedule["electric_vehicle_trip_energy_kwh"] = [2.0] + [np.nan] * (len(schedule) - 1)
+    schedule.to_csv(root / "charger_1_1.csv", index=False)
+    schema = _schema(file_charger_in_building_1=True)
+    schema["root_directory"] = str(root)
+    return schema
+
+
+@pytest.mark.parametrize(
+    "step, action",
+    [
+        (0, lambda env: env.mobility.set_vehicle_soc(EV, 0.2)),
+        (4, lambda env: env.mobility.connect("charger_2_1", EV)),
+        (4, lambda env: env.mobility.incoming("charger_2_1", EV, arrival_steps=1)),
+    ],
+)
+def test_fixed_trip_vehicles_reject_provider_writes(tmp_path, step, action):
+    # The schedule deducts the trip energy at arrival. Provider writes would count driving twice or add
+    # sessions that the replayed visits do not know.
+    env = CityLearnEnv(_fixed_trip_schema(tmp_path), central_agent=True, random_seed=0)
+    env.mobility_provider = Scripted({step: action})
+    with pytest.raises(ValueError, match="follows a fixed-trip charger schedule"):
+        env.reset()
+        while env.time_step < step:
+            env.step(_flat_actions(env))
 
 
 def test_writes_outside_the_provider_are_rejected():
@@ -537,3 +629,20 @@ def test_schema_errors():
 
     with pytest.raises(ValueError, match='not supported with topology_mode="dynamic"'):
         CityLearnEnv(_schema(), central_agent=True, interface="entity", topology_mode="dynamic")
+
+    # Without external chargers, an external vehicle or a provider is still rejected under dynamic topology.
+    schema = _schema(file_charger_in_building_1=True)
+    schema["buildings"]["Building_2"]["chargers"] = {}
+    with pytest.raises(ValueError, match='external vehicles are not supported with topology_mode="dynamic"'):
+        CityLearnEnv(copy.deepcopy(schema), central_agent=True, interface="entity", topology_mode="dynamic")
+    schema["electric_vehicles_def"][EV]["external"] = False
+    with pytest.raises(ValueError, match='mobility_provider is not supported with topology_mode="dynamic"'):
+        CityLearnEnv(copy.deepcopy(schema), central_agent=True, interface="entity", topology_mode="dynamic",
+                     mobility_provider=Scripted())
+    # Assignment fails before a reset can advance the episode.
+    env = CityLearnEnv(schema, central_agent=True, interface="entity", topology_mode="dynamic", episode_time_steps=3)
+    episode = env.episode_tracker.episode
+    with pytest.raises(ValueError, match='mobility_provider is not supported with topology_mode="dynamic"'):
+        env.mobility_provider = Scripted()
+    assert env.mobility_provider is None
+    assert env.episode_tracker.episode == episode

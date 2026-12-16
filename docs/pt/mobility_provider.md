@@ -6,7 +6,7 @@ Um fornecedor de mobilidade permite que um simulador como o SUMO decida onde e q
 
 ## Configuração
 
-Por omissão, o CityLearn lê o ficheiro de horários do carregador. Numa topologia estática, defina `"charger_simulation": {"source": "external"}` em cada carregador controlado pelo fornecedor. Atribua um identificador único a cada carregador e um nome em `electric_vehicles_def` a cada veículo. Defina `"external": true` nos veículos cujo SOC de condução é controlado pelo fornecedor. O CityLearn aplica o carregamento e as perdas em repouso a esses veículos e omite a variação aleatória do SOC de condução.
+Por omissão, o CityLearn lê o ficheiro de horários do carregador. Numa topologia estática, defina `"charger_simulation": {"source": "external"}` em cada carregador controlado pelo fornecedor. Atribua um identificador único a cada carregador e um nome em `electric_vehicles_def` a cada veículo. Defina `"external": true` nos veículos cujo SOC de condução é controlado pelo fornecedor. O CityLearn aplica o carregamento e as perdas em repouso a esses veículos e omite a variação aleatória do SOC de condução. Um veículo cujo horário de carregamento reproduz energia de viagem fixa (`electric_vehicle_trip_energy_kwh`) segue esse horário, pelo que o fornecedor não o pode ligar, anunciar nem definir o seu SOC. Com `topology_mode="dynamic"`, o CityLearn rejeita carregadores externos, veículos externos e um fornecedor.
 
 Implemente `citylearn.mobility.MobilityProvider` e atribua o objeto de integração a `env.mobility_provider` antes de chamar `env.reset()`. Passar `mobility_provider` ao construtor de `CityLearnEnv` também chama o fornecedor durante a reinicialização do construtor.
 
@@ -28,15 +28,15 @@ Os dois primeiros métodos podem escrever através de `env.mobility`. O método 
 | `incoming(charger_id, ev_id, arrival_steps=..., soc_on_arrival=...)` | Indica uma chegada prevista. Se o VE estava ligado ao carregador, a sessão termina. |
 | `away(charger_id)` | Liberta o carregador. Use-o antes de ligar o seu VE a outro carregador. |
 | `set_vehicle_soc(ev_id, soc)` | Define o SOC de um veículo entre sessões de carregamento. |
-| `vehicle_soc(ev_id)` | Lê o SOC da bateria no início do passo como uma fração entre 0 e 1. |
+| `vehicle_soc(ev_id)` | Lê o SOC da bateria no momento da chamada como uma fração entre 0 e 1. |
 | `charger_energy_kwh(charger_id)` | Lê a energia CA com sinal do último intervalo terminado. Valores positivos correspondem a carregamento. |
 | `charger_power_kw(charger_id)` | Lê a potência CA média durante o último intervalo terminado do CityLearn. |
 
-Uma ligação mantém-se até que o fornecedor a liberte ou substitua. As contagens até à chegada e à partida diminuem até zero. O fornecedor controla quando o veículo se desliga. As propriedades `external_charger_ids`, `external_vehicle_ids` e `vehicle_ids` enumeram os identificadores conhecidos.
+Uma ligação mantém-se até que o fornecedor a liberte ou substitua. As contagens até à chegada e à partida diminuem até zero. O fornecedor controla quando o veículo se desliga. O fornecedor não escreve nenhuma linha na transição terminal, pelo que os KPIs contam como partida uma sessão ainda ligada no último passo de controlo quando a sua contagem até à partida é 1 ou menos, em qualquer divisão de episódios e com ou sem `ev_soc_carryover`. As propriedades `external_charger_ids`, `external_vehicle_ids` e `vehicle_ids` enumeram os identificadores conhecidos.
 
 No início de uma sessão, `connect(..., soc=...)` pode indicar o SOC de chegada. Se este for omitido, o CityLearn usa o SOC atual do veículo. `departure_steps` e `required_soc` definem a previsão de partida e o SOC pretendido. A `Battery` do veículo determina os limites físicos do SOC. O argumento opcional `session_id` distingue sessões consecutivas no mesmo veículo e carregador. As previsões e os objetivos de SOC desconhecidos usam `-1.0`.
 
-O controlador recebe as observações habituais dos carregadores após a associação. Na interface de entidades, o SOC de um veículo é visível enquanto está ligado. O fornecedor pode ler o SOC de um veículo afastado.
+O controlador recebe as observações habituais dos carregadores após a associação. Na interface de entidades, o SOC de um veículo é visível enquanto está ligado. O fornecedor pode ler o SOC de um veículo afastado. Em `update`, `vehicle_soc()` devolve o SOC após o carregamento e as perdas em repouso do intervalo terminado. A um veículo que não é externo nem foi escrito nessa chamada, o CityLearn aplica a variação aleatória do SOC de condução depois da chamada.
 
 ## Avaliação
 

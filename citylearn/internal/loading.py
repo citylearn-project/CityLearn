@@ -863,6 +863,11 @@ class CityLearnLoadingService:
                 default=False,
                 path=f'electric_vehicles_def.{electric_vehicle_name}.external',
             )
+            if electric_vehicle.external and self._dynamic_mode:
+                raise ValueError(
+                    f'electric_vehicles_def.{electric_vehicle_name}.external: external vehicles are not '
+                    'supported with topology_mode="dynamic".'
+                )
 
         return electric_vehicle
 
