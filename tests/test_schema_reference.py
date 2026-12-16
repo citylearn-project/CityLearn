@@ -89,7 +89,7 @@ INVENTORY = {
     "occupant": {"type", "parameters_filename", "attributes"},
     "occupant.attributes": {"setpoint_increase_model_filename", "setpoint_decrease_model_filename",
                             "delta_output_map"},
-    "electric_vehicle": {"type", "include", "battery"},
+    "electric_vehicle": {"type", "include", "external", "battery"},
     "electric_vehicle.battery": {"type", "attributes"},
     "electric_vehicle.battery.attributes": {
         "capacity", "nominal_power", "initial_soc", "depth_of_discharge", "loss_coefficient", "efficiency",
@@ -121,6 +121,7 @@ INVENTORY = {
 NOT_IN_REFERENCE_SCHEMA = {
     ("UniformDoubleAuction", "*"): "full reference schema sets community_market.type to 'settlement'",
     ("charger", "autosize"): "accepted and ignored",
+    ("electric_vehicle", "external"): "the reference example uses file schedules",
     ("escalator", "*"): "an escalator needs its own passenger file",
     ("escalator.attributes", "*"): "an escalator needs its own passenger file",
     ("dynamics", "*"): "needs a PyTorch model and a dynamics building type",
@@ -156,7 +157,7 @@ NOT_SCHEMA_KEYS = {
 CONSTRUCTOR_ONLY = {"offline", "solar_generation", "time_step_ratio", "render_directory", "render_directory_name",
                     "electric_vehicles", "buildings", "reward_function_kwargs", "shared_observations",
                     "active_observations", "inactive_observations", "active_actions", "inactive_actions",
-                    "simulate_power_outage", "random_stream_namespace"}
+                    "simulate_power_outage", "random_stream_namespace", "mobility_provider"}
 
 LOADER_FILES = (
     "citylearn.py", "building.py", "data.py", "community_dataset.py", "multi_community.py", "market.py",

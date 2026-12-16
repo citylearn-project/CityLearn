@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from citylearn.internal.mobility import is_external_connection_boundary
+
 DEFINITION_VERSION = '1.1'
 KPI_DEFINITION_VERSION = '2.0.0'
 EPS = 1e-10
@@ -137,7 +139,8 @@ class CityLearnProvenanceService:
         """Reconcile arrivals/departures/topology before an action or evaluation.
 
         Departure inventory leaves as mobility delivery, not inferred trip use.
-        Imposed arrival SOC replaces the old cohort with unknown external energy.
+        File-imposed arrival SOC replaces the old cohort with unknown external energy.
+        Live boundary telemetry attributes only the reported change to mobility.
         """
         if not self.enabled:
             return
@@ -166,9 +169,20 @@ class CityLearnProvenanceService:
                 if event['kind'] == 'transfer':
                     break
                 if event['kind'] == 'external':
-                    self.sink(owner, 'external_reset', stock.bag)
-                    stock.bag = {('unknown', owner): (event['after'], 0.0)}
-                    self.source(owner, stock.bag)
+                    if is_external_connection_boundary(connection, battery.time_step):
+                        before, after = event['before'], event['after']
+                        if after < before:
+                            remaining = after / before
+                            _add_scaled(self.sinks[(owner, 'mobility')], stock.bag, 1.0 - remaining)
+                            stock.bag = scaled(stock.bag, remaining)
+                        elif after > before:
+                            added = {('unknown', owner): (after - before, 0.0)}
+                            self.source(owner, added)
+                            add(stock.bag, added)
+                    else:
+                        self.sink(owner, 'external_reset', stock.bag)
+                        stock.bag = {('unknown', owner): (event['after'], 0.0)}
+                        self.source(owner, stock.bag)
                 else:
                     old = energy(stock.bag)
                     remaining = min(max(event['after']/old, 0.0), 1.0) if old > EPS else 0.0

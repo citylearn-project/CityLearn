@@ -11,7 +11,7 @@ import csv
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -1360,7 +1360,7 @@ class RulePolicyBase:
                 if not isinstance(charger_data, dict):
                     continue
                 sim_file = charger_data.get("charger_simulation")
-                if not sim_file:
+                if not sim_file or isinstance(sim_file, Mapping):
                     continue
                 sim_path = Path(sim_file)
                 if not sim_path.is_absolute():

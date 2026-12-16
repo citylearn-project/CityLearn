@@ -88,6 +88,7 @@ for the bibliography.
    guides/dataset_reference
    guides/community_market_modes
    guides/mobility_modes
+   guides/mobility_provider
    guides/portugal_rec_datasets
    guides/data_unit_contract
    guides/interfaces_flat_entity

@@ -738,6 +738,35 @@ def test_15_second_connected_ev_zero_action_does_not_lose_soc_from_default_loss(
         env.close()
 
 
+@pytest.mark.parametrize("arrival_s, departure_s, sampled_seconds", [(15, 75, 60), (17, 73, 45), (17, 27, 0)])
+def test_live_mobility_charges_on_native_15_second_boundaries(tmp_path, arrival_s, departure_s, sampled_seconds):
+    schema_path = _write_15_second_ev_schema(tmp_path, steps=9, capacity=65, nominal_power=40, charger_power=11)
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema["root_directory"] = str(schema_path.parent)
+    schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]["charger_simulation"] = {"source": "external"}
+    schema["electric_vehicles_def"]["Electric_Vehicle_1"]["external"] = True
+
+    class Provider:
+        def reset(self, env):
+            self.update(env, 0)
+
+        def update(self, env, time_step):
+            sample_s = time_step * env.seconds_per_time_step
+            if arrival_s <= sample_s < departure_s:
+                env.mobility.connect("charger_1_1", "Electric_Vehicle_1")
+            else:
+                env.mobility.away("charger_1_1")
+
+    env = CityLearnEnv(schema, offline=True, mobility_provider=Provider())
+    actions = [[float(name.startswith("electric_vehicle_storage_")) for name in env.action_names[0]]]
+    while not env.terminated:
+        env.step(actions)
+
+    charger = env.buildings[0].electric_vehicle_chargers[0]
+    assert env.seconds_per_time_step == 15
+    assert np.sum(charger.electricity_consumption) == pytest.approx(11 * sampled_seconds / 3600)
+
+
 def test_15_second_charge_immediately_meets_ev_departure_kpis(tmp_path):
     schema_path = _write_15_second_ev_schema(
         tmp_path,
