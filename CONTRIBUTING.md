@@ -15,6 +15,9 @@ problem, together with the full error message. Before you open a question, check
 the [documentation](https://www.citylearn.net), whose installation page lists the
 optional dependencies, the dataset cache and the offline settings.
 
+Do not open an issue for a suspected security vulnerability. Report it privately,
+as the [security policy](SECURITY.md) describes.
+
 ## Before you open a pull request
 
 Small, focused bug fixes and documentation corrections can go directly to a pull
@@ -102,6 +105,22 @@ files and run the matching check before pushing:
 | Simulated results or KPIs on bundled datasets | Keep the earlier behaviour available through a versioned setting and add a concise note under `## Unreleased` in `docs/migration.md` and `docs/pt/migration.md` (placed directly above `## Upgrade from 3.6.0 to 3.7.0`, below the general v3 overview). |
 | A new guide in `docs/*.md` or doc examples | Add the matching Portuguese guide in `docs/pt/` and run `python -m pytest -q tests/test_documentation_examples.py`. For small edits in existing guides, maintainers can help align Portuguese phrasing during review if needed. |
 | Example notebooks in `examples/` | Keep episodes short, commit notebooks without saved outputs, and verify them with `python scripts/ci/run_notebooks.py`. |
+
+## Security
+
+The [security policy](SECURITY.md) explains how to report a vulnerability and
+which inputs CityLearn treats as trusted. Reviewers check these rules in every
+pull request:
+
+- Treat dataset files as untrusted input. Do not add `pickle`, `eval`, `exec` or
+  `shell=True` to code that reads them, and load PyTorch checkpoints with
+  `weights_only=True`.
+- Download over HTTPS only, and never disable certificate verification.
+- Never commit credentials, tokens or private data. Workflows read their secrets
+  from GitHub.
+- In workflows, pin third-party actions to a commit SHA (Dependabot proposes the
+  updates) and grant only the `permissions` the job needs.
+- Explain every new runtime dependency in the pull request description.
 
 ## Documentation
 

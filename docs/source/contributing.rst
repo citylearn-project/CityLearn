@@ -12,6 +12,8 @@ Refer to our `bug report template <https://github.com/citylearn-project/CityLear
 
 Start with the `contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_, which covers the development setup, a fast test subset, the documentation build and the pull request checklist. Use the `question template <https://github.com/citylearn-project/CityLearn/blob/master/.github/ISSUE_TEMPLATE/question.md>`_ for usage questions.
 
+Do not report a security vulnerability in a public issue. Follow the `security policy <https://github.com/citylearn-project/CityLearn/security/policy>`_, which explains how to report it privately.
+
 For local setup, tests and documentation builds in more detail, see :doc:`guides/developer_guide`.
 Use :doc:`guides/validation` to choose simulation audits and find measured results.
 
