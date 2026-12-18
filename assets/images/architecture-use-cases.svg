@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-labelledby="title desc">
+  <title id="title">Use cases of CityLearn</title>
+  <desc id="desc">A researcher runs simulations, trains and evaluates controllers, exports runs and compares them. A dataset author describes a community. A contributor adds controllers, rewards and device models. Reinforcement learning libraries and CityLearn UI connect to CityLearn.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1A1A1A"/></marker>
+    <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#1A1A1A" stroke-width="1.4"/></marker>
+    <marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M1 1L11 6L1 11Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/></marker>
+    <marker id="diamond" viewBox="0 0 16 10" refX="15" refY="5" markerWidth="15" markerHeight="10" orient="auto-start-reverse"><path d="M1 5L8 1L15 5L8 9Z" fill="#1A1A1A"/></marker>
+    <marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#82B366"/></marker>
+  </defs>
+  <rect width="960" height="600" fill="#FFFFFF"/>
+  <rect x="190" y="20" width="570" height="560" rx="40" fill="#FFF2CC" stroke="#D6B656" stroke-width="1.6" stroke-dasharray="10 6"/>
+  <text x="475" y="52" font-family="Helvetica, Arial, sans-serif" font-size="18" text-anchor="middle" font-weight="bold" fill="#1A1A1A">CityLearn</text>
+  <path d="M112 290 L227 110" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M112 290 L227 200" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M112 290 L227 290" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M112 290 L227 380" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M112 290 L227 470" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M848 85 L728 110" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M848 500 L748 520" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M790 215 L443 200" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <path d="M790 370 L443 380" fill="none" stroke="#1A1A1A" stroke-width="1.1"/>
+  <ellipse cx="335" cy="110" rx="108" ry="34" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="335" y="114.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Run a simulation</text>
+  <ellipse cx="335" cy="200" rx="108" ry="34" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="335" y="204.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Train a controller</text>
+  <ellipse cx="335" cy="290" rx="108" ry="34" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="335" y="286.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Evaluate a controller</text>
+  <text x="335" y="302.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">with KPIs</text>
+  <ellipse cx="335" cy="380" rx="108" ry="34" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="335" y="384.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Export a run</text>
+  <ellipse cx="335" cy="470" rx="108" ry="34" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="335" y="466.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Compare runs</text>
+  <text x="335" y="482.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">and scenarios</text>
+  <ellipse cx="620" cy="110" rx="108" ry="34" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="620" y="106.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Describe a community</text>
+  <text x="620" y="122.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">(schema and dataset)</text>
+  <ellipse cx="620" cy="520" rx="128" ry="34" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="620" y="516.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Add a controller, a reward</text>
+  <text x="620" y="532.55" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1A1A1A">or a device model</text>
+  <circle cx="90" cy="260" r="10" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M90 270 L90 300" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M74 281 L106 281" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M77 320 L90 300 L103 320" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <text x="90" y="338" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Researcher</text>
+  <circle cx="870" cy="50" r="10" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M870 60 L870 90" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M854 71 L886 71" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M857 110 L870 90 L883 110" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <text x="870" y="128" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Dataset author</text>
+  <circle cx="870" cy="465" r="10" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M870 475 L870 505" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M854 486 L886 486" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <path d="M857 525 L870 505 L883 525" fill="none" stroke="#1A1A1A" stroke-width="1.4"/>
+  <text x="870" y="543" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Contributor</text>
+  <rect x="790" y="180" width="155" height="70" rx="8" fill="#F5F5F5" stroke="#666666" stroke-width="1.2"/>
+  <text x="867.5" y="203.2" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1A1A1A">«system»</text>
+  <text x="867.5" y="219.2" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1A1A1A">Reinforcement</text>
+  <text x="867.5" y="235.2" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1A1A1A">learning libraries</text>
+  <rect x="790" y="340" width="155" height="60" rx="8" fill="#F5F5F5" stroke="#666666" stroke-width="1.2"/>
+  <text x="867.5" y="366.2" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1A1A1A">«system»</text>
+  <text x="867.5" y="382.2" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1A1A1A">CityLearn UI</text>
+</svg>
