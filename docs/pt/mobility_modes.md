@@ -6,7 +6,7 @@ Versão em inglês: [../mobility_modes.md](../mobility_modes.md).
 |---|---|---|
 | CSV de carregamento padrão | Usa um dataset do CityLearn ou pretende um benchmark com as chegadas e partidas existentes. | CSV de carregamento → CityLearn |
 | Trajeto pré-gerado no SUMO | Pretende comparar políticas de carregamento com percursos e visitas a carregadores fixos. | Execução do SUMO → `citylearn convert_sumo_trace` → CSV de carregamento com energia de viagem → CityLearn |
-| Acoplamento em tempo real com o SUMO | As decisões de carga ou descarga podem alterar um percurso, a duração de uma paragem ou a escolha de carregador. | SUMO ⇄ fornecedor de mobilidade ⇄ CityLearn |
+| Acoplamento em tempo real com o SUMO | As decisões de carga ou descarga podem alterar um percurso, a duração de uma paragem ou a escolha de carregador. | SUMO ⇄ adaptador TraCI (`MobilityProvider`) ⇄ CityLearn, uma vez por intervalo de controlo |
 
 ## CSV de carregamento padrão
 
@@ -50,8 +50,29 @@ O CityLearn aplica a energia de viagem com sinal à carga simulada na bateria de
 
 ## Acoplamento em tempo real com o SUMO
 
-O acoplamento em tempo real liga o CityLearn a um simulador de tráfego em execução quando as decisões de carga ou despacho V2G alteram o percurso, a duração do estacionamento ou a escolha de estação durante o episódio. Num ciclo externo de co-simulação, a camada de acoplamento inicia o SUMO em `reset()` para comunicar os veículos inicialmente estacionados e, em cada `step()` do CityLearn, lê a energia carregada e o SOC da bateria, avança o SUMO nesse intervalo e atualiza as próximas chegadas e partidas antes da devolução das observações.
+Um fornecedor de mobilidade liga uma simulação do SUMO em execução ao CityLearn. O CityLearn chama o fornecedor uma vez por intervalo de controlo. O fornecedor lê a energia de carregamento e o SOC liquidados, avança o SUMO e escreve as ligações seguintes dos carregadores. Cada política corre assim contra a sua própria simulação de tráfego, e as suas decisões de carregamento podem alterar percursos, durações de estacionamento ou escolhas de carregador posteriores. O próprio CityLearn não depende do SUMO nem do TraCI.
 
-1. Atribua a cada veículo e estação de carregamento do SUMO uma correspondência estável com um VE e um carregador do CityLearn, delegando a contabilização da energia de carregamento ao CityLearn e definindo potência nula nas estações nativas do SUMO.
-2. Sincronize intervalos inteiros de controlo entre ambos os simuladores para que cada passo liquidado no CityLearn informe a decisão seguinte de estacionamento ou encaminhamento no SUMO.
-3. Execute cada política no seu próprio episódio do SUMO sempre que as decisões de carregamento alterem o tráfego ou a escolha de estação, recorrendo ao [guia de Python para o TraCI no SUMO](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html) para controlar a simulação em curso.
+1. Marque cada carregador controlado pelo SUMO com `"charger_simulation": {"source": "external"}` e cada VE cujo SOC de condução o SUMO comunica com `"external": true`. Use os identificadores de veículo do SUMO como nomes dos VE e associe cada carregador externo a uma área de estacionamento ou estação de carregamento do SUMO. Defina potência de carregamento nula nas estações do SUMO associadas, para que apenas o CityLearn carregue.
+2. Implemente um fornecedor com `reset(env)` e `update(env, time_step)`. `reset` inicia o SUMO e escreve as ligações do passo 0. `update` lê o intervalo terminado com `env.mobility.charger_energy_kwh()` e `env.mobility.vehicle_soc()`, avança o SUMO até `time_step` e escreve o novo estado com `env.mobility.connect()`, `incoming()`, `away()` e `set_vehicle_soc()`.
+3. Atribua o fornecedor a `env.mobility_provider` e execute cada política com os métodos habituais de reinicialização e avanço. Inicie uma nova simulação do SUMO para cada política e episódio.
+
+```python
+from citylearn.citylearn import CityLearnEnv
+
+
+class SumoProvider:
+    def reset(self, env):
+        ...  # Iniciar o SUMO e ligar os VE estacionados no passo 0.
+
+    def update(self, env, time_step):
+        settled_kwh = env.mobility.charger_energy_kwh("charger_1_1")
+        ...  # Passar settled_kwh ou env.mobility.vehicle_soc("EV_1") ao SUMO e avançar o SUMO até time_step.
+        ...  # Escrever o novo estado com connect(), incoming(), away() ou set_vehicle_soc().
+
+
+env = CityLearnEnv("schema.json")
+env.mobility_provider = SumoProvider()
+observations, info = env.reset()
+```
+
+As observações devolvidas por `step()` já incluem as ligações escritas em `update`. Uma ligação mantém-se durante intervalos de controlo inteiros, pelo que o passo do dataset deve ser um múltiplo do passo do SUMO. Uma paragem mais curta do que um intervalo pode ocorrer entre duas amostras. A referência business-as-usual repete as ligações e as variações de SOC observadas, pelo que mantém fixa a mobilidade realizada. Para medir como outra política altera os percursos ou o estacionamento, execute essa política na sua própria simulação do SUMO. Um VE cujo horário de carregamento reproduz energia de viagem fixa segue esse horário, pelo que o fornecedor não o pode ligar, anunciar nem definir o seu SOC. Implemente `comparison_identity()` no fornecedor, porque `compare_manifests` só emparelha execuções em tempo real quando ambas indicam as mesmas entradas de mobilidade. O guia [Fornecedores externos de mobilidade](mobility_provider.md) especifica os métodos e as regras de escrita e apresenta um exemplo completo com a [interface Python do TraCI no SUMO](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html).

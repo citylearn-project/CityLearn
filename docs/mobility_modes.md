@@ -6,7 +6,7 @@ Portuguese version: [pt/mobility_modes.md](pt/mobility_modes.md).
 |---|---|---|
 | Standard charger CSV | You use a CityLearn dataset or want a benchmark with its existing arrivals and departures. | Charger CSV → CityLearn |
 | Pre-generated SUMO trace | You want to compare charging policies over fixed routes and parking visits. | SUMO run → `citylearn convert_sumo_trace` → charger CSV with trip energy → CityLearn |
-| Live SUMO coupling | Charging or discharging decisions can change a route, a parking duration, or a charger choice. | SUMO ⇄ mobility provider ⇄ CityLearn |
+| Live SUMO coupling | Charging or discharging decisions can change a route, a parking duration, or a charger choice. | SUMO ⇄ TraCI adapter (`MobilityProvider`) ⇄ CityLearn, once per control interval |
 
 ## Standard charger CSV
 
@@ -50,8 +50,29 @@ CityLearn applies the signed trip energy to each policy's simulated battery stoc
 
 ## Live SUMO coupling
 
-Live coupling pairs CityLearn with a running traffic simulator when charging or V2G dispatch decisions alter routing, parking duration, or station choice during the episode. In an external co-simulation loop, the coupling layer initializes SUMO at `reset()` to report the initial parked vehicles, and at each CityLearn `step()` it reads settled charging energy and battery SOC, advances SUMO over the interval, and updates the next arrivals and departures before observations are returned.
+A mobility provider couples a running SUMO simulation to CityLearn. CityLearn calls the provider once per control interval. The provider reads the settled charging energy and SOC, advances SUMO and writes the next charger connections. Each policy therefore runs against its own traffic simulation, and its charging decisions can change later routes, parking durations or charger choices. CityLearn itself does not depend on SUMO or TraCI.
 
-1. Assign each SUMO vehicle and charging station a stable mapping to a CityLearn EV and charger, delegating charging energy accounting to CityLearn while setting native SUMO station power to zero.
-2. Synchronize whole control intervals between both simulators so each settled CityLearn step informs the next SUMO parking or routing decision.
-3. Run each policy against its own SUMO episode whenever charging decisions alter traffic or station selection, using the [SUMO TraCI Python guide](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html) to drive the running traffic simulation.
+1. Mark each charger that SUMO controls with `"charger_simulation": {"source": "external"}` and each EV whose driving SOC SUMO reports with `"external": true`. Use the SUMO vehicle IDs as EV names and map each external charger to one SUMO parking area or charging station. Set the charging power of the mapped SUMO stations to zero, so that only CityLearn charges.
+2. Implement a provider with `reset(env)` and `update(env, time_step)`. `reset` starts SUMO and writes the connections of time step 0. `update` reads the finished interval with `env.mobility.charger_energy_kwh()` and `env.mobility.vehicle_soc()`, advances SUMO to `time_step` and writes the new state with `env.mobility.connect()`, `incoming()`, `away()` and `set_vehicle_soc()`.
+3. Assign the provider to `env.mobility_provider` and run each policy with the normal reset and step methods. Start a new SUMO run for every policy and episode.
+
+```python
+from citylearn.citylearn import CityLearnEnv
+
+
+class SumoProvider:
+    def reset(self, env):
+        ...  # Start SUMO and connect the EVs that are parked at time step 0.
+
+    def update(self, env, time_step):
+        settled_kwh = env.mobility.charger_energy_kwh("charger_1_1")
+        ...  # Pass settled_kwh or env.mobility.vehicle_soc("EV_1") to SUMO and advance SUMO to time_step.
+        ...  # Write the new state with connect(), incoming(), away() or set_vehicle_soc().
+
+
+env = CityLearnEnv("schema.json")
+env.mobility_provider = SumoProvider()
+observations, info = env.reset()
+```
+
+The observations that `step()` returns already include the connections written in `update`. A connection holds for whole control intervals, so use a dataset step that is a multiple of the SUMO step. A stop shorter than one interval can fall between two samples. The business-as-usual reference replays the observed connections and SOC changes, so it holds the realized mobility fixed. To measure how another policy changes routes or parking, run that policy in its own SUMO run. A vehicle whose charger schedule replays fixed trip energy follows that schedule, so the provider cannot connect it, announce it or set its SOC. Implement `comparison_identity()` on the provider, because `compare_manifests` pairs live runs only when both report the same mobility inputs. [External mobility providers](mobility_provider.md) specifies the callbacks and the write rules and gives a complete example with the [SUMO TraCI Python interface](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html).

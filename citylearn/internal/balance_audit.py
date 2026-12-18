@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from citylearn.internal import grid_availability
+from citylearn.internal.mobility import is_external_connection_boundary
 from citylearn.internal.versions import parse_version
 
 DEFINITION_VERSION = "independent-flow-audit-v1"
@@ -489,8 +490,17 @@ class IndependentBalanceAudit:
                     "boundary stored energy", total(stock["mix"]), event["before"]
                 )
                 if event["kind"] == "external":
-                    self._sink(owner, "external_reset", stock["mix"])
-                    stock["mix"] = self._source(("unknown", owner), event["after"])
+                    if is_external_connection_boundary(asset["connection"], battery.time_step):
+                        before, after = event["before"], event["after"]
+                        if after < before:
+                            ratio = after / before
+                            self._sink(owner, "mobility", stock["mix"] * (1 - ratio))
+                            stock["mix"] = stock["mix"] * ratio
+                        elif after > before:
+                            stock["mix"] += self._source(("unknown", owner), after - before)
+                    else:
+                        self._sink(owner, "external_reset", stock["mix"])
+                        stock["mix"] = self._source(("unknown", owner), event["after"])
                 else:
                     loss = float(getattr(battery, "step_loss_fraction", 0.0) or 0.0)
                     expected_after = min(

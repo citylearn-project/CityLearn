@@ -3396,12 +3396,17 @@ class CityLearnEntityInterfaceService:
         self._charger_to_ev_incoming_mask = np.zeros((len(self._charger_refs),), dtype=np.float32)
 
     def _detect_dataset_incoming_ev(self) -> bool:
-        """Return True iff any charger simulation in the dataset contains state == 2 (incoming EV)."""
+        """Return True iff any charger simulation contains state == 2 (incoming EV) or is written by a mobility provider."""
+        # Imported here because citylearn.internal.mobility imports this module.
+        from citylearn.internal.mobility import is_external_schedule
+
         for building in self.env.buildings:
             for charger in getattr(building, "electric_vehicle_chargers", None) or []:
                 sim = getattr(charger, "charger_simulation", None)
                 if sim is None:
                     continue
+                if is_external_schedule(sim):
+                    return True
                 raw = getattr(sim, "_electric_vehicle_charger_state", None)
                 if raw is None:
                     raw = getattr(sim, "electric_vehicle_charger_state", None)

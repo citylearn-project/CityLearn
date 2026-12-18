@@ -17,6 +17,7 @@ diferença, prevalece a versão inglesa.
 | [Datasets](dataset_reference.md) | Ficheiros, CSV/Parquet e conversão de unidades. |
 | [Modos de mercado comunitário e liquidação](community_market_modes.md) | Operação só com a rede, liquidação ex-post, leilão duplo P2P e mecanismos personalizados. |
 | [Modos de mobilidade dos VE](mobility_modes.md) | Horários de carregamento e integração com o SUMO. |
+| [Fornecedores de mobilidade](mobility_provider.md) | Ligações dos VE escritas durante o episódio por um simulador de tráfego. |
 | [REC de Portugal](portugal_rec_datasets.md) | Quatro comunidades portuguesas e cenários de avaliação. |
 | [Unidades](data_unit_contract.md) | Contrato de energia, potência, preços e duração dos passos. |
 | [Observações](observations_reference.md) | Campos, unidades, tabelas de entidades e relações. |

@@ -241,7 +241,9 @@ class DataSet:
                 )
 
             for charger in (building.get('chargers') or {}).values():
-                add(charger.get('charger_simulation'))
+                schedule = charger.get('charger_simulation')
+                if not isinstance(schedule, Mapping):
+                    add(schedule)
 
             for appliance in (building.get('deferrable_appliances') or {}).values():
                 add(appliance.get('cycle_profiles_file'), appliance.get('flexibility_schedule_file'))
