@@ -220,7 +220,7 @@ These are the entries that agents miss most often:
 | A guide or a documentation example | Nothing more | `tests/test_documentation_examples.py` |
 | A path, a command or a section that this file names | This file | `tests/test_agent_guidelines.py` |
 
-## Commits and pull requests
+## Commits, pull requests and issues
 
 - **The human contributor is responsible for the change**, and reviews and
   verifies it.
@@ -232,8 +232,21 @@ These are the entries that agents miss most often:
   `type(scope): summary` in the imperative, for example
   `fix(battery): clamp the state of charge`, and give the reason in the commit
   body. CONTRIBUTING.md lists the types and the form of issue titles.
-- **One topic for each pull request, against `master`.** Fill in the pull
-  request template, including whether simulation results change. Leave the box
-  about AI tools for the contributor to tick.
+- **One topic for each pull request, against `master`.**
+- **Pull request description.** Use the three sections of
+  `.github/pull_request_template.md`, in this order: "What this changes and
+  why", "Does it change simulation results?" and "How you checked it", then the
+  checklist. Leave the box about AI tools for the contributor to tick.
+- **Issues.** When the contributor asks you to write an issue, use the sections
+  of the matching template in `.github/ISSUE_TEMPLATE/`, put one problem or one
+  request in it, and give it a title that is one plain sentence without a prefix
+  in brackets. Propose one type label (`bug`, `enhancement`, `documentation` or
+  `question`) and the label of the part that it concerns: `sim: buildings`,
+  `sim: heat-pumps`, `sim: batteries`, `sim: evs`, `sim: electrical`,
+  `sim: market`, `sim: robustness` or `sim: schema` for the simulation;
+  `area: kpi`, `area: datasets`, `area: agents`, `area: performance`,
+  `area: reproducibility`, `area: docs`, `area: ci` or `area: hygiene` for the
+  rest; `area: physics` for physics that no `sim:` label covers. Create the
+  issue on GitHub only when the contributor asked.
 - **Write for human reviewers.** Keep handoff notes, temporary paths and working
   logs out of the pull request description, the commits and the code.

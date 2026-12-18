@@ -7,33 +7,30 @@ assignees: calofonseca
 
 ---
 
-## Issue Description
+## What happened
 
-Please provide a brief description of the issue.
+<!-- What CityLearn did, with the full error message if there is one. -->
 
-## Expected Behavior
+## What you expected
 
-Please describe what you expected to happen.
+<!-- What CityLearn should have done. -->
 
-## Actual Behavior
+## How to reproduce it
 
-Please describe what actually happened.
-
-## Steps to Reproduce
-
-Please provide detailed steps to reproduce the issue.
+<!-- The shortest code, schema or command that shows the problem. -->
 
 ## Environment
 
-- CityLearn version:
-- Dataset name/link:
-- Operating System:
+- CityLearn version (`python -c "import citylearn; print(citylearn.__version__)"`):
 - Python version:
+- NumPy version:
+- Operating system:
+- Dataset or schema:
 
-## Possible Solution
+## Part of the project
 
-If you have any ideas for how to fix the issue, please describe them here.
+<!-- If you know it: the part of the simulation (buildings, heat pumps, batteries, EVs, electrical, market, robustness, schema) or of the project (KPIs, datasets, agents, performance, documentation). -->
 
-## Additional Notes
+## Possible fix
 
-Please provide any additional information that may be helpful in resolving this issue.
+<!-- Optional. An idea for the fix, or say that you would like to open a pull request. -->

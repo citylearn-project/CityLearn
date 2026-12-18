@@ -201,6 +201,10 @@ Battery state of charge exceeds the capacity at 15 s steps
 Add a cap on the charging power of an EV charger
 ```
 
+The template also gives the sections of the issue. Put one problem or one
+request in each issue, and name the part of the project that it concerns, with
+the words of the labels below.
+
 **Labels** are added by the maintainers. The template sets the type: `bug`,
 `enhancement`, `documentation` or `question`. Two groups of labels say what the
 issue concerns:
@@ -220,8 +224,9 @@ The label `good first issue` marks an issue that suits a first contribution, and
 - **A title in the agreed form.** See
   [Titles of commits, pull requests and issues](#titles-of-commits-pull-requests-and-issues).
 - **Signed-off commits.** See [Sign off your commits](#sign-off-your-commits).
-- **A complete description.** The pull request template asks what changes and
-  why, whether simulation results change, and how you checked the change.
+- **A complete description.** Every pull request has the three sections of the
+  template: what changes and why, whether simulation results change, and how
+  you checked the change.
   Maintainers write the release notes from this description.
 - **Tests.** New behaviour has a test, and a bug fix has a test that fails
   without the fix.
