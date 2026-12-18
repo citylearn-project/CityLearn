@@ -120,6 +120,7 @@ for the bibliography.
    usage/index
    cli
    python_api
+   guides/architecture
 
 .. toctree::
    :hidden:

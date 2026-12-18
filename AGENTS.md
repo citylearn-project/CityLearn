@@ -26,7 +26,9 @@ new number is more correct.
 2. [docs/developer_guide.md](docs/developer_guide.md): the
    [checks by type of change](docs/developer_guide.md#checks-by-type-of-change)
    and the reason for each [development rule](docs/developer_guide.md#development-rules).
-3. The code, the tests and the guide of the area that you change. The table
+3. [docs/architecture.md](docs/architecture.md): the main parts of CityLearn,
+   its main classes and what happens in one time step.
+4. The code, the tests and the guide of the area that you change. The table
    under [Where things are](#where-things-are) names them.
 
 ## Where things are
