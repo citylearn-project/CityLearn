@@ -2,8 +2,6 @@
 
 This page is the operational reference for installing the simulator, creating environments, running episodes, using the CLI and understanding the main execution parameters.
 
-Portuguese version: [pt/running_simulations.md](pt/running_simulations.md).
-
 ## Installation
 
 | Case | Command | Notes |

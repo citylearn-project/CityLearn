@@ -59,7 +59,7 @@ templates_path = ['_templates']
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = ['guides/pt/**', 'guides/retired_datasets.md']
+exclude_patterns = ['guides/retired_datasets.md']
 
 # Canonical Markdown guides are published by citylearn_guides at build time.
 myst_heading_anchors = 4

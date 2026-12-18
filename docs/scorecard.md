@@ -1,7 +1,5 @@
 # How to read the scorecard
 
-Portuguese version: [pt/scorecard.md](pt/scorecard.md).
-
 A scorecard puts a small set of energy, cost, service and electrical indicators
 side by side. It is a view of `evaluate_v2()`, not a new reward or a single
 weighted score. Keep the full KPI export so each headline result can be traced.

@@ -94,7 +94,7 @@ def test_public_comparison_docs_do_not_point_to_internal_module():
     assert "compare_manifests" in api_doc
     assert ":py:mod:`citylearn`" in api_doc
 
-    for rel in ("docs/running_simulations.md", "docs/pt/running_simulations.md"):
+    for rel in ("docs/running_simulations.md",):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert "citylearn.internal.comparison" not in text, rel
         assert "from citylearn.comparison import compare_exports" in text, rel

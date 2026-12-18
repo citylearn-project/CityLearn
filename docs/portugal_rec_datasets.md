@@ -20,8 +20,6 @@ and v3.4 or with the Lisbon-weekday `day_type` update shipped in CityLearn
 3.8.1. Their time series are Parquet files, so install CityLearn with the
 `parquet` extra, `pip install "citylearn[parquet]"`, which adds pyarrow.
 
-Portuguese version: [pt/portugal_rec_datasets.md](pt/portugal_rec_datasets.md).
-
 ## Datasets
 
 REC-4 and REC-15 are residential. REC-30 and REC-100 add commercial members,

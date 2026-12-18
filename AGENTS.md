@@ -7,9 +7,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/developer_guide.md](docs/devel
 1. **One standalone topic per pull request against `master`.**
    Do not open stacked pull requests or broad changes to core physics, public APIs, or schemas without an aligned issue. Explain the goal and motivation clearly in the pull request description.
 2. **Do not edit release notes.**
-   Leave `docs/releases.md` and `docs/pt/releases.md` untouched in pull requests. Maintainers compile release notes when preparing a release.
+   Leave `docs/releases.md` untouched in pull requests. Maintainers compile release notes when preparing a release.
 3. **Preserve results on bundled datasets, or gate intentional changes behind a versioned setting.**
-   Parse any new versioned setting with `citylearn.internal.versions.parse_version()`, register it in `tests/test_versioned_settings.py`, and document migration steps under `## Unreleased` in `docs/migration.md` and `docs/pt/migration.md` directly above `## Upgrade from 3.6.0 to 3.7.0` (below the general CityLearn v3 overview sections).
+   Parse any new versioned setting with `citylearn.internal.versions.parse_version()`, register it in `tests/test_versioned_settings.py`, and document migration steps under `## Unreleased` in `docs/migration.md` directly above `## Upgrade from 3.6.0 to 3.7.0` (below the general CityLearn v3 overview sections).
 4. **DCO and clean pull request descriptions.**
    Every commit requires a DCO `Signed-off-by` line authorized by the human contributor (`git commit -s`). Report the exact validations you ran and their outcomes in the pull request description, and never paste internal agent handoff notes, temporary clone paths, or cleanup ledgers.
 
@@ -27,8 +27,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/developer_guide.md](docs/devel
 ## Contract checks before submitting
 
 9. **Keep schema, documentation, and notebook contracts aligned.**
-   - New schema keys or attributes: update `docs/schema_reference.md`, `docs/pt/schema_reference.md`, and `tests/test_schema_reference.py`.
-   - New Markdown guides under `docs/`: add the matching Portuguese file under `docs/pt/`.
+   - New schema keys or attributes: update `docs/schema_reference.md` and `tests/test_schema_reference.py`.
    - Example notebooks under `examples/`: commit without saved cell outputs.
 10. **Run and report the matching validations.**
     - Always run `python -m ruff check citylearn tests scripts/manual scripts/ci` and `git diff --check`.

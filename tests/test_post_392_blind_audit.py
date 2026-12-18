@@ -1128,16 +1128,13 @@ def test_m12_m15_m16_l1_and_l4_kpis_cost_function_docs_mixed_portfolio_and_servi
     assert np.isnan(CostFunction.one_minus_load_factor([0.0, 0.0, 0.0], window=3)[-1])
     assert np.isnan(CostFunction.one_minus_load_factor([-4.0, -2.0, -1.0], window=3)[-1])
 
-    # M16: EN and PT baseline docs agree with strict t - 1 causal rule baselines.
+    # M16: the baseline guide agrees with strict t - 1 causal rule baselines.
     assert RBCBasicPolicy._use_current_step_load is False
     assert RBCSmartPolicy._use_current_step_load is False
     assert RBCCommunityPolicy._use_current_step_load is False
     en_doc = (ROOT / "docs/baselines.md").read_text(encoding="utf-8")
-    pt_doc = (ROOT / "docs/pt/baselines.md").read_text(encoding="utf-8")
     assert "they plan with the\ncurrent-step load and PV" not in en_doc
-    assert "planeiam com a carga e o FV do passo atual" not in pt_doc
     assert "_use_current_step_load = False" in en_doc
-    assert "_use_current_step_load = False" in pt_doc
 
     # L1: Mixed-market MultiCommunityEnv clarifies portfolio community-market descriptions.
     s_pt = _dataset_schema("pt_rec_4")

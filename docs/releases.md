@@ -3,8 +3,6 @@
 Changes, compatibility, validation and measured performance for the current
 CityLearn release. Older notes are retained in the [release archive](releases_archive.md).
 
-Portuguese version: [pt/releases.md](pt/releases.md).
-
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 

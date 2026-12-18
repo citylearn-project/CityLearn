@@ -1,7 +1,5 @@
 # EV mobility modes
 
-Portuguese version: [pt/mobility_modes.md](pt/mobility_modes.md).
-
 | Mode | Choose it when | Data flow |
 |---|---|---|
 | Standard charger CSV | You use a CityLearn dataset or want a benchmark with its existing arrivals and departures. | Charger CSV → CityLearn |
