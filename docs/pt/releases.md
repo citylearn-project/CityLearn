@@ -7,6 +7,26 @@ Versão em inglês: [../releases.md](../releases.md).
 
 O [guia de publicação](publishing.md) descreve o procedimento para mantenedores.
 
+## v3.10.1 - 2026-12-18
+
+### Novidades
+
+A 3.10.1 é uma versão corretiva que repõe o dataset `baeda_3dem` com o PyTorch 2.16. O PyTorch 2.16.0, publicado a 2026-12-17, recusa `torch.load(..., weights_only=True)` em checkpoints gravados no formato antigo, anterior ao formato zipfile, e os quatro checkpoints LSTM do `baeda_3dem` eram os únicos checkpoints incluídos nesse formato. Os resultados das simulações não mudam.
+
+### Correções
+
+- **O `baeda_3dem` carrega com o PyTorch 2.16.** Com o PyTorch 2.16.0, criar um ambiente a partir do `baeda_3dem` gerava `_pickle.UnpicklingError: Cannot use weights_only=True with a checkpoint that is not in the zipfile format`. Os ficheiros `Building_1.pth` a `Building_4.pth` passam a estar gravados no formato zipfile, como os outros 320 checkpoints incluídos. Os pesos são idênticos bit a bit, pelo que as trajetórias simuladas e os KPIs não mudam, e o `LSTMDynamics` continua a carregar checkpoints com `weights_only=True`. Os valores SHA-256 destes quatro ficheiros mudam, pelo que um manifesto de experiência do `baeda_3dem` registado com a 3.10.0 ou anterior os indica como ficheiros de entrada alterados quando é comparado com um registado com a 3.10.1. Um CityLearn instalado descarrega os datasets da tag da sua própria versão, pelo que a correção exige atualizar para a 3.10.1; com a 3.10.0, o `baeda_3dem` precisa de uma versão do PyTorch anterior à 2.16.0 ([#572](https://github.com/citylearn-project/CityLearn/pull/572)).
+
+### Validação
+
+No [#572](https://github.com/citylearn-project/CityLearn/pull/572) e no pull request da versão, a matriz de 19 jobs de CI passou em Python 3.10 a 3.14 (NumPy 2), Python 3.10 (NumPy 1), Windows, macOS, auditorias de datasets/contrato/física/runtime, notebooks de exemplo e construção da documentação Sphinx. Antes da correção, os jobs de Python 3.11 a 3.14, que instalam o PyTorch 2.16.0, falhavam em três testes do `baeda_3dem`. Cada checkpoint regravado foi comparado com o original: mesmas chaves, ordem das chaves, `_metadata`, dtypes, formas e bytes dos tensores (`1 257` valores em cada um de `Building_1` a `Building_3` e `12 651` em `Building_4`). Os ficheiros regravados carregam com o PyTorch 1.11.0, 2.5.1 e 2.16.0 e dão os mesmos valores nos três. Um episódio de 300 passos do `baeda_3dem` com ações aleatórias com semente deu séries de temperatura interior, necessidade de arrefecimento e consumo líquido de eletricidade idênticas byte a byte nos quatro edifícios, antes e depois da alteração. Um novo teste de regressão falha se um checkpoint incluído não estiver no formato zipfile.
+
+### Contribuidores
+
+- **Tiago Fonseca** ([@calofonseca](https://github.com/calofonseca)): [#572](https://github.com/citylearn-project/CityLearn/pull/572).
+
+[Changelog completo](https://github.com/citylearn-project/CityLearn/compare/v3.10.0...v3.10.1)
+
 ## v3.10.0 - 2026-12-14
 
 ### Novidades
