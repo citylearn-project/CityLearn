@@ -1,6 +1,6 @@
 setuptools
 jinja2
-docutils<0.22
+docutils<0.24
 myst-nb
 nbsphinx-link==1.4.1
 Sphinx<9
