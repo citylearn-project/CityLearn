@@ -5,3 +5,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # Python requirements are version ranges, so CI already installs the newest release that each
+  # range allows. Dependabot proposes a change only when a release falls outside a range (for
+  # example `Sphinx<9` or `numpy<3.0.0`), which runs CI against that release.
+  - package-ecosystem: pip
+    directories:
+      - /
+      - /docs
+    schedule:
+      interval: weekly
+    versioning-strategy: increase-if-necessary
