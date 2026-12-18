@@ -3,7 +3,7 @@ Getting help
 ============
 
 Use this page to find an answer in the documentation, ask a question or report a
-problem. CityLearn has one support channel, the
+problem. The maintainers answer in the
 `issue tracker <https://github.com/citylearn-project/CityLearn/issues>`_ on GitHub,
 where questions and answers stay public and searchable.
 
