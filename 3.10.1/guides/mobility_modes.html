@@ -1,0 +1,269 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EV mobility modes &mdash; CityLearn 3.10.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-dropdown.css?v=995e94df" />
+      <link rel="stylesheet" type="text/css" href="../_static/panels-bootstrap.min.css?v=21c0b90a" />
+      <link rel="stylesheet" type="text/css" href="../_static/citylearn.css?v=cc618840" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=5ca81ab5"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=f281be69"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Portugal REC Datasets" href="portugal_rec_datasets.html" />
+    <link rel="prev" title="Community market and settlement modes" href="community_market_modes.html" />
+ 
+<script src="../_static/version_switcher.js" defer></script>
+<style>
+  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
+    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+  .citylearn-version-toggle:hover { background: #4e4a4a; }
+  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
+  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
+  .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
+</style>
+
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            CityLearn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Your first simulation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../glossary.html">Glossary</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../overview/index.html">Core concepts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="features.html">Features and configuration</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Configure and run</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="running_simulations.html">Running Simulations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dataset_catalogue.html">Dataset catalogue</a></li>
+<li class="toctree-l1"><a class="reference internal" href="schema_reference.html">Schema Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="schema_full_reference.html">Full Reference Schema</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dataset_reference.html">Dataset Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="community_market_modes.html">Community market and settlement modes</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">EV mobility modes</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#standard-charger-csv">Standard charger CSV</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#pre-generated-sumo-trace">Pre-generated SUMO trace</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#live-sumo-coupling">Live SUMO coupling</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="portugal_rec_datasets.html">Portugal REC Datasets</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data_unit_contract.html">Data Unit Contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
+<li class="toctree-l1"><a class="reference internal" href="observations_reference.html">Observations Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="actions_reference.html">Actions Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="multi_community_reference.html">Multi-Community Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="robustness_reference.html">Robustness Reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Evaluate</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="baselines.html">Baselines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../kpis.html">KPIs</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Visualize</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../ui.html">CityLearn UI</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tutorials and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../usage/index.html">Examples and tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../python_api.html">Python API</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../publications.html">Publications and applications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contributing.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration.html">Moving an existing project to CityLearn v3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation and performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="developer_guide.html">Developer Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="publishing.html">Publishing CityLearn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="releases.html">Releases</a></li>
+<li class="toctree-l1"><a class="reference internal" href="releases_archive.html">Earlier releases</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">History</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../citylearn_challenge/index.html">The CityLearn Challenge</a></li>
+</ul>
+
+<div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
+  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
+  <ul id="citylearn-version-list"></ul>
+</div>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">CityLearn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">EV mobility modes</li>
+      <li class="wy-breadcrumbs-aside">
+              <!-- User defined GitHub URL -->
+              <a href="https://github.com/citylearn-project/CityLearn/blob/master/docs/mobility_modes.md" class="fa fa-github"> Edit on GitHub</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<div class="admonition note citylearn-version-note" role="note">
+  <p><span class="citylearn-version-switcher" hidden>Version:
+  <select id="citylearn-version-select" data-release="true"
+          aria-label="Documentation version" style="margin-right: 1em;"></select></span>
+  This is the documentation of CityLearn 3.10.1<span id="citylearn-version-badge"></span>. Use the version
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
+  development documentation (<code>dev</code>).</p>
+</div>
+
+           <div itemprop="articleBody">
+             
+  <section id="ev-mobility-modes">
+<h1>EV mobility modes<a class="headerlink" href="#ev-mobility-modes" title="Link to this heading"></a></h1>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Mode</p></th>
+<th class="head"><p>Choose it when</p></th>
+<th class="head"><p>Data flow</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Standard charger CSV</p></td>
+<td><p>You use a CityLearn dataset or want a benchmark with its existing arrivals and departures.</p></td>
+<td><p>Charger CSV → CityLearn</p></td>
+</tr>
+<tr class="row-odd"><td><p>Pre-generated SUMO trace</p></td>
+<td><p>You want to compare charging policies over fixed routes and parking visits.</p></td>
+<td><p>SUMO run → <code class="docutils literal notranslate"><span class="pre">citylearn</span> <span class="pre">convert_sumo_trace</span></code> → charger CSV with trip energy → CityLearn</p></td>
+</tr>
+<tr class="row-even"><td><p>Live SUMO coupling</p></td>
+<td><p>Charging or discharging decisions can change a route, a parking duration, or a charger choice.</p></td>
+<td><p>SUMO ⇄ mobility provider ⇄ CityLearn</p></td>
+</tr>
+</tbody>
+</table>
+<section id="standard-charger-csv">
+<h2>Standard charger CSV<a class="headerlink" href="#standard-charger-csv" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Point each charger’s <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code> entry in the schema to its schedule file.</p></li>
+<li><p>Create the environment with <code class="docutils literal notranslate"><span class="pre">CityLearnEnv(&quot;schema.json&quot;)</span></code> and run a policy through the normal reset and step methods.</p></li>
+</ol>
+<p>The schedule supplies charger states, vehicle IDs, departure times and arrival SOC references. See the <a class="reference internal" href="dataset_reference.html#charger-simulation-columns"><span class="std std-ref">charger schedule columns</span></a>.</p>
+</section>
+<section id="pre-generated-sumo-trace">
+<h2>Pre-generated SUMO trace<a class="headerlink" href="#pre-generated-sumo-trace" title="Link to this heading"></a></h2>
+<p>SUMO records the trips once, and <code class="docutils literal notranslate"><span class="pre">citylearn</span> <span class="pre">convert_sumo_trace</span></code> converts the recorded stops and battery levels into charger schedules. Every policy then replays the same trips.</p>
+<ol class="arabic">
+<li><p>Prepare the SUMO scenario. Equip each participating EV with a battery device and an electric emission class. The reference run does not charge, so the initial charge of each EV must cover all its trips, also over a multi-day trace. The converter rejects a run in which the battery of an EV empties before its last arrival at a mapped stop, because SUMO then holds the battery at 0 Wh and understates the later trips. Set the charging power of every SUMO charging station to zero. Map each CityLearn charger to one SUMO parking area or charging station.</p></li>
+<li><p>Run SUMO until the mapped stops have ended, and record the stop and battery outputs:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">sumo -c scenario.sumocfg --precision 6 --stop-output stops.xml --stop-output.write-unfinished true --battery-output battery.xml --battery-output.precision 6</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--stop-output.write-unfinished</span> <span class="pre">true</span></code> records the stops that are still open when SUMO ends. The converter rejects such a stop inside the schedule, because its departure time is unknown. <code class="docutils literal notranslate"><span class="pre">--precision</span> <span class="pre">6</span></code> writes the stop and battery times to the millisecond, so the converter finds the battery samples for any SUMO step length.</p>
+</li>
+<li><p>Write the initial stored charge in Wh of each EV to <code class="docutils literal notranslate"><span class="pre">initial-charge.json</span></code>. Take each value from the EV’s SUMO battery configuration, because the first battery output row can already include driving.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"ev_1"</span><span class="p">:</span><span class="w"> </span><span class="mi">20000</span><span class="p">}</span>
+</pre></div>
+</div>
+</li>
+<li><p>Convert the outputs. Repeat <code class="docutils literal notranslate"><span class="pre">--charger</span> <span class="pre">SUMO_STOP_ID</span> <span class="pre">CSV</span></code> for each charger. Set <code class="docutils literal notranslate"><span class="pre">--step-seconds</span></code> to the dataset’s <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code> and <code class="docutils literal notranslate"><span class="pre">--steps</span></code> to its number of rows. Add <code class="docutils literal notranslate"><span class="pre">--sumo-step-seconds</span></code> when the SUMO step length differs from 1 second.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">citylearn convert_sumo_trace stops.xml battery.xml --initial-charge-wh initial-charge.json --charger depot charger_depot.csv --step-seconds 60 --steps 1440 --required-soc-departure 0.8</span>
+</pre></div>
+</div>
+</li>
+<li><p>Point each charger’s <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code> entry to its CSV. Define the EVs with their SUMO vehicle IDs, and match their battery capacity and initial SOC to the reference run. Then run <code class="docutils literal notranslate"><span class="pre">CityLearnEnv(&quot;schema.json&quot;)</span></code> with each policy.</p></li>
+</ol>
+<p>Row zero of each schedule starts at SUMO time zero. A visit occupies the CityLearn intervals that lie entirely within its stop. The converter omits visits without such an interval, so a finer dataset step retains more of the parking time. Each mapped stop serves at most one EV per interval. The converter ignores waypoints and skipped on-demand stops, reads <code class="docutils literal notranslate"><span class="pre">.xml.gz</span></code> inputs and rejects any nonzero <code class="docutils literal notranslate"><span class="pre">energyCharged</span></code> reading of a participating EV, including charging while driving. It rejects vehicle IDs with surrounding spaces and IDs that pandas reads as missing values, such as <code class="docutils literal notranslate"><span class="pre">NA</span></code>. It warns about each <code class="docutils literal notranslate"><span class="pre">--charger</span></code> stop ID that matches no stop in the stop output. <code class="docutils literal notranslate"><span class="pre">--required-soc-departure</span></code> writes a departure target on every connected row. It takes one ratio for all EVs or a JSON file that maps each EV ID to a ratio or to <code class="docutils literal notranslate"><span class="pre">null</span></code> for no target. Without a target, the departure KPIs skip the session. The target-driven baselines <code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> and <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent(ev_charge_target='requested')</span></code> also leave the EV uncharged. <code class="docutils literal notranslate"><span class="pre">--incoming-steps</span> <span class="pre">N</span></code> marks up to N rows before each arrival as incoming (state <code class="docutils literal notranslate"><span class="pre">2</span></code>) with the estimated arrival time and SOC. These rows start after the previous visit of the EV and after the previous session at the charger.</p>
+<p>The first connected row of each visit holds the SUMO arrival SOC in <code class="docutils literal notranslate"><span class="pre">electric_vehicle_estimated_soc_arrival</span></code> and the trip energy in <code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>. Every connected row holds the arrival SOC in <code class="docutils literal notranslate"><span class="pre">electric_vehicle_current_soc</span></code>. An episode that starts after dataset step zero, including one that starts during a visit, takes the first SOC of each EV from these columns. The trip energy is the stored charge at departure minus the stored charge at arrival in kWh, as defined in the <a class="reference external" href="https://sumo.dlr.de/docs/Models/Electric.html#recording_fixed_trips_and_charging_stops">SUMO guide for external energy simulators</a>. The departure reading is <code class="docutils literal notranslate"><span class="pre">actualBatteryCapacity</span></code> on the last SUMO step of the previous mapped stop. The first trip starts from the initial charge. The arrival reading is <code class="docutils literal notranslate"><span class="pre">actualBatteryCapacity</span></code> on the step in which the EV reaches the stop. Regenerated energy can make the trip energy negative. The battery in the reference run stores regenerated energy only up to its capacity, so start the reference run below full charge.</p>
+<p>CityLearn applies the signed trip energy to each policy’s simulated battery stock at arrival while holding the recorded mobility schedule fixed across policies. When a policy leaves an EV with less stored energy than the next recorded trip requires, arrival SOC clamps at <code class="docutils literal notranslate"><span class="pre">0.0</span></code> while <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_unserved_trip_energy_kwh</span></code> and <code class="docutils literal notranslate"><span class="pre">district_ev_energy_accounting_depleted_trips_count</span></code> quantify the unserved trip energy and depleted arrivals. Because an earlier dispatch decision can render a later target unreachable from its realized arrival SOC, report <code class="docutils literal notranslate"><span class="pre">ev_departure_audit_*_service_observed_ratio</span></code> across all departures alongside <code class="docutils literal notranslate"><span class="pre">ev_departure_audit_*_service_feasible_ratio</span></code> (<a class="reference internal" href="kpis_reference.html#electric-vehicles"><span class="std std-ref">KPI reference</span></a>).</p>
+</section>
+<section id="live-sumo-coupling">
+<h2>Live SUMO coupling<a class="headerlink" href="#live-sumo-coupling" title="Link to this heading"></a></h2>
+<p>Live coupling pairs CityLearn with a running traffic simulator when charging or V2G dispatch decisions alter routing, parking duration, or station choice during the episode. In an external co-simulation loop, the coupling layer initializes SUMO at <code class="docutils literal notranslate"><span class="pre">reset()</span></code> to report the initial parked vehicles, and at each CityLearn <code class="docutils literal notranslate"><span class="pre">step()</span></code> it reads settled charging energy and battery SOC, advances SUMO over the interval, and updates the next arrivals and departures before observations are returned.</p>
+<ol class="arabic simple">
+<li><p>Assign each SUMO vehicle and charging station a stable mapping to a CityLearn EV and charger, delegating charging energy accounting to CityLearn while setting native SUMO station power to zero.</p></li>
+<li><p>Synchronize whole control intervals between both simulators so each settled CityLearn step informs the next SUMO parking or routing decision.</p></li>
+<li><p>Run each policy against its own SUMO episode whenever charging decisions alter traffic or station selection, using the <a class="reference external" href="https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html">SUMO TraCI Python guide</a> to drive the running traffic simulation.</p></li>
+</ol>
+</section>
+</section>
+
+
+           </div>
+          </div>
+
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="community_market_modes.html" class="btn btn-neutral float-left" title="Community market and settlement modes" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="portugal_rec_datasets.html" class="btn btn-neutral float-right" title="Portugal REC Datasets" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
