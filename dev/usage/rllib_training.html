@@ -234,9 +234,9 @@ action ordering) are in CityLearn 3.7.0 and later, which the cell below installs
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-18 11:08:10,495 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-12-18 11:08:12,005 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-[2026-12-18 11:08:12,446 I 3055 3055] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
+2026-12-18 11:08:39,079 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-12-18 11:08:40,891 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+[2026-12-18 11:08:41,407 I 3311 3311] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
 </pre></div></div>
 </div>
 </section>
@@ -267,7 +267,7 @@ action ordering) are in CityLearn 3.7.0 and later, which the cell below installs
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-18 11:08:14,593 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
+2026-12-18 11:08:43,640 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -367,7 +367,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>-0.000</td>
+      <td>0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -388,8 +388,8 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
       <td>0.000</td>
-      <td>0.000</td>
-      <td>0.266</td>
+      <td>0.288</td>
+      <td>0.441</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -404,7 +404,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>225.907</td>
+      <td>228.324</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
@@ -436,7 +436,7 @@ environment steps sampled: 96.0
     </tr>
   </tbody>
 </table>
-<p>949 rows × 4 columns</p>
+<p>955 rows × 4 columns</p>
 </div></div>
 </div>
 </section>
@@ -525,7 +525,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>0.000</td>
+      <td>-0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -545,9 +545,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.031</td>
-      <td>0.434</td>
       <td>0.000</td>
+      <td>0.000</td>
+      <td>0.273</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -562,7 +562,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>229.157</td>
+      <td>228.533</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
@@ -594,7 +594,7 @@ environment steps sampled: 96.0
     </tr>
   </tbody>
 </table>
-<p>955 rows × 4 columns</p>
+<p>959 rows × 4 columns</p>
 </div></div>
 </div>
 <div class="nbinput nblast docutils container">
