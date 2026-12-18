@@ -15,6 +15,7 @@ import pickle
 import subprocess
 import sys
 import textwrap
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -412,3 +413,12 @@ def test_lstm_checkpoints_load_tensors_only(tmp_path):
 
     with pytest.raises(pickle.UnpicklingError):
         LSTMDynamics._load_checkpoint_state_dict(malicious)
+
+
+def test_bundled_checkpoints_are_in_the_zipfile_format():
+    """PyTorch 2.16 refuses ``weights_only=True`` for checkpoints saved in the legacy, pre-zipfile format."""
+
+    checkpoints = sorted(path for folder in ("data", "tests/data") for path in (ROOT / folder).rglob("*.pth"))
+    assert checkpoints
+    legacy = [path.relative_to(ROOT).as_posix() for path in checkpoints if not zipfile.is_zipfile(path)]
+    assert legacy == [], "Re-save these state dicts with torch.save() from PyTorch 1.6 or later"
