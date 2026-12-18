@@ -8,6 +8,7 @@ import re
 import xml.etree.ElementTree as ET
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -527,3 +528,24 @@ def test_p2p_market_auction_example(monkeypatch, tmp_path):
         ].iloc[0]
     )
     assert op_balance >= 0.0
+
+
+GETTING_HELP_URL = "https://www.citylearn.net/getting_help.html"
+
+
+def test_getting_help_page_is_linked_where_users_look_for_support():
+    index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
+    assert re.search(r"^ +getting_help$", index, flags=re.MULTILINE)
+    assert GETTING_HELP_URL in (ROOT / "README.md").read_text(encoding="utf-8")
+    config = yaml.safe_load((ROOT / ".github/ISSUE_TEMPLATE/config.yml").read_text(encoding="utf-8"))
+    assert GETTING_HELP_URL in [link["url"] for link in config["contact_links"]]
+    support = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
+    assert GETTING_HELP_URL in support
+
+
+def test_getting_help_page_names_the_issue_templates():
+    templates = sorted((ROOT / ".github/ISSUE_TEMPLATE").glob("*.md"))
+    names = [yaml.safe_load(path.read_text(encoding="utf-8").split("---")[1])["name"] for path in templates]
+    assert names
+    text = (ROOT / "docs/source/getting_help.rst").read_text(encoding="utf-8")
+    assert [name for name in names if f"**{name}**" not in text] == []

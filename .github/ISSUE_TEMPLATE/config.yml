@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Getting help
+    url: https://www.citylearn.net/getting_help.html
+    about: Where to look first and what to include in a question or a bug report.
   - name: Documentation
     url: https://www.citylearn.net
     about: Installation, optional dependencies, datasets, tutorials and the API reference.
