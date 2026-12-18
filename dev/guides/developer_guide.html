@@ -115,9 +115,11 @@
 <li class="toctree-l2"><a class="reference internal" href="#local-environment">Local Environment</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#portable-experiment-evidence">Portable experiment evidence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#core-validation">Core Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#checks-by-type-of-change">Checks by type of change</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#manual-simulation-scripts">Manual Simulation Scripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#internal-architecture">Internal Architecture</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#build-and-check-the-documentation">Build and check the documentation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#code-style">Code style</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#development-rules">Development rules</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#verification-and-internal-modules-in-3-1">Verification and internal modules in 3.1</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#evaluation-progress">Evaluation progress</a></li>
@@ -186,18 +188,12 @@ For simulation-level checks and published measurements, start with
 <a class="reference internal" href="validation.html"><span class="std std-doc">Validation and performance</span></a>.</p>
 <section id="local-environment">
 <h2>Local Environment<a class="headerlink" href="#local-environment" title="Link to this heading"></a></h2>
-<p>Create an isolated environment from a repository checkout:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python -m venv .venv</span>
-<span class="go">source .venv/bin/activate</span>
-<span class="go">python -m pip install -r requirements.txt -r test_requirements.txt</span>
-<span class="go">python -m pip install -e .</span>
-</pre></div>
-</div>
+<p>The <a class="reference external" href="https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md#set-up-the-development-environment">contributing guide</a>
+gives the commands that create the environment in <code class="docutils literal notranslate"><span class="pre">.venv</span></code>. The commands in this
+guide use that environment.</p>
 <p><code class="docutils literal notranslate"><span class="pre">test_requirements.txt</span></code> installs PyTorch and scikit-learn, which the tests of
-LSTM thermal dynamics and of the SAC and MARLISA controllers need. Without a
-GPU, run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">torch</span> <span class="pre">--index-url</span> <span class="pre">https://download.pytorch.org/whl/cpu</span></code>
-first to avoid several GB of CUDA libraries. Ray RLlib is not a test
-dependency: the RLlib wrappers import it only when it is installed.</p>
+LSTM thermal dynamics and of the SAC and MARLISA controllers need. Ray RLlib is
+not a test dependency: the RLlib wrappers import it only when it is installed.</p>
 <p>Optional dependencies:</p>
 <table class="docutils align-default">
 <thead>
@@ -303,6 +299,68 @@ the comparison reports <code class="docutils literal notranslate"><span class="p
 </table>
 <p>The physics audit intentionally exercises resolution conversion paths, so unit-conversion warnings can be expected when the audit fixture forces dataset/schema mismatches.</p>
 </section>
+<section id="checks-by-type-of-change">
+<h2>Checks by type of change<a class="headerlink" href="#checks-by-type-of-change" title="Link to this heading"></a></h2>
+<p>The automatic checks compare the documentation, the schemas and the versioned
+settings with the code. When a change touches one of the areas below, update the
+files in the second column and run the command before you push.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>If the change touches</p></th>
+<th class="head"><p>Update</p></th>
+<th class="head"><p>Run</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A schema key or attribute</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">docs/schema_reference.md</span></code> and <code class="docutils literal notranslate"><span class="pre">tests/test_schema_reference.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_schema_reference.py</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>A versioned setting</p></td>
+<td><p>Parse it with <code class="docutils literal notranslate"><span class="pre">citylearn.internal.versions.parse_version()</span></code> and register it in <code class="docutils literal notranslate"><span class="pre">tests/test_versioned_settings.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_versioned_settings.py</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Simulated results or KPIs on a bundled dataset</p></td>
+<td><p>Keep the earlier behaviour available through a versioned setting. Add a note under <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">Unreleased</span></code> in <code class="docutils literal notranslate"><span class="pre">docs/migration.md</span></code>; when that heading does not exist, create it directly above the newest <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">Upgrade</span> <span class="pre">from</span> <span class="pre">...</span></code> section</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/audit/run_full_audit.py</span> <span class="pre">--strict</span> <span class="pre">--output-dir</span> <span class="pre">audit-output</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>The physics, the KPIs, a bundled dataset or the entity interface</p></td>
+<td><p>The tests of that area</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/audit/run_full_audit.py</span> <span class="pre">--strict</span> <span class="pre">--output-dir</span> <span class="pre">audit-output</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A new or renamed KPI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">citylearn/misc/kpi_catalogue.yml</span></code>, then run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/docs/kpi_catalogue.py</span></code>, which writes the generated page <code class="docutils literal notranslate"><span class="pre">docs/KPI_V2_TREE.md</span></code>. Raise <code class="docutils literal notranslate"><span class="pre">KPI_DEFINITION_VERSION</span></code> in <code class="docutils literal notranslate"><span class="pre">citylearn/internal/provenance.py</span></code>, update <code class="docutils literal notranslate"><span class="pre">tests/test_provenance_runtime.py</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/kpis_reference.md</span></code>, and add a migration note</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_kpi_catalogue.py</span> <span class="pre">tests/test_provenance_runtime.py</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>A public top-level export</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tests/test_public_api_exports.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_public_api_exports.py</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Numeric code in the physics or the runtime</p></td>
+<td><p>Nothing more</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_numpy_version_independence.py</span> <span class="pre">tests/test_numeric_config_hygiene.py</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>A guide in <code class="docutils literal notranslate"><span class="pre">docs/*.md</span></code> or an example in the documentation</p></td>
+<td><p>Nothing more</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_documentation_examples.py</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>An example notebook in <code class="docutils literal notranslate"><span class="pre">examples/</span></code></p></td>
+<td><p>Keep the episodes short and commit the notebook without saved outputs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/ci/run_notebooks.py</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>CI runs the simulation audits as three parallel jobs (<code class="docutils literal notranslate"><span class="pre">--audits</span> <span class="pre">physics</span></code>,
+<code class="docutils literal notranslate"><span class="pre">--audits</span> <span class="pre">datasets</span></code> and <code class="docutils literal notranslate"><span class="pre">--audits</span> <span class="pre">entity_contract</span> <span class="pre">refactor_parity</span></code>) and requires
+all three through the <code class="docutils literal notranslate"><span class="pre">runtime-audits</span></code> job.</p>
+<p><code class="docutils literal notranslate"><span class="pre">pytest.ini</span></code> sets a 600 s timeout for each test (<code class="docutils literal notranslate"><span class="pre">pytest-timeout</span></code>), so a test
+that hangs fails early in CI; the slowest tests take about two minutes.
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">--cov=citylearn</span> <span class="pre">--cov-report=term</span></code> prints the coverage
+(<code class="docutils literal notranslate"><span class="pre">pytest-cov</span></code>). <code class="docutils literal notranslate"><span class="pre">tests/test_property_energy_conservation.py</span></code> uses <code class="docutils literal notranslate"><span class="pre">hypothesis</span></code>
+to vary step lengths, physics and settlement versions, outages, phase limits,
+topology events and actions on short episodes, and it checks the physics
+invariants and independent energy, cash and carbon balances.</p>
+</section>
 <section id="manual-simulation-scripts">
 <h2>Manual Simulation Scripts<a class="headerlink" href="#manual-simulation-scripts" title="Link to this heading"></a></h2>
 <p>Manual utility scripts live in <code class="docutils literal notranslate"><span class="pre">scripts/manual</span></code> and are excluded from default pytest collection.</p>
@@ -388,8 +446,65 @@ the outputs of that run, including a short RL training run. To reproduce it
 locally, run these two commands and discard the changes in <code class="docutils literal notranslate"><span class="pre">examples/</span></code> afterwards
 (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">checkout</span> <span class="pre">examples</span></code>). Without the execution step the pages show the code only.</p>
 </section>
+<section id="code-style">
+<h2>Code style<a class="headerlink" href="#code-style" title="Link to this heading"></a></h2>
+<p>New and changed code follows these conventions, including in files where older
+code does not. Ruff enforces part of them (the rules in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>), and
+the reviewer checks the rest.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Topic</p></th>
+<th class="head"><p>Convention</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Names</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">snake_case</span></code> for functions and variables, <code class="docutils literal notranslate"><span class="pre">PascalCase</span></code> for classes, and a leading underscore for private helpers. Choose a name that says what the value is, not how it is computed.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Units</p></td>
+<td><p>A physical quantity carries its unit as a suffix of the name (<code class="docutils literal notranslate"><span class="pre">_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">_eur</span></code>, <code class="docutils literal notranslate"><span class="pre">_ratio</span></code>) or states it in the docstring. The <a class="reference internal" href="data_unit_contract.html"><span class="std std-doc">data and unit contract</span></a> gives the unit of each kind of series.</p></td>
+</tr>
+<tr class="row-even"><td><p>Type hints</p></td>
+<td><p>Annotate the arguments and the return value of every public function and method.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Docstrings</p></td>
+<td><p>Every public class, function and method has a docstring in the NumPy style (<code class="docutils literal notranslate"><span class="pre">Parameters</span></code>, <code class="docutils literal notranslate"><span class="pre">Returns</span></code>, <code class="docutils literal notranslate"><span class="pre">Raises</span></code>). It says what the code does, the unit and the default of each argument, and what the result contains.</p></td>
+</tr>
+<tr class="row-even"><td><p>Comments</p></td>
+<td><p>A comment explains why the code is as it is. Do not describe what the next line does, and do not leave code that is commented out.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Errors</p></td>
+<td><p>Check inputs and configuration where they enter the code, and raise an explicit exception (<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for an invalid value) whose message names the setting and the value. Do not use <code class="docutils literal notranslate"><span class="pre">assert</span></code> for this check, do not catch an exception without naming its type, and do not hide an error.</p></td>
+</tr>
+<tr class="row-even"><td><p>Messages</p></td>
+<td><p>Use the logger of the module (<code class="docutils literal notranslate"><span class="pre">logging.getLogger(__name__)</span></code>) for messages and <code class="docutils literal notranslate"><span class="pre">warnings.warn</span></code> for deprecations. Do not use <code class="docutils literal notranslate"><span class="pre">print</span></code> in the package.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Strings</p></td>
+<td><p>Use f-strings, and the quote style of the file that you edit.</p></td>
+</tr>
+<tr class="row-even"><td><p>Layout</p></td>
+<td><p>One statement on each line, lines of 120 characters or fewer, and imports at the top of the file in three groups: standard library, third-party packages, <code class="docutils literal notranslate"><span class="pre">citylearn</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Simplicity</p></td>
+<td><p>Prefer a short function with one purpose to a long one, and plain code to a clever expression. Remove code that nothing uses.</p></td>
+</tr>
+<tr class="row-even"><td><p>Tests</p></td>
+<td><p>Name a test after the behaviour that it checks (<code class="docutils literal notranslate"><span class="pre">test_battery_rejects_negative_capacity</span></code>), and check one behaviour in each test.</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>The automatic checks always pass.</strong> A change is merged only when every check
+is green. Do not skip, disable or loosen a check or a test to get a change
+through. When a lint rule does not apply to a line, silence it on that line with
+the rule and the reason (<code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">noqa:</span> <span class="pre">S301</span> <span class="pre">-</span> <span class="pre">trusted</span> <span class="pre">file,</span> <span class="pre">see</span> <span class="pre">the</span> <span class="pre">security</span> <span class="pre">policy</span></code>),
+never for a whole file or without a reason. New code adds no lint finding, and
+the set of enforced rules grows over time.</p>
+</section>
 <section id="development-rules">
 <h2>Development rules<a class="headerlink" href="#development-rules" title="Link to this heading"></a></h2>
+<p>These rules apply to every change, together with
+<a class="reference external" href="https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md#what-every-pull-request-needs">what every pull request needs</a>
+in the contributing guide.</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Rule</p></th>
@@ -397,22 +512,43 @@ locally, run these two commands and discard the changes in <code class="docutils
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Keep schema/API changes documented in the same change.</p></td>
+<tr class="row-even"><td><p>Keep results on the bundled datasets, or keep the earlier behaviour available through a versioned setting.</p></td>
+<td><p>Published studies must stay reproducible with a newer release.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Target Python 3.10: avoid syntax that needs Python 3.11 or newer. Follow the <code class="docutils literal notranslate"><span class="pre">ruff</span></code> rules in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, and leave unrelated lines as they are.</p></td>
+<td><p>Python 3.10 is the oldest supported version, and a focused diff is quicker to review.</p></td>
+</tr>
+<tr class="row-even"><td><p>Keep results equal on NumPy 1.26 and NumPy 2.x. Use <code class="docutils literal notranslate"><span class="pre">as_float()</span></code> and <code class="docutils literal notranslate"><span class="pre">clip_scalar()</span></code> from <code class="docutils literal notranslate"><span class="pre">citylearn/internal/scalars.py</span></code> in the physics and the runtime, and reject non-finite values or invalid configuration with an explicit <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">float32</span></code> and Python scalars drift apart between NumPy versions (<code class="docutils literal notranslate"><span class="pre">tests/test_numpy_version_independence.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/test_numeric_config_hygiene.py</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p>Keep <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">citylearn</span></code> working without <code class="docutils literal notranslate"><span class="pre">torch</span></code>, <code class="docutils literal notranslate"><span class="pre">scikit-learn</span></code>, <code class="docutils literal notranslate"><span class="pre">pyarrow</span></code>, <code class="docutils literal notranslate"><span class="pre">ray</span></code> or <code class="docutils literal notranslate"><span class="pre">stable-baselines3</span></code>: import them lazily and raise through <code class="docutils literal notranslate"><span class="pre">citylearn.internal.optional_dependencies.missing_dependency()</span></code>.</p></td>
+<td><p>The core installation needs none of them.</p></td>
+</tr>
+<tr class="row-even"><td><p>Do not reconfigure global logging, warnings or random number generators when <code class="docutils literal notranslate"><span class="pre">citylearn</span></code> is imported.</p></td>
+<td><p>The package runs inside the programs of its users.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Treat the modules under <code class="docutils literal notranslate"><span class="pre">citylearn/internal/</span></code> as private, and update <code class="docutils literal notranslate"><span class="pre">tests/test_public_api_exports.py</span></code> when you add a public top-level export.</p></td>
+<td><p>The public API stays explicit.</p></td>
+</tr>
+<tr class="row-even"><td><p>Do not edit or reformat files under <code class="docutils literal notranslate"><span class="pre">data/datasets/</span></code> or <code class="docutils literal notranslate"><span class="pre">tests/data/</span></code> unless the change requires it.</p></td>
+<td><p>Experiment manifests hash those files with SHA-256, and <code class="docutils literal notranslate"><span class="pre">.gitattributes</span></code> keeps their line endings identical on every platform.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Keep schema/API changes documented in the same change.</p></td>
 <td><p>Algorithms and datasets depend on explicit contracts.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Register new schema keys and versioned settings in the contract tests.</p></td>
+<tr class="row-even"><td><p>Register new schema keys and versioned settings in the contract tests.</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tests/test_schema_reference.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/test_versioned_settings.py</span></code>, and the guides prevent silent drift.</p></td>
 </tr>
-<tr class="row-even"><td><p>Leave <code class="docutils literal notranslate"><span class="pre">docs/releases.md</span></code> to maintainers.</p></td>
+<tr class="row-odd"><td><p>Leave <code class="docutils literal notranslate"><span class="pre">docs/releases.md</span></code> to maintainers.</p></td>
 <td><p>Release notes are compiled at release time, avoiding merge conflicts across pull requests.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Add tests for new physics or observations.</p></td>
+<tr class="row-even"><td><p>Add tests for new physics or observations.</p></td>
 <td><p>Sub-hourly and entity behavior are easy to regress silently.</p></td>
 </tr>
-<tr class="row-even"><td><p>Prefer additive observations in patch releases.</p></td>
+<tr class="row-odd"><td><p>Prefer additive observations in patch releases.</p></td>
 <td><p>Avoid breaking trained algorithms and wrappers.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Run audits before tagging.</p></td>
+<tr class="row-even"><td><p>Run audits before tagging.</p></td>
 <td><p>They catch contract drift outside normal unit tests.</p></td>
 </tr>
 </tbody>
