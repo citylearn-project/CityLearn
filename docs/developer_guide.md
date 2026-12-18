@@ -6,20 +6,13 @@ For simulation-level checks and published measurements, start with
 
 ## Local Environment
 
-Create an isolated environment from a repository checkout:
-
-```console
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt -r test_requirements.txt
-python -m pip install -e .
-```
+The [contributing guide](https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md#set-up-the-development-environment)
+gives the commands that create the environment in `.venv`. The commands in this
+guide use that environment.
 
 `test_requirements.txt` installs PyTorch and scikit-learn, which the tests of
-LSTM thermal dynamics and of the SAC and MARLISA controllers need. Without a
-GPU, run `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`
-first to avoid several GB of CUDA libraries. Ray RLlib is not a test
-dependency: the RLlib wrappers import it only when it is installed.
+LSTM thermal dynamics and of the SAC and MARLISA controllers need. Ray RLlib is
+not a test dependency: the RLlib wrappers import it only when it is installed.
 
 Optional dependencies:
 
@@ -83,6 +76,36 @@ the comparison reports `incompatible` rather than a pair.
 | Diff whitespace check | `git diff --check` |
 
 The physics audit intentionally exercises resolution conversion paths, so unit-conversion warnings can be expected when the audit fixture forces dataset/schema mismatches.
+
+## Checks by type of change
+
+The automatic checks compare the documentation, the schemas and the versioned
+settings with the code. When a change touches one of the areas below, update the
+files in the second column and run the command before you push.
+
+| If the change touches | Update | Run |
+|---|---|---|
+| A schema key or attribute | `docs/schema_reference.md` and `tests/test_schema_reference.py` | `python -m pytest -q tests/test_schema_reference.py` |
+| A versioned setting | Parse it with `citylearn.internal.versions.parse_version()` and register it in `tests/test_versioned_settings.py` | `python -m pytest -q tests/test_versioned_settings.py` |
+| Simulated results or KPIs on a bundled dataset | Keep the earlier behaviour available through a versioned setting. Add a note under `## Unreleased` in `docs/migration.md`; when that heading does not exist, create it directly above the newest `## Upgrade from ...` section | `python scripts/audit/run_full_audit.py --strict --output-dir audit-output` |
+| The physics, the KPIs, a bundled dataset or the entity interface | The tests of that area | `python scripts/audit/run_full_audit.py --strict --output-dir audit-output` |
+| A new or renamed KPI | `citylearn/misc/kpi_catalogue.yml`, then run `python scripts/docs/kpi_catalogue.py`, which writes the generated page `docs/KPI_V2_TREE.md`. Raise `KPI_DEFINITION_VERSION` in `citylearn/internal/provenance.py`, update `tests/test_provenance_runtime.py` and `docs/kpis_reference.md`, and add a migration note | `python -m pytest -q tests/test_kpi_catalogue.py tests/test_provenance_runtime.py` |
+| A public top-level export | `tests/test_public_api_exports.py` | `python -m pytest -q tests/test_public_api_exports.py` |
+| Numeric code in the physics or the runtime | Nothing more | `python -m pytest -q tests/test_numpy_version_independence.py tests/test_numeric_config_hygiene.py` |
+| A guide in `docs/*.md` or an example in the documentation | Nothing more | `python -m pytest -q tests/test_documentation_examples.py` |
+| An example notebook in `examples/` | Keep the episodes short and commit the notebook without saved outputs | `python scripts/ci/run_notebooks.py` |
+
+CI runs the simulation audits as three parallel jobs (`--audits physics`,
+`--audits datasets` and `--audits entity_contract refactor_parity`) and requires
+all three through the `runtime-audits` job.
+
+`pytest.ini` sets a 600 s timeout for each test (`pytest-timeout`), so a test
+that hangs fails early in CI; the slowest tests take about two minutes.
+`python -m pytest -q --cov=citylearn --cov-report=term` prints the coverage
+(`pytest-cov`). `tests/test_property_energy_conservation.py` uses `hypothesis`
+to vary step lengths, physics and settlement versions, outages, phase limits,
+topology events and actions on short episodes, and it checks the physics
+invariants and independent energy, cash and carbon balances.
 
 ## Manual Simulation Scripts
 
@@ -168,10 +191,48 @@ the outputs of that run, including a short RL training run. To reproduce it
 locally, run these two commands and discard the changes in `examples/` afterwards
 (`git checkout examples`). Without the execution step the pages show the code only.
 
+## Code style
+
+New and changed code follows these conventions, including in files where older
+code does not. Ruff enforces part of them (the rules in `pyproject.toml`), and
+the reviewer checks the rest.
+
+| Topic | Convention |
+|---|---|
+| Names | `snake_case` for functions and variables, `PascalCase` for classes, and a leading underscore for private helpers. Choose a name that says what the value is, not how it is computed. |
+| Units | A physical quantity carries its unit as a suffix of the name (`_kwh`, `_kw`, `_eur`, `_ratio`) or states it in the docstring. The [data and unit contract](data_unit_contract.md) gives the unit of each kind of series. |
+| Type hints | Annotate the arguments and the return value of every public function and method. |
+| Docstrings | Every public class, function and method has a docstring in the NumPy style (`Parameters`, `Returns`, `Raises`). It says what the code does, the unit and the default of each argument, and what the result contains. |
+| Comments | A comment explains why the code is as it is. Do not describe what the next line does, and do not leave code that is commented out. |
+| Errors | Check inputs and configuration where they enter the code, and raise an explicit exception (`ValueError` for an invalid value) whose message names the setting and the value. Do not use `assert` for this check, do not catch an exception without naming its type, and do not hide an error. |
+| Messages | Use the logger of the module (`logging.getLogger(__name__)`) for messages and `warnings.warn` for deprecations. Do not use `print` in the package. |
+| Strings | Use f-strings, and the quote style of the file that you edit. |
+| Layout | One statement on each line, lines of 120 characters or fewer, and imports at the top of the file in three groups: standard library, third-party packages, `citylearn`. |
+| Simplicity | Prefer a short function with one purpose to a long one, and plain code to a clever expression. Remove code that nothing uses. |
+| Tests | Name a test after the behaviour that it checks (`test_battery_rejects_negative_capacity`), and check one behaviour in each test. |
+
+**The automatic checks always pass.** A change is merged only when every check
+is green. Do not skip, disable or loosen a check or a test to get a change
+through. When a lint rule does not apply to a line, silence it on that line with
+the rule and the reason (`# noqa: S301 - trusted file, see the security policy`),
+never for a whole file or without a reason. New code adds no lint finding, and
+the set of enforced rules grows over time.
+
 ## Development rules
+
+These rules apply to every change, together with
+[what every pull request needs](https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md#what-every-pull-request-needs)
+in the contributing guide.
 
 | Rule | Reason |
 |---|---|
+| Keep results on the bundled datasets, or keep the earlier behaviour available through a versioned setting. | Published studies must stay reproducible with a newer release. |
+| Target Python 3.10: avoid syntax that needs Python 3.11 or newer. Follow the `ruff` rules in `pyproject.toml`, and leave unrelated lines as they are. | Python 3.10 is the oldest supported version, and a focused diff is quicker to review. |
+| Keep results equal on NumPy 1.26 and NumPy 2.x. Use `as_float()` and `clip_scalar()` from `citylearn/internal/scalars.py` in the physics and the runtime, and reject non-finite values or invalid configuration with an explicit `ValueError`. | `float32` and Python scalars drift apart between NumPy versions (`tests/test_numpy_version_independence.py`, `tests/test_numeric_config_hygiene.py`). |
+| Keep `import citylearn` working without `torch`, `scikit-learn`, `pyarrow`, `ray` or `stable-baselines3`: import them lazily and raise through `citylearn.internal.optional_dependencies.missing_dependency()`. | The core installation needs none of them. |
+| Do not reconfigure global logging, warnings or random number generators when `citylearn` is imported. | The package runs inside the programs of its users. |
+| Treat the modules under `citylearn/internal/` as private, and update `tests/test_public_api_exports.py` when you add a public top-level export. | The public API stays explicit. |
+| Do not edit or reformat files under `data/datasets/` or `tests/data/` unless the change requires it. | Experiment manifests hash those files with SHA-256, and `.gitattributes` keeps their line endings identical on every platform. |
 | Keep schema/API changes documented in the same change. | Algorithms and datasets depend on explicit contracts. |
 | Register new schema keys and versioned settings in the contract tests. | `tests/test_schema_reference.py`, `tests/test_versioned_settings.py`, and the guides prevent silent drift. |
 | Leave `docs/releases.md` to maintainers. | Release notes are compiled at release time, avoiding merge conflicts across pull requests. |

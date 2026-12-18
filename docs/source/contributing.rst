@@ -2,18 +2,31 @@
 Contributing
 ============
 
-CityLearn is an open-source project that continues to benefit from community-driven updates and suggestion.
+CityLearn is an open-source project hosted by `LF Energy <https://lfenergy.org/projects/citylearn/>`_.
+Contributions of every size are welcome, from a corrected typo to a new feature.
 
-Before you begin contributing please, read our `Contributor Covenant Code of Conduct <https://github.com/citylearn-project/CityLearn/blob/master/CODE_OF_CONDUCT.md>`_.
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
 
-Visit the `CityLearn GitHub repository <https://github.com/citylearn-project/CityLearn>`_ to join the community and start contributing.
+   * - You want to
+     - Start here
+   * - Ask a question, report a bug or suggest a feature
+     - :doc:`getting_help`
+   * - Change the code, the documentation or a dataset
+     - `Contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_
+   * - Find every check, the coding rules and the documentation build
+     - :doc:`guides/developer_guide`
+   * - Choose simulation audits and find measured results
+     - :doc:`guides/validation`
 
-Refer to our `bug report template <https://github.com/citylearn-project/CityLearn/blob/master/.github/ISSUE_TEMPLATE/bug_report.md>`_ for guidelines on how to report bugs or `feature request template <https://github.com/citylearn-project/CityLearn/blob/master/.github/ISSUE_TEMPLATE/feature_request.md>`_ to propose enhancements and functionalities that you will like to be implemented.
+The `contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_
+is the reference for the contribution process. It explains how to make a small
+change and a larger change, what every pull request needs, and what happens
+after you open one.
 
-Start with the `contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_, which covers the development setup, a fast test subset, the documentation build and the pull request checklist. Use the `question template <https://github.com/citylearn-project/CityLearn/blob/master/.github/ISSUE_TEMPLATE/question.md>`_ for usage questions.
-
-For local setup, tests and documentation builds in more detail, see :doc:`guides/developer_guide`.
-Use :doc:`guides/validation` to choose simulation audits and find measured results.
+Everyone who takes part in the project follows the
+`Code of Conduct <https://github.com/citylearn-project/CityLearn/blob/master/CODE_OF_CONDUCT.md>`_.
 
 Main Contributors
 *****************

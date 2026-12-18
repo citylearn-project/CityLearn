@@ -1,149 +1,308 @@
 # Contributing to CityLearn
 
-Thank you for considering a contribution to CityLearn. This page explains how to
-report a problem or ask a question, how to set up a development environment, and
-what a pull request needs before it can be merged. Every contributor follows the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+Thank you for your interest in CityLearn. Contributions of every size are
+welcome, from a corrected typo to a new feature. This guide explains how to
+contribute, what a pull request needs and what happens after you open one.
 
-## Questions, bugs and ideas
+- [Ways to contribute](#ways-to-contribute)
+- [Choose your path](#choose-your-path)
+- [Make a small change](#make-a-small-change)
+- [Make a larger change](#make-a-larger-change)
+- [Set up the development environment](#set-up-the-development-environment)
+- [Titles of commits, pull requests and issues](#titles-of-commits-pull-requests-and-issues)
+- [What every pull request needs](#what-every-pull-request-needs)
+- [After you open a pull request](#after-you-open-a-pull-request)
+- [Sign off your commits](#sign-off-your-commits)
+- [AI-assisted contributions](#ai-assisted-contributions)
 
-Open an [issue](https://github.com/citylearn-project/CityLearn/issues/new/choose)
-and choose the template that fits: a bug report, a feature request or a usage
-question. A bug report is most useful when it states the CityLearn, Python and
-NumPy versions, the dataset or schema, and the shortest code that reproduces the
-problem, together with the full error message. Before you open a question, check
-the [documentation](https://www.citylearn.net), whose installation page lists the
-optional dependencies, the dataset cache and the offline settings.
+If you need help to use CityLearn, see
+[Getting help](https://www.citylearn.net/getting_help.html). Everyone who takes
+part in the project follows the [Code of Conduct](CODE_OF_CONDUCT.md). CityLearn
+is distributed under the [MIT license](LICENSE), and contributions are accepted
+under the same license.
 
-## Before you open a pull request
+## Ways to contribute
 
-Small, focused bug fixes and documentation corrections can go directly to a pull
-request against `master`. New features, changes to core physics, public APIs or
-schema contracts, and multi-part work should start with an issue so we can agree
-on scope and design before code is written.
+| You want to | Do this |
+|---|---|
+| Report a bug | Open a [bug report](https://github.com/citylearn-project/CityLearn/issues/new/choose). State the CityLearn, Python and NumPy versions, the dataset or schema, the shortest code that reproduces the problem and the full error message. |
+| Ask a question | Follow [Getting help](https://www.citylearn.net/getting_help.html). |
+| Suggest a feature | Open a [feature request](https://github.com/citylearn-project/CityLearn/issues/new/choose). |
+| Improve the documentation | Open a pull request. Most documentation fixes are [small changes](#make-a-small-change). |
+| Fix a bug or add a feature | Open a pull request. [Choose your path](#choose-your-path) first. |
+| Add a dataset | Open a feature request first. A bundled dataset must be publishable under an open license, and the [dataset reference](docs/dataset_reference.md) describes the files that it needs. |
 
-Keep each pull request standalone against `master` and limited to one topic so
-that it can be reviewed, tested and reverted on its own. Avoid opening stacks of
-dependent pull requests without prior agreement in an issue.
+A maintainer replies to a new issue or pull request within seven days. If you
+receive no reply by then, add a comment to remind us.
 
-## Development environment
+## Choose your path
 
-CityLearn requires Python 3.10 or newer. Create an isolated environment from a
-clone of the repository and install the package in editable mode with the test
-dependencies:
+| | Small change | Larger change |
+|---|---|---|
+| Examples | A typo, a broken link, a clearer sentence, a bug fix of a few lines that leaves simulation results as they are | A new feature, a change to the physics, the KPIs, the public API, a schema or a bundled dataset, or work in several parts |
+| Open an issue first | No | Yes, so that the scope and the design are agreed before you write code |
+| Local setup | None for a text fix | The development environment |
+| Checks to run | None for a text fix; the tests of the code that you changed | The full test suite and the checks for the type of change |
+
+A bug fix that changes simulation results is a larger change, even when it is a
+few lines. If you are not sure which path applies, open an issue and ask.
+
+**Discuss a change of scope with the maintainers.** A new domain, a new module
+or another large addition to what CityLearn simulates has to fit the roadmap of
+the project. Open a feature request that describes the idea and what it would
+add, as early as you can: you can start a prototype, and the discussion saves
+you work that would not be merged. The maintainers answer whether the idea fits
+the roadmap, and how to divide the work. A pull request of this kind that was
+not discussed may be declined.
+
+Two terms appear in this guide:
+
+- A **bundled dataset** is a dataset that ships with CityLearn, under
+  `data/datasets/`.
+- A **versioned setting** is an option that selects the behaviour of an earlier
+  release, such as `physics_version`. It lets a study that was published with
+  one release give the same numbers with a newer one. The
+  [migration guide](docs/migration.md) describes each versioned setting.
+
+## Make a small change
+
+**A text fix.** On the website, select **Edit on GitHub** at the top of the
+page. In the repository, open the file and select the pencil icon. GitHub
+creates the fork and the branch, and it signs off the commit for you. Then open
+the pull request. The automatic checks verify the change, so you run nothing on
+your machine. One page is generated and cannot be edited this way:
+`docs/KPI_V2_TREE.md` comes from `citylearn/misc/kpi_catalogue.yml`.
+
+**A small code fix.**
+
+1. [Set up the development environment](#set-up-the-development-environment).
+2. Fix the bug and add a test that fails without your fix. Put it in the file
+   that already tests that code: `tests/unit/` holds the fast tests of one
+   component, and `tests/` holds the others.
+3. Run that test file, the fast tests and the linter:
+
+   ```console
+   python -m pytest -q tests/unit/test_battery.py
+   python -m pytest -q tests/unit
+   python -m ruff check citylearn tests scripts/manual scripts/ci
+   git diff --check
+   ```
+
+   `git diff --check` reports whitespace errors in changes that are not staged
+   yet, so run it before `git add`.
+4. Commit with `git commit -s`, push the branch and open a pull request against
+   `master`.
+
+## Make a larger change
+
+1. **Agree on the change.** Open an issue, or comment on the existing one, and
+   describe what you intend to do. A maintainer confirms the scope and the
+   design before you write code, and checks the change against the roadmap.
+2. [Set up the development environment](#set-up-the-development-environment).
+3. **Work on one topic.** Keep the pull request standalone against `master`, so
+   that it can be reviewed, tested and reverted on its own. Open a series of
+   dependent pull requests only when the issue agreed on it.
+4. **Keep earlier results reproducible.** If your change alters a result or an
+   existing KPI on a bundled dataset, keep the earlier behaviour available
+   through a versioned setting, and add a note under `## Unreleased` in
+   [docs/migration.md](docs/migration.md). Create that heading above the newest
+   `## Upgrade from ...` section when it does not exist. A new KPI also needs
+   a version: raise the KPI definition version (`KPI_DEFINITION_VERSION` in
+   `citylearn/internal/provenance.py`), which every KPI table and export
+   manifest records. A new optional feature that is off by default and leaves
+   the existing numbers as they are needs no versioned setting.
+5. **Add tests** for the new behaviour.
+6. **Run the checks.** Run the full test suite, the linter and the whitespace
+   check:
+
+   ```console
+   python -m pytest -q
+   python -m ruff check citylearn tests scripts/manual scripts/ci
+   git diff --check
+   ```
+
+   Then find your change in the
+   [checks by type of change](docs/developer_guide.md#checks-by-type-of-change).
+   The table names the files to update and the check to run for a schema key, a
+   KPI, a versioned setting, the physics, a guide or a notebook.
+7. **Update the documentation.** The same table names the reference page for
+   each type of change. Update the guide in `docs/` that describes the feature,
+   and search the other guides for text that your change made false.
+8. Commit with `git commit -s`, push the branch and open a pull request against
+   `master`.
+
+## Set up the development environment
+
+CityLearn requires Python 3.10 or newer. Fork the repository on GitHub, then
+clone your fork and create a branch for your change:
 
 ```console
-git clone https://github.com/citylearn-project/CityLearn.git
+git clone https://github.com/<your-account>/CityLearn.git
 cd CityLearn
+git remote add upstream https://github.com/citylearn-project/CityLearn.git
+git switch -c fix-battery-capacity-unit
+```
+
+Create a virtual environment and install the package in editable mode with the
+test dependencies. On Windows, activate the environment with
+`.venv\Scripts\activate`.
+
+```console
 python -m venv .venv
 source .venv/bin/activate
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt -r test_requirements.txt
 python -m pip install -e .
 ```
 
-The test dependencies include PyTorch, because the suite covers LSTM thermal
-dynamics and the SAC and MARLISA controllers. Without a GPU, install the CPU-only
-PyTorch first, which avoids several GB of CUDA libraries:
+The test dependencies include PyTorch. The third command installs the CPU-only
+PyTorch first, which avoids several GB of CUDA libraries; leave it out if you
+have a GPU.
 
-```console
-python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+The [developer guide](docs/developer_guide.md) lists the optional dependencies,
+every check with its command, the coding rules and the steps to build the
+documentation.
+
+## Titles of commits, pull requests and issues
+
+**Commits and pull requests** use the same form:
+
+```text
+type(scope): summary
 ```
 
-Parquet datasets need `pyarrow` and PV autosizing needs NREL-PySAM; the
-[developer guide](docs/developer_guide.md) lists these optional dependencies.
-
-## Tests and checks
-
-The unit tests run in about a minute and cover most of the simulator, so run
-them while you work:
-
-```console
-python -m pytest -q tests/unit
-```
-
-Before you open a pull request, run the full suite (with `pytest-xdist`, `-n 4`
-runs it across four processes), the linter and the whitespace check:
-
-```console
-python -m pytest -q
-python -m ruff check citylearn tests scripts/manual scripts/ci
-git diff --check
-```
-
-`pytest.ini` sets a 600 s timeout per test (`pytest-timeout`), so a hung test
-fails early in CI; the slowest tests take about two minutes.
-`python -m pytest -q --cov=citylearn --cov-report=term` prints coverage
-(`pytest-cov`). `tests/test_property_energy_conservation.py` uses `hypothesis`
-to exercise step lengths, physics and settlement versions, outages, phase limits,
-topology events and actions on short episodes, checking physics invariants and
-independent energy, cash and carbon balances.
-
-Changes to physics, KPIs, bundled datasets or the entity interface should also
-pass the strict runtime audits that CI runs:
-
-```console
-python scripts/audit/run_full_audit.py --strict --output-dir audit-output
-```
-
-CI runs the same audits as parallel jobs (`--audits physics`, `--audits datasets`
-and `--audits entity_contract refactor_parity`) and requires all three through
-the `runtime-audits` job.
-
-### Contract checks by change type
-
-CI enforces documentation, schema and versioning contracts alongside unit tests.
-When your pull request touches one of the areas below, update the corresponding
-files and run the matching check before pushing:
-
-| If your change touches | Also update and run |
+| Type | Use it for |
 |---|---|
-| A new schema key or attribute | Document it in `docs/schema_reference.md`, register it in `tests/test_schema_reference.py`, and run `python -m pytest -q tests/test_schema_reference.py`. |
-| A new versioned setting | Parse it with `citylearn.internal.versions.parse_version()`, register it in `tests/test_versioned_settings.py`, and run `python -m pytest -q tests/test_versioned_settings.py`. |
-| Simulated results or KPIs on bundled datasets | Keep the earlier behaviour available through a versioned setting and add a concise note under `## Unreleased` in `docs/migration.md` (placed directly above `## Upgrade from 3.6.0 to 3.7.0`, below the general v3 overview). |
-| A new guide in `docs/*.md` or doc examples | Run `python -m pytest -q tests/test_documentation_examples.py`. |
-| Example notebooks in `examples/` | Keep episodes short, commit notebooks without saved outputs, and verify them with `python scripts/ci/run_notebooks.py`. |
+| `feat` | A new feature |
+| `fix` | A bug fix |
+| `docs` | Documentation only |
+| `test` | Tests only |
+| `perf` | A change that makes the code faster and leaves results as they are |
+| `refactor` | A change to the structure of the code that leaves behaviour as it is |
+| `ci` | The workflows and the automatic checks |
+| `build` | Packaging and dependencies |
 
-## Documentation
+The scope is optional. It names the area in lower case, for example `battery`,
+`ev`, `kpi`, `schema`, `market`, `datasets` or `runtime`. Write the summary in
+the imperative, without a capital letter at the start or a full stop at the end,
+in 72 characters or fewer:
 
-The canonical guides are `docs/*.md`, and the site is built with Sphinx from
-`docs/source/`. The documentation is written in English. The
-[developer guide](docs/developer_guide.md#build-and-check-the-documentation)
-shows how to build and verify the HTML site locally.
+```text
+fix(battery): clamp the state of charge at 15 s steps
+docs(schema): describe the charger power limit
+```
 
-Do **not** edit `docs/releases.md` in a pull request.
-Maintainers compile release notes from merged pull requests when preparing a
-release, which keeps release wording consistent and prevents merge conflicts
-across open pull requests.
+**Issues** have a title that states the problem or the request in one plain
+sentence, without a prefix in brackets. The template that you choose sets the
+category.
 
-## Pull requests
+```text
+Battery state of charge exceeds the capacity at 15 s steps
+Add a cap on the charging power of an EV charger
+```
 
-1. Target `master`, link the related issue when applicable, and fill in the pull
-   request template clearly: explain the goal and motivation of the change,
-   what was modified, and the exact validations you ran locally (including any
-   checks you could not run).
-2. Sign off every commit (`git commit -s`): the Developer Certificate of Origin
-   (DCO) check fails without a `Signed-off-by` line from the commit author.
-3. Add tests for new behaviour and a regression test for every bug fix, and run
-   the matching validations before opening the pull request.
-4. State plainly in the pull request description whether simulated results,
-   KPIs, observation/action spaces or schemas change on bundled datasets.
-5. Leave `docs/releases.md` untouched; update user
-   guides and migration notes only when the change alters user-facing behaviour
-   or contracts.
-6. Keep each pull request scoped to one standalone topic so it can be reviewed
-   and reverted cleanly, and avoid reformatting unrelated code or data files.
+The template also gives the sections of the issue. Put one problem or one
+request in each issue, and name the part of the project that it concerns, with
+the words of the labels below.
 
-CI runs linting, the test suite on Python 3.10 to 3.14 (including NumPy 1.x on
-Python 3.10), installation checks on macOS and Windows, strict runtime audits
-and the example notebooks. A maintainer reviews the pull request once CI is
-green (for first-time contributors, a maintainer approves the workflow run
-first).
+**Labels** are added by the maintainers. The template sets the type: `bug`,
+`enhancement`, `documentation` or `question`. Two groups of labels say what the
+issue concerns:
+
+| Group | Labels |
+|---|---|
+| The part of the project | `area: kpi`, `area: datasets`, `area: agents`, `area: performance`, `area: reproducibility`, `area: docs`, `area: ci`, `area: hygiene`, and `area: physics` for physics that no simulation label covers |
+| The part of the simulation | `sim: buildings`, `sim: heat-pumps`, `sim: batteries`, `sim: evs`, `sim: electrical`, `sim: market`, `sim: robustness`, `sim: schema` |
+
+The label `good first issue` marks an issue that suits a first contribution, and
+`help wanted` marks one where the maintainers welcome a pull request.
+
+## What every pull request needs
+
+- **One topic, against `master`.** Leave unrelated code and data files as they
+  are, and do not reformat them.
+- **A title in the agreed form.** See
+  [Titles of commits, pull requests and issues](#titles-of-commits-pull-requests-and-issues).
+- **Signed-off commits.** See [Sign off your commits](#sign-off-your-commits).
+- **A complete description.** Every pull request has the three sections of the
+  template: what changes and why, whether simulation results change, and how
+  you checked the change.
+  Maintainers write the release notes from this description.
+- **Tests.** New behaviour has a test, and a bug fix has a test that fails
+  without the fix.
+- **Code in the style of the project.** New and changed code follows the
+  [code style](docs/developer_guide.md#code-style): names with units, type
+  hints, docstrings, explicit errors. This holds even in a file where older
+  code does not follow it.
+- **Passing checks.** Every automatic check passes before a pull request is
+  merged. Do not skip, disable or loosen a check or a test to get a change
+  through, and do not silence a lint rule without writing the reason.
+- **Reproducible results.** Results on the bundled datasets stay the same, or
+  the earlier behaviour stays available through a versioned setting.
+- **Up-to-date documentation.** The documentation is what most users see of
+  CityLearn, and the project treats an undocumented change as unfinished. Update
+  every page that describes what you changed, in the same pull request, and
+  document each new option where a user looks for it: what it does, its default,
+  its unit and an example. The documentation is written in English.
+- **No edit to `docs/releases.md`.** Maintainers compile the release notes when
+  they prepare a release, which prevents conflicts between open pull requests.
+
+## After you open a pull request
+
+1. **The automatic checks run.** They take about 30 minutes. They run the
+   linter, the tests on Python 3.10 to 3.14, the installation on Windows and
+   macOS, the example notebooks, the simulation audits and the documentation
+   build, and they verify the sign-off of every commit. For your first pull
+   request, a maintainer approves the run before it starts.
+2. **A maintainer replies within seven days.**
+3. **A maintainer reviews the change.** The review confirms that the pull
+   request meets [what every pull request needs](#what-every-pull-request-needs),
+   and that the change is correct and fits the project.
+4. **You answer the review.** Push more commits to the same branch. The checks
+   run again on each push.
+5. **A maintainer merges the pull request** when every automatic check passes
+   and every review comment is resolved. Maintainers follow the same rule for
+   their own pull requests.
+6. **The change is released.** It is published on PyPI with the next release,
+   and the release notes describe it.
+
+If a maintainer decides not to merge a pull request, the maintainer explains the
+reason in the pull request.
+
+## Sign off your commits
+
+CityLearn uses the [Developer Certificate of Origin](https://developercertificate.org)
+(DCO), as every LF Energy project does. With the sign-off you state that you
+have the right to submit the change under the license of the project.
+
+Add the sign-off with the `-s` option. Git adds a `Signed-off-by` line with the
+name and the email address of your Git configuration:
+
+```console
+git commit -s -m "fix(battery): correct the unit of the capacity"
+```
+
+GitHub adds the sign-off for you when you edit a file on the website. Use the
+name by which the community knows you, not an anonymous identifier. If the DCO
+check fails because the last commit has no sign-off, add it and push again:
+
+```console
+git commit --amend -s --no-edit
+git push --force-with-lease
+```
+
+When several commits lack the sign-off, update your branch from the project and
+sign them all:
+
+```console
+git fetch upstream
+git rebase --signoff upstream/master
+git push --force-with-lease
+```
 
 ## AI-assisted contributions
 
-Using AI coding assistants to draft code, tests or documentation is welcome,
-provided that the human contributor reviews, understands and verifies every
-change locally before submitting. Every commit must carry the contributor's own
-DCO sign-off (`git commit -s`), and the pull request description must be written
-for human reviewers without internal agent handoff notes, scratch paths or
-workflow logs.
+You can use AI coding assistants to draft code, tests or documentation. You
+review, understand and verify every change before you submit it, and every
+commit carries your own sign-off. Write the pull request description for human
+reviewers, without the working notes, temporary paths or logs of the assistant.

@@ -1,7 +1,7 @@
 ---
 name: Question
 about: Ask how to install, configure or use CityLearn
-title: "[QUESTION]"
+title: ""
 labels: question
 assignees: calofonseca
 
