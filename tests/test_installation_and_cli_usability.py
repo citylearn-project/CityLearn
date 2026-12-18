@@ -205,3 +205,5 @@ def test_security_policy_is_published_and_linked():
     link = 'https://github.com/citylearn-project/CityLearn/security/policy'
     assert link in (ROOT / 'README.md').read_text(encoding='utf-8')
     assert link in (ROOT / 'docs' / 'source' / 'contributing.rst').read_text(encoding='utf-8')
+    assert link in (ROOT / 'docs' / 'source' / 'getting_help.rst').read_text(encoding='utf-8')
+    assert '(SECURITY.md)' in (ROOT / 'SUPPORT.md').read_text(encoding='utf-8')
