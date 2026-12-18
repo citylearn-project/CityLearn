@@ -17,13 +17,24 @@ def _pip_update() -> dict:
     return pip[0]
 
 
-def test_dependabot_watches_every_python_dependency_file():
-    watched = set(_pip_update()["directories"])
+def _watching_directories(name: str) -> list:
+    # Dependabot reads the requirements files of a watched directory and of its immediate subfolders.
+    update = _pip_update()
+    watched = update.get("directories") or [update["directory"]]
+    parent = (ROOT / name).parent.relative_to(ROOT).as_posix().lstrip(".")
+    covering = {"/" + parent}
 
+    if parent:
+        covering.add("/" + parent.rpartition("/")[0])
+
+    return [directory for directory in watched if directory in covering]
+
+
+def test_dependabot_watches_every_python_dependency_file_once():
+    # A file that two watched directories cover gets two pull requests for the same update.
     for name in PYTHON_DEPENDENCY_FILES:
-        path = ROOT / name
-        assert path.is_file(), name
-        assert "/" + path.parent.relative_to(ROOT).as_posix().lstrip(".") in watched, name
+        assert (ROOT / name).is_file(), name
+        assert len(_watching_directories(name)) == 1, name
 
 
 def test_dependabot_keeps_requirements_as_ranges():
