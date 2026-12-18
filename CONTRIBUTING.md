@@ -100,10 +100,10 @@ files and run the matching check before pushing:
 
 | If your change touches | Also update and run |
 |---|---|
-| A new schema key or attribute | Document it in `docs/schema_reference.md` and `docs/pt/schema_reference.md`, register it in `tests/test_schema_reference.py`, and run `python -m pytest -q tests/test_schema_reference.py`. |
+| A new schema key or attribute | Document it in `docs/schema_reference.md`, register it in `tests/test_schema_reference.py`, and run `python -m pytest -q tests/test_schema_reference.py`. |
 | A new versioned setting | Parse it with `citylearn.internal.versions.parse_version()`, register it in `tests/test_versioned_settings.py`, and run `python -m pytest -q tests/test_versioned_settings.py`. |
-| Simulated results or KPIs on bundled datasets | Keep the earlier behaviour available through a versioned setting and add a concise note under `## Unreleased` in `docs/migration.md` and `docs/pt/migration.md` (placed directly above `## Upgrade from 3.6.0 to 3.7.0`, below the general v3 overview). |
-| A new guide in `docs/*.md` or doc examples | Add the matching Portuguese guide in `docs/pt/` and run `python -m pytest -q tests/test_documentation_examples.py`. For small edits in existing guides, maintainers can help align Portuguese phrasing during review if needed. |
+| Simulated results or KPIs on bundled datasets | Keep the earlier behaviour available through a versioned setting and add a concise note under `## Unreleased` in `docs/migration.md` (placed directly above `## Upgrade from 3.6.0 to 3.7.0`, below the general v3 overview). |
+| A new guide in `docs/*.md` or doc examples | Run `python -m pytest -q tests/test_documentation_examples.py`. |
 | Example notebooks in `examples/` | Keep episodes short, commit notebooks without saved outputs, and verify them with `python scripts/ci/run_notebooks.py`. |
 
 ## Security
@@ -124,12 +124,12 @@ pull request:
 
 ## Documentation
 
-The canonical English guides are `docs/*.md`, mirrored in `docs/pt/*.md`, and
-the site is built with Sphinx from `docs/source/`. The
+The canonical guides are `docs/*.md`, and the site is built with Sphinx from
+`docs/source/`. The documentation is written in English. The
 [developer guide](docs/developer_guide.md#build-and-check-the-documentation)
 shows how to build and verify the HTML site locally.
 
-Do **not** edit `docs/releases.md` or `docs/pt/releases.md` in a pull request.
+Do **not** edit `docs/releases.md` in a pull request.
 Maintainers compile release notes from merged pull requests when preparing a
 release, which keeps release wording consistent and prevents merge conflicts
 across open pull requests.
@@ -146,7 +146,7 @@ across open pull requests.
    the matching validations before opening the pull request.
 4. State plainly in the pull request description whether simulated results,
    KPIs, observation/action spaces or schemas change on bundled datasets.
-5. Leave `docs/releases.md` and `docs/pt/releases.md` untouched; update user
+5. Leave `docs/releases.md` untouched; update user
    guides and migration notes only when the change alters user-facing behaviour
    or contracts.
 6. Keep each pull request scoped to one standalone topic so it can be reviewed

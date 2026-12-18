@@ -68,6 +68,7 @@ The [first-simulation guide](https://www.citylearn.net/quickstart.html) explains
 - [Running simulations](https://www.citylearn.net/guides/running_simulations.html): Python, CLI, datasets, exports and advanced examples.
 - [Baselines](https://www.citylearn.net/guides/baselines.html), [KPIs](https://www.citylearn.net/kpis.html) and [scorecard](https://www.citylearn.net/guides/scorecard.html): understand the reference controllers, metrics and comparisons.
 - [CityLearn UI](https://citylearnui.netlify.app/): inspect exported time series and compare results.
+- [Getting help](https://www.citylearn.net/getting_help.html): find an answer in the documentation, ask a question or report a bug.
 - [Contributing](https://www.citylearn.net/contributing.html): report issues, contribute code and find the developer guide.
 
 ## Cite and contribute

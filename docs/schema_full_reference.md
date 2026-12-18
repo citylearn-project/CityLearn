@@ -24,8 +24,6 @@ How to read the values:
   written out with `enabled: false` or empty lists, so you can see their shape and turn them on.
 - The selection of active observations and actions is an example; every name is `false` by default.
 
-Portuguese version: [pt/schema_full_reference.md](pt/schema_full_reference.md).
-
 ## Data location, seeds and versions
 
 ```json

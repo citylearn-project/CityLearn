@@ -2,7 +2,6 @@
 
 from pathlib import Path
 import ast
-import re
 from urllib.parse import urlsplit
 
 
@@ -145,8 +144,7 @@ def dataset_catalogue(root):
 
 
 def website_guide_content(content):
-    """Keep repository translations out of the English-only website."""
-    content = re.sub(r"^Portuguese version:.*\n\n?", "", content, flags=re.MULTILINE)
+    """Adapt a canonical Markdown guide to its place on the website."""
     # The website copy lives two levels deeper than the canonical Markdown file.
     return content.replace("(../assets/", "(../../../assets/")
 

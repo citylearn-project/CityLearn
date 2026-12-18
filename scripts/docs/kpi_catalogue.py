@@ -1,13 +1,13 @@
-"""Generate the KPI catalogue pages from citylearn/misc/kpi_catalogue.yml.
+"""Generate the KPI catalogue page from citylearn/misc/kpi_catalogue.yml.
 
 The catalogue lists every KPI name that `evaluate_v2()` emits, grouped by family, with a one-line
-definition in English and Portuguese. The equations live in the KPI reference pages, which the
+definition. The equations live in the KPI reference page, which the
 catalogue links to. `tests/test_kpi_catalogue.py` checks that the catalogue covers every emitted
-name and that the committed pages match this generator.
+name and that the committed page matches this generator.
 
 Usage:
-    python scripts/docs/kpi_catalogue.py          # rewrite docs/KPI_V2_TREE.md and docs/pt/KPI_V2_TREE.md
-    python scripts/docs/kpi_catalogue.py --check  # exit 1 if they are out of date
+    python scripts/docs/kpi_catalogue.py          # rewrite docs/KPI_V2_TREE.md
+    python scripts/docs/kpi_catalogue.py --check  # exit 1 if it is out of date
 """
 
 import argparse
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from citylearn.internal.kpi_catalogue import kpi_entries, load  # noqa: E402
 
-PAGES = {"en": ROOT / "docs" / "KPI_V2_TREE.md", "pt": ROOT / "docs" / "pt" / "KPI_V2_TREE.md"}
+PAGES = {"en": ROOT / "docs" / "KPI_V2_TREE.md"}
 
 TEXT = {
     "en": {
@@ -52,37 +52,6 @@ TEXT = {
         "formulas": "Equations and rules",
         "reference": "kpis_reference.md",
         "all_names": "All {count} names",
-    },
-    "pt": {
-        "title": "Catálogo de KPIs",
-        "intro": [
-            "Esta página lista todos os nomes de KPI que `evaluate_v2()` emite, agrupados por família, com",
-            "uma definição curta. É gerada a partir de `citylearn/misc/kpi_catalogue.yml` por",
-            "`scripts/docs/kpi_catalogue.py`, e um teste verifica que todos os nomes que o simulador emite",
-            "constam daqui. As equações, a agregação ao distrito e as regras de valores indefinidos de cada",
-            "família estão na [referência de KPIs](kpis_reference.md), para a qual cada família remete.",
-            "",
-            "Os nomes seguem `<nível>_<família>_<subfamília>_<métrica>[_<variante>]_<unidade>`. O nível é",
-            "`building` ou `district`; `MultiCommunityEnv` acrescenta linhas `portfolio` construídas a",
-            "partir das linhas de distrito (ver [Níveis](kpis_reference.md#níveis)). Nas tabelas, `{a,b}`",
-            "representa cada alternativa e `{,_x}` uma parte opcional; os nomes completos seguem cada tabela.",
-            "As linhas presentes dependem dos equipamentos e serviços do cenário.",
-            "",
-            "As linhas marcadas **Legada** mantêm uma definição anterior para que resultados antigos continuem",
-            "comparáveis, e as marcadas **Obsoleta** devolvem o mesmo valor que outra linha; ambas indicam a linha",
-            "canónica a reportar. `evaluate_v2()` dá a cada linha o seu `status` (`current`, `canonical`, `legacy`",
-            "ou `deprecated`) e `replacement`, e os manifestos das exportações registam-nos em `kpi_definitions`.",
-        ],
-        "legacy": "**Legada**; linha canónica: `{replacement}`.",
-        "deprecated": "**Obsoleta**, alias de `{replacement}`.",
-        "family": "Família",
-        "names": "Nomes",
-        "levels": "Níveis",
-        "unit": "Unidade",
-        "meaning": "Significado",
-        "formulas": "Equações e regras",
-        "reference": "kpis_reference.md",
-        "all_names": "Todos os {count} nomes",
     },
 }
 
@@ -137,7 +106,7 @@ def render(families, language):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="exit 1 if the committed pages are out of date")
+    parser.add_argument("--check", action="store_true", help="exit 1 if the committed page is out of date")
     args = parser.parse_args()
     families = load()
     stale = []

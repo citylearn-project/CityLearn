@@ -1560,9 +1560,6 @@ def test_r2_m16_m17_m18_m19_and_l1_l2_l5_l6_l7_l8_utilities_agents_simulator_val
     expected_64 = SolarPenaltyReward(spc_meta).calculate(sample_obs)[0] + ComfortReward(spc_meta).calculate(sample_obs)[0]
     assert rf_spc.calculate(sample_obs)[0] == pytest.approx(expected_64, abs=1e-15)
 
-    # R2-L8: EN/PT docs reflect electric_vehicles selection, -1.0 EV sentinels, and localized PT migration links.
+    # R2-L8: the guides reflect electric_vehicles selection and -1.0 EV sentinels.
     assert "does not select EVs" not in (ROOT / "docs/running_simulations.md").read_text(encoding="utf-8")
-    assert "não escolhe VE" not in (ROOT / "docs/pt/running_simulations.md").read_text(encoding="utf-8")
     assert "-0.1 without EV" not in (ROOT / "docs/schema_reference.md").read_text(encoding="utf-8")
-    assert "-0,1 sem VE" not in (ROOT / "docs/pt/schema_reference.md").read_text(encoding="utf-8")
-    assert "../migration.md#" not in (ROOT / "docs/pt/releases.md").read_text(encoding="utf-8")

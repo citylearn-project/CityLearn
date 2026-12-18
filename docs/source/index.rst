@@ -75,6 +75,7 @@ for the bibliography.
    glossary
    overview/index
    guides/features
+   getting_help
 
 .. toctree::
    :hidden:

@@ -4,8 +4,6 @@ Set up a development environment, run regression checks and profile the runtime.
 For simulation-level checks and published measurements, start with
 [Validation and performance](validation.md).
 
-Portuguese version: [pt/developer_guide.md](pt/developer_guide.md).
-
 ## Local Environment
 
 Create an isolated environment from a repository checkout:
@@ -175,8 +173,8 @@ locally, run these two commands and discard the changes in `examples/` afterward
 | Rule | Reason |
 |---|---|
 | Keep schema/API changes documented in the same change. | Algorithms and datasets depend on explicit contracts. |
-| Register new schema keys and versioned settings in the contract tests. | `tests/test_schema_reference.py`, `tests/test_versioned_settings.py`, and the EN/PT guides prevent silent drift. |
-| Leave `docs/releases.md` and `docs/pt/releases.md` to maintainers. | Release notes are compiled at release time, avoiding merge conflicts across pull requests. |
+| Register new schema keys and versioned settings in the contract tests. | `tests/test_schema_reference.py`, `tests/test_versioned_settings.py`, and the guides prevent silent drift. |
+| Leave `docs/releases.md` to maintainers. | Release notes are compiled at release time, avoiding merge conflicts across pull requests. |
 | Add tests for new physics or observations. | Sub-hourly and entity behavior are easy to regress silently. |
 | Prefer additive observations in patch releases. | Avoid breaking trained algorithms and wrappers. |
 | Run audits before tagging. | They catch contract drift outside normal unit tests. |

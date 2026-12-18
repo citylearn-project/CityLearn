@@ -6,8 +6,6 @@ when a value is undefined. Each equation is stated here and nowhere else. The
 [KPI catalogue](KPI_V2_TREE.md) lists every name with a one-line meaning and
 links back to these sections.
 
-Portuguese version: [pt/kpis_reference.md](pt/kpis_reference.md).
-
 | API | Status | Format | Recommended use |
 |---|---|---|---|
 | `evaluate()` | legacy | DataFrame with historical cost-function names | Compatibility with older workflows. |

@@ -3,17 +3,14 @@
 CityLearn is distributed as `citylearn` and imports as `citylearn`.
 The release maintainer is [Tiago Fonseca](https://github.com/calofonseca).
 
-Portuguese version: [pt/publishing.md](pt/publishing.md).
-
 ## Prepare the release
 
 1. Update the version in `citylearn/__init__.py`. `pyproject.toml` holds the rest of
    the package metadata; it reads the version from that file and the runtime
    dependencies from `requirements.txt`.
-2. Compile user-facing entries from merged pull requests into [releases.md](releases.md)
-   and `docs/pt/releases.md`, including compatibility, dataset/schema
-   impact, validation scope and migration instructions (contributor pull requests
-   leave release notes untouched).
+2. Compile user-facing entries from merged pull requests into [releases.md](releases.md),
+   including compatibility, dataset/schema impact, validation scope and migration
+   instructions (contributor pull requests leave release notes untouched).
 3. Update the affected guides and [migration notes](migration.md).
 4. Run the tests and auditors in the [developer guide](developer_guide.md),
    build the Sphinx site and check its links and examples. Re-record the

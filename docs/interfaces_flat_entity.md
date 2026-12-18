@@ -2,8 +2,6 @@
 
 CityLearn supports two I/O contracts: `flat` for classic Gymnasium-style RL workflows and `entity` for ORL, GraphRL, Transformers and dynamic topology.
 
-Portuguese version: [pt/interfaces_flat_entity.md](pt/interfaces_flat_entity.md).
-
 ## Quick Comparison
 
 | Topic | Flat | Entity |

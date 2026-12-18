@@ -1,7 +1,5 @@
 # Community market and settlement modes
 
-Portuguese version: [pt/community_market_modes.md](pt/community_market_modes.md).
-
 CityLearn separates each building's public electricity grid tariff (`pricing.csv`) from the community layer configured under `schema["community_market"]`. Choose the mode that matches the decision problem of your study:
 
 | Mode | Schema configuration | Choose it when | Added actions and observations |
