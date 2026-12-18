@@ -3,6 +3,8 @@ name: Coverage report
 # Running the full suite under coverage roughly triples pytest runtime (~16 min vs
 # ~5 min without --cov), so coverage is reported weekly and on manual dispatch rather
 # than on every pull request or push to master.
+# The run summary states statement and branch coverage separately
+# (scripts/ci/coverage_summary.py).
 on:
   schedule:
     - cron: '17 4 * * 1'
@@ -40,8 +42,12 @@ jobs:
           python -c "import numpy; print('NumPy', numpy.__version__)"
 
       - name: Run tests with coverage
-        # Reports coverage (terminal summary and coverage.xml); it is not a gate.
-        run: python -m pytest -q --ignore=scripts/manual --cov=citylearn --cov-report=term --cov-report=xml:${{ runner.temp }}/coverage/coverage.xml
+        # Reports statement and branch coverage (terminal summary, coverage.xml and coverage.json); it is not a gate.
+        run: python -m pytest -q --ignore=scripts/manual --cov=citylearn --cov-branch --cov-report=term --cov-report=xml:${{ runner.temp }}/coverage/coverage.xml --cov-report=json:${{ runner.temp }}/coverage/coverage.json
+
+      - name: Summarise statement and branch coverage
+        if: always()
+        run: python scripts/ci/coverage_summary.py "${{ runner.temp }}/coverage/coverage.json" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report
         if: always()
