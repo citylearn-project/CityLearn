@@ -207,3 +207,6 @@ data/datasets/citylearn_three_phase_dynamic_assets_only_demo_15s/
 data/datasets/citylearn_three_phase_electrical_service_demo_15s/
 data/datasets/citylearn_three_phase_dynamic_assets_only_demo_15s_parquet/
 data/datasets/citylearn_three_phase_electrical_service_demo_15s_parquet/
+
+# Output of scripts/audit/run_full_audit.py --output-dir audit-output
+audit-output/
