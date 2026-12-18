@@ -37,7 +37,7 @@ dynamics = ["torch"]
 # The bundled SAC and MARLISA controllers.
 rl = ["torch", "scikit-learn"]
 # Only citylearn.end_use_load_profiles (building new datasets from EULP/EnergyPlus) needs these.
-end_use_load_profiles = ["doe_xstock>=2.0.0", "openstudio<=3.10.0", "eppy", "torch", "scikit-learn"]
+end_use_load_profiles = ["doe_xstock>=2.0.0", "openstudio<=3.11.0", "eppy", "torch", "scikit-learn"]
 
 [project.urls]
 Homepage = "https://github.com/citylearn-project/CityLearn"
