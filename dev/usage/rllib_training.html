@@ -233,9 +233,9 @@ action ordering) are in CityLearn 3.7.0 and later, which the cell below installs
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-14 04:47:24,434 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-12-14 04:47:26,003 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-[2026-12-14 04:47:26,474 I 3282 3282] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
+2026-12-18 00:46:33,462 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-12-18 00:46:35,395 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+[2026-12-18 00:46:35,946 I 3395 3395] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
 </pre></div></div>
 </div>
 </section>
@@ -266,7 +266,7 @@ action ordering) are in CityLearn 3.7.0 and later, which the cell below installs
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-14 04:47:28,637 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
+2026-12-18 00:46:38,331 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -366,7 +366,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>-0.000</td>
+      <td>0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -386,9 +386,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.200</td>
-      <td>0.000</td>
-      <td>0.000</td>
+      <td>0.431</td>
+      <td>0.427</td>
+      <td>0.439</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -403,7 +403,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>236.496</td>
+      <td>237.301</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
@@ -524,7 +524,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>-0.000</td>
+      <td>0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -544,9 +544,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.091</td>
-      <td>0.007</td>
       <td>0.000</td>
+      <td>0.440</td>
+      <td>0.135</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -561,7 +561,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>216.442</td>
+      <td>216.772</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
