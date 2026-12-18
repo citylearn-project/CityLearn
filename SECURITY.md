@@ -1,12 +1,5 @@
 # Security Policy
 
-CRA stewardship: This project is supported under the Linux Foundation CRA
-stewardship framework, as described at https://www.linuxfoundation.org/security.
-Security vulnerabilities should be reported through the mechanisms described
-below, which we will coordinate with our CRA steward. For actively exploited
-vulnerabilities and severe incidents that may require CRA escalation, please use
-the project's emergency security reporting mechanisms as appropriate.
-
 ## Supported versions
 
 Security fixes are released in a new CityLearn version built from `master`.
@@ -82,15 +75,11 @@ We treat the following as vulnerabilities, among others:
   workflows or the documentation site;
 - a credential committed to the repository.
 
-## For maintainers
+## Cyber Resilience Act
 
-1. Acknowledge the report within 14 days and assess its severity with
-   [CVSS](https://www.first.org/cvss/).
-2. If the vulnerability is being exploited, or the incident is severe (for
-   example, a compromised release), notify the Linux Foundation CRA steward
-   immediately at steward@linuxfoundation.org, while you work on the fix.
-3. Prepare the fix in the private fork of the advisory, with a regression test.
-4. Release the fix, publish the advisory and request a CVE identifier where one
-   applies.
-5. Add the fix to the release notes under a **Security** heading, with the
-   advisory and CVE identifiers.
+CRA stewardship: This project is supported under the Linux Foundation CRA
+stewardship framework, as described at https://www.linuxfoundation.org/security.
+Security vulnerabilities should be reported through the mechanisms described
+above, which we will coordinate with our CRA steward. For actively exploited
+vulnerabilities and severe incidents that may require CRA escalation, please use
+the project's emergency security reporting mechanisms as appropriate.
