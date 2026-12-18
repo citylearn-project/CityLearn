@@ -10,9 +10,8 @@ updates:
   # range allows. Dependabot proposes a change only when a release falls outside a range (for
   # example `Sphinx<9` or `numpy<3.0.0`), which runs CI against that release.
   - package-ecosystem: pip
-    directories:
-      - /
-      - /docs
+    # Dependabot also reads the requirements files in the immediate subfolders, so `/` covers `docs/requirements.txt`.
+    directory: /
     schedule:
       interval: weekly
     versioning-strategy: increase-if-necessary

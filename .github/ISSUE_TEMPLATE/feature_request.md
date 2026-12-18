@@ -1,20 +1,28 @@
 ---
 name: Feature request
 about: Suggest an idea for this project
-title: "[FEATURE REQUEST]"
+title: ""
 labels: enhancement
 assignees: calofonseca
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+## The problem or the need
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+<!-- What you cannot do today, or what is harder than it should be. -->
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+## What you propose
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+<!-- What CityLearn would do. Say whether it changes existing results, or adds an option that is off by default. -->
+
+## Part of the project
+
+<!-- The part of the simulation (buildings, heat pumps, batteries, EVs, electrical, market, robustness, schema) or of the project (KPIs, datasets, agents, performance, documentation). A new domain or a new module is discussed with the maintainers against the roadmap before any pull request. -->
+
+## Alternatives you considered
+
+<!-- Other ways to meet the need, including what is possible today. -->
+
+## Contribution
+
+<!-- Say whether you would like to implement it. -->
