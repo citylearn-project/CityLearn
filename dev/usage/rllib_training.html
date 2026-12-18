@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Train a controller with RLlib &mdash; CityLearn 3.10.0 documentation</title>
+  <title>Train a controller with RLlib &mdash; CityLearn 3.10.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -19,7 +19,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=f8d09eac"></script>
+      <script src="../_static/documentation_options.js?v=5ca81ab5"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -176,7 +176,7 @@
   changes listed under <a href="../guides/releases.html">Unreleased</a> that are not yet in a PyPI release.
   Use the version selector or the <strong>Versions</strong> section of the left sidebar to switch to the latest stable
   release or an earlier release (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on
-  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.10.0/docs">v3.10.0</a>.</p>
+  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.10.1/docs">v3.10.1</a>.</p>
 </div>
 
            <div itemprop="articleBody">
@@ -233,9 +233,9 @@ action ordering) are in CityLearn 3.7.0 and later, which the cell below installs
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-18 00:46:33,462 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-12-18 00:46:35,395 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-[2026-12-18 00:46:35,946 I 3395 3395] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
+2026-12-18 07:59:50,747 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-12-18 07:59:52,225 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+[2026-12-18 07:59:52,676 I 3085 3085] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
 </pre></div></div>
 </div>
 </section>
@@ -266,7 +266,7 @@ action ordering) are in CityLearn 3.7.0 and later, which the cell below installs
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-18 00:46:38,331 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
+2026-12-18 07:59:54,697 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -366,7 +366,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>0.000</td>
+      <td>-0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -386,9 +386,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.431</td>
-      <td>0.427</td>
-      <td>0.439</td>
+      <td>0.000</td>
+      <td>0.036</td>
+      <td>0.273</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -403,39 +403,39 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>237.301</td>
+      <td>228.28</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>1.000</td>
+      <td>1.00</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unknown_outage_intervals_count</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.00</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_energy_kwh</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.00</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.00</td>
     </tr>
   </tbody>
 </table>
-<p>955 rows × 4 columns</p>
+<p>953 rows × 4 columns</p>
 </div></div>
 </div>
 </section>
@@ -524,7 +524,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>0.000</td>
+      <td>-0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -544,9 +544,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
+      <td>0.378</td>
+      <td>0.058</td>
       <td>0.000</td>
-      <td>0.440</td>
-      <td>0.135</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -561,39 +561,39 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>216.772</td>
+      <td>240.05</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>1.000</td>
+      <td>1.00</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unknown_outage_intervals_count</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.00</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_energy_kwh</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.00</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.00</td>
     </tr>
   </tbody>
 </table>
-<p>959 rows × 4 columns</p>
+<p>949 rows × 4 columns</p>
 </div></div>
 </div>
 <div class="nbinput nblast docutils container">
