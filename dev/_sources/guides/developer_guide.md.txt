@@ -153,7 +153,7 @@ For ad hoc code, pass `debug_timing=True` to `CityLearnEnv` and inspect `info` k
 
 ## Internal Architecture
 
-Public APIs remain centered on `CityLearnEnv` and `Building`. Internal orchestration is split into service modules under `citylearn/internal`.
+[Architecture](architecture.md) shows the main parts of CityLearn and what happens in one time step. Public APIs remain centered on `CityLearnEnv` and `Building`. Internal orchestration is split into service modules under `citylearn/internal`.
 
 | Module | Responsibility |
 |---|---|
