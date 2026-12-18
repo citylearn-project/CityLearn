@@ -191,7 +191,7 @@ def test_catalogue_pages_are_current():
 def test_catalogue_families_have_reference_sections():
     catalogue = _catalogue()
     for family in catalogue.load():
-        for language, path in (("en", ROOT / "docs" / "kpis_reference.md"), ("pt", ROOT / "docs" / "pt" / "kpis_reference.md")):
+        for language, path in (("en", ROOT / "docs" / "kpis_reference.md"),):
             assert f"\n## {family['title'][language]}\n" in path.read_text(encoding="utf-8"), (family["id"], language)
 
 

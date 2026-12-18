@@ -10,8 +10,6 @@ A complete schema that sets every option is shipped as
 [`examples/schema_full_reference.json`](https://github.com/citylearn-project/CityLearn/blob/master/examples/schema_full_reference.json),
 and the [full reference schema walkthrough](schema_full_reference.md) explains it key by key.
 
-Portuguese version: [pt/schema_reference.md](pt/schema_reference.md).
-
 ## Find what you need
 
 | I want to | Set | Section |

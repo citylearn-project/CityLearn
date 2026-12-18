@@ -2,8 +2,6 @@
 
 This page explains how to build simulator-compatible datasets, including CSV, Parquet, real power data in kW, EVs, absolute PV, normalized deferrable appliances and demand-response requests.
 
-Portuguese version: [pt/dataset_reference.md](pt/dataset_reference.md).
-
 ## Supported File Formats
 
 | Format | Extensions | Loader | When to use |

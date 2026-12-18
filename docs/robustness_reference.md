@@ -2,8 +2,6 @@
 
 Robustness is optional and dataset-driven. If `schema["robustness"]["enabled"]` is missing or `false`, `CityLearnEnv` behaves as before.
 
-Portuguese version: [pt/robustness_reference.md](pt/robustness_reference.md).
-
 ## Schema
 
 ```json

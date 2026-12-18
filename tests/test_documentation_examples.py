@@ -45,7 +45,7 @@ def test_first_simulation_and_scorecard(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("index", [0, 1, 2])
-@pytest.mark.parametrize("directory", ["docs", "docs/pt"])
+@pytest.mark.parametrize("directory", ["docs"])
 def test_running_guide_examples(index, directory, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     scope = {}
@@ -57,7 +57,7 @@ def test_running_guide_examples(index, directory, monkeypatch, tmp_path):
             scope["env"].close()
 
 
-@pytest.mark.parametrize("directory", ["docs", "docs/pt"])
+@pytest.mark.parametrize("directory", ["docs"])
 def test_multi_community_example(directory, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     scope = {}
@@ -80,14 +80,13 @@ def test_generated_scorecard_uses_runtime_selection():
     assert module.scorecard_names(ROOT) == CityLearnKPIService.SCORECARD_DEFAULT_KPIS
 
 
-def test_website_omits_repository_translation_links():
+def test_website_guides_reach_the_shared_assets_and_omit_retired_datasets():
     spec = importlib.util.spec_from_file_location("citylearn_guides", ROOT / "docs/source/_ext/citylearn_guides.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    source = "# Guide\n\nPortuguese version: [pt/guide.md](pt/guide.md).\n\n## Details\n\nText.\n"
-    assert module.website_guide_content(source) == "# Guide\n\n## Details\n\nText.\n"
+    source = "# Guide\n\n![Figure](../assets/images/figure.png)\n"
+    assert module.website_guide_content(source) == "# Guide\n\n![Figure](../../../assets/images/figure.png)\n"
     index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    assert "guides/pt/" not in index
     assert "guides/retired_datasets" not in index
 
 
@@ -107,16 +106,8 @@ def _markdown_anchors(path):
     return anchors
 
 
-def test_portuguese_guides_cover_english_guides():
-    english = {path.name for path in (ROOT / "docs").glob("*.md")}
-    portuguese = {path.name for path in (ROOT / "docs/pt").glob("*.md")} - {"README.md"}
-    assert english == portuguese
-    readme = (ROOT / "docs/pt/README.md").read_text(encoding="utf-8")
-    assert all(f"]({name})" in readme for name in english)
-
-
-@pytest.mark.parametrize("path", sorted((ROOT / "docs/pt").glob("*.md")), ids=lambda path: path.name)
-def test_portuguese_guide_links_resolve(path):
+@pytest.mark.parametrize("path", sorted((ROOT / "docs").glob("*.md")), ids=lambda path: path.name)
+def test_guide_links_resolve(path):
     text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.S)
     for target in re.findall(r"\]\(([^)\s]+)\)", text):
         if re.match(r"[a-z]+:", target):
@@ -341,7 +332,6 @@ def test_dataset_catalogue_lists_every_public_dataset():
 
 ENTITY_MAP_PAGES = [
     "docs/interfaces_flat_entity.md", "docs/actions_reference.md",
-    "docs/pt/interfaces_flat_entity.md", "docs/pt/actions_reference.md",
 ]
 
 
@@ -399,16 +389,13 @@ def _synchronization_settings(path, heading):
     return [re.findall(r"`([a-z_]+)`", line) for line in section.splitlines() if line.startswith("| ")][1:]
 
 
-def test_multi_community_synchronization_table_matches_in_portuguese():
-    english = _synchronization_settings(ROOT / "docs/multi_community_reference.md", "## Synchronization Contract")
-    portuguese = _synchronization_settings(ROOT / "docs/pt/multi_community_reference.md", "## Contrato de sincronização")
-    assert english == portuguese
-    assert ["evaluation_window"] in english
+def test_multi_community_synchronization_table_lists_the_evaluation_window():
+    settings = _synchronization_settings(ROOT / "docs/multi_community_reference.md", "## Synchronization Contract")
+    assert ["evaluation_window"] in settings
 
 
 @pytest.mark.parametrize("page, portfolio", [
     ("docs/kpis_reference.md", "**Portfolio.**"),
-    ("docs/pt/kpis_reference.md", "**Portefólio.**"),
 ])
 def test_kpi_reference_sections_are_whole(page, portfolio):
     """Each KPI family has one portfolio paragraph, and every heading starts a new block."""
@@ -431,7 +418,7 @@ def test_kpi_reference_sections_are_whole(page, portfolio):
     assert {name: count for name, count in sections.items() if count > 1} == {}
 
 
-@pytest.mark.parametrize("directory", ["docs", "docs/pt"])
+@pytest.mark.parametrize("directory", ["docs"])
 def test_comparison_example_pairs_runs_with_an_experiment_identity(directory, monkeypatch, tmp_path, capsys):
     """compare_exports needs set_experiment_identity(); the documented example must pair its two runs."""
     monkeypatch.chdir(tmp_path)
@@ -445,8 +432,7 @@ def test_comparison_example_pairs_runs_with_an_experiment_identity(directory, mo
 
 
 @pytest.mark.parametrize("page", [
-    "docs/running_simulations.md", "docs/pt/running_simulations.md",
-    "docs/schema_reference.md", "docs/pt/schema_reference.md", "docs/source/python_api.rst",
+    "docs/running_simulations.md", "docs/schema_reference.md", "docs/source/python_api.rst",
 ])
 def test_experiment_identity_is_documented(page):
     assert "set_experiment_identity" in (ROOT / page).read_text(encoding="utf-8")
@@ -462,7 +448,7 @@ def test_quickstart_examples_and_scorecard_use_canonical_kpis():
 
     legacy_appliance = "deferrable_appliance_service_service_level_ratio"
     canonical_appliance = "district_deferrable_appliance_audit_resolved_completion_ratio"
-    for rel in ("docs/scorecard.md", "docs/pt/scorecard.md"):
+    for rel in ("docs/scorecard.md",):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert legacy_appliance not in text, rel
         assert canonical_appliance in text, rel
@@ -482,7 +468,7 @@ def test_entity_contract_and_bundles_docs_are_complete():
         CityLearnEntityInterfaceService.BASE_BUNDLE,
         *CityLearnEntityInterfaceService.DEFAULT_OBSERVATION_BUNDLES.keys(),
     }
-    for rel in ("docs/interfaces_flat_entity.md", "docs/pt/interfaces_flat_entity.md"):
+    for rel in ("docs/interfaces_flat_entity.md",):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert '"seconds_per_time_step"' in text, rel
         for bundle in expected_bundles:
@@ -497,7 +483,7 @@ def test_quickstart_documents_all_evaluate_v2_columns():
         assert f"``{column}``" in quickstart
 
 
-@pytest.mark.parametrize("rel", ["docs/portugal_rec_datasets.md", "docs/pt/portugal_rec_datasets.md"])
+@pytest.mark.parametrize("rel", ["docs/portugal_rec_datasets.md"])
 def test_portugal_rec_docs_clarify_contract_version_vs_edition(rel):
     text = (ROOT / rel).read_text(encoding="utf-8")
     assert "dataset_contract_version" in text
@@ -506,7 +492,7 @@ def test_portugal_rec_docs_clarify_contract_version_vs_edition(rel):
 
 
 @pytest.mark.parametrize("index", [0, 1, 2])
-@pytest.mark.parametrize("directory", ["docs", "docs/pt"])
+@pytest.mark.parametrize("directory", ["docs"])
 def test_community_market_modes_guide_examples(index, directory, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     blocks = python_blocks(ROOT / directory / "community_market_modes.md")

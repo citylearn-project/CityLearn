@@ -16,7 +16,7 @@ List the exact validations you ran locally and their outcomes (for example `pyte
 
 - [ ] The pull request description explains the objective, changes, and local validations run.
 - [ ] Every commit is signed off with the DCO (`git commit -s`).
-- [ ] This pull request targets `master`, covers one standalone topic, and leaves `docs/releases.md` and `docs/pt/releases.md` untouched.
+- [ ] This pull request targets `master`, covers one standalone topic, and leaves `docs/releases.md` untouched.
 - [ ] Tests cover the new behaviour or bug fix, and `ruff check citylearn tests scripts/manual scripts/ci` and `git diff --check` pass.
 - [ ] Applicable contract checks were updated and run (schema reference, versioned settings, documentation examples, public API exports, or strict audits; see `CONTRIBUTING.md`).
 - [ ] If AI tools assisted with this pull request, I reviewed and verified every change and removed any internal agent notes or scratch paths from this description.

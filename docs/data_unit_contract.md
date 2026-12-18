@@ -2,8 +2,6 @@
 
 This document fixes the unit contract expected by the simulator. The goal is to avoid ambiguity when using hourly datasets, sub-hourly datasets or real data that originally arrives as power.
 
-Portuguese version: [pt/data_unit_contract.md](pt/data_unit_contract.md).
-
 ## Base Rule
 
 The physical engine accounts for energy per simulation step.

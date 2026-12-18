@@ -2,8 +2,6 @@
 
 This page is the observation dictionary for the simulator. It is intended as a human-readable and machine-readable contract for wrappers, Offline RL, GraphRL and Transformer policies.
 
-Portuguese version: [pt/observations_reference.md](pt/observations_reference.md).
-
 ## Unit Contract
 
 | Name pattern | Unit | Example |

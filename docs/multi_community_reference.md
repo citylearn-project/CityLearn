@@ -2,8 +2,6 @@
 
 `MultiCommunityEnv` orchestrates several independent `CityLearnEnv` instances with one child environment per community. V1 is synchronization and portfolio reporting only: there is no global physics layer, inter-community market, global DSO/TSO coordination or building mixing across communities.
 
-Portuguese version: [pt/multi_community_reference.md](pt/multi_community_reference.md).
-
 ## Quickstart
 
 ```python

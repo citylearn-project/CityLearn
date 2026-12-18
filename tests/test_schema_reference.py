@@ -9,8 +9,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE_SCHEMA = ROOT / "examples" / "schema_full_reference.json"
-REFERENCE_PAGES = (ROOT / "docs" / "schema_reference.md", ROOT / "docs" / "pt" / "schema_reference.md")
-WALKTHROUGH_PAGES = (ROOT / "docs" / "schema_full_reference.md", ROOT / "docs" / "pt" / "schema_full_reference.md")
+REFERENCE_PAGES = (ROOT / "docs" / "schema_reference.md",)
+WALKTHROUGH_PAGES = (ROOT / "docs" / "schema_full_reference.md",)
 
 # Every key the loader reads, by level. `test_loader_keys_are_in_the_inventory` checks this list against the code.
 INVENTORY = {
@@ -246,7 +246,7 @@ def test_inventory_matches_the_code_constants():
     assert options - INVENTORY["root"] - CONSTRUCTOR_ONLY == set()
 
 
-@pytest.mark.parametrize("page", REFERENCE_PAGES, ids=["en", "pt"])
+@pytest.mark.parametrize("page", REFERENCE_PAGES, ids=["en"])
 def test_every_key_is_documented(page):
     tokens = code_tokens(page)
     missing = sorted(all_inventory_keys() - tokens)
@@ -343,7 +343,7 @@ def merge(target, block, path=()):
             target[key] = value
 
 
-@pytest.mark.parametrize("page", WALKTHROUGH_PAGES, ids=["en", "pt"])
+@pytest.mark.parametrize("page", WALKTHROUGH_PAGES, ids=["en"])
 def test_walkthrough_blocks_are_the_reference_schema(page):
     blocks = re.findall(r"```json\n(.*?)\n```", page.read_text(encoding="utf-8"), re.S)
     merged = {}
@@ -352,7 +352,7 @@ def test_walkthrough_blocks_are_the_reference_schema(page):
     assert merged == json.loads(REFERENCE_SCHEMA.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("page", REFERENCE_PAGES, ids=["en", "pt"])
+@pytest.mark.parametrize("page", REFERENCE_PAGES, ids=["en"])
 def test_reference_page_examples_are_valid_json(page):
     for block in re.findall(r"```json\n(.*?)\n```", page.read_text(encoding="utf-8"), re.S):
         json.loads(block)

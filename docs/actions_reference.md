@@ -2,8 +2,6 @@
 
 Actions are normalized for the agent. The simulator converts them to physical power or energy using capacity, nominal power, asset limits and `seconds_per_time_step`.
 
-Portuguese version: [pt/actions_reference.md](pt/actions_reference.md).
-
 ## General Contract
 
 | Rule | Contract |
