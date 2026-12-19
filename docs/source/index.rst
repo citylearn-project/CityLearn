@@ -11,83 +11,42 @@ It began with multi-agent reinforcement learning and now serves every kind of
 controller, from simple rules to model predictive control and learning agents,
 at every scale: one device, one building, a community or several communities.
 
-.. raw:: html
+.. code-block:: console
 
-   <div class="citylearn-doors">
-     <a class="citylearn-door citylearn-door-primary" href="installation.html">
-       <strong>Get started</strong>
-       <span>New here? Install CityLearn and run a first simulation in a few minutes.</span>
-     </a>
-     <a class="citylearn-door" href="guides/features.html">
-       <strong>See the features</strong>
-       <span>What a community can contain and what you can turn on.</span>
-     </a>
-     <a class="citylearn-door" href="overview/index.html">
-       <strong>How it works</strong>
-       <span>Each part explained: the schema, the observations, the actions and the KPIs.</span>
-     </a>
-   </div>
+   python -m pip install citylearn
 
-.. figure:: ../../assets/images/citylearn-v3-overview.png
-   :width: 680px
-   :class: citylearn-overview
-   :alt: Configurable CityLearn communities with controllers, buildings, PV, storage, EVs, electrical limits, demand response and KPIs.
-   :align: center
-   :target: _images/citylearn-v3-overview.png
+New here?
+*********
 
-   Community configurations and services in CityLearn v3. Individual scenarios
-   can use different time resolutions; synchronized multi-community runs use
-   a common timestep.
+.. citylearn-cards::
+   :columns: 1
+
+   get_started | Get started | Install CityLearn and run a first simulation. | start
+   features | See the features | What a community can contain and what you can turn on. | features
+   how_it_works | How it works | The schema, the observations, the actions and the KPIs. | controller
+
+CityLearn v3
+************
 
 CityLearn v3 extends the original environment to configurable renewable energy
-communities: buildings, PV, batteries, EVs and flexible loads can be studied with
-service deadlines, electrical limits, local settlement and peer-to-peer markets,
-changing members and assets, and data or equipment failures. It incorporates the
-extensions developed by the Soft-CPS Research Group alongside the project's
-building and thermal models.
+communities: buildings, PV, batteries, EVs and flexible loads can be studied
+with service deadlines, electrical limits, local settlement and peer-to-peer
+markets, changing members and assets, and data or equipment failures. It
+incorporates the extensions developed by the Soft-CPS Research Group alongside
+the project's building and thermal models.
 
-Get started
-***********
-
-.. figure:: ../../assets/images/citylearn-three-steps.svg
-   :width: 100%
-   :alt: CityLearn in three steps: describe a community, let your controller act at every time step, and compare the results with a reference controller.
+.. figure:: ../../assets/images/citylearn-v3-operation.png
+   :width: 640px
+   :class: citylearn-overview
+   :alt: Time series, requests and events enter a renewable energy community. Each site has a controller that receives observations and requests actions. The sites share energy locally, exchange the rest with the grid and produce evaluation records.
    :align: center
+   :target: _images/citylearn-v3-operation.png
 
-Follow these pages in order.
+   One time step of a CityLearn v3 community with two sites, from the decisions
+   of each site to the results of the community.
 
-.. raw:: html
-
-   <div class="citylearn-steps">
-     <a class="citylearn-step" href="installation.html"><strong><b>1</b>Install</strong><span>One command, in a virtual environment.</span></a>
-     <a class="citylearn-step" href="quickstart.html"><strong><b>2</b>Your first simulation</strong><span>One day of a public community, and its results.</span></a>
-     <a class="citylearn-step" href="usage/custom_controller.html"><strong><b>3</b>Write your own controller</strong><span>Replace the reference controller with yours.</span></a>
-     <a class="citylearn-step" href="kpis.html"><strong><b>4</b>Read the results</strong><span>The KPIs and the scorecard, next to the reference.</span></a>
-   </div>
-
-What you can turn on
-********************
-
-A simple community needs none of these features. Each one is a switch in the
-schema, the file that describes the community.
-
-.. raw:: html
-
-   <div class="citylearn-features">
-     <a href="guides/feature_energy_sharing.html">Energy sharing</a>
-     <a href="guides/community_market_modes.html">Peer-to-peer market</a>
-     <a href="guides/features.html#electrical-service-and-phase-limits">Electrical limits</a>
-     <a href="guides/features.html#demand-response-requests">Demand response</a>
-     <a href="guides/mobility_modes.html">Electric vehicles</a>
-     <a href="guides/features.html#data-and-equipment-failures">Faults</a>
-     <a href="guides/features.html#changing-members-and-assets">Changing members</a>
-     <a href="guides/multi_community_reference.html">Several communities</a>
-   </div>
-
-:doc:`guides/features` describes every one of them.
-
-The project
-***********
+Community and sustainability
+****************************
 
 CityLearn is an `LF Energy <https://lfenergy.org/projects/citylearn/>`_ project,
 open source under the MIT license and developed in the open by its community.
@@ -122,74 +81,14 @@ for the bibliography.
 
 .. toctree::
    :hidden:
-   :maxdepth: 1
-   :caption: Get started
-
-   installation
-   quickstart
-   getting_help
-
-.. toctree::
-   :hidden:
    :maxdepth: 2
-   :caption: How CityLearn works
 
-   overview/index
-   guides/interfaces_flat_entity
-   guides/baselines
-   kpis
-   glossary
-
-.. toctree::
-   :hidden:
-   :maxdepth: 1
-   :caption: Features
-
-   guides/features
-   guides/feature_energy_sharing
-   guides/community_market_modes
-   guides/mobility_modes
-
-.. toctree::
-   :hidden:
-   :maxdepth: 2
-   :caption: How-to guides
-
-   guides/running_simulations
-   usage/index
-   ui
-
-.. toctree::
-   :hidden:
-   :maxdepth: 1
-   :caption: Reference
-
-   guides/schema_reference
-   guides/schema_full_reference
-   guides/observations_reference
-   guides/actions_reference
-   guides/dataset_catalogue
-   guides/dataset_reference
-   guides/portugal_rec_datasets
-   guides/data_unit_contract
-   guides/multi_community_reference
-   guides/robustness_reference
-   cli
-   python_api
-
-.. toctree::
-   :hidden:
-   :maxdepth: 1
-   :caption: Project
-
-   contributing
-   guides/developer_guide
-   guides/architecture
-   guides/validation
-   publications
-   references
-   Release notes <guides/releases>
-   citylearn_challenge/index
+   get_started
+   how_it_works
+   features
+   how_to
+   reference
+   project
 
 .. _cite-citylearn:
 

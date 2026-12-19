@@ -21,15 +21,18 @@ and coordinate across buildings.
    Building electricity demand, price signals and opportunities for coordinated
    control.
 
-At every time step the controller receives observations and a reward, answers
-with actions, and CityLearn moves the community one step forward.
+CityLearn v3 extends this model to configurable renewable energy communities.
 
-.. figure:: ../../../assets/images/citylearn-control-loop.svg
-   :width: 100%
-   :alt: The control loop: the controller receives observations and a reward from the community, answers with actions, and CityLearn moves the community one time step forward.
+.. figure:: ../../../assets/images/citylearn-v3-overview.png
+   :width: 680px
+   :class: citylearn-overview
+   :alt: Configurable CityLearn communities with controllers, buildings, PV, storage, EVs, electrical limits, demand response and KPIs.
    :align: center
+   :target: ../_images/citylearn-v3-overview.png
 
-   The control loop of a CityLearn simulation.
+   Community configurations and services in CityLearn v3. Individual scenarios
+   can use different time resolutions; synchronized multi-community runs use
+   a common timestep.
 
 .. toctree::
    :maxdepth: 1

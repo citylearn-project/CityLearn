@@ -199,26 +199,34 @@ def test_kpi_only_ui_export(tmp_path):
 
 
 def test_navigation_and_current_ui():
-    index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    captions = re.findall(r":caption: (.+)", index)
-    assert captions == ["Get started", "How CityLearn works", "Features", "How-to guides", "Reference", "Project"]
-    menu = {caption: index.split(f":caption: {caption}")[1].split(".. toctree::")[0] for caption in captions}
-    assert "\n   installation\n   quickstart\n" in menu["Get started"]
-    assert "guides/baselines" in menu["How CityLearn works"]
-    assert "\n   kpis\n" in menu["How CityLearn works"]
-    assert "guides/features" in menu["Features"]
-    assert "\n   ui\n" in menu["How-to guides"]
-    assert "guides/schema_reference" in menu["Reference"]
-    assert "guides/migration" not in index
-    assert "html_logo = '../../assets/images/citylearn-logo.svg'" in (ROOT / "docs/source/conf.py").read_text(encoding="utf-8")
-    assert (ROOT / "assets/images/citylearn-logo.svg").is_file()
+    source = ROOT / "docs/source"
+    index = (source / "index.rst").read_text(encoding="utf-8")
+    sections = ["get_started", "how_it_works", "features", "how_to", "reference", "project"]
+    assert re.findall(r"^   ([a-z_]+)$", index.split(".. toctree::")[1], flags=re.MULTILINE) == sections
+    assert ":caption:" not in index
+    assert "python -m pip install citylearn" in index
+    menu = {name: (source / f"{name}.rst").read_text(encoding="utf-8").split(".. toctree::")[1] for name in sections}
+    assert "\n   installation\n   quickstart\n   getting_help\n" in menu["get_started"]
+    assert "guides/baselines" in menu["how_it_works"]
+    assert "\n   kpis\n" in menu["how_it_works"]
+    assert "guides/features" in menu["features"]
+    assert "\n   ui\n" in menu["how_to"]
+    assert "guides/schema_reference" in menu["reference"]
+    assert "publications" in menu["project"]
+    assert all("guides/migration" not in text for text in menu.values())
+    conf = (source / "conf.py").read_text(encoding="utf-8")
+    assert "html_logo = '../../assets/images/citylearn-logo-white.svg'" in conf
+    assert "'collapse_navigation': False" in conf
+    for name in ("citylearn-logo.svg", "citylearn-logo-white.svg", "citylearn-v3-operation.png"):
+        assert (ROOT / "assets/images" / name).is_file()
     assert "publications" in index
-    assert "assets/images/citylearn-v3-overview.png" in index
+    assert "assets/images/citylearn-v3-operation.png" in index
     assert "assets/images/dr.jpg" not in index
     overview = (ROOT / "docs/source/overview/index.rst").read_text(encoding="utf-8")
     assert "Core concepts\n=============" in overview
     assert ".. _overview:" in overview
     assert ".. figure:: ../../../assets/images/dr.jpg" in overview
+    assert ".. figure:: ../../../assets/images/citylearn-v3-overview.png" in overview
     assert (ROOT / "assets/images/dr.jpg").is_file()
     ui = (ROOT / "docs/source/ui.rst").read_text(encoding="utf-8")
     for text in ("Create Schema", "v2.5.0", "/admin/help", "schema-structure.png"):
@@ -227,6 +235,27 @@ def test_navigation_and_current_ui():
         assert text in ui
     for name in ("v3-timeseries.png", "v3-scorecard.png"):
         assert (ROOT / "docs/source/_static/ui" / name).is_file()
+
+
+def test_entry_page_cards_point_to_pages_and_icons_that_exist():
+    source = ROOT / "docs/source"
+    guides = {path.stem for path in (ROOT / "docs").glob("*.md")} | {"dataset_catalogue"}
+    cards = 0
+    for page in ("index", "get_started", "how_it_works", "features", "how_to", "reference", "project"):
+        text = (source / f"{page}.rst").read_text(encoding="utf-8")
+        for block in text.split(".. citylearn-cards::")[1:]:
+            for line in block.split("\n\n", 2)[1].splitlines():
+                fields = [field.strip() for field in line.split("|")]
+                assert len(fields) in (3, 4), line
+                target = fields[0].split("#")[0]
+                if target.startswith("guides/"):
+                    assert target.removeprefix("guides/") in guides, line
+                else:
+                    assert (source / f"{target}.rst").is_file(), line
+                if len(fields) == 4:
+                    assert (source / "_static/icons" / f"{fields[3]}.png").is_file(), line
+                cards += 1
+    assert cards >= 40
 
 
 @pytest.mark.parametrize("name", ["pv-storage-flow", "ev-service-window"])
@@ -564,8 +593,9 @@ GETTING_HELP_URL = "https://www.citylearn.net/getting_help.html"
 
 
 def test_getting_help_page_is_linked_where_users_look_for_support():
-    index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    assert re.search(r"^ +getting_help$", index, flags=re.MULTILINE)
+    start = (ROOT / "docs/source/get_started.rst").read_text(encoding="utf-8")
+    assert re.search(r"^ +getting_help$", start, flags=re.MULTILINE)
+    assert ":doc:`getting_help`" in start
     assert GETTING_HELP_URL in (ROOT / "README.md").read_text(encoding="utf-8")
     config = yaml.safe_load((ROOT / ".github/ISSUE_TEMPLATE/config.yml").read_text(encoding="utf-8"))
     assert GETTING_HELP_URL in [link["url"] for link in config["contact_links"]]

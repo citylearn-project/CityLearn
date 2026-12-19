@@ -37,6 +37,7 @@ release = __version__
 # ones.
 extensions = [
     'citylearn_guides',
+    'citylearn_cards',
     'sphinx.ext.napoleon',
     'sphinx.ext.viewcode',
     'sphinx.ext.autodoc',
@@ -85,10 +86,13 @@ html_css_files = ['citylearn.css']
 
 # The official CityLearn logo, from the LF Energy artwork repository
 # (https://github.com/lf-energy/artwork/tree/main/projects/citylearn).
-html_logo = '../../assets/images/citylearn-logo.svg'
+html_logo = '../../assets/images/citylearn-logo-white.svg'
+# The menu shows the six sections; each one opens to show its pages.
 html_theme_options = {
     'logo_only': True,
-    'style_nav_header_background': '#ffffff',
+    'style_nav_header_background': '#003778',
+    'collapse_navigation': False,
+    'navigation_depth': 4,
 }
 
 #html context
