@@ -273,6 +273,23 @@ def test_v3_citation_added_alongside_v2():
     assert "fonseca2026citylearnv3" in (ROOT / "docs/source/publications.rst").read_text(encoding="utf-8")
 
 
+def test_citation_file_matches_the_bibliography():
+    """GitHub builds its "Cite this repository" button from CITATION.cff."""
+    citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+    assert citation["cff-version"] == "1.2.0"
+    assert {"message", "title", "authors"} <= set(citation)
+    paper = citation["preferred-citation"]
+    bibliography = (ROOT / "docs/source/references.bib").read_text(encoding="utf-8")
+    entry = re.search(r"@misc\{fonseca2026citylearnv3,\n(.*?)\n\}", bibliography, re.S)[1]
+    fields = dict(re.findall(r"^\s*(\w+)\s*=\s*\{(.*)\},?$", entry, re.M))
+    authors = [f"{author['family-names']}, {author['given-names']}" for author in paper["authors"]]
+    assert authors == fields["author"].split(" and ")
+    assert paper["title"] == fields["title"].replace("{", "").replace("}", "")
+    assert str(paper["year"]) == fields["year"]
+    assert paper["url"] == fields["url"]
+    assert paper["doi"].endswith(fields["eprint"])
+
+
 def printed_values(text):
     """KPI name -> value of a printed `cost_function`/`value` table."""
     rows = [line.split() for line in text.strip().splitlines()[1:]]
