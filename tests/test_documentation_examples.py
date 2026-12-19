@@ -135,6 +135,17 @@ def test_custom_controller_and_reward(central_agent, monkeypatch, tmp_path):
     assert reward.calculate(observations) == ([-2.0] if central_agent else [-2.0, 0.0])
 
 
+def test_changing_members_example(monkeypatch, tmp_path, capsys):
+    from examples.changing_members import run
+
+    monkeypatch.chdir(tmp_path)
+    run()
+    output = capsys.readouterr().out
+    assert "'building': [17, 32]" in output
+    assert "'building': [18, 32]" in output
+    assert "Building_18" in output
+
+
 def test_ui_export_example(monkeypatch, tmp_path):
     import pandas as pd
     from examples.export_for_ui import run
