@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use CityLearn in your research, please cite the paper below."
+title: CityLearn
+type: software
+authors:
+  - name: The CityLearn contributors
+repository-code: "https://github.com/citylearn-project/CityLearn"
+url: "https://www.citylearn.net"
+license: MIT
+preferred-citation:
+  type: generic
+  title: "CityLearn v3: A Configurable Simulation and Evaluation Framework for Realistic Control Studies of Renewable Energy Communities"
+  authors:
+    - family-names: Fonseca
+      given-names: Tiago
+    - family-names: Ferreira
+      given-names: Luis Lino
+    - family-names: Sousa
+      given-names: Armando
+    - family-names: Mohammadi
+      given-names: Ava
+    - family-names: Nagy
+      given-names: Zoltan
+  year: 2026
+  doi: "10.48550/arXiv.2609.21570"
+  url: "https://arxiv.org/abs/2609.21570"
+  notes: "arXiv preprint arXiv:2609.21570"

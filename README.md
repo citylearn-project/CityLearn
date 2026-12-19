@@ -10,7 +10,7 @@ CityLearn is an open-source Gymnasium environment for building energy coordinati
 
 CityLearn v3 brings together buildings and thermal systems, PV, batteries, EVs and flexible loads with electrical limits, local energy sharing, changing members and assets, and data or equipment failures. It builds on the CityLearn community's work and the extensions developed by the Soft-CPS Research Group.
 
-CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) project, developed in the open by its community.
+CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) project, developed in the open by its community. The [governance](https://github.com/citylearn-project/CityLearn/blob/master/GOVERNANCE.md) describes the roles in the project and how decisions are taken.
 
 [Documentation](https://www.citylearn.net/) · [Features](https://www.citylearn.net/guides/features.html) · [KPIs and scorecard](https://www.citylearn.net/guides/scorecard.html) · [CityLearn UI](https://citylearnui.netlify.app/)
 
@@ -82,4 +82,4 @@ The [first-simulation guide](https://www.citylearn.net/quickstart.html) explains
 
 ## Cite and contribute
 
-See [Publications and applications](https://www.citylearn.net/publications.html) and [Cite CityLearn](https://www.citylearn.net/#cite-citylearn) for studies and the published reference. CityLearn is distributed under the [MIT license](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE); its development is supported by the [project contributors](https://github.com/citylearn-project/CityLearn/graphs/contributors). New contributors are welcome: to ask a question or report a problem, see [Getting help](https://www.citylearn.net/getting_help.html), and to contribute code, documentation or datasets, start with the [contributing guide](CONTRIBUTING.md).
+See [Publications and applications](https://www.citylearn.net/publications.html) and [Cite CityLearn](https://www.citylearn.net/#cite-citylearn) for studies and the published reference. CityLearn is distributed under the [MIT license](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE); its development is supported by the [project contributors](https://github.com/citylearn-project/CityLearn/graphs/contributors). New contributors are welcome: to ask a question or report a problem, see [Getting help](https://www.citylearn.net/getting_help.html), and to contribute code, documentation or datasets, start with the [contributing guide](CONTRIBUTING.md). To report a security vulnerability, follow the [security policy](https://github.com/citylearn-project/CityLearn/security/policy).

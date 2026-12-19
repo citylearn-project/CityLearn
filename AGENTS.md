@@ -127,7 +127,7 @@ when:
 ## Changes of scope
 
 A new domain, a new module or another large addition to what CityLearn simulates
-has to fit the roadmap of the project, and the maintainers decide that. You can
+has to fit the [roadmap](ROADMAP.md) of the project, and the maintainers decide that. You can
 start the work when the contributor asks for it. Tell the contributor at once,
 before you write much code, that:
 

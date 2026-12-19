@@ -12,6 +12,7 @@ contribute, what a pull request needs and what happens after you open one.
 - [Titles of commits, pull requests and issues](#titles-of-commits-pull-requests-and-issues)
 - [What every pull request needs](#what-every-pull-request-needs)
 - [After you open a pull request](#after-you-open-a-pull-request)
+- [Security](#security)
 - [Sign off your commits](#sign-off-your-commits)
 - [AI-assisted contributions](#ai-assisted-contributions)
 
@@ -20,6 +21,8 @@ If you need help to use CityLearn, see
 part in the project follows the [Code of Conduct](CODE_OF_CONDUCT.md). CityLearn
 is distributed under the [MIT license](LICENSE), and contributions are accepted
 under the same license.
+[GOVERNANCE.md](GOVERNANCE.md) describes the roles in the project, how someone
+becomes a committer and how decisions are taken.
 
 ## Ways to contribute
 
@@ -27,6 +30,7 @@ under the same license.
 |---|---|
 | Report a bug | Open a [bug report](https://github.com/citylearn-project/CityLearn/issues/new/choose). State the CityLearn, Python and NumPy versions, the dataset or schema, the shortest code that reproduces the problem and the full error message. |
 | Ask a question | Follow [Getting help](https://www.citylearn.net/getting_help.html). |
+| Report a security vulnerability | Report it privately, as the [security policy](SECURITY.md) describes. Do not open an issue. |
 | Suggest a feature | Open a [feature request](https://github.com/citylearn-project/CityLearn/issues/new/choose). |
 | Improve the documentation | Open a pull request. Most documentation fixes are [small changes](#make-a-small-change). |
 | Fix a bug or add a feature | Open a pull request. [Choose your path](#choose-your-path) first. |
@@ -48,7 +52,7 @@ A bug fix that changes simulation results is a larger change, even when it is a
 few lines. If you are not sure which path applies, open an issue and ask.
 
 **Discuss a change of scope with the maintainers.** A new domain, a new module
-or another large addition to what CityLearn simulates has to fit the roadmap of
+or another large addition to what CityLearn simulates has to fit the [roadmap](ROADMAP.md) of
 the project. Open a feature request that describes the idea and what it would
 add, as early as you can: you can start a prototype, and the discussion saves
 you work that would not be merged. The maintainers answer whether the idea fits
@@ -269,6 +273,22 @@ The label `good first issue` marks an issue that suits a first contribution, and
 
 If a maintainer decides not to merge a pull request, the maintainer explains the
 reason in the pull request.
+
+## Security
+
+The [security policy](SECURITY.md) explains how to report a vulnerability and
+which inputs CityLearn treats as trusted. Reviewers check these rules in every
+pull request:
+
+- Treat dataset files as untrusted input. Do not add `pickle`, `eval`, `exec` or
+  `shell=True` to code that reads them, and load PyTorch checkpoints with
+  `weights_only=True`.
+- Download over HTTPS only, and never disable certificate verification.
+- Never commit credentials, tokens or private data. Workflows read their secrets
+  from GitHub.
+- In workflows, pin third-party actions to a commit SHA (Dependabot proposes the
+  updates) and grant only the `permissions` the job needs.
+- Explain every new runtime dependency in the pull request description.
 
 ## Sign off your commits
 
