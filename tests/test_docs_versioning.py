@@ -540,6 +540,33 @@ def test_switcher_routing_equivalent_page_fallback_root_redirects_and_sidebar():
 
 
 @pytest.mark.skipif(shutil.which('node') is None, reason='Node.js is not installed')
+def test_version_notice_is_hidden_on_the_latest_stable_release_only():
+    entries, _ = update_versions.build_entries(['3.5.0', '3.6.0'])
+    script = f"""
+        const s = require({json.dumps(SWITCHER.as_posix())});
+        const entries = {json.dumps(entries)};
+        const shown = (isRelease, path) => s.showsVersionNote(isRelease, s.currentEntry(entries, path));
+        console.log(JSON.stringify({{
+          stableRoot: shown(true, 'guides/features.html'),
+          stableAlias: shown(true, 'stable/guides/features.html'),
+          olderRelease: shown(true, '3.5.0/guides/features.html'),
+          development: shown(false, 'dev/guides/features.html'),
+          noVersionList: s.showsVersionNote(true, null),
+        }}));
+    """
+    result = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == {
+        'stableRoot': False,
+        'stableAlias': False,
+        'olderRelease': True,
+        'development': True,
+        'noVersionList': False,
+    }
+    layout = (ROOT / 'docs/source/_templates/layout.html').read_text(encoding='utf-8')
+    assert 'id="citylearn-version-note" role="note"{% if docs_is_release %} hidden{% endif %}' in layout
+
+
+@pytest.mark.skipif(shutil.which('node') is None, reason='Node.js is not installed')
 def test_switcher_sidebar_collapses_releases_older_than_the_five_newest():
     versions = ['3.4.0', '3.5.0', '3.6.0', '3.7.0', '3.8.0', '3.8.1', '3.9.0', '3.9.1']
     entries, _ = update_versions.build_entries(versions)

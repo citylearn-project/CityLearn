@@ -9,3 +9,27 @@
 .rst-content .citylearn-version-note p { margin-bottom: 0; }
 /* Dataset catalogue: keep each dataset name on one line; the table scrolls horizontally. */
 .rst-content #all-public-datasets td:first-child code.literal { white-space: nowrap; overflow-wrap: normal; }
+/* Logo on a white header, with a search box that stays visible on white. */
+.wy-side-nav-search { border-bottom: 3px solid #2980b9; }
+.wy-side-nav-search > a img.logo { width: 82%; max-width: 220px; height: auto; padding: 4px 0; }
+.wy-side-nav-search input[type="text"] { border-color: #b3b3b3; box-shadow: none; }
+/* Home page: the three doors, the steps and the features. */
+.citylearn-doors, .citylearn-steps { display: grid; gap: 14px; margin: 20px 0 26px; }
+.citylearn-doors { grid-template-columns: repeat(3, 1fr); }
+.citylearn-steps { grid-template-columns: repeat(2, 1fr); }
+.rst-content a.citylearn-door, .rst-content a.citylearn-step { display: block; padding: 14px 16px;
+  border: 1px solid #d0d7de; border-radius: 8px; background: #ffffff; color: #404040; text-decoration: none; }
+.rst-content a.citylearn-door:hover, .rst-content a.citylearn-step:hover { border-color: #2980b9; }
+.citylearn-door strong, .citylearn-step strong { display: block; margin-bottom: 4px; font-size: 110%; color: #2980b9; }
+.citylearn-door span, .citylearn-step span { display: block; font-size: 92%; line-height: 1.4; }
+.rst-content a.citylearn-door-primary { background: #2980b9; border-color: #2980b9; color: #ffffff; }
+.rst-content a.citylearn-door-primary strong { color: #ffffff; }
+.citylearn-step strong b { display: inline-block; width: 1.6em; height: 1.6em; margin-right: .5em; border-radius: 50%;
+  background: #2980b9; color: #ffffff; font-size: 85%; line-height: 1.6em; text-align: center; }
+.citylearn-features { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 20px; }
+.rst-content .citylearn-features a { padding: 6px 14px; border: 1px solid #d6b656; border-radius: 6px;
+  background: #fff2cc; color: #404040; text-decoration: none; }
+.rst-content .citylearn-features a:hover { border-color: #b8860b; }
+@media screen and (max-width: 768px) {
+  .citylearn-doors, .citylearn-steps { grid-template-columns: 1fr; }
+}

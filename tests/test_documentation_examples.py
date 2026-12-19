@@ -200,11 +200,18 @@ def test_kpi_only_ui_export(tmp_path):
 
 def test_navigation_and_current_ui():
     index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    evaluate = index.split(":caption: Evaluate")[1].split(".. toctree::")[0]
-    assert "guides/baselines" in evaluate
-    assert "kpis" in evaluate
-    assert "\n   ui\n" not in evaluate
-    assert ":caption: Visualize" in index
+    captions = re.findall(r":caption: (.+)", index)
+    assert captions == ["Get started", "How CityLearn works", "Features", "How-to guides", "Reference", "Project"]
+    menu = {caption: index.split(f":caption: {caption}")[1].split(".. toctree::")[0] for caption in captions}
+    assert "\n   installation\n   quickstart\n" in menu["Get started"]
+    assert "guides/baselines" in menu["How CityLearn works"]
+    assert "\n   kpis\n" in menu["How CityLearn works"]
+    assert "guides/features" in menu["Features"]
+    assert "\n   ui\n" in menu["How-to guides"]
+    assert "guides/schema_reference" in menu["Reference"]
+    assert "guides/migration" not in index
+    assert "html_logo = '../../assets/images/citylearn-logo.svg'" in (ROOT / "docs/source/conf.py").read_text(encoding="utf-8")
+    assert (ROOT / "assets/images/citylearn-logo.svg").is_file()
     assert "publications" in index
     assert "assets/images/citylearn-v3-overview.png" in index
     assert "assets/images/dr.jpg" not in index

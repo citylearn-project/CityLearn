@@ -21,6 +21,16 @@ and coordinate across buildings.
    Building electricity demand, price signals and opportunities for coordinated
    control.
 
+At every time step the controller receives observations and a reward, answers
+with actions, and CityLearn moves the community one step forward.
+
+.. figure:: ../../../assets/images/citylearn-control-loop.svg
+   :width: 100%
+   :alt: The control loop: the controller receives observations and a reward from the community, answers with actions, and CityLearn moves the community one time step forward.
+   :align: center
+
+   The control loop of a CityLearn simulation.
+
 .. toctree::
    :maxdepth: 1
 
