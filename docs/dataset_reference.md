@@ -97,6 +97,15 @@ Cooling and heating demand cannot both be positive in the same timestep.
 | `pricing` | `electricity_pricing`, `electricity_pricing_predicted_1/2/3` | currency/kWh |
 | `carbon_intensity` | `carbon_intensity` | kgCO2/kWh |
 
+### Quebec Episode 3 irradiance caveat
+
+Both bundled Quebec `weather.csv` files have a 24-hour missing window. On rows
+4459 to 4482, `direct_solar_irradiance` and `diffuse_solar_irradiance` contain
+`-999.0`. On rows 4435 to 4476, the six irradiance
+`*_predicted_1/2/3` columns contain negative forecast values between
+`-1095.17` and `-901.63` W/m². All eight observations are inactive by default.
+If you enable them in Episode 3, account for this window in your inputs.
+
 ## Charger Simulation Columns
 
 | Column | Unit/format | Meaning |
