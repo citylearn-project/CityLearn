@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The CLI writes the evaluate_v2() KPI table next to the legacy evaluation JSON (#367)."""
 
 import json

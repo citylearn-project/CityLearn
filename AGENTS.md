@@ -166,6 +166,10 @@ New and changed code follows the
 [code style](docs/developer_guide.md#code-style) of the project, including in
 files where older code does not. In short:
 
+- **License header.** A new Python file starts with
+  `# SPDX-License-Identifier: MIT` and
+  `# Copyright Contributors to the CityLearn Project`, as the existing files
+  do. The files in `examples/` have none.
 - **Names** say what the value is, in `snake_case`, and a physical quantity
   carries its unit (`_kwh`, `_kw`, `_eur`, `_ratio`).
 - **Public functions** have type hints and a NumPy-style docstring that gives

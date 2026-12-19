@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Indoor temperature observation timing for LSTM dynamics buildings (CityLearn #165).
 
 The LSTM prediction for the controlled interval is written at ``time_step``; the

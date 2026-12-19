@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for #526: hold last received setpoint on lost action commands."""
 
 from __future__ import annotations

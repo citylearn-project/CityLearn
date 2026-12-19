@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """`time_axis.calendar_file` is checked against the data at load (#464)."""
 
 import json

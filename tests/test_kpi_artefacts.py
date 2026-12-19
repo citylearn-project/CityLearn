@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """KPI artefacts found in the final verification of the 3.7.0 release candidate.
 
 - The EV target counts as met within 0.005 SOC, wider than the 0.001 at which the rule-based engines stop.

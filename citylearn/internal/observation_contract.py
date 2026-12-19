@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Explicit agent input contracts; audit metadata stays available to the researcher."""
 
 from collections.abc import Mapping

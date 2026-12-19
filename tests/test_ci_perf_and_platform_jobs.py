@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """CI checks for performance (#468), Windows and the end-use load profile pipeline (#471)."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Conservative, channel-specific bounds for configured telemetry faults."""
 
 import numpy as np

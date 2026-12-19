@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Deferrable `*_kwh` observations have bounds derived from the appliances' cycles.
 
 The flat `deferrable_appliance_*_cycle_energy_kwh`, `*_remaining_energy_kwh` and `*_current_step_energy_kwh`

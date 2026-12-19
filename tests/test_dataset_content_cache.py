@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Local datasets are cached under the key of their content, not only under the release tag.
 
 The dataset cache was keyed only by `v{__version__}`, so checkouts that share a version read each other's

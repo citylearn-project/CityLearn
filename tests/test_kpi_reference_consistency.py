@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """KPI references must simulate and price the same world as the evaluated control."""
 
 import json

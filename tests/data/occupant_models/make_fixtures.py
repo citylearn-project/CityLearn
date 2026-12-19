@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Write the scikit-learn tree pickles and predictions used by tests/unit/test_occupant_tree_model.py.
 
 CityLearn reads occupant models from tree-classifier pickles without scikit-learn

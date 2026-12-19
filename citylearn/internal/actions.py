@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Route active action names to the keyword arguments of :py:meth:`citylearn.building.Building.apply_actions`.
 
 Every parser (flat vectors, entity vectors and entity tables) and every place that builds a building's zero

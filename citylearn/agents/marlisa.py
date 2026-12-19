@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 from copy import deepcopy
 from typing import Any, List, Mapping, Tuple, Union
 import numpy as np

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Profile expensive CityLearn lifecycle phases around rollout, KPI and BAU work."""
 
 from __future__ import annotations

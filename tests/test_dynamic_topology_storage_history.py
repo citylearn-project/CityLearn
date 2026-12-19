@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """A battery removed or replaced by a topology event keeps its past in the building's series.
 
 `remove_asset` and `add_asset` for `electrical_storage` replace the building's `Battery` instance. The

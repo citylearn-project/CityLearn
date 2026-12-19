@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Analytical conservation cases independent of control policies."""
 from types import SimpleNamespace as NS
 from copy import deepcopy

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Explicit episode splits must lie inside the simulation window (CityLearn #308).
 
 Only the rows of the simulation window are loaded. A schema's explicit ``episode_time_steps``

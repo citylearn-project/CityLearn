@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import difflib
 import inspect
 from typing import Any, Iterable, List, Mapping, Optional, Tuple

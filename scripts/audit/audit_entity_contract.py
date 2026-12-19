@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Audit entity-mode API contract stability via normalized entity_specs snapshots."""
 
 from __future__ import annotations

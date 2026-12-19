@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regressions for observation normalization, the CLI module and occupant set-point updates."""
 
 import importlib

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The CLI runs on the minimum supported Python.
 
 `datetime.UTC` exists only from Python 3.11, so the evaluation and training

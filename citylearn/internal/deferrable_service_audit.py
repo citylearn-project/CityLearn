@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Executed-interval accounting for deferrable requests, independent of reservations."""
 
 DEFINITION_VERSION = 'deferrable-service-audit-v1'

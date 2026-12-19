@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Opt-in vehicle-to-building (V2B) backup during power outages.
 
 By default a connected electric vehicle cannot discharge while the grid is down, as before. With

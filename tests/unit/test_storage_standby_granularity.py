@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Standby loss is an hourly fraction, independent of data and control intervals."""
 
 import pytest

@@ -233,7 +233,8 @@ The label `good first issue` marks an issue that suits a first contribution, and
 - **Code in the style of the project.** New and changed code follows the
   [code style](docs/developer_guide.md#code-style): names with units, type
   hints, docstrings, explicit errors. This holds even in a file where older
-  code does not follow it.
+  code does not follow it. A new Python file starts with the two lines of the
+  license header that the code style gives.
 - **Passing checks.** Every automatic check passes before a pull request is
   merged. Do not skip, disable or loosen a check or a test to get a change
   through, and do not silence a lint rule without writing the reason.

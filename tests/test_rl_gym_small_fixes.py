@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Seeded sampling (#441), applied actions in the CLI (#439), reward arguments (#438) and the zero bin (#440)."""
 
 from pathlib import Path

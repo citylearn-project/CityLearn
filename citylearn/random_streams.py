@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Versioned derivation of the simulator's random streams.
 
 CityLearn draws random values for unspecified device parameters, the state of charge of electric

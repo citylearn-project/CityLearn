@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression suite for Round 2 zero-prior-information blind audit fixes (R2-H1..H16, R2-M1..M19, R2-L1..L8)."""
 
 from __future__ import annotations

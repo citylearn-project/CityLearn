@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Documentation CI helpers: published notebook pages must show outputs (#299)."""
 
 import sys

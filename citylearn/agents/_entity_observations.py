@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Per-building named observations for the rule-based baselines.
 
 The baseline engines in :mod:`citylearn.agents._baseline_engine` read raw

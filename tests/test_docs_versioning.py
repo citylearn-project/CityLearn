@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Versioned documentation site: versions.json generation, site staging, root redirects and switcher (#296)."""
 
 import json

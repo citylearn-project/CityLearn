@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Every KPI name evaluate_v2() emits is in the KPI catalogue, and the catalogue pages are current (#326)."""
 
 import importlib.util

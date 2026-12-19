@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Passive electricity provenance, definition 1.0.
 
 An interval has a perfectly mixed AC bus per member. Storage is proportionally

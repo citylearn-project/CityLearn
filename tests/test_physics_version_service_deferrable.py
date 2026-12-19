@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Physics version 2 corrections to the electrical-service limit and deferrable starts (tracking issue #226, theme 4).
 
 #231: headroom was allocated to requests that devices cannot draw, curtailing the other devices.

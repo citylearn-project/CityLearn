@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Electric vehicles draw unspecified battery parameters independently and reproducibly."""
 
 import json

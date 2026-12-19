@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Build entity static rows, spaces and declarative interface specifications.
 
 Topology identity/reference discovery remains in the interface facade; this

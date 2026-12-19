@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for the BAU time-series export, charger export columns, CLI simulator and file encodings."""
 
 import datetime

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Inspect equity differences with the same pairing gate as general comparisons."""
 import argparse
 import json

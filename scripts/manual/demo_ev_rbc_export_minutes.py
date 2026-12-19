@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """EV reference controller run for the minute-level dataset with export enabled."""
 
 from __future__ import annotations

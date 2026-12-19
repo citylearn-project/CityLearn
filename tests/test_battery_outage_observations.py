@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Entity storage features during a power outage (issue #220).
 
 The battery can discharge into the islanded building, up to its local load, but the entity storage table

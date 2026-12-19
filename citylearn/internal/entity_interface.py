@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Canonical entity observation/action contract for CityLearnEnv."""
 
 from __future__ import annotations

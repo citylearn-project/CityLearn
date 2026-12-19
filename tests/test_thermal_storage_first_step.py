@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Thermal storage discharge at the first control step.
 
 The device serves the demand left after storage discharge. At t=0 the building

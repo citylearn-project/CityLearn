@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Lossless sparse journal of robustness applications, with compact sealed steps."""
 from array import array
 from collections.abc import Mapping

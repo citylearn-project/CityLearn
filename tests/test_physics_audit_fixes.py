@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Physics corrections from the 3.7.0 code audit (#420, #421, #423, #424, #425, #426, #461).
 
 Each test reproduces its issue and checks the correction.

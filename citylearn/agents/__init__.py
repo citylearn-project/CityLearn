@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Public agent base classes and reference rule-based controllers."""
 
 import importlib

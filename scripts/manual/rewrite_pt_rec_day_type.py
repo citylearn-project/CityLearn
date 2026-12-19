@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Rewrite the `day_type` column of the bundled Portugal REC datasets (pt_rec_4/15/30/100).
 
 The member files were written with `day_type` 1 on each member's rest days (weekends, holidays and, for some

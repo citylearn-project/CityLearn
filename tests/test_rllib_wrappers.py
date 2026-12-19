@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Short training runs of the RLlib wrappers on the new API stack of a current Ray release (CityLearn #293).
 
 The tests skip when Ray RLlib is not installed. They run local rollouts (``num_env_runners=0``) of a

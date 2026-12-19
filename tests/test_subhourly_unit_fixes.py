@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Power [kW] and energy [kWh] are kept apart at sub-hourly control steps, and related estimate fixes.
 
 Each test reproduces a defect of CityLearn 3.5.0 and fails on it, except the 3600 s case of

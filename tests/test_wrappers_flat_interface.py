@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The flat-vector wrappers on entity-interface datasets (#351).
 
 The pt_rec_* datasets default to `interface='entity'`. `NormalizedObservationWrapper` read the entity dictionaries

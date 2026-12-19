@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Numeric and configuration hygiene (#228, #242, #251, #252, #253, #254, #255).
 
 Each test failed on 3.6.0: non-finite actions and states passed silently, EV deadline features left their

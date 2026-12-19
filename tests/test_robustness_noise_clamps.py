@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Robustness noise (`noise_std`) keeps each perturbed series within its physical range.
 
 `noise_std` adds zero-mean Gaussian noise in the unit of each series; it is not scaled by the series. One rule

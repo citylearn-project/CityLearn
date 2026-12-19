@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The EV SOC unit detection (#368) converts numeric columns without `pd.to_numeric`.
 
 The unit of each SOC column is decided from every row of the charger file. Converting a 2.1 M-row column to
