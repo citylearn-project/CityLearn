@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 236" role="img" aria-labelledby="t d">
+<title id="t">CityLearn in three steps</title>
+<desc id="d">Describe a community in a schema file, let your controller act at every time step, and compare the results with a reference controller.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444444"/></marker>
+</defs>
+<rect width="960" height="236" fill="#ffffff"/>
+<rect x="20" y="20" width="272" height="196" rx="16" fill="#FFF2CC" stroke="#D6B656" stroke-width="2"/>
+<circle cx="54" cy="56" r="17" fill="#ffffff" stroke="#D6B656" stroke-width="2"/>
+<text x="54" y="62" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2328">1</text>
+<text x="82" y="63" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="bold" text-anchor="start" fill="#1f2328">Describe</text>
+<text x="42" y="106" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">Choose a public community or</text>
+<text x="42" y="130" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">describe your own in one file:</text>
+<text x="42" y="154" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">buildings, solar panels,</text>
+<text x="42" y="178" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">batteries, vehicles.</text>
+<line x1="300" y1="118.0" x2="336" y2="118.0" stroke="#444444" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="344" y="20" width="272" height="196" rx="16" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="2"/>
+<circle cx="378" cy="56" r="17" fill="#ffffff" stroke="#6C8EBF" stroke-width="2"/>
+<text x="378" y="62" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2328">2</text>
+<text x="406" y="63" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="bold" text-anchor="start" fill="#1f2328">Control</text>
+<text x="366" y="106" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">Your controller reads the</text>
+<text x="366" y="130" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">observations and chooses the</text>
+<text x="366" y="154" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">actions, one time step</text>
+<text x="366" y="178" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">after another.</text>
+<line x1="624" y1="118.0" x2="660" y2="118.0" stroke="#444444" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="668" y="20" width="272" height="196" rx="16" fill="#D5E8D4" stroke="#82B366" stroke-width="2"/>
+<circle cx="702" cy="56" r="17" fill="#ffffff" stroke="#82B366" stroke-width="2"/>
+<text x="702" y="62" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2328">3</text>
+<text x="730" y="63" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="bold" text-anchor="start" fill="#1f2328">Compare</text>
+<text x="690" y="106" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">CityLearn reports energy, cost,</text>
+<text x="690" y="130" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">emissions, comfort and service,</text>
+<text x="690" y="154" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">next to the result of a</text>
+<text x="690" y="178" font-family="Helvetica, Arial, sans-serif" font-size="15.5" font-weight="normal" text-anchor="start" fill="#1f2328">reference controller.</text>
+</svg>

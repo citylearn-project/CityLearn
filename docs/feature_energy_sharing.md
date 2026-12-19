@@ -141,6 +141,8 @@ district_energy_grid_community_market_local_traded_total_kwh 101.844670
 | `..._savings_total_eur` | The difference between the two. |
 | `..._local_traded_total_kwh` | The energy that the members traded among themselves. |
 
+In the names of the indicators, `district` means the whole community.
+
 On this day the members traded 101.8 kWh among themselves. The community paid
 112.66 EUR instead of 122.97 EUR, a saving of 10.31 EUR, or about 8 %. The
 controller did nothing different.
