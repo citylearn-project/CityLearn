@@ -83,3 +83,8 @@ Security vulnerabilities should be reported through the mechanisms described
 above, which we will coordinate with our CRA steward. For actively exploited
 vulnerabilities and severe incidents that may require CRA escalation, please use
 the project's emergency security reporting mechanisms as appropriate.
+
+In its current form, CityLearn is not intended for commercial activities. The
+Technical Steering Committee updates this statement if that changes. The
+statement concerns the Cyber Resilience Act only and does not change the
+[MIT license](LICENSE).
