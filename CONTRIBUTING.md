@@ -52,7 +52,7 @@ A bug fix that changes simulation results is a larger change, even when it is a
 few lines. If you are not sure which path applies, open an issue and ask.
 
 **Discuss a change of scope with the maintainers.** A new domain, a new module
-or another large addition to what CityLearn simulates has to fit the roadmap of
+or another large addition to what CityLearn simulates has to fit the [roadmap](ROADMAP.md) of
 the project. Open a feature request that describes the idea and what it would
 add, as early as you can: you can start a prototype, and the discussion saves
 you work that would not be merged. The maintainers answer whether the idea fits
