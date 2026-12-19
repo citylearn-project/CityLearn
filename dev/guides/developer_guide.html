@@ -486,10 +486,13 @@ the reviewer checks the rest.</p>
 <tr class="row-even"><td><p>Layout</p></td>
 <td><p>One statement on each line, lines of 120 characters or fewer, and imports at the top of the file in three groups: standard library, third-party packages, <code class="docutils literal notranslate"><span class="pre">citylearn</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Simplicity</p></td>
+<tr class="row-odd"><td><p>License header</p></td>
+<td><p>Every Python file starts with <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">SPDX-License-Identifier:</span> <span class="pre">MIT</span></code> and <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">Copyright</span> <span class="pre">Contributors</span> <span class="pre">to</span> <span class="pre">the</span> <span class="pre">CityLearn</span> <span class="pre">Project</span></code>, after the <code class="docutils literal notranslate"><span class="pre">#!</span></code> line if there is one. The files in <code class="docutils literal notranslate"><span class="pre">examples/</span></code> are the exception, because the README and the website show them in full. <code class="docutils literal notranslate"><span class="pre">tests/test_license_headers.py</span></code> checks it.</p></td>
+</tr>
+<tr class="row-even"><td><p>Simplicity</p></td>
 <td><p>Prefer a short function with one purpose to a long one, and plain code to a clever expression. Remove code that nothing uses.</p></td>
 </tr>
-<tr class="row-even"><td><p>Tests</p></td>
+<tr class="row-odd"><td><p>Tests</p></td>
 <td><p>Name a test after the behaviour that it checks (<code class="docutils literal notranslate"><span class="pre">test_battery_rejects_negative_capacity</span></code>), and check one behaviour in each test.</p></td>
 </tr>
 </tbody>
