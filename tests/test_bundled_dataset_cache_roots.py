@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Bundled datasets load from the dataset cache, not only from a repository checkout (issue #194).
 
 A schema read from the repository finds its data even with a repository-relative ``root_directory``,

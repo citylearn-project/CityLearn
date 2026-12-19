@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Fault bounds, declared dynamic targets and explicit counter populations."""
 
 from copy import deepcopy

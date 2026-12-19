@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """State that must not leak from one episode into the next."""
 
 import numpy as np

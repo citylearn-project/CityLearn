@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for deferrable appliances (#505) and escalators (#506) during outages and service limits."""
 
 from __future__ import annotations

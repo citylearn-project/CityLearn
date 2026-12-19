@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Lossless history, exact aggregation and native market/runtime compatibility."""
 from copy import deepcopy
 import json

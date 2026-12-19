@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Fault precedence, fail-fast event validation and physical regressions."""
 
 from copy import deepcopy

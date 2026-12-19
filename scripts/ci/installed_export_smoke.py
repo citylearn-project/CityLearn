@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Exercise the installed wheel, including the final KPI provenance manifest.
 
 Run with ``python -I`` so the source tree cannot hide missing packaged modules.

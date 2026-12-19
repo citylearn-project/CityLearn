@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Device ids that two buildings share (#402)."""
 
 from copy import deepcopy

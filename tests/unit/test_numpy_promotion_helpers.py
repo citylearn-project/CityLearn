@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Helpers that keep NumPy 1 promotion results under NumPy 2 (NEP 50)."""
 
 import numpy as np

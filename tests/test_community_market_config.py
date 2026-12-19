@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Invalid `community_market` settings fail at construction instead of being ignored (#366)."""
 from __future__ import annotations
 

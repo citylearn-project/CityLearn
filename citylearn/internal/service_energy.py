@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Expected and served service energy, shared by the KPIs and the `power_outage_unserved_energy` observation."""
 
 from typing import Any, Callable, Iterable, List, Tuple

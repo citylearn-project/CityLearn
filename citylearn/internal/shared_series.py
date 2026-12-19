@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Share bit-identical calendar series between the buildings of one environment.
 
 Every building holds its own full copy of each energy-simulation series for the whole simulation window.

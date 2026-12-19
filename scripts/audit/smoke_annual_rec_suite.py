@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Run reproducible execution smokes for every canonical annual REC schema."""
 
 from __future__ import annotations

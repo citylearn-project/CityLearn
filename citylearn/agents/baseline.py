@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Non-learning reference controllers: business-as-usual (BAU) and rule-based baselines.
 
 All controllers in this module read the same named, unnormalized observations,

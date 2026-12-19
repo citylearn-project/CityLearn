@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Independent examples for information coverage and observed departure service."""
 from copy import deepcopy
 import json

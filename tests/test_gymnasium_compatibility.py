@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Wrapper stacking, agents on wrapped environments and Gymnasium seeding (CityLearn #162).
 
 Gymnasium 1.x no longer forwards unknown attributes through wrappers, so CityLearn code must read

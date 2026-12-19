@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for MARLISA, MARLISARBC, TabularQLearning, the clipped and discrete wrappers and one-hot encoding."""
 
 import json

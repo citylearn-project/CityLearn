@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """`TimeSeriesData` keeps windowed views of its variables without changing what callers read."""
 import copy
 import pickle

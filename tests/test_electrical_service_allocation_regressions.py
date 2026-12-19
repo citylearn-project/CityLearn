@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Service clipping must preserve usable power after overlapping limit checks."""
 
 from copy import deepcopy

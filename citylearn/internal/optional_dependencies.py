@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Errors that name the installation command of a missing optional dependency."""
 
 TORCH_CPU_INSTALL = 'pip install torch --index-url https://download.pytorch.org/whl/cpu'

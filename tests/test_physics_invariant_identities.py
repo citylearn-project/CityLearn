@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Physics invariant identities that do not reuse the net-balance components (#277).
 
 The net balance rebuilds a building's net consumption from the device series that produced it, so an

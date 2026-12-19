@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Tutorial KPI regression tests."""
 
 from pathlib import Path

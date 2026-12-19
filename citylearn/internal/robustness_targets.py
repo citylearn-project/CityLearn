@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Read-only declared target view, independent of current topology presence.
 
 Only lightweight structures and metadata are copied. No reset, topology event,

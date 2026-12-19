@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Constructor precedence for random episode selection, including actual resets."""
 
 import json

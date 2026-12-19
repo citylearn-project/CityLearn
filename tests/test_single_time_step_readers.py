@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Single-time-step readers return exactly what the full-series properties they replace return.
 
 Each case runs an episode and, after every step, compares the per-step readers used in the

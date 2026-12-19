@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Action names reach `Building.apply_actions` through one routing rule (#467).
 
 Every bundled action layout is parsed by the flat parser, the entity flat-vector parser and the entity table

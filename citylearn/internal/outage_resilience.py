@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Per-outage-event service resilience audit built on `service_energy.py`."""
 
 from __future__ import annotations

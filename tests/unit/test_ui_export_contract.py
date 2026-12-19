@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """UI export contract regression tests.
 
 These tests validate the CSV folder/file/header contract that CityLearn UI

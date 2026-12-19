@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Explicit interface combinations known to be unsupported in this release."""
 
 def unsupported_reason(schema, interface=None, topology_mode=None):

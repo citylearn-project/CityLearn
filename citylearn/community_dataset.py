@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Explicit physical and economic contracts for inventory-derived datasets.
 
 Legacy schemas are unchanged. Prices are EUR/kWh and timeseries are indexed by

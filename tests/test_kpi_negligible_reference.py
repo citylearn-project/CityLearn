@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Total ratios whose reference is negligible are undefined (#403)."""
 
 import pytest

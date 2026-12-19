@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Coverage CI helper: the weekly report states statement and branch coverage separately."""
 
 import json

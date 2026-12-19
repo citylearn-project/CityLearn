@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Execute the example notebooks published in the documentation.
 
 Install cells (``%pip``/``!pip``) are skipped, because CI installs the checkout with its dependencies,

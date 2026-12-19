@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Shared kW budgets must remain pure and subordinate to runtime physics."""
 
 from copy import deepcopy

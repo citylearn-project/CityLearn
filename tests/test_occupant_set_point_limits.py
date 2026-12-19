@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Occupant set points stay within a plausible range (CityLearn #352).
 
 `LogisticRegressionOccupantInteractionBuilding.update_set_points` adds each occupant change to the

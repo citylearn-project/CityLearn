@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import pytest
 from citylearn.internal.deferrable_service_audit import ServiceLedger, summarize
 

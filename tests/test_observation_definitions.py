@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Observation values, encodings and limits that agents rely on."""
 
 import logging

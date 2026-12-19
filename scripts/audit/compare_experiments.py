@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Compare V2 exports with versioned pairing evidence and visible service/inventory."""
 import argparse
 import json

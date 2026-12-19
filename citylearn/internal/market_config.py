@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Validation and resolution of the ``community_market`` schema block.
 
 ``community_market`` follows the extensible ``type`` + ``attributes`` contract used by

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Stable Baselines3 on CityLearn end to end, kept short (#311).
 
 `check_env` on `StableBaselines3Wrapper(NormalizedObservationWrapper(env))`, a few SAC and PPO updates with a small

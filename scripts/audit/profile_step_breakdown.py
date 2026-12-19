@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Profile CityLearn step-time breakdown from debug_timing info fields."""
 
 from __future__ import annotations

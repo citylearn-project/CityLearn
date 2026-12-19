@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Control-versus-reference KPIs stay comparable for net exporters and power outages."""
 
 from pathlib import Path

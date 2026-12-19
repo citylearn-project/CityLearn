@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The observation spaces describe the observations that `reset()` and `step()` return (#306).
 
 For every bundled dataset below, in both interfaces and with central and decentralised agents, an

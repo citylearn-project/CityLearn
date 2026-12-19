@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 from array import array
 from collections import defaultdict
 from copy import deepcopy

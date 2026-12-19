@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Portable input discovery and declared capability boundaries."""
 
 def test_auditor_reads_bom_and_discovers_evaluation_entries(tmp_path):

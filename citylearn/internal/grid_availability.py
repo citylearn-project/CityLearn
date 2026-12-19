@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Time-varying grid import availability for a building's electrical service.
 
 A building's ``electrical_service`` may reference a per-time-step series of the grid power

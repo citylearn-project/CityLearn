@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Schedule-order lookups for appliance lifecycle states; no physical values cached."""
 import heapq
 

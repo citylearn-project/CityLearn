@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Generate the KPI catalogue page from citylearn/misc/kpi_catalogue.yml.
 
 The catalogue lists every KPI name that `evaluate_v2()` emits, grouped by family, with a one-line

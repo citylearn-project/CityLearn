@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Configurable peer-to-peer and community electricity market mechanisms.
 
 CityLearn separates exogenous public-grid tariffs (`pricing.csv`) from the optional

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 from pathlib import Path
 from typing import List, Mapping, Tuple, Union
 import numpy as np

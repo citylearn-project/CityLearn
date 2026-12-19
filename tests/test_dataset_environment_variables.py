@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Dataset environment variables are read when a DataSet or CityLearnEnv is created, not when CityLearn is imported."""
 
 from pathlib import Path

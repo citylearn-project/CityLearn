@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """AGENTS.md names only paths, commands and sections that exist."""
 
 import re

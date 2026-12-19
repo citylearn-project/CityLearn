@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Autosizing distinguishes dataset energy, step energy, power and capacity."""
 
 from types import SimpleNamespace

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression and strict bit-for-bit parity tests for #517 evaluation and wrapper performance."""
 from __future__ import annotations
 

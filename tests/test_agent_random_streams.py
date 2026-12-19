@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for the versioned random streams of agents and neighborhood generation (issue #287).
 
 TabularQLearning and MARLISA used ``RandomState(random_seed + time_step)``, and the neighborhood generator seeded

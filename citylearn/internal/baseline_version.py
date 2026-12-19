@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Versioned definitions of the default KPI baseline.
 
 The baseline version fixes what the ``*_without_storage`` counterfactual series keep from the

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Generic and SAC-based agents on the entity interface, and rule baselines as SACRBC/MARLISARBC exploration (#250)."""
 
 import json

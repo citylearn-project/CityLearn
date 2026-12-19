@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regressions for the KPI definitions of the 3.6.0 audit (#237, #238, #240, #241, #243, #244, #245)."""
 import json
 import shutil

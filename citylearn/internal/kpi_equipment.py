@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Equipment KPI calculations and per-evaluation aggregation.
 
 Each accumulator belongs to one evaluate() call. EV counts, BESS capacities and
