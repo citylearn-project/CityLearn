@@ -290,6 +290,26 @@ def test_quickstart_examples_print_the_documented_output(example, monkeypatch, t
     assert f"../../examples/{example}.out" in quickstart
 
 
+def test_energy_sharing_page_shows_the_example_that_runs(monkeypatch, tmp_path, capsys):
+    example = ROOT / "examples/share_energy_in_the_community.py"
+    documented_output = example.with_suffix(".out").read_text(encoding="utf-8")
+    page = ROOT / "docs/feature_energy_sharing.md"
+    assert python_blocks(page) == [example.read_text(encoding="utf-8").strip()]
+    assert documented_output.rstrip() in page.read_text(encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    exec(compile(example.read_text(encoding="utf-8"), example.name, "exec"), {})
+    documented = printed_values(documented_output)
+    printed = printed_values(capsys.readouterr().out)
+    assert printed.keys() == documented.keys()
+    for name, value in documented.items():
+        assert printed[name] == pytest.approx(value, rel=1.0e-5, abs=1.0e-6), name
+    # The saving that the page states in words.
+    assert documented["district_cost_community_market_savings_total_eur"] == pytest.approx(
+        documented["district_cost_community_market_counterfactual_total_eur"]
+        - documented["district_cost_community_market_settled_total_eur"]
+    )
+
+
 def test_scorecard_selects_the_default_rows_in_order():
     import pandas as pd
     from citylearn.citylearn import CityLearnEnv
