@@ -198,3 +198,15 @@ def test_contributor_files_point_to_the_current_maintainer():
         assert 'assignees: calofonseca' in text and 'kingsleynweye' not in text
 
     assert (templates / 'config.yml').is_file()
+
+
+def test_security_policy_is_published_and_linked():
+    policy = (ROOT / 'SECURITY.md').read_text(encoding='utf-8')
+    assert 'https://github.com/citylearn-project/CityLearn/security/advisories/new' in policy
+    assert 'within 14 days' in policy and 'within 60 days' in policy
+    assert '(SECURITY.md)' in (ROOT / 'CONTRIBUTING.md').read_text(encoding='utf-8')
+    link = 'https://github.com/citylearn-project/CityLearn/security/policy'
+    assert link in (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert link in (ROOT / 'docs' / 'source' / 'contributing.rst').read_text(encoding='utf-8')
+    assert link in (ROOT / 'docs' / 'source' / 'getting_help.rst').read_text(encoding='utf-8')
+    assert '(SECURITY.md)' in (ROOT / 'SUPPORT.md').read_text(encoding='utf-8')

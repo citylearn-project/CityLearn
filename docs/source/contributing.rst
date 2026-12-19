@@ -13,6 +13,8 @@ Contributions of every size are welcome, from a corrected typo to a new feature.
      - Start here
    * - Ask a question, report a bug or suggest a feature
      - :doc:`getting_help`
+   * - Report a security vulnerability
+     - `Security policy <https://github.com/citylearn-project/CityLearn/security/policy>`_. Report it privately, never in a public issue.
    * - Change the code, the documentation or a dataset
      - `Contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_
    * - Find every check, the coding rules and the documentation build

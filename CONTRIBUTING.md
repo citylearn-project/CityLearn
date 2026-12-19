@@ -12,6 +12,7 @@ contribute, what a pull request needs and what happens after you open one.
 - [Titles of commits, pull requests and issues](#titles-of-commits-pull-requests-and-issues)
 - [What every pull request needs](#what-every-pull-request-needs)
 - [After you open a pull request](#after-you-open-a-pull-request)
+- [Security](#security)
 - [Sign off your commits](#sign-off-your-commits)
 - [AI-assisted contributions](#ai-assisted-contributions)
 
@@ -29,6 +30,7 @@ becomes a committer and how decisions are taken.
 |---|---|
 | Report a bug | Open a [bug report](https://github.com/citylearn-project/CityLearn/issues/new/choose). State the CityLearn, Python and NumPy versions, the dataset or schema, the shortest code that reproduces the problem and the full error message. |
 | Ask a question | Follow [Getting help](https://www.citylearn.net/getting_help.html). |
+| Report a security vulnerability | Report it privately, as the [security policy](SECURITY.md) describes. Do not open an issue. |
 | Suggest a feature | Open a [feature request](https://github.com/citylearn-project/CityLearn/issues/new/choose). |
 | Improve the documentation | Open a pull request. Most documentation fixes are [small changes](#make-a-small-change). |
 | Fix a bug or add a feature | Open a pull request. [Choose your path](#choose-your-path) first. |
@@ -271,6 +273,22 @@ The label `good first issue` marks an issue that suits a first contribution, and
 
 If a maintainer decides not to merge a pull request, the maintainer explains the
 reason in the pull request.
+
+## Security
+
+The [security policy](SECURITY.md) explains how to report a vulnerability and
+which inputs CityLearn treats as trusted. Reviewers check these rules in every
+pull request:
+
+- Treat dataset files as untrusted input. Do not add `pickle`, `eval`, `exec` or
+  `shell=True` to code that reads them, and load PyTorch checkpoints with
+  `weights_only=True`.
+- Download over HTTPS only, and never disable certificate verification.
+- Never commit credentials, tokens or private data. Workflows read their secrets
+  from GitHub.
+- In workflows, pin third-party actions to a commit SHA (Dependabot proposes the
+  updates) and grant only the `permissions` the job needs.
+- Explain every new runtime dependency in the pull request description.
 
 ## Sign off your commits
 
