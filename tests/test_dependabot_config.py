@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Dependabot watches every file that declares Python dependencies."""
 
 import re

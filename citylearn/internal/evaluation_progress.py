@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Optional, evaluation-local progress; never retained in KPI results or env state."""
 from contextlib import contextmanager, nullcontext
 import logging

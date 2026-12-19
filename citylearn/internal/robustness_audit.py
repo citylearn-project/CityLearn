@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Explicit observation-index and completed-interval robustness populations."""
 
 from itertools import chain

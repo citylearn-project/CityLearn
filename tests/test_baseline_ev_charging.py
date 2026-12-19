@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The default KPI baseline charges the EVs as the native BAU does, whatever the controller (#365).
 
 Baseline version 1, the baseline of CityLearn 3.6.0 that removed the EV charging and added nothing back, was removed

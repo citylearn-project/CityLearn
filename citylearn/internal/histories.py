@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Per-step histories kept in preallocated float64 buffers.
 
 A list of floats costs about 32 bytes per value (pointer plus float object) and grows for the whole

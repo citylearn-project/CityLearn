@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Opt-in EV battery state-of-health, degradation, and equivalent-cycle KPIs."""
 
 from __future__ import annotations

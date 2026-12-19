@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Performance audit runner.
 
 This script combines:

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Evaluation-local masks preserve legacy sample selection and temporal scopes."""
 from copy import deepcopy
 import gc

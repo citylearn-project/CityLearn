@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for CityLearn 3.8.5 physics, device and audit fixes (#507-#511)."""
 
 from __future__ import annotations

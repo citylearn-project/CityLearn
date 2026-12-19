@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Fail-before / pass-after regression tests for CityLearn 3.9.1 PR2.
 
 Covers:

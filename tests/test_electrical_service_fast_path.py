@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Electrical-service estimation, allocation and state recording match the pre-#496 PR2 implementation bit for bit (#496).
 
 The reference functions below are the pre-PR2 implementations of ``electrical_limits.py``

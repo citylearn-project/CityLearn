@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Exported timestamps agree with the calendar columns of the data (#460)."""
 
 import datetime

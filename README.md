@@ -1,5 +1,11 @@
 # CityLearn
 
+[![PyPI version](https://img.shields.io/pypi/v/citylearn)](https://pypi.org/project/citylearn/)
+[![Python versions](https://img.shields.io/pypi/pyversions/citylearn)](https://pypi.org/project/citylearn/)
+[![License: MIT](https://img.shields.io/pypi/l/citylearn)](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE)
+[![Tests](https://github.com/citylearn-project/CityLearn/actions/workflows/run_tests.yml/badge.svg?branch=master)](https://github.com/citylearn-project/CityLearn/actions/workflows/run_tests.yml)
+[![Documentation](https://github.com/citylearn-project/CityLearn/actions/workflows/sphinx.yml/badge.svg?branch=master)](https://www.citylearn.net/)
+
 CityLearn is an open-source Gymnasium environment for building energy coordination, demand response and reinforcement learning. Use it to configure renewable energy communities, run controllers and compare energy, cost and service outcomes.
 
 CityLearn v3 brings together buildings and thermal systems, PV, batteries, EVs and flexible loads with electrical limits, local energy sharing, changing members and assets, and data or equipment failures. It builds on the CityLearn community's work and the extensions developed by the Soft-CPS Research Group.
@@ -70,6 +76,7 @@ The [first-simulation guide](https://www.citylearn.net/quickstart.html) explains
 - [Running simulations](https://www.citylearn.net/guides/running_simulations.html): Python, CLI, datasets, exports and advanced examples.
 - [Baselines](https://www.citylearn.net/guides/baselines.html), [KPIs](https://www.citylearn.net/kpis.html) and [scorecard](https://www.citylearn.net/guides/scorecard.html): understand the reference controllers, metrics and comparisons.
 - [CityLearn UI](https://citylearnui.netlify.app/): inspect exported time series and compare results.
+- [Architecture](https://www.citylearn.net/guides/architecture.html): the main parts of CityLearn, its classes and what happens in one time step.
 - [Getting help](https://www.citylearn.net/getting_help.html): find an answer in the documentation, ask a question or report a bug.
 - [Contributing](https://www.citylearn.net/contributing.html): report issues, contribute code and find the developer guide.
 

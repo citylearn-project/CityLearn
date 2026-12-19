@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regressions for dynamic topology and data alignment (#246, #247, #234 and terminal-step events)."""
 
 from __future__ import annotations

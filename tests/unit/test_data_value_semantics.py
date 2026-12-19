@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import numpy as np
 
 from citylearn.data import CarbonIntensity, Pricing

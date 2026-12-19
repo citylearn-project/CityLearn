@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Reference EV controller export run for the charging constraints demo dataset."""
 
 from __future__ import annotations

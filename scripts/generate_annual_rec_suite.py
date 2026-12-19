@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Generate the canonical 2023 quarter-hour REC dataset suite.
 
 The generated datasets are deterministic hybrid scenarios: member demand, PV,

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The end-use load profile pipeline runs CityLearn on the datasets it builds (#471).
 
 These tests need the ``end_use_load_profiles`` extra and skip without it. The weekly workflow

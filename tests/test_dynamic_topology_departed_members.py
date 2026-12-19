@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Departed and rejoining members keep their history in district series and KPIs."""
 import json
 from pathlib import Path

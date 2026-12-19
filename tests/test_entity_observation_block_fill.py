@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The entity tables filled row by row are the tables filled one value at a time (#495).
 
 The reference below is the per-value filling that the entity interface used before #495: one `_set_obs_value` call per

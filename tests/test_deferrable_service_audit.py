@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Actual execution, topology and export regressions for machine service."""
 from copy import deepcopy
 import json

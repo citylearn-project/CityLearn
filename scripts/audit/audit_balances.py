@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Bounded independent audit of physical energy, provenance, cash and KPIs."""
 
 import argparse

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Portable evidence accompanying KPI exports; no credentials or remote calls."""
 import hashlib
 import json

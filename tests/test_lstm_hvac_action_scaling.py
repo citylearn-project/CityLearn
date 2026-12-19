@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """LSTM dynamics HVAC actions request a fraction of nominal power, converted to energy exactly once."""
 
 import json

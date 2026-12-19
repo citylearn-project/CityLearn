@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import pandas as pd
 
 from scripts.generate_annual_rec_suite import TIMEZONE, _local_at

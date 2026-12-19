@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Populate entity observation tables and relation masks for one time boundary.
 
 The facade owns topology-aware buffers and feature helpers. Population uses the

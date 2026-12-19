@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for opt-in district feeder limit exceedance monitoring (#334)."""
 
 from __future__ import annotations

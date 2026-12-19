@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Per-building reward metadata, the version 2 EV and comfort rewards (#249) and their default (#278)."""
 
 import json

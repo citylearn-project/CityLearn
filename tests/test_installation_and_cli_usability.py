@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Optional dependencies, actionable errors, CLI output hygiene and the example notebooks (#259, #265-#269, #273)."""
 
 import json

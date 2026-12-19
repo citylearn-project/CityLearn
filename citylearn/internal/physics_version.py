@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Versioned physics definitions.
 
 A physics version fixes the device and building physics a simulation uses, so that results stay

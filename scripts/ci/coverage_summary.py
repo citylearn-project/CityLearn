@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Summarise statement and branch coverage from a coverage.py JSON report.
 
 The weekly coverage workflow (``.github/workflows/coverage.yml``) measures both with ``--cov-branch`` and prints this

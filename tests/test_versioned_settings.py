@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """One rule for every versioned setting (#469) and the versions removed in CityLearn 3.8.1 (#466).
 
 `physics_version`, `baseline_version`, `random_stream_version`, the reward `version` and

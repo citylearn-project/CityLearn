@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for CityLearn 3.9.0 PR3 (#525 Part 1: Priority 0 & Priority 1 audit fixes).
 
 Every test is written to fail against the pre-fix parent commit (3f5b9175) and pass after

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """A cached dataset counts only when the files its loading reads exist (issue #176)."""
 
 import builtins

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """JSON output of FileHandler.write_json for NumPy values, namedtuples, Decimal and NaN."""
 
 from collections import namedtuple

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Offline independent balance audit using a directed physical-flow network.
 
 No production accounting, settlement or KPI formula is used to calculate expected

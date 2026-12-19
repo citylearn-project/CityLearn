@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Deterministic physics audit runner for CityLearn.
 
 Writes a machine-readable report to ``outputs/audit/physics_audit.json``.

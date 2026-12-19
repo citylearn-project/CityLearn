@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for CityLearn 3.9.1 PR1: physics, allocators, deferrables/escalators and KPI edge cases."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for CityLearn 3.9.0 causality (#523) and future-information leaks (#524)."""
 
 from __future__ import annotations

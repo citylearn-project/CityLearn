@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Update the versions.json of the published documentation site (#296).
 
 The site root ``/`` (and ``/stable/``) serves the latest final (non-prerelease) release so the public Documentation

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Occupant tree classifiers evaluated with NumPy, without unpickling scikit-learn objects."""
 
 import hashlib

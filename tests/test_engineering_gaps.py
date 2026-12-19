@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Engineering gaps from the 3.6.0 audit (#256) and the community market operator balance (#239)."""
 
 from __future__ import annotations

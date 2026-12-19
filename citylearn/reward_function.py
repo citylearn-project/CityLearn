@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 from copy import deepcopy
 import importlib
 from typing import Any, Iterable, List, Mapping, Optional, Set, Tuple, Union

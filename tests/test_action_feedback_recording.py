@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Action-feedback recording matches the pre-#496 implementation bit for bit (#496).
 
 The reference functions below are the pre-#496 implementations of the action-feedback

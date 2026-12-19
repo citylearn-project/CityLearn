@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Comprehensive verification of the CityLearn configurable P2P market architecture.
 
 Covers:

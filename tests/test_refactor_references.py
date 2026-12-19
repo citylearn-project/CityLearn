@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Frozen pre-refactor evidence and meaningful negative comparator tests."""
 
 from copy import deepcopy

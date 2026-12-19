@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for CityLearn v3.9.2 PR #551 (deep audit polish items 1-12).
 
 Covers:

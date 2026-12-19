@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Every bundled non-learning agent runs and can be evaluated on current datasets (CityLearn #309).
 
 ``NoControlAgent`` could not be evaluated against the native BAU reference, and failed under a

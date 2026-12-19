@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """BaselineAgent and ZeroActionBaselineAgent were renamed NoControlAgent and ZeroActionAgent (#297); the old names
 were removed in CityLearn 3.8.1 (#466)."""
 

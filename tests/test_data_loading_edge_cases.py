@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for charger state parsing, InventoryBattery EVs and the entity SOC-limit metrics."""
 
 import hashlib

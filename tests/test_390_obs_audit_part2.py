@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for CityLearn 3.9.0 PR4 (#525 Part 2: Priority 2 deduplication, sentinels, calendar, units).
 
 Every test for Items 1-7 is written to fail before the PR4 changes (on commit 818cef3e) and pass after.

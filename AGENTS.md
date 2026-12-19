@@ -26,7 +26,9 @@ new number is more correct.
 2. [docs/developer_guide.md](docs/developer_guide.md): the
    [checks by type of change](docs/developer_guide.md#checks-by-type-of-change)
    and the reason for each [development rule](docs/developer_guide.md#development-rules).
-3. The code, the tests and the guide of the area that you change. The table
+3. [docs/architecture.md](docs/architecture.md): the main parts of CityLearn,
+   its main classes and what happens in one time step.
+4. The code, the tests and the guide of the area that you change. The table
    under [Where things are](#where-things-are) names them.
 
 ## Where things are
@@ -164,6 +166,10 @@ New and changed code follows the
 [code style](docs/developer_guide.md#code-style) of the project, including in
 files where older code does not. In short:
 
+- **License header.** A new Python file starts with
+  `# SPDX-License-Identifier: MIT` and
+  `# Copyright Contributors to the CityLearn Project`, as the existing files
+  do. The files in `examples/` have none.
 - **Names** say what the value is, in `snake_case`, and a physical quantity
   carries its unit (`_kwh`, `_kw`, `_eur`, `_ratio`).
 - **Public functions** have type hints and a NumPy-style docstring that gives

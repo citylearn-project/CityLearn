@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Local schema roots work from any cwd, including legacy repository schemas."""
 from pathlib import Path
 

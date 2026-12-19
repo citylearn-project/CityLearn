@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The schema reference, the full reference schema and the loader agree (CityLearn #390)."""
 
 import inspect

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Shared observation and equipment helpers for CityLearn rule-based baselines.
 
 Ported from the Soft-CPS Algorithms repository (``algorithms/agents/rbc_agent.py``

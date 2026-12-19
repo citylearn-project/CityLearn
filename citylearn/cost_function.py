@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 from typing import List, Tuple, Union
 import numpy as np
 import pandas as pd

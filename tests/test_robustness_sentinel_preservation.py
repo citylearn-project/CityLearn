@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for UNAVAILABLE_SENTINEL (-1.0) preservation under observation robustness."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Stage a versioned documentation deployment for the gh-pages branch (#296).
 
 Before staging, the deploy job probes ``origin`` with ``--probe-remote`` to distinguish a verified first deployment

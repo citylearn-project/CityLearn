@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """EV SOC carried across consecutive episode splits (CityLearn #388)."""
 
 from copy import deepcopy

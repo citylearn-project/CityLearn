@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The end of an episode is a time limit, reported as truncation by default (#435)."""
 
 from pathlib import Path

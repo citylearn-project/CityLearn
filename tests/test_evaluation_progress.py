@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Progress observes evaluation without changing physics, KPI rows or BAU policy."""
 from copy import deepcopy
 import json

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Portable pairing evidence and explicit interpretation of experiment differences."""
 from copy import deepcopy
 import hashlib

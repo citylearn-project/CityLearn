@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Executable onboarding examples and documentation/source consistency."""
 
 import ast

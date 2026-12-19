@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Signed peak ratios (#430), portfolio settings (#431) and the release tag check (#470)."""
 
 from pathlib import Path

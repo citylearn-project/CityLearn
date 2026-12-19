@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Explicit sample clocks, typed resampling and file evidence for reproducible runs."""
 
 import datetime

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Unit conversion helpers shared by runtime services."""
 
 from __future__ import annotations

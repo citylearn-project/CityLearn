@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Verify selected simulator audits; report-only and algorithm audits are explicit."""
 
 from __future__ import annotations

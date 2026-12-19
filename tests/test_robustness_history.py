@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Application evidence survives compaction, deduplication and windowed reads."""
 from copy import deepcopy
 import pickle

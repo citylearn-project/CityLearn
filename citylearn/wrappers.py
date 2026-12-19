@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import itertools
 from collections.abc import Sequence
 from typing import Any, List, Mapping, Tuple

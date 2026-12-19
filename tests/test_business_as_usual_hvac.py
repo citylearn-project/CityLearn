@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The native BAU delivers the dataset heating and cooling demand (#362).
 
 In CityLearn 3.6.0 the BAU sent zero to the HVAC actions, so on datasets with temperature dynamics its buildings were

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """`citylearn simulate -rs <seed>` runs with the rule-based agents.
 
 The CLI passes the seed to the environment and, as ``random_seed``, to the agent. The business-as-usual agent (the

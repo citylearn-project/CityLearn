@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The versioned physics setting and the corrections of physics version 2 that change no bundled result.
 
 Each correction test reproduces its issue (tracking issue #226, theme 4). Physics version 1, the
