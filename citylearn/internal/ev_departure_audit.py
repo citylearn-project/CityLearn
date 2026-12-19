@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Additive departure-quality KPIs; legacy feasibility keeps its old contract."""
 from collections import Counter
 

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """`CityLearnEnv(electric_vehicles=...)` selects the EVs that are loaded and simulated."""
 
 import json

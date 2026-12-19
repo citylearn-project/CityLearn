@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Settings added since 3.6.0 are recorded in the metadata and manifest, and compared (#301, #302)."""
 
 import ast

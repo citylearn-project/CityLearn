@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Tests for per-outage-event service resilience metrics (#219)."""
 
 from __future__ import annotations

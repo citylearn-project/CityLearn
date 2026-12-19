@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Community settlement and equity KPI record assembly."""
 from __future__ import annotations
 

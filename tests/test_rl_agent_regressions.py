@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regressions in the bundled reinforcement learning agents."""
 
 import json

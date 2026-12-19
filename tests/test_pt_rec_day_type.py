@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The Portugal REC datasets use CityLearn's `day_type`: 1 Monday to 7 Sunday, 8 for a holiday.
 
 Their member files used to code each member's rest days as 1 and Monday to Friday as 2 to 6, so the entity

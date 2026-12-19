@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for Gymnasium wrappers under robustness, LSTMDynamicsBuilding action clamping,
 RLlib config copying and flat observation cache isolation (CityLearn #516).
 """

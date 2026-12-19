@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """OutageUnservedEnergyReward and the power_outage_unserved_energy observation it reads."""
 
 import json

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Audit local CityLearn datasets for schema/data/runtime sanity."""
 
 from __future__ import annotations

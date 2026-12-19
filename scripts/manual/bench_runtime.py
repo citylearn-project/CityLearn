@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Benchmark CityLearn rollout throughput for selected time resolutions and render modes."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Indexed lifecycle parity against the former full-calendar traversal."""
 import copy
 import pickle

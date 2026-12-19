@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Physics version 2 corrections to battery discharge (tracking issue #226, theme 4).
 
 #227: battery discharge was limited by the charging taper of `capacity_power_curve`.

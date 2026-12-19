@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import concurrent.futures
 import random
 from typing import List, Tuple

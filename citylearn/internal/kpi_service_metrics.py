@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Executed/requested service KPI aggregation for appliances and escalators."""
 from __future__ import annotations
 

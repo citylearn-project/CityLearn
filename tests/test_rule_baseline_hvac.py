@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The rule-based baselines run the HVAC at the dataset's heating and cooling demand, as the default BAU does.
 
 Up to now ``RBCBasicPolicy``, ``RBCSmartPolicy`` and ``RBCCommunityPolicy`` sent zero to the HVAC actions, so

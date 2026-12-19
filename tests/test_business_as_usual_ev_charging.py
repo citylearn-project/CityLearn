@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The BAU EV charging of the KPI baseline comes from a lean sidecar that is released once read (#489).
 
 evaluate_v2() takes the EV charging of the default KPI baseline from the native BAU with the 'full' target. Without

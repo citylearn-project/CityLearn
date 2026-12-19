@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Integration test for the charging constraints demo dataset."""
 
 from pathlib import Path

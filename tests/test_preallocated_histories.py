@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Per-step histories live in preallocated buffers while public attributes return isolated lists (#290)."""
 
 import copy

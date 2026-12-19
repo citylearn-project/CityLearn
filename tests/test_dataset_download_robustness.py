@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Dataset downloads: error responses, concurrent first downloads and the `directory` argument."""
 
 import json

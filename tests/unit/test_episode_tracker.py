@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import pytest
 
 from citylearn.base import EpisodeTracker

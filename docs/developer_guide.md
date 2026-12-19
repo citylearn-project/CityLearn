@@ -208,6 +208,7 @@ the reviewer checks the rest.
 | Messages | Use the logger of the module (`logging.getLogger(__name__)`) for messages and `warnings.warn` for deprecations. Do not use `print` in the package. |
 | Strings | Use f-strings, and the quote style of the file that you edit. |
 | Layout | One statement on each line, lines of 120 characters or fewer, and imports at the top of the file in three groups: standard library, third-party packages, `citylearn`. |
+| License header | Every Python file starts with `# SPDX-License-Identifier: MIT` and `# Copyright Contributors to the CityLearn Project`, after the `#!` line if there is one. The files in `examples/` are the exception, because the README and the website show them in full. `tests/test_license_headers.py` checks it. |
 | Simplicity | Prefer a short function with one purpose to a long one, and plain code to a clever expression. Remove code that nothing uses. |
 | Tests | Name a test after the behaviour that it checks (`test_battery_rejects_negative_capacity`), and check one behaviour in each test. |
 

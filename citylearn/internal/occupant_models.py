@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Occupant set-point models stored as scikit-learn tree pickles, evaluated with NumPy.
 
 The bundled Quebec datasets ship ``RandomForestClassifier`` pickles written by scikit-learn

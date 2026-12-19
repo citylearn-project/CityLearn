@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Audit scientific readiness of the canonical annual REC dataset suite.
 
 This audit complements ``audit_annual_rec_suite.py``.  The structural audit

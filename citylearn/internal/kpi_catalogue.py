@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Read the shared catalogue of KPI names, units and descriptions."""
 
 import re

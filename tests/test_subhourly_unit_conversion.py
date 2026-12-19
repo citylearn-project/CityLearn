@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Energy units when the control step differs from one hour or from the dataset resolution.
 
 Hourly data run at a shorter control step uses ``time_step_ratio`` < 1: demand series are

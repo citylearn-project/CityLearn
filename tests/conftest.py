@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """
 Pytest-wide configuration: make the repository importable without installation and
 avoid external downloads during test runs.

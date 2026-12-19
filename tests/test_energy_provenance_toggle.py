@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """``energy_provenance=False`` skips the accounting ledger without changing the simulation."""
 
 import json

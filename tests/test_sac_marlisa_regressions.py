@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regressions in the bundled SAC and MARLISA agents (normalisation, schedule, seeding, MARLISA coordination, saved agents)."""
 
 import copy

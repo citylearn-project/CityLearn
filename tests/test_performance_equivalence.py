@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The performance changes of #257 must give the same results as the code they replaced, bit for bit."""
 
 import itertools

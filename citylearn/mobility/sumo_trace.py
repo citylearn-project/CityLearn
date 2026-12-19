@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Convert a zero-power SUMO run's stop and battery output to charger schedules.
 
 The schedules replay fixed trips through ``electric_vehicle_trip_energy_kwh``. Run the

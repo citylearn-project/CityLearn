@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Observation preparation preserves live inputs, timing and custom reward contracts."""
 import gc
 import math

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """An EV is plugged into at most one charger, even when charger schedules overlap."""
 
 import collections

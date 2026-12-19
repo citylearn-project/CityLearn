@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Paired-experiment evidence must not depend on the platform or checkout location.
 
 A Windows checkout used to record `\\` in `engine.source_sha256` keys, CRLF bytes in the

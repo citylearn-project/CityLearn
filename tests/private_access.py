@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Shared test access to CityLearn internals.
 
 Many tests need state that CityLearn does not expose publicly, such as an environment's

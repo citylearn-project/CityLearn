@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Apply-actions dispatch, building update_* and hot scalar fast paths match pre-PR3 bit for bit (#496).
 
 The reference implementations below keep the pre-PR3 ``BuildingOpsService.apply_actions`` dispatch,

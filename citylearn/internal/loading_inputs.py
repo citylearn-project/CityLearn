@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Prepare building time-series inputs using the loader's cache and windows."""
 from __future__ import annotations
 

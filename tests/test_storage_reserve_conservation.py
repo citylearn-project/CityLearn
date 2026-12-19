@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Conservation across low-SOC arrivals, reserve limits and standby losses."""
 import json
 import shutil

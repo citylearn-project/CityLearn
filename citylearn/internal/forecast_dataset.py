@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Dataset part of the derived load and PV forecasts, computed once per episode (#494).
 
 The derived forecasts of a building at a future step add the scheduled deferrable-appliance consumption, which

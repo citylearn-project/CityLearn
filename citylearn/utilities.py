@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import pickle
 from typing import Any, Iterable, Union
 import numpy as np

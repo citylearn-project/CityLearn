@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Write the CityLearn 3.2.0 SAC and MARLISA checkpoints that tests/test_sac_marlisa_regressions.py resumes.
 
 Run it against CityLearn 3.2.0, not the working tree, e.g. from the repository root:

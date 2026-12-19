@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Side-effect-free allocation of signed electrical-service requests, in kW.
 
 Positive power imports/consumes; negative power exports/supplies. Callers provide

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Contracts at the KPI, entity-snapshot and component-loading boundaries."""
 
 import json

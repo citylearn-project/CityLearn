@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Energy, carbon, cost, comfort and grid-shape KPI records.
 
 The facade supplies window/unit helpers; these functions own their family

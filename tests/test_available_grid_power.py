@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Time-varying available grid import power (issue #119).
 
 The fixture is a single-phase building on 15-minute steps with a 1 kW fixed load and one 7.2 kW EV

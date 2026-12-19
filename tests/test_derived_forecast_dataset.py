@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The dataset part of the derived forecasts is computed once per episode and equals the per-step code bit for bit (#494)."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The installation guide's version compatibility table must describe the current release (#150)."""
 
 import csv

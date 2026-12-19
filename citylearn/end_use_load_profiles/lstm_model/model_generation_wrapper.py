@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import random
 from typing import Any, Mapping, Tuple
 import numpy as np

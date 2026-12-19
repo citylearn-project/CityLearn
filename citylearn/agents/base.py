@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import logging
 from typing import Any, List, Mapping
 from gymnasium import spaces

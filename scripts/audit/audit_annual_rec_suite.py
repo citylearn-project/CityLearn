@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Audit the canonical 2023 quarter-hour REC dataset suite."""
 
 from __future__ import annotations

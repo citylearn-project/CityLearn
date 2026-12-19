@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regressions for real Portugal outage and dynamic-policy failures."""
 from copy import deepcopy
 import json

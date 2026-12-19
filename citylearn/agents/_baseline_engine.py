@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Operational rule-based baselines: BAU variants, Basic, Smart and Community.
 
 Ported from the Soft-CPS Algorithms repository

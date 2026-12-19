@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Explicit populations and sufficient statistics for KPI family audits."""
 
 from collections import defaultdict

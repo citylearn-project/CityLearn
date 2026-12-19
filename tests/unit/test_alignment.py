@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Tests for timestep alignment and EV charger integration."""
 
 from pathlib import Path

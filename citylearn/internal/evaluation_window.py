@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Opt-in recurring local evaluation-window configuration, step overlap weights, and KPI calculations."""
 
 from __future__ import annotations

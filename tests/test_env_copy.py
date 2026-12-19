@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """A copied environment continues exactly like the original, KPIs included (CityLearn #307).
 
 Look-ahead controllers, parallel rollouts and checkpoints copy a stepped environment with

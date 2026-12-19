@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Evaluation-local membership masks; never cache physical values or KPI results."""
 from functools import wraps
 

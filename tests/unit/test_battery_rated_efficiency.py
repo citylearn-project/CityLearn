@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """A battery's rated (datasheet) efficiency must reach the simulation and survive reset."""
 
 import json

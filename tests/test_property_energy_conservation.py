@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Property-based energy conservation (#289).
 
 Hypothesis draws the step length, the physics and settlement versions, outages, phase limits, tariffs,

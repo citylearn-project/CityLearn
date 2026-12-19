@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Construct building components and apply explicit equipment configuration.
 
 Optional absence and existing autosize/seed semantics are preserved. Constructor

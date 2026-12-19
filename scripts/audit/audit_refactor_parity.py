@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Check bounded fixed-command references before/after internal refactoring.
 
 The run is compared with the frozen reference of its physics version (REFERENCES). Version 2 is the

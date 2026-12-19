@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Continuous native-dataset campaign with streaming meter reconciliation and resources.
 
 This is a long-duration regression audit, not a second provenance engine or a

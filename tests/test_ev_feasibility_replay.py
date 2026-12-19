@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Departure feasibility must obey the same physics without touching the vehicle."""
 from copy import deepcopy
 from types import SimpleNamespace as NS

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Independent physical-flow network versus runtime accounting and reported KPIs."""
 
 from copy import deepcopy

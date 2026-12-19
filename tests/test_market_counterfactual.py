@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Market savings compare identical external tariffs with and without sharing."""
 import json
 

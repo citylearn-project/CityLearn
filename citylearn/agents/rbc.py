@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 from typing import Any, Mapping, List, Union
 from citylearn.agents.base import Agent
 from citylearn.citylearn import CityLearnEnv

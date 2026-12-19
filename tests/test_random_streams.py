@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for the versioned random streams (issue #248).
 
 Each sub-problem of #248 has a test that the 'v2' streams fix it. Version 'v1', the streams of

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for opt-in recurring evaluation-window KPIs (#338)."""
 
 from __future__ import annotations

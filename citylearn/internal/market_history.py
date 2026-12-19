@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Lossless, append-oriented storage for community market settlements."""
 from array import array
 from collections.abc import MutableSequence

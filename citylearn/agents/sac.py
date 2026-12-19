@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 import inspect
 import random
 from typing import Any, Callable, Dict, List, Mapping, Set, Union

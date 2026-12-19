@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Measure behavioural and asset diversity in the annual REC dataset suite.
 
 The structural and scientific audits establish integrity and scope.  This audit

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Threshold batches share only one departure replay, preserving physical state."""
 from copy import deepcopy
 import pickle

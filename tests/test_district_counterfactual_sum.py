@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """The district counterfactual sum matches the pandas reduction it replaces, bit for bit."""
 import json
 from pathlib import Path

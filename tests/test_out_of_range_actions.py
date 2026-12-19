@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Actions outside `action_space` follow one rule in both interfaces: they are clipped to the space.
 
 Entity table and map payloads were clipped to the action space, while flat actions, and flat vectors sent to an

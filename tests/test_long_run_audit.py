@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Counterexamples for the passive long-run meters, plus a real short CLI run."""
 import copy
 import importlib.util

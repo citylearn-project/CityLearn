@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for public top-level, comparison and agent exports (#518)."""
 
 import importlib

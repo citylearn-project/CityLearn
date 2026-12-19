@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright Contributors to the CityLearn Project
+
 """Regression tests for #368 (SOC unit of charger files) and #369 (charger defaults and attribute names)."""
 
 import copy
