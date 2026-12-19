@@ -28,7 +28,10 @@ def test_readme_matches_runnable_example():
     assert "releases.md" not in readme
     assert "Current source release:" not in readme
     assert (ROOT / "assets/images/citylearn-v3-overview.png").is_file()
-    assert "Tiago Fonseca" in (ROOT / "assets/tables/citylearn_contributors.csv").read_text(encoding="utf-8")
+    contributing = (ROOT / "docs/source/contributing.rst").read_text(encoding="utf-8")
+    assert "Tiago Fonseca" in contributing
+    assert "lead-developer" not in contributing
+    assert "COMMITTERS.csv" in contributing
 
 
 def test_first_simulation_and_scorecard(monkeypatch, tmp_path):
