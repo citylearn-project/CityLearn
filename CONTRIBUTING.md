@@ -20,6 +20,8 @@ If you need help to use CityLearn, see
 part in the project follows the [Code of Conduct](CODE_OF_CONDUCT.md). CityLearn
 is distributed under the [MIT license](LICENSE), and contributions are accepted
 under the same license.
+[GOVERNANCE.md](GOVERNANCE.md) describes the roles in the project, how someone
+becomes a committer and how decisions are taken.
 
 ## Ways to contribute
 
