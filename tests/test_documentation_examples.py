@@ -138,6 +138,18 @@ def test_custom_controller_and_reward(central_agent, monkeypatch, tmp_path):
     assert reward.calculate(observations) == ([-2.0] if central_agent else [-2.0, 0.0])
 
 
+def test_ev_charging_example(monkeypatch, tmp_path):
+    from examples.ev_charging import EV_KPIS, run
+
+    monkeypatch.chdir(tmp_path)
+    table = run(episode_time_steps=24)
+    assert list(table.index) == EV_KPIS
+    assert list(table.columns) == ["business_as_usual", "cheap_price_rule"]
+    assert table.notna().all().all()
+    assert (ROOT / "docs/source/usage/ev_charging.rst").is_file()
+    assert "../../../examples/ev_charging.py" in (ROOT / "docs/source/usage/ev_charging.rst").read_text(encoding="utf-8")
+
+
 def test_ui_export_example(monkeypatch, tmp_path):
     import pandas as pd
     from examples.export_for_ui import run
