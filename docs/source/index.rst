@@ -23,27 +23,26 @@ New here?
 
    get_started | Get started | Install CityLearn and run a first simulation. | start
    features | See the features | What a community can contain and what you can turn on. | features
+   datasets | Find a dataset | The public datasets, and how to build your own. | datasets
    how_it_works | How it works | The schema, the observations, the actions and the KPIs. | controller
 
-CityLearn v3
-************
+What you can study
+******************
 
-CityLearn v3 extends the original environment to configurable renewable energy
-communities: buildings, PV, batteries, EVs and flexible loads can be studied
-with service deadlines, electrical limits, local settlement and peer-to-peer
-markets, changing members and assets, and data or equipment failures. It
-incorporates the extensions developed by the Soft-CPS Research Group alongside
-the project's building and thermal models.
+A CityLearn community is configurable: buildings, PV, batteries, EVs and
+flexible loads can be studied with service deadlines, electrical limits, local
+settlement and peer-to-peer markets, changing members and assets, and data or
+equipment failures.
 
-.. figure:: ../../assets/images/citylearn-v3-operation.png
+.. figure:: ../../assets/images/citylearn-operation.png
    :width: 640px
    :class: citylearn-overview
    :alt: Time series, requests and events enter a renewable energy community. Each site has a controller that receives observations and requests actions. The sites share energy locally, exchange the rest with the grid and produce evaluation records.
    :align: center
-   :target: _images/citylearn-v3-operation.png
+   :target: _images/citylearn-operation.png
 
-   One time step of a CityLearn v3 community with two sites, from the decisions
-   of each site to the results of the community.
+   One time step of a community with two sites, from the decisions of each
+   site to the results of the community.
 
 Community and sustainability
 ****************************
@@ -86,8 +85,10 @@ for the bibliography.
    get_started
    how_it_works
    features
+   datasets
    how_to
    reference
+   contribute
    project
 
 .. _cite-citylearn:
@@ -95,25 +96,7 @@ for the bibliography.
 Cite CityLearn
 **************
 
-The following publications describe CityLearn v2 and v3. Cite the work relevant
-to the version and features used in your study.
-
-CityLearn v2
-------------
-
-The article first appeared online in 2024 and is included in the 2025 journal
-issue. Use the final journal reference below.
-
-.. literalinclude:: references.bib
-   :language: bibtex
-   :start-at: @article{doi:10.1080/19401493.2024.2418813,
-   :end-before: @inproceedings{10.1145/3360322.3360998,
-
-CityLearn v3
-------------
-
-The v3 paper is available as an
-`arXiv preprint <https://arxiv.org/abs/2609.21570>`_
+Cite the paper that describes the current version
 :cite:p:`fonseca2026citylearnv3`.
 
 .. literalinclude:: references.bib
@@ -121,6 +104,7 @@ The v3 paper is available as an
    :start-at: @misc{fonseca2026citylearnv3,
    :end-before: @misc{https://doi.org/10.48550/arxiv.2012.10504,
 
+For the papers of earlier versions, see :doc:`citing`.
 
 Indices and tables
 ******************

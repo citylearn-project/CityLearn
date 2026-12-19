@@ -3,7 +3,8 @@ Reference
 =========
 
 Complete lists of fields, names and units. Use these pages to look something
-up; :doc:`how_it_works` explains the ideas behind them.
+up; :doc:`how_it_works` explains the ideas behind them, and the dataset pages
+are in :doc:`datasets`.
 
 .. rubric:: Schema
 
@@ -20,16 +21,6 @@ up; :doc:`how_it_works` explains the ideas behind them.
 
    guides/observations_reference | Observations reference | Every value a controller can read.
    guides/actions_reference | Actions reference | Every value a controller can set.
-
-.. rubric:: Datasets
-
-.. citylearn-cards::
-   :columns: 2
-
-   guides/dataset_catalogue | Dataset catalogue | The public datasets and what each one contains.
-   guides/dataset_reference | Dataset reference | The files and columns of a dataset.
-   guides/portugal_rec_datasets | Portugal REC datasets | The datasets of Portuguese renewable energy communities.
-   guides/data_unit_contract | Data unit contract | The unit of every input and output.
 
 .. rubric:: Communities and robustness
 
@@ -55,10 +46,6 @@ up; :doc:`how_it_works` explains the ideas behind them.
    guides/schema_full_reference
    guides/observations_reference
    guides/actions_reference
-   guides/dataset_catalogue
-   guides/dataset_reference
-   guides/portugal_rec_datasets
-   guides/data_unit_contract
    guides/multi_community_reference
    guides/robustness_reference
    cli

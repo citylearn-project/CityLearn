@@ -11,12 +11,12 @@
 .rst-content #all-public-datasets td:first-child code.literal { white-space: nowrap; overflow-wrap: normal; }
 /* The colours of the CityLearn logo. */
 :root { --citylearn-navy: #003778; --citylearn-blue: #0094ff; --citylearn-green: #40c646; }
-/* Sidebar: the white logo on the navy of the logo, above the menu. */
-.wy-side-nav-search { background: var(--citylearn-navy); padding: 18px 16px 16px; }
+/* Sidebar: the logo in colour on white, above the dark menu. */
+.wy-side-nav-search { background: #ffffff; padding: 18px 16px 16px; border-bottom: 3px solid var(--citylearn-blue); }
 .wy-side-nav-search > a { margin: 0 0 12px; padding: 0; }
 .wy-side-nav-search > a:hover { background: transparent; }
 .wy-side-nav-search > a img.logo { width: 86%; max-width: 230px; height: auto; margin: 0; padding: 0; }
-.wy-side-nav-search input[type="text"] { border: 0; border-radius: 4px; box-shadow: none; padding: 7px 12px; }
+.wy-side-nav-search input[type="text"] { border: 1px solid #c3ccd6; border-radius: 4px; box-shadow: none; padding: 7px 12px; }
 .wy-nav-top { background: var(--citylearn-navy); }
 .wy-nav-side { background: #0f2238; }
 .wy-menu-vertical { padding-top: 10px; }

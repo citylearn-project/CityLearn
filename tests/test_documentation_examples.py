@@ -201,7 +201,7 @@ def test_kpi_only_ui_export(tmp_path):
 def test_navigation_and_current_ui():
     source = ROOT / "docs/source"
     index = (source / "index.rst").read_text(encoding="utf-8")
-    sections = ["get_started", "how_it_works", "features", "how_to", "reference", "project"]
+    sections = ["get_started", "how_it_works", "features", "datasets", "how_to", "reference", "contribute", "project"]
     assert re.findall(r"^   ([a-z_]+)$", index.split(".. toctree::")[1], flags=re.MULTILINE) == sections
     assert ":caption:" not in index
     assert "python -m pip install citylearn" in index
@@ -211,16 +211,24 @@ def test_navigation_and_current_ui():
     assert "\n   kpis\n" in menu["how_it_works"]
     assert "guides/features" in menu["features"]
     assert "\n   ui\n" in menu["how_to"]
+    assert "guides/dataset_catalogue" in menu["datasets"]
+    assert "guides/dataset_catalogue" not in menu["reference"]
     assert "guides/schema_reference" in menu["reference"]
+    assert "\n   contributing\n   guides/developer_guide\n" in menu["contribute"]
+    assert "contributing" not in menu["project"]
+    assert "\n   citing\n" in menu["project"]
     assert "publications" in menu["project"]
     assert all("guides/migration" not in text for text in menu.values())
     conf = (source / "conf.py").read_text(encoding="utf-8")
-    assert "html_logo = '../../assets/images/citylearn-logo-white.svg'" in conf
+    assert "html_logo = '../../assets/images/citylearn-logo.svg'" in conf
     assert "'collapse_navigation': False" in conf
-    for name in ("citylearn-logo.svg", "citylearn-logo-white.svg", "citylearn-v3-operation.png"):
+    for name in ("citylearn-logo.svg", "citylearn-operation.png"):
         assert (ROOT / "assets/images" / name).is_file()
     assert "publications" in index
-    assert "assets/images/citylearn-v3-operation.png" in index
+    assert "assets/images/citylearn-operation.png" in index
+    assert "CityLearn v3" not in index.split(".. _cite-citylearn:")[0]
+    assert index.count("literalinclude:: references.bib") == 1
+    assert ":doc:`citing`" in index
     assert "assets/images/dr.jpg" not in index
     overview = (ROOT / "docs/source/overview/index.rst").read_text(encoding="utf-8")
     assert "Core concepts\n=============" in overview
@@ -241,7 +249,7 @@ def test_entry_page_cards_point_to_pages_and_icons_that_exist():
     source = ROOT / "docs/source"
     guides = {path.stem for path in (ROOT / "docs").glob("*.md")} | {"dataset_catalogue"}
     cards = 0
-    for page in ("index", "get_started", "how_it_works", "features", "how_to", "reference", "project"):
+    for page in ("index", "get_started", "how_it_works", "features", "datasets", "how_to", "reference", "contribute", "project"):
         text = (source / f"{page}.rst").read_text(encoding="utf-8")
         for block in text.split(".. citylearn-cards::")[1:]:
             for line in block.split("\n\n", 2)[1].splitlines():
@@ -304,8 +312,11 @@ def test_v3_citation_added_alongside_v2():
     ]
     assert "@article{doi:10.1080/19401493.2024.2418813," in bibliography
     index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    assert "@article{doi:10.1080/19401493.2024.2418813," in index
     assert ":start-at: @misc{fonseca2026citylearnv3," in index
+    assert "@article{doi:10.1080/19401493.2024.2418813," not in index
+    citing = (ROOT / "docs/source/citing.rst").read_text(encoding="utf-8")
+    assert ":start-at: @misc{fonseca2026citylearnv3," in citing
+    assert ":start-at: @article{doi:10.1080/19401493.2024.2418813," in citing
     assert "fonseca2026citylearnv3" in (ROOT / "docs/source/publications.rst").read_text(encoding="utf-8")
 
 
