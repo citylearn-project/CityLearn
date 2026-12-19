@@ -120,6 +120,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#initial-rollout-tags">Initial rollout tags</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#handle-a-vulnerability-report">Handle a vulnerability report</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#version-policy">Version policy</a></li>
 </ul>
 </li>
@@ -334,6 +335,23 @@ so that version is published.</p></li>
 <li><p>In Settings -&gt; Environments -&gt; <code class="docutils literal notranslate"><span class="pre">github-pages</span></code>, allow deployments from <code class="docutils literal notranslate"><span class="pre">master</span></code> and from release tags <code class="docutils literal notranslate"><span class="pre">v*</span></code>.</p></li>
 </ul>
 </section>
+</section>
+<section id="handle-a-vulnerability-report">
+<h2>Handle a vulnerability report<a class="headerlink" href="#handle-a-vulnerability-report" title="Link to this heading"></a></h2>
+<p>The <a class="reference external" href="https://github.com/citylearn-project/CityLearn/security/policy">security policy</a>
+tells reporters what to expect. When a report arrives:</p>
+<ol class="arabic simple">
+<li><p>Acknowledge the report within 14 days and assess its severity with
+<a class="reference external" href="https://www.first.org/cvss/">CVSS</a>.</p></li>
+<li><p>If the vulnerability is being exploited, or the incident is severe (for
+example, a compromised release), notify the Linux Foundation CRA steward
+immediately at steward&#64;linuxfoundation.org, while you work on the fix.</p></li>
+<li><p>Prepare the fix in the private fork of the advisory, with a regression test.</p></li>
+<li><p>Release the fix, publish the advisory and request a CVE identifier where one
+applies.</p></li>
+<li><p>Add the fix to the release notes under a <strong>Security</strong> heading, with the
+advisory and CVE identifiers.</p></li>
+</ol>
 </section>
 <section id="version-policy">
 <h2>Version policy<a class="headerlink" href="#version-policy" title="Link to this heading"></a></h2>

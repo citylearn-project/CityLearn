@@ -56,6 +56,13 @@ resolve when it includes:
 - the shortest code that reproduces the problem;
 - the full error message, including the traceback.
 
+Report a security vulnerability
+*******************************
+
+Do not report a suspected vulnerability in a public issue. Follow the
+`security policy <https://github.com/citylearn-project/CityLearn/security/policy>`_,
+which explains how to report it privately.
+
 Suggest a feature
 *****************
 

@@ -130,6 +130,22 @@ Site staging details (`scripts/ci/prepare_docs_site.py`):
   so that version is published.
 - In Settings -> Environments -> `github-pages`, allow deployments from `master` and from release tags `v*`.
 
+## Handle a vulnerability report
+
+The [security policy](https://github.com/citylearn-project/CityLearn/security/policy)
+tells reporters what to expect. When a report arrives:
+
+1. Acknowledge the report within 14 days and assess its severity with
+   [CVSS](https://www.first.org/cvss/).
+2. If the vulnerability is being exploited, or the incident is severe (for
+   example, a compromised release), notify the Linux Foundation CRA steward
+   immediately at steward@linuxfoundation.org, while you work on the fix.
+3. Prepare the fix in the private fork of the advisory, with a regression test.
+4. Release the fix, publish the advisory and request a CVE identifier where one
+   applies.
+5. Add the fix to the release notes under a **Security** heading, with the
+   advisory and CVE identifiers.
+
 ## Version policy
 
 | Type | Use when |
