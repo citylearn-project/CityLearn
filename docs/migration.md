@@ -82,12 +82,14 @@ It does not change the weather series or valid irradiance values. Version 1
 preserves the previous model inputs; set it on each LSTM dynamics block to
 reproduce older Quebec results. Schemas that omit the setting keep version 1.
 
-If you enable the irradiance forecast observations, see the
-[Quebec Episode 3 irradiance caveat](dataset_reference.md#quebec-episode-3-irradiance-caveat)
-for the missing window in the bundled weather files.
-
 This correction addresses the missing-irradiance input mismatch. It does not
 retrain the LSTM or correct other model-fit errors under valid inputs.
+
+If you enable any of the eight measured or forecast solar irradiance observations
+for a controller on Quebec, see the
+[Quebec episode 3 irradiance caveat](dataset_reference.md#quebec-episode-3-irradiance-caveat)
+for the remaining negative values in the bundled weather files and their effect
+on `observation_space` bounds.
 
 ## Upgrade from 3.6.0 to 3.7.0
 
