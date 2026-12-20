@@ -85,12 +85,6 @@ reproduce older Quebec results. Schemas that omit the setting keep version 1.
 This correction addresses the missing-irradiance input mismatch. It does not
 retrain the LSTM or correct other model-fit errors under valid inputs.
 
-If you enable any of the eight measured or forecast solar irradiance observations
-for a controller on Quebec, see the
-[Quebec episode 3 irradiance caveat](dataset_reference.md#quebec-episode-3-irradiance-caveat)
-for the remaining negative values in the bundled weather files and their effect
-on `observation_space` bounds.
-
 ## Upgrade from 3.6.0 to 3.7.0
 
 ### Dataset cache keyed by content
