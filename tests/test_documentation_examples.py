@@ -924,6 +924,19 @@ def test_p2p_market_page_shows_what_the_example_prints(monkeypatch, tmp_path, ca
     assert page.count("literalinclude:: ../../../examples/p2p_market_auction.out") == 2
 
 
+def test_changing_members_page_shows_what_the_example_prints(monkeypatch, tmp_path, capsys):
+    import runpy
+
+    example = ROOT / "examples/changing_members.py"
+    output = example.with_suffix(".out").read_text(encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    runpy.run_path(str(example), run_name="__main__")
+    assert capsys.readouterr().out == output
+    page = (ROOT / "docs/source/usage/changing_members.rst").read_text(encoding="utf-8")
+    assert page.count("literalinclude:: ../../../examples/changing_members.py") == 1
+    assert page.count("literalinclude:: ../../../examples/changing_members.out") == 1
+
+
 GETTING_HELP_URL = "https://www.citylearn.net/getting_help.html"
 
 
