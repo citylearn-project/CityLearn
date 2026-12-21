@@ -2120,7 +2120,8 @@ class CityLearnEnv(Environment, Env):
         -------
         pandas.DataFrame
             The selected rows, with the columns of :py:meth:`evaluate_v2`, in the order of
-            `SCORECARD_DEFAULT_KPIS` and then by building name. KPIs that do not apply to the scenario are absent.
+            `SCORECARD_DEFAULT_KPIS` and then by building name. A KPI without a meaning in the scenario, such as an
+            EV service ratio in a community without EVs, keeps its row with ``NaN`` as its value.
         """
 
         if kpis is None:

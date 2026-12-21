@@ -5,6 +5,7 @@ import argparse
 import csv
 from decimal import Decimal
 import gzip
+import inspect
 import json
 from pathlib import Path
 
@@ -416,6 +417,14 @@ def run_cli(*arguments):
     configure_parser(parser)
     options = vars(parser.parse_args([str(argument) for argument in arguments]))
     options.pop("func")(**options)
+
+
+def test_cli_and_function_share_the_default_sumo_step():
+    parser = argparse.ArgumentParser()
+    configure_parser(parser)
+
+    default = inspect.signature(convert).parameters["sumo_step_seconds"].default
+    assert parser.get_default("sumo_step_seconds") == default == Decimal(1)
 
 
 def test_cli_converts_with_sub_second_sumo_steps(tmp_path):

@@ -47,6 +47,24 @@ def test_missing_dependency_names_the_extra_and_the_cpu_only_pytorch():
     assert 'download.pytorch.org' not in str(missing_dependency('MARLISA', 'scikit-learn', 'rl'))
 
 
+@pytest.mark.parametrize('render_mode', ['none', 'during'], ids=['kpis', 'time_series'])
+def test_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path, monkeypatch, render_mode):
+    env = CityLearnEnv(
+        str(_minute_ev_demo_schema(tmp_path)), central_agent=True, episode_time_steps=3, random_seed=0,
+        render_mode=render_mode, render_file_format='parquet', render_directory=tmp_path / 'renders',
+        render_chunk_size=1,
+    )
+
+    for engine in ('pyarrow', 'fastparquet'):
+        monkeypatch.setitem(sys.modules, engine, None)
+
+    with pytest.raises(ImportError, match=re.escape('pip install "citylearn[parquet]"')):
+        env.reset(seed=0)
+        env.step([[0.0] * env.action_space[0].shape[0]])
+        assert render_mode == 'none', 'The time series are written before the KPIs.'
+        env.export_final_kpis(include_business_as_usual=False)
+
+
 def test_lstm_dataset_without_pytorch_names_the_dynamics_extra(monkeypatch):
     import citylearn.dynamics
 
