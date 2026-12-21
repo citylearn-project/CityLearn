@@ -33,6 +33,12 @@ appears in the building table, and the charger, ev, storage, pv and
 deferrable_appliance tables each gain a row. The one-row table for the whole
 community keeps its shape.
 
+The action tables grow at the same step: ``building`` from 17 rows to 18,
+``charger`` from 8 to 9 and ``deferrable_appliance`` from 1 to 2. This is why
+``zero_actions`` reads ``env.action_space`` before every step. A controller that
+keeps the tables that it built at the start sends 17 rows where 18 are expected,
+and ``step`` stops with the error ``Entity action table shape mismatch``.
+
 It prints:
 
 .. literalinclude:: ../../../examples/changing_members.out
@@ -44,4 +50,4 @@ The script:
    :language: python
 
 To learn how these changes work and which events you can configure, read
-:doc:`../guides/feature_changing_members` ("Members and equipment that change").
+:doc:`../guides/feature_changing_members`.
