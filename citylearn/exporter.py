@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Mapping, Optional, TYPE_CHECKING, Union
 import numpy as np
 
 from citylearn.internal.histories import default_history
+from citylearn.internal.optional_dependencies import missing_dependency
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -67,6 +68,13 @@ class EpisodeExporter:
             return str(path)
 
         return str(path.with_suffix('.parquet'))
+
+    @staticmethod
+    def _require_parquet_engine():
+        try:
+            import pyarrow  # noqa: F401
+        except ImportError as exc:
+            raise missing_dependency('Parquet export', 'pyarrow', 'parquet') from exc
 
     def _buildings_for_time_step(self, time_step: int, env: "CityLearnEnv" = None):
         env = self.env if env is None else env
@@ -212,6 +220,7 @@ class EpisodeExporter:
         kpis = kpis.reset_index()
         kpis = kpis.rename(columns={'cost_function': 'KPI'})
         if self._render_file_format() == 'parquet':
+            self._require_parquet_engine()
             kpis.to_parquet(file_path, index=False)
         else:
             # na_rep writes missing KPIs as empty cells, as fillna('') did, without
@@ -694,6 +703,7 @@ class EpisodeExporter:
                 writer.writerow({field: row.get(field, '') for field in existing_fieldnames})
 
     def _write_parquet_rows(self, filename: str, rows: List[Mapping[str, Any]]):
+        self._require_parquet_engine()
         env = self.env
         file_path = Path(env.new_folder_path) / filename
         file_path.parent.mkdir(parents=True, exist_ok=True)

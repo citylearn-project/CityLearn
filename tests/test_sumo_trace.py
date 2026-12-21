@@ -418,6 +418,29 @@ def run_cli(*arguments):
     options.pop("func")(**options)
 
 
+def test_cli_sumo_step_default_is_decimal():
+    parser = argparse.ArgumentParser()
+    configure_parser(parser)
+    options = parser.parse_args(
+        [
+            "stops.xml",
+            "battery.xml.gz",
+            "--initial-charge-wh",
+            "charge.json",
+            "--charger",
+            "home",
+            "schedule.csv",
+            "--step-seconds",
+            "10",
+            "--steps",
+            "1",
+        ]
+    )
+
+    assert options.sumo_step_seconds == Decimal(1)
+    assert isinstance(options.sumo_step_seconds, Decimal)
+
+
 def test_cli_converts_with_sub_second_sumo_steps(tmp_path):
     stops, battery, charge, home, work = (
         tmp_path / name
@@ -474,17 +497,7 @@ def test_cli_converts_with_sub_second_sumo_steps(tmp_path):
     assert rows[3]["electric_vehicle_required_soc_departure"] == "0.9"
 
 
-@pytest.mark.parametrize(
-    ("extra", "message"),
-    [
-        (("--charger", "home", "other.csv"), "Each SUMO stop ID may be mapped once."),
-        (
-            ("--sumo-step-seconds", "fast"),
-            "sumo_step_seconds must be a positive number",
-        ),
-    ],
-)
-def test_cli_reports_invalid_input_without_traceback(tmp_path, extra, message):
+def test_cli_reports_invalid_input_without_traceback(tmp_path):
     stops, battery, charge = (
         tmp_path / name for name in ("stops.xml", "battery.xml.gz", "charge.json")
     )
@@ -505,9 +518,33 @@ def test_cli_reports_invalid_input_without_traceback(tmp_path, extra, message):
             10,
             "--steps",
             4,
-            *extra,
+            "--charger",
+            "home",
+            "other.csv",
         )
-    assert message in str(error.value)
+    assert "Each SUMO stop ID may be mapped once." in str(error.value)
+
+
+def test_cli_rejects_invalid_sumo_step_without_traceback(capsys):
+    with pytest.raises(SystemExit) as error:
+        run_cli(
+            "stops.xml",
+            "battery.xml.gz",
+            "--initial-charge-wh",
+            "charge.json",
+            "--charger",
+            "home",
+            "schedule.csv",
+            "--step-seconds",
+            10,
+            "--steps",
+            4,
+            "--sumo-step-seconds",
+            "fast",
+        )
+
+    assert error.value.code == 2
+    assert "sumo_step_seconds must be a positive number" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("vehicle_id", ["", " 1", "NA", "nan", "None"])

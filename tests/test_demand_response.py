@@ -51,7 +51,7 @@ def _write_requests(schema: Mapping, rows, *, request_format: str = "csv"):
     dataset_dir = Path(schema["_dataset_dir"])
     request_file = dataset_dir / schema["_request_file"]
     frame = pd.DataFrame(rows)
-    if request_format == "parquet":
+    if request_format in {"parquet", "pq", "parq"}:
         pytest.importorskip("pyarrow")
         frame.to_parquet(request_file, index=False)
     else:
@@ -118,9 +118,10 @@ def test_demand_response_csv_request_appears_in_entity_observations(tmp_path: Pa
         env.close()
 
 
-def test_demand_response_parquet_request_file_is_supported(tmp_path: Path):
-    schema = _copy_minute_schema(tmp_path, request_format="parquet")
-    _write_requests(schema, [_request("down")], request_format="parquet")
+@pytest.mark.parametrize("request_format", ["parquet", "pq", "parq"])
+def test_demand_response_parquet_request_file_is_supported(tmp_path: Path, request_format: str):
+    schema = _copy_minute_schema(tmp_path, request_format=request_format)
+    _write_requests(schema, [_request("down")], request_format=request_format)
     env = CityLearnEnv(_clean_schema(schema), central_agent=True, episode_time_steps=8, random_seed=0)
 
     try:

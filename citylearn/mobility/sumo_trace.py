@@ -9,6 +9,7 @@ conversion with ``citylearn convert_sumo_trace`` or call :func:`convert`.
 
 from collections import defaultdict
 from collections.abc import Mapping
+import argparse
 import csv
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -139,6 +140,13 @@ def _count(value, name, minimum):
             f"{name} must be an integer of at least {minimum}, got {value!r}."
         )
     return value
+
+
+def _decimal(value):
+    try:
+        return Decimal(value)
+    except InvalidOperation as exc:
+        raise argparse.ArgumentTypeError("sumo_step_seconds must be a positive number") from exc
 
 
 def _ratio(value, name):
@@ -480,7 +488,8 @@ def configure_parser(parser):
     )
     parser.add_argument(
         "--sumo-step-seconds",
-        default="1",
+        type=_decimal,
+        default=Decimal(1),
         help="SUMO step length (default: 1 second)",
     )
     parser.add_argument(

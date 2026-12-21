@@ -2098,7 +2098,8 @@ class CityLearnEnv(Environment, Env):
         -------
         pandas.DataFrame
             The selected rows, with the columns of :py:meth:`evaluate_v2`, in the order of
-            `SCORECARD_DEFAULT_KPIS` and then by building name. KPIs that do not apply to the scenario are absent.
+            `SCORECARD_DEFAULT_KPIS` and then by building name. The default KPI rows are retained even when the
+            scenario lacks the corresponding assets or events; values that cannot be computed are undefined.
         """
 
         if kpis is None:
