@@ -24,7 +24,7 @@
 
 .. image:: https://img.shields.io/github/stars/citylearn-project/CityLearn?label=stars&style=flat
    :alt: GitHub stars
-   :target: https://github.com/citylearn-project/CityLearn/stargazers
+   :target: https://github.com/citylearn-project/CityLearn
 
 .. image:: https://img.shields.io/github/forks/citylearn-project/CityLearn?label=forks&style=flat
    :alt: GitHub forks
