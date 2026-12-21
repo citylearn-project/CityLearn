@@ -32,7 +32,8 @@ def write_battery(path, samples):
         stream.write(f"<battery-export>{xml}</battery-export>")
 
 
-_GZIP = gzip.compress(b"<stops>" + b'<stopinfo id="1"/>' * 50 + b"</stops>")
+# A fixed mtime keeps the test IDs equal in every pytest-xdist process.
+_GZIP = gzip.compress(b"<stops>" + b'<stopinfo id="1"/>' * 50 + b"</stops>", mtime=0)
 # Inverted deflate bytes after the gzip header: zlib rejects the stream.
 CORRUPT_GZIP = _GZIP[:10] + bytes(byte ^ 0xFF for byte in _GZIP[10:30]) + _GZIP[30:]
 
@@ -387,7 +388,7 @@ def test_rejects_required_soc_departure_outside_unit_interval(
     ("name", "content"),
     [
         ("stops.xml", b"<stops><stopinfo"),
-        ("stops.xml.gz", gzip.compress(b"<stops></stops>")[:-8]),
+        ("stops.xml.gz", gzip.compress(b"<stops></stops>", mtime=0)[:-8]),
         ("stops.xml.gz", CORRUPT_GZIP),
     ],
 )

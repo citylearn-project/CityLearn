@@ -11,6 +11,7 @@ and keeps local runs simple. Additionally, we make ``DataSet`` prefer the
 bundled datasets so tests don't hit the GitHub API.
 """
 
+import logging
 import shutil
 import sys
 from pathlib import Path
@@ -32,6 +33,16 @@ def _test_dataset_cache(tmp_path_factory) -> Path:
     """
 
     return tmp_path_factory.mktemp("citylearn_dataset_cache")
+
+
+@pytest.fixture(autouse=True)
+def _restore_citylearn_log_level():
+    """Undo the level that ``learn(logging_level=...)`` sets, so that a test never silences the ones after it."""
+
+    logger = logging.getLogger("citylearn")
+    level = logger.level
+    yield
+    logger.setLevel(level)
 
 
 @pytest.fixture(autouse=True)
