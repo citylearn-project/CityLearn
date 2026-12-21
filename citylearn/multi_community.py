@@ -1012,7 +1012,7 @@ class MultiCommunityEnv(Env):
             elif (
                 (metric.startswith("district_energy_grid_window_average_power_") and metric.endswith("_kw"))
                 or metric == "district_ev_window_net_exchange_control_kwh"
-                or metric.startswith("district_electrical_service_")
+                or (metric.startswith("district_electrical_service_") and metric.endswith(("_kwh", "_count")))
             ):
                 values = group["numeric_value"].dropna()
                 if values.empty or len(values) != len(group):
