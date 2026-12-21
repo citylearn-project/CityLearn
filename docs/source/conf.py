@@ -112,6 +112,15 @@ html_context = {
 # Sites that refuse automated requests but work in a browser.
 linkcheck_ignore = [
     r'https://www\.ercot\.com/.*',
+    r'https://www\.sciencedirect\.com/.*',
+    r'https://eta\.lbl\.gov/.*',
+    # A DOI leads to the publisher, and these publishers refuse the request: E3S
+    # Web of Conferences, Taylor & Francis, ACM, SAGE, ResearchGate and the Texas
+    # Data Repository, in the order of the prefixes.
+    r'https://doi\.org/10\.(1051|1080|1145|1177|13140|18738)/.*',
+    r'https://dl\.acm\.org/.*',
+    # The images exist only in the HTML build, where check_docs.py checks them.
+    r'(\.\./)?_images/.*',
 ]
 linkcheck_timeout = 30
 linkcheck_retries = 2

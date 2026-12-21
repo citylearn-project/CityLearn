@@ -11,7 +11,7 @@
 [![Documentation](https://github.com/citylearn-project/CityLearn/actions/workflows/sphinx.yml/badge.svg?branch=master)](https://www.citylearn.net/)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18396/badge)](https://www.bestpractices.dev/projects/18396)
 [![Downloads](https://img.shields.io/pepy/dt/citylearn?label=downloads)](https://pepy.tech/projects/citylearn)
-[![GitHub stars](https://img.shields.io/github/stars/citylearn-project/CityLearn?label=stars&style=flat)](https://github.com/citylearn-project/CityLearn/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/citylearn-project/CityLearn?label=stars&style=flat)](https://github.com/citylearn-project/CityLearn)
 [![GitHub forks](https://img.shields.io/github/forks/citylearn-project/CityLearn?label=forks&style=flat)](https://github.com/citylearn-project/CityLearn/forks)
 
 CityLearn is an open-source Gymnasium environment for energy coordination and demand response in buildings and energy communities, with PV, batteries, electric vehicles, thermostats, and flexible loads. Compare controllers, from simple rules to reinforcement learning, on the same scenarios and KPIs.
