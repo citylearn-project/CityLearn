@@ -29,6 +29,7 @@ You need Python 3.10 or newer. Follow the pages in order.
    :columns: 1
 
    getting_help | Getting help | Find an answer, ask a question or report a problem.
+   faq | Frequently asked questions | Short answers to the questions new users ask most.
 
 .. toctree::
    :hidden:
@@ -39,3 +40,4 @@ You need Python 3.10 or newer. Follow the pages in order.
    read_results
    usage/custom_controller
    getting_help
+   faq

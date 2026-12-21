@@ -17,8 +17,10 @@ Look in the documentation first
 
    * - If you want to
      - Read
-   * - Install CityLearn, add an optional dependency or fix an installation error
-     - :doc:`installation`, and :doc:`compatibility` for older releases
+    * - Install CityLearn, add an optional dependency or fix an installation error
+      - :doc:`installation`, and :doc:`compatibility` for older releases
+    * - Find a short answer to a common question
+      - :doc:`faq`
    * - Run a first simulation and read its results
      - :doc:`quickstart` and :doc:`read_results`
    * - Check what a term means
