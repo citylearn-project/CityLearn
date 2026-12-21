@@ -1430,6 +1430,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.histories</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_history</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.optional_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_parquet</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
@@ -1635,7 +1636,7 @@
         <span class="n">kpis</span> <span class="o">=</span> <span class="n">kpis</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
         <span class="n">kpis</span> <span class="o">=</span> <span class="n">kpis</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s1">'cost_function'</span><span class="p">:</span> <span class="s1">'KPI'</span><span class="p">})</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_file_format</span><span class="p">()</span> <span class="o">==</span> <span class="s1">'parquet'</span><span class="p">:</span>
-            <span class="n">kpis</span><span class="o">.</span><span class="n">to_parquet</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">write_parquet</span><span class="p">(</span><span class="n">kpis</span><span class="p">,</span> <span class="n">file_path</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="c1"># na_rep writes missing KPIs as empty cells, as fillna('') did, without</span>
             <span class="c1"># filling float columns with a string (deprecated in pandas 3).</span>
@@ -2144,12 +2145,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_chunk_counters</span><span class="p">[</span><span class="n">counter_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">counter</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="n">part_path</span> <span class="o">=</span> <span class="n">file_path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file_path</span><span class="o">.</span><span class="n">stem</span><span class="si">}</span><span class="s2">_part</span><span class="si">{</span><span class="n">counter</span><span class="si">:</span><span class="s2">05d</span><span class="si">}{</span><span class="n">file_path</span><span class="o">.</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-        <span class="k">try</span><span class="p">:</span>
-            <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">"Parquet render exports require pandas with a parquet engine such as pyarrow."</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
         <span class="n">dataframe</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
         <span class="n">dataframe</span> <span class="o">=</span> <span class="n">dataframe</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">dataframe</span><span class="o">.</span><span class="n">ne</span><span class="p">(</span><span class="s1">''</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
@@ -2187,7 +2183,7 @@
                     <span class="k">else</span> <span class="n">value</span>
                 <span class="p">)</span>
             <span class="p">)</span>
-        <span class="n">dataframe</span><span class="o">.</span><span class="n">to_parquet</span><span class="p">(</span><span class="n">part_path</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">write_parquet</span><span class="p">(</span><span class="n">dataframe</span><span class="p">,</span> <span class="n">part_path</span><span class="p">)</span>
 
 <div class="viewcode-block" id="EpisodeExporter.ensure_output_dir">
 <a class="viewcode-back" href="../../api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.ensure_output_dir">[docs]</a>

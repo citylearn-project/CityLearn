@@ -2361,7 +2361,8 @@ False to split episodes in steps of <cite>episode_time_steps</cite>.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The selected rows, with the columns of <a class="reference internal" href="#citylearn.citylearn.CityLearnEnv.evaluate_v2" title="citylearn.citylearn.CityLearnEnv.evaluate_v2"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_v2()</span></code></a>, in the order of
-<cite>SCORECARD_DEFAULT_KPIS</cite> and then by building name. KPIs that do not apply to the scenario are absent.</p>
+<cite>SCORECARD_DEFAULT_KPIS</cite> and then by building name. A KPI without a meaning in the scenario, such as an
+EV service ratio in a community without EVs, keeps its row with <code class="docutils literal notranslate"><span class="pre">NaN</span></code> as its value.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>

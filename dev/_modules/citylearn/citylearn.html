@@ -3576,7 +3576,8 @@
 <span class="sd">        -------</span>
 <span class="sd">        pandas.DataFrame</span>
 <span class="sd">            The selected rows, with the columns of :py:meth:`evaluate_v2`, in the order of</span>
-<span class="sd">            `SCORECARD_DEFAULT_KPIS` and then by building name. KPIs that do not apply to the scenario are absent.</span>
+<span class="sd">            `SCORECARD_DEFAULT_KPIS` and then by building name. A KPI without a meaning in the scenario, such as an</span>
+<span class="sd">            EV service ratio in a community without EVs, keeps its row with ``NaN`` as its value.</span>
 <span class="sd">        """</span>
 
         <span class="k">if</span> <span class="n">kpis</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
