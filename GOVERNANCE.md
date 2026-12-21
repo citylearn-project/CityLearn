@@ -63,8 +63,10 @@ policy, and the [release notes](docs/releases.md) record each release.
 
 Project work is discussed in public:
 
+- [GitHub Discussions](https://github.com/citylearn-project/CityLearn/discussions),
+  where questions are asked and answered;
 - [GitHub issues and pull requests](https://github.com/citylearn-project/CityLearn/issues),
-  where questions, bug reports and technical decisions are recorded;
+  where bug reports, feature requests and technical decisions are recorded;
 - the [project meetings](https://zoom-lfx.platform.linuxfoundation.org/meetings/citylearn),
   which are open to everyone.
 
