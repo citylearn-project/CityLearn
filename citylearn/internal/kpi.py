@@ -25,6 +25,7 @@ from citylearn.internal import (
 from citylearn.internal import kpi_energy, kpi_equipment, kpi_community, kpi_service_metrics
 from citylearn.internal.histories import default_history
 from citylearn.internal.kpi_catalogue import attach_kpi_metadata
+from citylearn.internal.mobility import is_external_schedule
 from citylearn.internal.service_energy import service_energy_components
 
 from typing import TYPE_CHECKING, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -1727,6 +1728,10 @@ class CityLearnKPIService:
             return False
         if getattr(env, 'rolling_episode_split', False) or getattr(env, 'random_episode_split', False):
             return False
+        if is_external_schedule(sim):
+            # A mobility provider writes no row after the episode, so a session still connected on row
+            # ``end`` has not departed.
+            return False
 
         tracker = getattr(env, 'episode_tracker', None)
         start = getattr(tracker, 'episode_start_time_step', None)
@@ -1885,6 +1890,12 @@ class CityLearnKPIService:
             # row: the loop never reaches that row in a normal episode.
             terminal_step = history_limit
             terminal_countdown = self._ev_last_step_countdown(terminal_step)
+            if is_external_schedule(sim):
+                # A mobility provider writes no row after the episode and frees the charger in the next
+                # one, so a session still connected at the last control step departs in this episode
+                # when its countdown ends at the terminal row, for every split boundary and with or
+                # without SOC carry-over. Countdowns are capped at the episode length.
+                terminal_countdown = 1.0
             ev_ids = getattr(sim, 'electric_vehicle_id', None)
             session_ids = getattr(sim, 'electric_vehicle_session_id', None)
             departure_times = getattr(sim, 'electric_vehicle_departure_time', None)

@@ -70,6 +70,16 @@ def test_agents_package_exports(attr_name: str, canonical_module: str):
     assert getattr(agents_pkg, attr_name) is getattr(canonical, attr_name)
 
 
+def test_mobility_package_exports():
+    import citylearn.mobility as mobility
+    from citylearn.mobility import MobilityInterface, MobilityProvider
+    from citylearn.mobility import provider
+
+    assert set(mobility.__all__) == {"MobilityInterface", "MobilityProvider"}
+    assert MobilityInterface is provider.MobilityInterface
+    assert MobilityProvider is provider.MobilityProvider
+
+
 @pytest.mark.parametrize(
     "snippet",
     [
