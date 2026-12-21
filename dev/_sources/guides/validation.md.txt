@@ -31,7 +31,7 @@ ordinary run never rewrites the saved references.
 
 To run some of them only, name them after `--audits`, for example
 `--audits physics datasets`. The automatic checks run all four on every pull
-request.
+request that changes more than the documentation.
 
 ## Investigate a problem
 
