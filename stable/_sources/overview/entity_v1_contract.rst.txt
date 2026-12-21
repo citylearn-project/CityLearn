@@ -1,16 +1,17 @@
-==================
-Entity v1 Contract
-==================
+=========================
+Entity interface contract
+=========================
 
-CityLearn provides two interfaces:
+This page gives the exact form of the entity interface: the arrays of an observation, the keys of its
+``meta``, the keys of ``env.entity_specs`` and the records that ``step()`` adds to ``info``. The version of
+this form is ``entity_v1``. :doc:`../guides/interfaces_flat_entity` compares the entity and flat interfaces
+and gives the timing rules they share, and :doc:`../guides/observations_reference` lists the columns of each
+table.
 
-* ``interface="flat"``: legacy fixed-size vectors (backward compatible).
-* ``interface="entity"``: canonical table/edge payload for graph, hierarchical and transformer agents.
+Observation
+-----------
 
-Entity mode contract
---------------------
-
-At each step, ``reset()`` and ``step()`` return:
+``reset()`` and ``step()`` return:
 
 .. code-block:: python
 
@@ -31,10 +32,10 @@ At each step, ``reset()`` and ``step()`` return:
            "building_to_pv": np.ndarray,                    # [n_pv, 2]
            "building_to_deferrable_appliance": np.ndarray,  # [n_deferrable_appliances, 2]
            "charger_to_ev_connected": np.ndarray,           # [n_chargers, 2]
-           "charger_to_ev_connected_mask": np.ndarray,
-           # Present only when dataset has charger_state == 2 and incoming EV observations are enabled:
+           "charger_to_ev_connected_mask": np.ndarray,      # [n_chargers]
+           # Present only when the dataset has charger_state == 2 and incoming EV observations are enabled:
            "charger_to_ev_incoming": np.ndarray,            # [n_chargers, 2]
-           "charger_to_ev_incoming_mask": np.ndarray,
+           "charger_to_ev_incoming_mask": np.ndarray,       # [n_chargers]
        },
        "meta": {
            "time_step": int,
@@ -51,11 +52,11 @@ At each step, ``reset()`` and ``step()`` return:
            },
            "forecast_config": dict,
            "topology_version": int,
-           # Included only when an enabled bid-based community_market is active:
+           # Included only when the entity_market bundle is on or the community market clears bids:
            "community_market": dict,
            # Included only when demand_response is enabled:
            "demand_response": dict,
-           # Included only when robustness or entity_robustness is enabled (and not hidden_faults):
+           # These two keys are included only when robustness or the entity_robustness bundle is enabled:
            "robustness": dict,
            "runtime_status": {
                "version": "runtime_status_v1",
@@ -71,74 +72,96 @@ At each step, ``reset()`` and ``step()`` return:
        },
    }
 
-``entity_specs`` provides stable metadata for tooling/model builders:
+The ``temporal_semantics`` strings say when each kind of value is read. Decision-time inputs (calendar,
+current SOC, connected EV request, published prices and weather forecasts, active outages, demand-response
+requests and announced deferrable cycles) are read at the current step ``t``. Realised measurements and
+endogenous observations are read from the settled interval ``t - 1``: they are ``0.0`` at ``t = 0``, when
+``meta["endogenous_time_step"]`` is ``-1``. Topology events at ``time_step=k`` apply after the transition
+``k-1 -> k`` and before observation ``k``. The
+`timing rules <https://www.citylearn.net/guides/interfaces_flat_entity.html#causal-observation-timing-flat-and-entity>`__
+give the full list.
 
-* table IDs and feature names,
-* explicit per-feature unit/bundle/legacy tags (zero ``"unknown"`` units across bundled schemas),
-* sentinel summary (``unavailable: -1.0``, ``unlimited_headroom_kw: 1e6``, ``masked_contract_value: -9999.0``, ``zero_physical: 0.0``),
-* action schemas,
-* edge schemas,
-* topology metadata,
-* temporal semantics contract (``temporal_semantics``),
-* normalization/encoding policy,
-* the optional runtime-status and action-execution subcontracts.
+Under the ``hidden_faults`` observation contract of :doc:`../guides/robustness_reference`, ``meta`` keeps only
+``time_step``, ``endogenous_time_step``, ``seconds_per_time_step``, ``spec_version``,
+``temporal_semantics`` and ``topology_version``, and adds ``agent_observation_contract``.
 
-Runtime status and fault evidence
----------------------------------
+``entity_specs``
+----------------
 
-``runtime_status_v1`` is an additive facts-only extension. It reports current
-entity connections, availability, channel quality, event start step and active
-duration, freshness and the original ``fault_mode``. Active event records do
-not expose future recovery steps (``end_time_step`` is withheld from
-agent-facing observations). It does not emit policy health states such as
-``HEALTHY``, ``STALE`` or ``FAILED``.
+``env.entity_specs`` describes the payload for tools and model builders.
 
-Fault cause and health classification are intentionally separate. For
-example, ``fault_mode="stuck"`` says that a value is frozen; the consumer must
-use its age, semantic type and criticality to decide whether it is degraded or
-stale.
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
 
-The contract keeps these domains separate:
+   * - Key
+     - Content
+   * - ``version``
+     - ``"entity_v1"``.
+   * - ``tables``
+     - For each table: ``ids`` (stable row ids), ``features`` (column names), ``units`` (one unit
+       string per column, never ``"unknown"`` in the public datasets) and ``feature_metadata`` (the unit,
+       bundle and legacy flag of each column).
+   * - ``actions``
+     - For each action table (``building``, ``charger``, ``deferrable_appliance``): ``ids``,
+       ``features`` and ``units``.
+   * - ``edges``
+     - The source and target table of each edge.
+   * - ``observation_bundles``
+     - Whether each bundle is on.
+   * - ``topology``
+     - The topology mode and version, the active ids of each table, the lifecycle fields and the member
+       lifecycle.
+   * - ``temporal_semantics``
+     - The same strings as ``meta["temporal_semantics"]``.
+   * - ``sentinels``
+     - ``unavailable: -1.0``, ``unlimited_headroom_kw: 1e6``, ``masked_contract_value: -9999.0``,
+       ``zero_physical: 0.0``.
+   * - ``normalization``
+     - The simulator does not normalise. The encoding of ids, categories and time, and, for dynamic
+       topology, the relation masks and the advice to keep running statistics per feature outside.
+   * - ``runtime_status_contract``
+     - The runtime status vocabulary: its collections, its event domains and its sparse defaults
+       (availability ``AVAILABLE``, quality ``NOMINAL``).
+   * - ``action_execution_contract``
+     - The stages of the action execution record: ``requested_value``, ``post_channel_value``,
+       ``limited_value``, ``applied_value`` and ``applied_power_kw``.
 
-* asset connection (from actual entity relations),
+Runtime status
+--------------
+
+``meta["runtime_status"]`` (``runtime_status_v1``) reports facts, not a health classification. It gives the
+current entity connections, availability, channel quality, the start step and active duration of each
+event, freshness and the original ``fault_mode``. Active event records do not give ``end_time_step``, so a
+controller cannot read when a fault will end. It does not emit health states such as ``HEALTHY``, ``STALE``
+or ``FAILED``.
+
+Fault cause and health are separate. For example, ``fault_mode="stuck"`` says that a value is frozen; the
+consumer uses its age, meaning and criticality to decide whether it is degraded or stale.
+
+The status keeps these domains apart:
+
+* asset connection (from the actual entity relations),
 * asset availability,
 * sensor channels,
 * actuator channels,
-* community/cloud communication links, and
+* community and cloud communication links, and
 * value-quality perturbations.
 
-Normal charger/EV disconnection is a relation state, not an equipment failure.
-Sparse status collections use the defaults declared by
-``entity_specs["runtime_status_contract"]``.
+A normal charger and EV disconnection is a relation state, not an equipment failure. Collections left
+empty take the defaults declared in ``entity_specs["runtime_status_contract"]``.
 
-Action execution evidence
--------------------------
+Action execution record
+-----------------------
 
-In entity mode, ``step()`` adds ``info["entity_action_execution"]`` with the
-``entity_action_execution_v1`` contract covering building, charger, deferrable
-appliance and escalator actions (``escalator_actions``). Each entry preserves,
-where observable, the requested, post-channel, equipment-limited and physically
-applied command along with device-layer ``limitation_reasons`` (including
-``actuator_channel_modified`` when robustness channel faults alter the command).
-Unobservable values are ``None`` rather than inferred.
+With the entity interface, ``step()`` adds ``info["entity_action_execution"]``
+(``entity_action_execution_v1``). It has one entry per building, charger, deferrable appliance and
+escalator action, with the requested value, the value after channel faults, the value after the equipment
+limits, the value applied and the power applied, and the device-layer ``limitation_reasons`` (including
+``actuator_channel_modified`` when a robustness channel fault changed the command). A value that cannot be
+observed is ``None``, not an estimate.
 
-``info["topology_events_applied"]`` lists topology events applied between the
-current action and returned observation.
+``info["topology_events_applied"]`` lists the topology events applied between the action and the returned
+observation.
 
-Temporal semantics
-------------------
-
-In ``entity_v1``:
-
-* Decision-time inputs (calendar, current SOC, connected EV request, published prices and weather forecasts, active outages, DR and announced deferrable cycles) are read at current control index ``t``.
-* Realized measurements and endogenous observations are read from settled transition ``t - 1`` (emitting ``0.0`` at ``t = 0`` before any interval executes, with ``meta["endogenous_time_step"] == -1`` at ``t = 0`` and ``t - 1`` for ``t > 0``).
-* In dynamic topology mode, events at ``time_step=k`` apply after transition ``k-1 -> k`` and before observation ``k``.
-
-Dynamic topology notes
-----------------------
-
-When ``topology_mode="dynamic"`` (entity mode only), table sizes can grow/shrink during the episode.
-
-* IDs are canonical and stable while entities are active.
-* Relation masks identify valid EV-charger relations each step.
-* Simulator outputs raw values; normalization should be handled externally (running stats per feature).
+Under ``hidden_faults``, ``step()`` adds neither record.

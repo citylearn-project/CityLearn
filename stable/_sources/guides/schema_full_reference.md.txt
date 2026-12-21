@@ -1,9 +1,16 @@
-# Full Reference Schema
+# Full reference schema
 
-[`examples/schema_full_reference.json`](https://github.com/citylearn-project/CityLearn/blob/master/examples/schema_full_reference.json)
-is a complete schema that writes out every option CityLearn reads. It runs as it is from a source checkout: it uses two
-buildings (`Building_1` and `Building_4`) and two EVs of the `citylearn_challenge_2022_phase_all_plus_evs` dataset.
-Copy it, point `root_directory` at your data and change only what you need.
+This page walks through
+[`examples/schema_full_reference.json`](https://github.com/citylearn-project/CityLearn/blob/master/examples/schema_full_reference.json),
+a schema that writes out the keys CityLearn reads. The keys that need files of their own (escalators, LSTM dynamics,
+occupant models, an available-grid-power file) are left empty or `null`, the file has no topology events, and its
+market uses the settlement mechanism, so the double-auction attributes are only in the
+[schema reference](schema_reference.md#uniform_double_auction-attributes-uniformdoubleauction). That page gives the
+full rules of each key, and [The schema](https://www.citylearn.net/overview/schema.html) explains what a schema is.
+
+The file runs as it is from a source checkout: it uses two buildings (`Building_1` and `Building_4`) and two EVs of
+the `citylearn_challenge_2022_phase_all_plus_evs` dataset. Copy it, point `root_directory` at your data and change
+only what you need.
 
 ```python
 from citylearn.citylearn import CityLearnEnv
@@ -11,14 +18,13 @@ from citylearn.citylearn import CityLearnEnv
 env = CityLearnEnv("examples/schema_full_reference.json")
 ```
 
-JSON has no comments, so this page walks through the file section by section. Each block below is a part of the file
-(together they are the whole file), followed by what each key does, its default and its alternatives. The
-[schema reference](schema_reference.md) has the full rules.
+JSON has no comments, so each block below is a part of the file (together they are the whole file), followed by what
+each key does, its default and its alternatives.
 
 How to read the values:
 
-- Where a key has a default, the file uses it. A `null` in device, charger and EV `attributes` means "use the default",
-  including defaults drawn from the random stream.
+- Where a key has a default, the file uses it, except `start_date`, which it fixes to a date as an example. A `null` in
+  device, charger and EV `attributes` means "use the default", including defaults drawn from the random stream.
 - Required keys without a default (file names, sizes, the time window) use the dataset's values.
 - Features that are off by default (community market, demand response, robustness, outages, dynamic topology) are
   written out with `enabled: false` or empty lists, so you can see their shape and turn them on.
@@ -38,7 +44,7 @@ How to read the values:
 
 | Key | Here | Default | Notes and alternatives |
 |---|---|---|---|
-| `root_directory` | dataset folder, relative to the schema file | the schema's folder | Every file name below is read from here. A `dict` schema must set it. The `root_directory` argument overrides it. |
+| `root_directory` | dataset folder, relative to the schema file | the schema's folder | Every file name below is read from here. In a `dict` schema, `null` or a missing key means the current working directory. The `root_directory` argument overrides it. |
 | `random_seed` | `2022` | a new random seed at each construction | Set it for repeatable runs: drawn device parameters, EV initial SOC and drift, noise and random episodes depend on it. |
 | `random_stream_version` | `"v2"` | `"v2"` | The only version; see [Versions](schema_reference.md#versions). |
 | `physics_version` | `2` | `2` | The only version; see [What each version changes](schema_reference.md#what-each-version-changes). |
@@ -92,10 +98,10 @@ How to read the values:
 |---|---|---|---|
 | `time_axis.calendar_file` | `null` | none | A CSV or Parquet calendar with `time_step` and `timestamp_utc`; it sets the dataset step and the exported timestamps. |
 | `timezone` | `null` | none | IANA name such as `"Europe/Lisbon"` for calendar timestamps. |
-| `dataset_seconds_per_time_step` | `null` | inferred from the calendar columns | Declare the data step when `hour`/`minutes`/`seconds` cannot give it. |
+| `dataset_seconds_per_time_step` | `null` | inferred from the calendar file, else from the `hour`, `minutes` and `seconds` columns | Declare the data step when neither can give it. |
 | `dataset_contract_version` | `null` | none | Metadata; a value starting with `portugal-native` selects `shared/calendar.parquet` as calendar. |
 | `terminal_observation_padding` | `false` | `false` | `true` allows files one row short of the window. |
-| `start_date` | `"2024-01-01"` | `"2024-01-01"` | Date of row 0 in exported timestamps. It does not change the simulation. |
+| `start_date` | `"2024-01-01"` | the date that the `month` and `day_type` columns give | Date of row 0 in exported timestamps when there is no calendar file. It does not change the simulation. |
 
 ## Reward and agent
 
@@ -111,8 +117,8 @@ How to read the values:
 
 | Key | Here | Default | Notes and alternatives |
 |---|---|---|---|
-| `reward_function.type` | `RewardFunction` | required | Other classes: `ComfortReward`, `SolarPenaltyReward`, `SolarPenaltyAndComfortReward`, `Electric_Vehicles_Reward_Function`, `OutageUnservedEnergyReward`, `MARL`, `IndependentSACReward`; or an object keyed by building with `"default"`. |
-| `reward_function.attributes` | the two defaults of `RewardFunction` | `{}` | `exponent` raises the import to a power; `charging_constraint_penalty_coefficient` is accepted here but only `Electric_Vehicles_Reward_Function` uses it, to weight charging-limit violations. |
+| `reward_function.type` | `RewardFunction` | required | Other classes: `ComfortReward`, `SolarPenaltyReward`, `SolarPenaltyAndComfortReward`, `Electric_Vehicles_Reward_Function`, `OutageUnservedEnergyReward`, `CostReward`, `MARL`, `IndependentSACReward`; or an object keyed by building with `"default"`. |
+| `reward_function.attributes` | the two defaults of `RewardFunction` | `{}` | `exponent` raises the import to a power; `charging_constraint_penalty_coefficient` is accepted here but only `Electric_Vehicles_Reward_Function` and `CostReward` use it, to weight charging-limit violations. |
 | `agent.type`, `agent.attributes` | `BusinessAsUsualAgent` | none | Used by `env.load_agent()` without arguments. The `citylearn simulate` command uses its `-a` option instead. |
 
 ## Observations
@@ -283,7 +289,8 @@ See the [observation catalogue](schema_reference.md#observations) for what each 
 
 ## Entity bundles and derived forecasts
 
-These keys are read only with `"interface": "entity"`.
+These keys take effect only with `"interface": "entity"`. The bundle names are checked with either interface: a
+misspelt name raises `ValueError`.
 
 ```json
 {
@@ -572,7 +579,7 @@ size them or use `"autosize": true`.
 | `min_discharging_power` | `0.0` | `0` | |
 | `efficiency` | 0.95 | `1.0` | Used where there is no curve. |
 | `charge_efficiency_curve`, `discharge_efficiency_curve` | `null` | none | `[[power fraction, efficiency], ...]`. |
-| `phase_connection` | `null` | `L1` | |
+| `phase_connection` | `null` | `L1` (single phase) | Phase under the electrical service. |
 | `charger_type` | `0` | none | Label only. |
 
 ## Building_1: deferrable appliance and escalators
@@ -602,7 +609,7 @@ size them or use `"autosize": true`.
 | `attributes.trigger_threshold` | `0.5` | `0.5` | An action above it starts the next cycle. |
 | `attributes.nominal_power` | `0.0` | `0.0` | When above 0, every cycle's peak power must fit under it. |
 | `attributes.efficiency` | `null` | drawn, not used | |
-| `escalators` | `{}` | `{}` | Escalators need a passenger file and the flat interface; see [Escalators](schema_reference.md#escalators). |
+| `escalators` | `{}` | `{}` | Escalators need a passenger file; see [Escalators](schema_reference.md#escalators). |
 
 ## Building_1: electrical service
 
@@ -919,7 +926,7 @@ size them or use `"autosize": true`.
 | `render_session_name` | `null` | a timestamp | Subfolder of the exports. |
 | `export_kpis_on_episode_end` | `false` | follows rendering | `true` writes `exported_kpis.csv` at the end of each episode. |
 | `evaluation_window` | `{"enabled": false}` | off | `{"enabled": true, "start": "16:00", "end": "19:00"}` adds the recurring-window KPIs to `evaluate_v2()` and the KPI exports. See [Evaluation window](schema_reference.md#evaluation-window). |
-| `district_electrical_service` | disabled | disabled | `{"enabled": true, "limits": {"import_kw": 50.0, "export_kw": 20.0}}` reports the district feeder exceedances in `evaluate_v2()` without curtailing anything. See [District electrical service](schema_reference.md#district-electrical-service). |
+| `district_electrical_service` | disabled | disabled | `{"enabled": true, "limits": {"import_kw": 50.0, "export_kw": 20.0}}` reports the exceedances of the community feeder in `evaluate_v2()` without curtailing anything. See [District electrical service](schema_reference.md#district-electrical-service). |
 | `export_only_final_episode` | `true` | `true` | For planned multi-episode runs. |
 | `debug_timing` | `false` | `false` | Timing fields in the step `info`. |
 | `check_observation_limits` | `false` | `false` | DEBUG logs for observations outside their bounds. |

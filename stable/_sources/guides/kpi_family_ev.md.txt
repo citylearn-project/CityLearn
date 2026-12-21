@@ -1,0 +1,371 @@
+# KPIs: Electric vehicles
+
+Departure service, charging and vehicle-to-grid (V2G) energy of the electric vehicles at the members' chargers and, on request, EV battery health and wear (`evaluate_v2(include_battery_health_audit=True)`). Every member has the departure and energy rows; without chargers, counts and energies are 0 and rates are undefined.
+
+| | |
+|---|---|
+| KPIs in this family | 74 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`ev_events_departure_count`
+
+> count; building and district rows. Departures with a connected EV and battery, a valid target SOC and a finite departure SOC; the denominator of the `ev_performance` rates and means.
+
+`ev_performance_departure_{soc_deficit,shortfall_beyond_tolerance,soc_surplus,soc_absolute_error}_mean_ratio`
+
+> ratio; building and district rows. Mean over counted departures, in SOC fraction, of max(target − SOC, 0), max(target − tolerance − SOC, 0), max(SOC − target, 0) or |SOC − target|; undefined without departures.
+
+`ev_performance_departure_tolerance_ratio`
+
+> ratio; building and district rows. Configuration echo: the `ev_departure_service_tolerance` setting (default 0.05), not a measurement.
+
+`ev_total_charge{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Gross AC energy drawn by the chargers to charge EVs, including charger losses; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`ev_total_v2g_export{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Gross AC energy delivered by the chargers from EV discharge, after charger losses; not grid export. `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`ev_ratio_to_business_as_usual_{charge,v2g_export}_total_ratio`
+
+> ratio; building and district rows. Control over BAU charge or V2G total, as in the shared rules; because the BAU never uses V2G, the V2G ratio is undefined whenever the controller discharges.
+
+`ev_energy_accounting_connected_soc_gain_kwh`
+
+> kWh; building and district rows. Sum over counted departures of max(departure SOC − arrival SOC, 0) times the nominal battery capacity.
+
+`ev_energy_accounting_shortfall_kwh`
+
+> kWh; building and district rows. Per member, max(SOC gain − charge total, 0): SOC gain not explained by metered charging; the district value is the sum of the member values.
+
+`ev_energy_accounting_unserved_trip_energy_kwh`
+
+> kWh; district rows. Trip energy exceeding the EV battery stock before arrival, summed over realized fixed-trip arrivals whose deficit exceeds max(1e-9, 1e-6 · nominal capacity) kWh while arrival SOC clamps at 0; emitted when fixed-trip replay (`electric_vehicle_trip_energy_kwh`) is active.
+
+`ev_energy_accounting_depleted_trips_count`
+
+> count; district rows. Number of realized fixed-trip arrivals whose trip energy exceeded the EV battery stock before arrival by more than max(1e-9, 1e-6 · nominal capacity) kWh; emitted when fixed-trip replay (`electric_vehicle_trip_energy_kwh`) is active.
+
+`ev_window_net_exchange_control_kwh`
+
+> kWh; building and district rows. Signed net AC energy across EV chargers inside the recurring local `evaluation_window` (positive for charging draw, negative for V2X delivery); emitted only when `evaluation_window.enabled` is true.
+
+`ev_battery_health_terminal_soh_ratio`
+
+> ratio; building and district rows. Opt-in capacity-weighted terminal EV battery state of health in [0, 1] (`include_battery_health_audit=True`). At building level, read at the end of each connected EV's last realized connection, including wear received at other buildings, so building SOH can be below 1 − ev_battery_health_capacity_fade_ratio; at district and portfolio levels, pooled over unique eligible fleet EVs by nominal capacity (equal to 1 − fade ratio); undefined when nominal capacity ≤ 0.
+
+`ev_battery_health_capacity_fade_kwh`
+
+> kWh; building and district rows. Opt-in cumulative EV battery capacity lost to degradation in [kWh] (`include_battery_health_audit=True`), attributed to executed transfers at the member's chargers at building level and summed over unique eligible fleet EVs at district and portfolio levels.
+
+`ev_battery_health_capacity_fade_ratio`
+
+> ratio; building and district rows. Opt-in fraction of nominal EV battery capacity lost to degradation in [0, 1] (`include_battery_health_audit=True`), from executed transfers over realized connected EV capacity at building level and pooled over unique eligible fleet EV nominal capacity at district and portfolio levels; undefined when nominal capacity ≤ 0.
+
+`ev_battery_health_equivalent_full_cycles_count`
+
+> count; building and district rows. Opt-in equivalent full cycles of EV batteries from accepted gross battery-terminal throughput over (2 · nominal capacity) (`include_battery_health_audit=True`), attributed to executed transfers over realized connected EV capacity at building level and pooled over unique eligible fleet EV nominal capacity at district and portfolio levels; undefined when nominal capacity ≤ 0 (whereas `Battery.equivalent_full_cycles` returns `0.0`).
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Electric vehicles" of the
+[KPIs reference](kpis_reference.md#electric-vehicles), which also has the rules shared by all the families.
+
+These rows measure the state of charge (SOC) EVs have when they leave, the energy the chargers exchange with them, and (when `evaluate_v2(include_battery_health_audit=True)` is passed) EV battery state of health, capacity fade and equivalent full cycles. Every member emits the departure and energy rows. A member without chargers reports 0 for counts and energies, and undefined rates. All values cover the member's active window. Units, naming and the BAU variants follow the [shared rules](kpis_reference.md#shared-rules).
+
+### Departures
+
+A departure is recorded at step `t` when an EV is connected at `t` and any of the following holds:
+- at `t + 1` the charger is free;
+- the session id or the EV id changes;
+- the schedule has no session ids and the countdown to departure resets: it is at most 1 at `t` and increases at `t + 1`;
+- `t` is the last step of the member's window (the last control step of the episode, or the step before the member leaves) and the countdown is in [0, 1], or in [0, 2] when another `episode_split_boundary='disjoint'` split of the simulation follows the episode. These are the sessions that leave before the next control step, which comes one row after the last step, or two rows after it before a following `'disjoint'` split, whose row in between is never controlled. The last window of a simulation, a single episode, rolling and explicit-list splits, and a window that ends before its episode does all use [0, 1], so a run that is not split does not depend on the boundary. The last step scores them with the SOC the controller reached. With `evaluate_v2()` in the middle of an episode, the window ends at the current step.
+
+Each session is counted once over consecutive episodes. A departure at step 0 of an episode is not counted when the same session was already connected on the row before step 0: the same session or EV id there, and, without ids, no countdown reset from [0, 1]. Between consecutive episodes that row is the last control step of the episode before under `'shared'`, and the row between the two episodes under `'disjoint'`, so the episode before has already counted the session at its last step, and step 0 would only score the SOC set at reset. The rule looks only at that row, so it also applies with `rolling_episode_split` or an explicit list of `episode_time_steps`, where the row before step 0 may belong to no simulated episode and the session is then not counted. The first episode of a simulation has no row before step 0.
+
+With `ev_soc_carryover=True`, an episode that continues the previous one in time starts each EV from the SOC it reached at the end of that episode, so a session connected across the boundary keeps its charge and is scored where it really leaves. Which splits carry depends on the split mode. Sequential splits carry. Random and rolling splits never carry, even when a random pick happens to follow the previous episode, and the env warns once that the setting has no effect there. An explicit list of `episode_time_steps` carries only when a window starts exactly on the previous window's last row under `'shared'`, or on the row after it under `'disjoint'`. So under the default `'shared'` a list without a gap, such as `[(1900, 1949), (1950, 1999)]`, does not carry, while `[(1900, 1949), (1949, 1999)]` does; under `'disjoint'` the list without a gap carries. Only the session connected across the boundary takes the carried SOC in place of the schedule's, at the new episode's first step. Every later arrival in the episode, the same EV arriving again included, takes the arrival SOC of the file. An arrival with no arrival SOC in the file keeps the EV's simulated SOC, as in one run, and at step 0 of a carried episode that is the carried SOC. Only the EV battery state (connected SOC with exact gap standby decay across `'disjoint'` boundaries, plus degraded capacity / SOH) is carried: stationary batteries, thermal storage, indoor temperatures and deferrable appliances still start every episode from their initial state. The setting is a trade-off. Off, every episode is independent of the ones before it, but a session that crosses a boundary loses the charge it received. On, that charge is kept, but an episode that continues the previous one depends on what the previous controller did, so its KPIs are no longer those of an independent episode. The two rules above change accordingly. When the next episode starts on this episode's last row (consecutive `'shared'` splits), the last step only counts a countdown of 0, and a session still connected on that row is counted by the next episode. When it starts on the row after (consecutive `'disjoint'` splits), the last step counts a countdown in [0, 1]. Step 0 of an episode that started from carried SOC does not skip a session connected on the row before it. The carried SOC, or the simulated SOC of a step-0 arrival without a file SOC, is the session's start SOC in the new episode for every EV KPI: met departures, feasibility and the connected SOC gain of the energy accounting all start from it, so the charge of the previous episode is not counted again. Summed over the episodes, the departures, the met departures and the feasibility classes then match one run, except for a session whose arrival SOC one run cannot resolve and reports as unknown, which the split resolves from the carried SOC. The connected SOC gain is each episode's own gain: a session that charges before the boundary and leaves after it has that charge in neither episode, so the sum over the episodes is lower than in one run (2,412 against 6,120 kWh for 30 × 24 `'shared'` splits on the dataset below) and is not comparable with it. Under `'shared'` a session reaches the boundary row with the same SOC as in one run; the controller can still act differently at step 0 than one run does at that row, so energy totals can differ slightly. Under `'disjoint'` the row between two episodes is never controlled, so a session connected across it reaches step 0 up to one charging step behind one run (between 0 and 0.086 SOC on this dataset). On `citylearn_challenge_2022_phase_all_plus_evs` with the BAU from step 1900, the met departures of 2 × 100 and 30 × 24 `'disjoint'` splits are 70 and 224, the same as one run, while without carry-over they are 70 and 168.
+
+The target SOC is read at `t`. A target in (1, 100] is taken as a percentage and divided by 100. A target outside [0, 1] after that, or a missing one, is invalid.
+
+The `ev_events` and `ev_performance` rows count a departure only when all of these hold:
+- an EV with a battery is connected;
+- the target is valid;
+- the battery SOC at `t` is finite.
+
+`ev_events_departure_count` is the number of such departures. The other rows use these symbols:
+
+```text
+s      = battery SOC at the departure step (fraction 0-1)
+s*     = target SOC
+tol_s  = ev_departure_service_tolerance   (default 0.05, >= 0)
+tol_w  = ev_departure_within_tolerance    (default 0.05, >= 0)
+tol_t  = min(0.005, tol_s)
+eps    = 1e-6
+
+met              : s* - s <= tol_t + eps
+min_acceptable   : s + tol_s + eps >= s*
+within_tolerance : |s - s*| <= tol_w + eps
+
+deficit   = max(s* - s, 0)
+shortfall = max(s* - tol_s - s, 0)
+surplus   = max(s - s*, 0)
+abs_error = |s - s*|
+```
+
+- **Rates:** `ev_performance_departure_{success,min_acceptable,within_tolerance}_ratio` is the count meeting the condition divided by `ev_events_departure_count`.
+- **Means:** the `*_mean_ratio` rows are the means of deficit, shortfall, surplus and absolute error over the same departures, as SOC fractions.
+- **Undefined values:** both rates and means are undefined without departures.
+
+`tol_t` is the service tolerance of the EV target, 0.005 SOC (0.5 %), held by the constant
+`EV_SERVICE_SOC_TOLERANCE` in `citylearn.electric_vehicle`. The rule-based baselines stop charging 0.001
+below the target, so their cars count as meeting it. It is capped by `tol_s` so that met never exceeds
+min_acceptable. The deficit, surplus, absolute-error and shortfall means stay exact.
+
+The counts are ordered: met ≤ min_acceptable ≤ departures, and within_tolerance ≤ departures. Met and within_tolerance are not ordered relative to each other: an EV charged above the band is met but not within tolerance.
+
+### Legacy feasibility
+
+The `ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` rows say whether each threshold could be reached. A threshold is feasible when an isolated single-charger replay reaches it (not a joint multi-EV feasibility check). `target` and `min_acceptable` are lower-bound tests, while `within_tolerance` is two-sided:
+
+```text
+threshold_target         = max(s* - tol_t, 0)
+threshold_min_acceptable = max(s* - tol_s, 0)
+within_lower             = max(s* - tol_w, 0)
+within_upper             = min(s* + tol_w, 1)
+
+feasible (target, min_acceptable) : s_max_replay + eps >= threshold
+feasible (within_tolerance)       : (s_max_replay + eps >= within_lower) and (s_min_replay - eps <= within_upper)
+```
+
+The replay works as follows:
+- **Start.** It starts from the EV's arrival SOC at the beginning of the connected session. That SOC is the dataset value, or else the simulated SOC at the session start.
+- **Maximum charge (`s_max_replay`).** It charges at the charger's maximum power at every connected step, through the charger efficiency and a copy of the battery model.
+- **Minimum reachable SOC (`s_min_replay`).** Used for the `within_tolerance` upper bound `within_upper`. When `s_arrival <= within_upper + eps`, no discharging is needed and `s_min_replay = s_arrival`; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and limits.
+- **Power limits (single-charger).** Each charger session is replayed independently against the building and phase headroom (non-joint across multiple EVs). When the building enforces charging constraints, the power is capped by the import/export headroom of the building and of the charger's phase. Power is set to zero at power-outage steps unconditionally (even when charging constraints are disabled), and the charger's minimum-power deadband always applies.
+- **Permissive cases.** A lower-bound threshold of 0 counts as feasible (and `within_tolerance` also checks the upper bound when `s_arrival > within_upper + eps`). So does a departure whose battery capacity, charger power, step length or arrival SOC is missing or invalid.
+- **Identity.** As a result, feasible + infeasible = `ev_events_departure_count` for every threshold.
+
+The `ev_performance_*_feasible_ratio` rows divide the departures that met the threshold among the feasible ones by the feasible count. They are undefined when the feasible count is 0.
+
+### Tolerance row
+
+`ev_performance_departure_tolerance_ratio` is a configuration echo. It reports the `ev_departure_service_tolerance` setting, the same value at every building and district, whatever the simulation did. It is not a measurement. The `ev_departure_within_tolerance` setting has no row. Both settings are also in the environment metadata.
+
+### Charge and V2G totals
+
+The totals are gross energies on the AC side of the charger, summed over chargers and steps:
+
+```text
+ac_t = battery energy change at t / eta_c   when charging
+ac_t = battery energy change at t * eta_c   when discharging   (negative)
+
+ev_total_charge_kwh     = sum_t max(ac_t, 0)
+ev_total_v2g_export_kwh = sum_t max(-ac_t, 0)
+```
+
+`eta_c` is the charger efficiency.
+- **Gross:** charge and discharge within one step are accumulated separately and never netted.
+- **Losses:** the charge total includes the charger losses.
+- **Not grid export:** the V2G total is the energy the EVs deliver through the charger, wherever it is used. It is not grid export: a member can use V2G energy itself, and only the member's net exchange shows what crosses the grid boundary.
+- **Fallback:** a charger without gross records uses the positive and negative parts of its electricity consumption instead.
+
+### Window net exchange
+
+When `evaluation_window.enabled` is true, `ev_window_net_exchange_control_kwh` reports the signed net AC energy across the chargers inside the recurring local window:
+
+```text
+ev_window_net_exchange_control_kwh = Σ_t w_t · ac_net,t
+```
+
+`w_t` is the step overlap weight from the [recurring evaluation window](kpis_reference.md#recurring-evaluation-window), and `ac_net,t` is the signed AC electricity consumption of the active chargers at step `t` (positive when charging EVs, negative when delivering V2X energy to the building or grid). Members without EV chargers report `0.0` when `H_W > 0`. When `H_W = 0`, the value is undefined (`NaN`). District and portfolio values sum the signed member and community values, and the portfolio value is undefined if any community value is undefined.
+
+### Energy accounting
+
+```text
+connected_soc_gain_kwh = sum over counted departures of max(s - s_arrival, 0) * C
+shortfall_kwh (member) = max(connected_soc_gain_kwh - ev_total_charge_kwh, 0)
+```
+
+- **Inputs:** `s_arrival` is the arrival SOC used by the legacy replay, and `C` is the nominal battery capacity, not the degraded capacity.
+- **Meaning:** the shortfall flags SOC gain that metered charging does not explain.
+- **Coverage:** the charge total covers every step in the window, including sessions with no counted departure, so the check is one-sided.
+
+When fixed-trip replay (`electric_vehicle_trip_energy_kwh`) is active on at least one charger schedule, `evaluate_v2()` also emits two district-level accounting rows for arrivals whose recorded trip energy exceeds the simulated battery stock before arrival:
+
+```text
+tol_i      = max(1e-9, 1e-6 · C_i)
+deficit_k  = trip_k − max(s_before,k, 0) · C_i
+district_ev_energy_accounting_unserved_trip_energy_kwh = Σ_{k : deficit_k > tol_i} deficit_k
+district_ev_energy_accounting_depleted_trips_count     = count of realized fixed-trip arrivals k with deficit_k > tol_i
+```
+
+Here `C_i` is the nominal capacity of EV battery `i` in `kWh`, and `s_before,k` is the simulated pre-trip battery SOC fraction before deducting `trip_k`. The tolerance `tol_i` matches `float32` battery SOC resolution so exact-capacity trips record zero deficit while the physical arrival SOC clamps at `0.0`. Both rows cover realized arrivals over the executed control window (`0 ≤ t < time_step`), including a skipped `disjoint` boundary trip carried into episode step `0` once step `0` executes.
+
+### Battery health and wear
+
+Every `Battery` instance (stationary storage and `ElectricVehicle.battery`) exposes four read-only health and wear properties: `current_state_of_health` (dimensionless ratio in `[0, 1]`, `clip(degraded_capacity / capacity, 0, 1)`, returning `1.0` when `capacity <= 0` or before the first step), `state_of_health` (`float64` array of dimensionless ratios in `[0, 1]` up to `time_step + 1`, returning ones when `capacity <= 0` and `[1.0]` before the first step), `equivalent_full_cycles` (dimensionless cycle count `(Σ charge + Σ discharge) / (2 · capacity)`, returning `0.0` before the first step and `0.0` when `capacity <= 0`, whereas the cycle KPIs `*_battery_health_equivalent_full_cycles_count` and `*_ev_battery_health_equivalent_full_cycles_count` are undefined when nominal capacity is zero), and `capacity_fade_kwh` (cumulative capacity lost to degradation in `kWh`, `max(0, capacity − degraded_capacity)`, returning `0.0` when `capacity <= 0` or before the first step). Stationary battery wear KPIs are reported by the [Batteries](kpis_reference.md#batteries) family.
+
+Passing `evaluate_v2(include_battery_health_audit=True)` (default `False`) emits four opt-in `ev_battery_health_*` rows for EV batteries:
+
+```text
+C_i      = nominal capacity of EV battery i (> 0), in kWh
+T_i      = Σ_t (charge_i,t + discharge_i,t), accepted gross battery-terminal energy in kWh
+C_deg,i  = clip(degraded capacity of EV battery i, 0, C_i), in kWh
+fade_i   = max(0, C_i − C_deg,i), in kWh
+
+ev_battery_health_terminal_soh_ratio             = clip(Σ_i C_deg,i / Σ_i C_i, 0, 1)      undefined when Σ_i C_i ≤ 0
+ev_battery_health_capacity_fade_kwh              = Σ_i fade_i                             0 when Σ_i C_i ≤ 0
+ev_battery_health_capacity_fade_ratio            = clip(Σ_i fade_i / Σ_i C_i, 0, 1)       undefined when Σ_i C_i ≤ 0
+ev_battery_health_equivalent_full_cycles_count   = Σ_i T_i / (2 · Σ_i C_i)                undefined when Σ_i C_i ≤ 0
+```
+
+At building level, `building_ev_battery_health_*` uses only realized connections (`past_connected_evs[t]`) and executed transfers during the member's active executed steps (`0 ≤ t < time_step`). Throughput and capacity loss are attributed strictly to the building whose charger executed each transfer, `Σ C_i` counts once each unique EV (`capacity > 0`) that actually connected at that building, and `building_ev_battery_health_terminal_soh_ratio` reads each connected EV's degraded capacity at the end of its last actual connection at that building. EVs listed only in disconnected charger schedules (or only on unexecuted steps) are excluded (`capacity_fade_kwh = 0`, ratios and cycles undefined when no EV actually connects).
+
+Because `building_ev_battery_health_terminal_soh_ratio` reflects cumulative battery state at the EV's last connection at that building (including wear received at other buildings), while `building_ev_battery_health_capacity_fade_ratio` counts only wear from transfers executed at that building, building SOH can be below `1 − building_ev_battery_health_capacity_fade_ratio` (whereas at district and portfolio levels SOH equals `1 − capacity_fade_ratio`). For example, when a `60 kWh` EV (`capacity_loss_coefficient = 1e-3`) charges `6 kWh` at `Building_1` in step `0` (`0.05` equivalent full cycles, `0.003 kWh` fade, fade ratio `0.00005`, terminal SOH `59.997 / 60 = 0.99995`) and then connects at `Building_2` in step `1` with `0 kWh` exchanged, `Building_2` reports `0.0` equivalent full cycles, `0.0 kWh` fade, `0.0` fade ratio, and `0.99995` terminal SOH from the cumulative wear carried into `Building_2`. If the same EV then charges another `6 kWh` at `Building_2` in step `2` (degrading further to `59.994 kWh`), `Building_1` keeps terminal SOH `0.99995` from its last actual connection in step `0`, while `Building_2` updates to `59.994 / 60 = 0.99990`.
+
+### District and portfolio
+
+**District:**
+- counts, energies and the SOC gain are sums over members;
+- rates and means are recomputed from the summed numerators and denominators;
+- the shortfall is the sum of the member shortfalls, each already clipped at 0, not the clip of the district totals;
+- `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count` are accumulated directly across the district EV fleet when fixed-trip replay is active;
+- the tolerance row is the configured value;
+- the opt-in `ev_battery_health_*` rows pool the district EV fleet population, defined as the unique eligible EVs with `capacity > 0` (`electric_vehicles` in static topology, or the EVs that entered participation during the episode, `electric_vehicles` union suspended EVs, in dynamic topology), counting each eligible EV once regardless of how many buildings it visits (eligible fleet EVs that never connect contribute their nominal capacity with zero throughput, zero fade and terminal SOH `1.0`).
+
+**Portfolio:**
+- counts, energies and `portfolio_ev_battery_health_capacity_fade_kwh` are summed;
+- the departure rates and means are pooled: weighted by `ev_events_departure_count`, or by the matching `*_feasible_count` for the feasible rates;
+- `portfolio_ev_battery_health_terminal_soh_ratio`, `portfolio_ev_battery_health_capacity_fade_ratio` and `portfolio_ev_battery_health_equivalent_full_cycles_count` are pooled by nominal EV battery capacity from the communities' capacity and fade/cycle totals (undefined when total nominal EV capacity is zero);
+- the ratios to the BAU are ratios of the summed totals;
+- the tolerance row is the mean of the communities' settings weighted by community `weight`.
+
+### Which KPI to use
+
+To compare controllers on departure service, use the [EV departure audit](kpis_reference.md#ev-departure-audit) ratios, which the default scorecard reports:
+- `ev_departure_audit_min_acceptable_service_feasible_ratio` for service;
+- `ev_departure_audit_within_tolerance_service_feasible_ratio` for target accuracy.
+
+To evaluate EV battery wear from charging and V2G dispatch, pass `include_battery_health_audit=True` and report `ev_battery_health_terminal_soh_ratio` and `ev_battery_health_capacity_fade_kwh` alongside `ev_battery_health_equivalent_full_cycles_count`.
+
+The legacy feasible rates count departures with missing data as feasible, and they do not report how many departures could be judged. Keep the `ev_performance` rows for continuity with earlier results.
+
+`ev_performance_departure_min_acceptable_ratio` and `ev_departure_audit_min_acceptable_service_observed_ratio` are equal in a static topology when every departure SOC lies in [0, 1].
+
+### Known limits
+
+- Because the BAU never uses V2G, `ev_ratio_to_business_as_usual_v2g_export_total_ratio` is undefined whenever the controller discharges an EV.
+- Under dynamic topology, the `ev_events` rows also count departures at historical chargers that are inactive at that step, which the audit skips.
+- The legacy feasibility replay applies building and phase limits only when the building enforces charging constraints.
+
+## Older names
+
+These rows are kept so that existing studies still run. A new study uses the name given as
+the replacement.
+
+`ev_events_departure_{met,min_acceptable,within_tolerance}_count`
+
+> Use `ev_departure_audit_{target,min_acceptable,within_tolerance}_service_met_count` instead.
+
+`ev_events_departure_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count`
+
+> Use `ev_departure_audit_{target,min_acceptable,within_tolerance}_{feasible,infeasible}_count` instead.
+
+`ev_performance_departure_{success,min_acceptable,within_tolerance}_ratio`
+
+> Use `ev_departure_audit_{target,min_acceptable,within_tolerance}_service_observed_ratio` instead.
+
+`ev_performance_departure_{success,min_acceptable,within_tolerance}_feasible_ratio`
+
+> Use `ev_departure_audit_{target,min_acceptable,within_tolerance}_service_feasible_ratio` instead.
+
+## Every name
+
+```text
+building_ev_battery_health_capacity_fade_kwh
+building_ev_battery_health_capacity_fade_ratio
+building_ev_battery_health_equivalent_full_cycles_count
+building_ev_battery_health_terminal_soh_ratio
+building_ev_energy_accounting_connected_soc_gain_kwh
+building_ev_energy_accounting_shortfall_kwh
+building_ev_events_departure_count
+building_ev_events_departure_met_count
+building_ev_events_departure_min_acceptable_count
+building_ev_events_departure_min_acceptable_feasible_count
+building_ev_events_departure_min_acceptable_infeasible_count
+building_ev_events_departure_target_feasible_count
+building_ev_events_departure_target_infeasible_count
+building_ev_events_departure_within_tolerance_count
+building_ev_events_departure_within_tolerance_feasible_count
+building_ev_events_departure_within_tolerance_infeasible_count
+building_ev_performance_departure_min_acceptable_feasible_ratio
+building_ev_performance_departure_min_acceptable_ratio
+building_ev_performance_departure_shortfall_beyond_tolerance_mean_ratio
+building_ev_performance_departure_soc_absolute_error_mean_ratio
+building_ev_performance_departure_soc_deficit_mean_ratio
+building_ev_performance_departure_soc_surplus_mean_ratio
+building_ev_performance_departure_success_feasible_ratio
+building_ev_performance_departure_success_ratio
+building_ev_performance_departure_tolerance_ratio
+building_ev_performance_departure_within_tolerance_feasible_ratio
+building_ev_performance_departure_within_tolerance_ratio
+building_ev_ratio_to_business_as_usual_charge_total_ratio
+building_ev_ratio_to_business_as_usual_v2g_export_total_ratio
+building_ev_total_charge_business_as_usual_kwh
+building_ev_total_charge_delta_to_business_as_usual_kwh
+building_ev_total_charge_kwh
+building_ev_total_v2g_export_business_as_usual_kwh
+building_ev_total_v2g_export_delta_to_business_as_usual_kwh
+building_ev_total_v2g_export_kwh
+building_ev_window_net_exchange_control_kwh
+district_ev_battery_health_capacity_fade_kwh
+district_ev_battery_health_capacity_fade_ratio
+district_ev_battery_health_equivalent_full_cycles_count
+district_ev_battery_health_terminal_soh_ratio
+district_ev_energy_accounting_connected_soc_gain_kwh
+district_ev_energy_accounting_depleted_trips_count
+district_ev_energy_accounting_shortfall_kwh
+district_ev_energy_accounting_unserved_trip_energy_kwh
+district_ev_events_departure_count
+district_ev_events_departure_met_count
+district_ev_events_departure_min_acceptable_count
+district_ev_events_departure_min_acceptable_feasible_count
+district_ev_events_departure_min_acceptable_infeasible_count
+district_ev_events_departure_target_feasible_count
+district_ev_events_departure_target_infeasible_count
+district_ev_events_departure_within_tolerance_count
+district_ev_events_departure_within_tolerance_feasible_count
+district_ev_events_departure_within_tolerance_infeasible_count
+district_ev_performance_departure_min_acceptable_feasible_ratio
+district_ev_performance_departure_min_acceptable_ratio
+district_ev_performance_departure_shortfall_beyond_tolerance_mean_ratio
+district_ev_performance_departure_soc_absolute_error_mean_ratio
+district_ev_performance_departure_soc_deficit_mean_ratio
+district_ev_performance_departure_soc_surplus_mean_ratio
+district_ev_performance_departure_success_feasible_ratio
+district_ev_performance_departure_success_ratio
+district_ev_performance_departure_tolerance_ratio
+district_ev_performance_departure_within_tolerance_feasible_ratio
+district_ev_performance_departure_within_tolerance_ratio
+district_ev_ratio_to_business_as_usual_charge_total_ratio
+district_ev_ratio_to_business_as_usual_v2g_export_total_ratio
+district_ev_total_charge_business_as_usual_kwh
+district_ev_total_charge_delta_to_business_as_usual_kwh
+district_ev_total_charge_kwh
+district_ev_total_v2g_export_business_as_usual_kwh
+district_ev_total_v2g_export_delta_to_business_as_usual_kwh
+district_ev_total_v2g_export_kwh
+district_ev_window_net_exchange_control_kwh
+```
+
+## Next
+
+[KPIs: EV departure audit](kpi_family_ev_departure_audit.md)

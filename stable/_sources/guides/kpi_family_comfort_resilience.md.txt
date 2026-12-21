@@ -1,0 +1,183 @@
+# KPIs: Comfort and resilience
+
+Older rows on thermal comfort and on resilience to power outages, for each building, always present. The community value is the plain mean of the building values. For discomfort, use `district_thermal_service_audit_discomfort_ratio`.
+
+| | |
+|---|---|
+| KPIs in this family | 24 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`comfort_resilience_discomfort_{cold,hot}_ratio`
+
+> ratio; building and district rows. Share of evaluated occupied steps that are too cold (T < T_heat − band) or too hot (T > T_cool + band); undefined when no occupied step is evaluated. The district value is the mean of the building values.
+
+`comfort_resilience_discomfort_{cold,hot}_delta_{min,max,average}_c`
+
+> degC; building and district rows. Minimum, maximum and mean distance from the set point over the too-cold (T_heat − T) or too-hot (T − T_cool) steps; always positive and larger than the band, undefined when there is no such step. The district value is the mean of the building values, not a district minimum or maximum.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Comfort and resilience" of the
+[KPIs reference](kpis_reference.md#comfort-and-resilience), which also has the rules shared by all the families.
+
+The `comfort_resilience` rows measure the thermal comfort of occupants and the service lost during
+power outages, for each building. They are always emitted. They keep the definitions of the legacy
+`evaluate()` cost functions (`discomfort_*`, `one_minus_thermal_resilience_proportion`,
+`*_normalized_unserved_energy_total`), so values stay comparable with earlier releases. To compare
+controllers, use the [thermal-service audit](kpis_reference.md#thermal-service-audit) instead (see the canonical choice below).
+Units, naming and the handling of undefined values follow the [shared rules](kpis_reference.md#shared-rules). None of these
+rows has a business-as-usual variant.
+
+**Comfort band and steps.** All series are taken over the executed time steps of the building:
+
+```text
+T_t       indoor dry-bulb temperature                         [degC]
+T_heat,t  heating set point,  T_cool,t  cooling set point     [degC]
+band_t    comfort band: the building's comfort_band series (dataset column comfort_band,
+          2.0 degC when absent), or the comfort_band argument of evaluate_v2(), which replaces it
+N_t       occupant count
+outage_t  power-outage signal
+
+evaluated_t = N_t finite and N_t > 0
+              and T_t, T_heat,t, T_cool,t, band_t finite
+              and band_t >= 0 and T_heat,t <= T_cool,t
+cold_t      = evaluated_t and T_t < T_heat,t - band_t
+hot_t       = evaluated_t and T_t > T_cool,t + band_t
+```
+
+Only occupied steps are evaluated. A step is comfortable when
+`T_heat - band <= T <= T_cool + band`.
+
+**Buildings without set points.** When a building's dataset has no
+`indoor_dry_bulb_temperature_cooling_set_point` or no
+`indoor_dry_bulb_temperature_heating_set_point` column, the simulation and the observations use a set point
+of 0 °C. The comfort KPIs do not judge comfort against that default: they read `T_heat` and `T_cool` as
+undefined, so no step of the building is evaluated. Every discomfort ratio, delta and outage ratio of the
+building is then undefined, in `evaluate_v2()`, `evaluate()` and the
+[thermal-service audit](kpis_reference.md#thermal-service-audit), and the district skips the building. Among the
+bundled datasets, `pt_rec_*` have no set-point columns and have occupants, so their comfort KPIs are
+undefined. The 2020–2022 challenge datasets and the three-phase demos have no set-point columns either,
+but their buildings have no occupants, so their comfort KPIs were already undefined.
+
+**Discomfort ratios.**
+
+```text
+discomfort_overall_ratio = count(cold or hot) / count(evaluated)
+discomfort_cold_ratio    = count(cold)        / count(evaluated)
+discomfort_hot_ratio     = count(hot)         / count(evaluated)
+```
+
+They are undefined when no step is evaluated.
+
+**Discomfort deltas.** The deltas are distances from the set point, not from the band edge. Both are
+positive, and every delta is larger than the band:
+
+```text
+cold delta_t = T_heat,t - T_t   over cold steps   (> band_t > 0)
+hot delta_t  = T_t - T_cool,t   over hot steps    (> band_t > 0)
+discomfort_{cold,hot}_delta_{min,max,average}_c = min, max, mean of the delta over those steps
+```
+
+They are undefined when there is no cold (or hot) step.
+
+**Outage variants.**
+
+```text
+outage step_t = outage_t finite and outage_t > 0
+one_minus_thermal_ratio = count(evaluated and outage step and (cold or hot))
+                        / count(evaluated and outage step)
+```
+
+It is undefined when no occupied outage step is evaluated.
+
+The unserved-energy ratios cover four end uses, i = cooling, heating, domestic hot water (DHW) and
+non-shiftable load. For end use i, `e_i,t` is the expected energy (the demand) and `s_i,t` the served energy
+(from the device plus storage), in kWh:
+
+```text
+E_t = sum_i e_i,t
+S_t = sum_i min(e_i,t, s_i,t)          (serving one end use never offsets a shortfall in another)
+E_t, S_t := 0 when not finite; both clipped at 0
+U_t = max(E_t - S_t, 0)
+
+unserved_energy_annual_normalized_ratio = sum_t U_t / sum_t E_t
+unserved_energy_outage_normalized_ratio = sum_{outage_t != 0} U_t / sum_{outage_t != 0} E_t
+```
+
+Both ratios are 0, not undefined, when their denominator is 0. The outage ratio is therefore 0 in any run
+without outages.
+
+**District and portfolio.** The district value of every `comfort_resilience` row is the plain mean of the
+building values; buildings with an undefined value are skipped. Each building counts once, whatever its
+number of occupied steps. The district `max` delta is therefore the mean of the building maxima, not the
+largest district delta. In the portfolio, the ratios are means of the community values weighted by the
+community `weight`, and the `_c` deltas are not carried over.
+
+**Canonical choice.** Per building, `comfort_resilience_discomfort_overall_ratio` and
+`thermal_service_audit_discomfort_ratio` are equal. So are `resilience_one_minus_thermal_ratio` and
+`thermal_service_audit_outage_discomfort_ratio`. At district level they differ: here a mean of building
+ratios, there a ratio of summed counts. The canonical discomfort KPI is
+`district_thermal_service_audit_discomfort_ratio`. The `comfort_resilience` rows remain useful for continuity
+with legacy results and for the min/max/mean discomfort deltas, which the audit does not provide.
+
+Known limits:
+- A building with few occupied steps weighs as much in the district mean as a fully occupied one.
+- The unserved-energy ratios read 0 when no service energy was expected, which cannot be told apart from full service.
+- An interval with an invalid served energy counts as unserved here, but is left out by the audit.
+
+## Older names
+
+These rows are kept so that existing studies still run. A new study uses the name given as
+the replacement.
+
+`comfort_resilience_discomfort_overall_ratio`
+
+> Use `thermal_service_audit_discomfort_ratio` instead.
+
+`comfort_resilience_resilience_one_minus_thermal_ratio`
+
+> Use `thermal_service_audit_outage_discomfort_ratio` instead.
+
+`comfort_resilience_resilience_unserved_energy_{outage,annual}_normalized_ratio`
+
+> Use `thermal_service_audit_{outage_unserved_service,unserved_service}_ratio` instead.
+
+## Every name
+
+```text
+building_comfort_resilience_discomfort_cold_delta_average_c
+building_comfort_resilience_discomfort_cold_delta_max_c
+building_comfort_resilience_discomfort_cold_delta_min_c
+building_comfort_resilience_discomfort_cold_ratio
+building_comfort_resilience_discomfort_hot_delta_average_c
+building_comfort_resilience_discomfort_hot_delta_max_c
+building_comfort_resilience_discomfort_hot_delta_min_c
+building_comfort_resilience_discomfort_hot_ratio
+building_comfort_resilience_discomfort_overall_ratio
+building_comfort_resilience_resilience_one_minus_thermal_ratio
+building_comfort_resilience_resilience_unserved_energy_annual_normalized_ratio
+building_comfort_resilience_resilience_unserved_energy_outage_normalized_ratio
+district_comfort_resilience_discomfort_cold_delta_average_c
+district_comfort_resilience_discomfort_cold_delta_max_c
+district_comfort_resilience_discomfort_cold_delta_min_c
+district_comfort_resilience_discomfort_cold_ratio
+district_comfort_resilience_discomfort_hot_delta_average_c
+district_comfort_resilience_discomfort_hot_delta_max_c
+district_comfort_resilience_discomfort_hot_delta_min_c
+district_comfort_resilience_discomfort_hot_ratio
+district_comfort_resilience_discomfort_overall_ratio
+district_comfort_resilience_resilience_one_minus_thermal_ratio
+district_comfort_resilience_resilience_unserved_energy_annual_normalized_ratio
+district_comfort_resilience_resilience_unserved_energy_outage_normalized_ratio
+```
+
+## Next
+
+[KPIs: Thermal-service audit](kpi_family_thermal_service_audit.md)

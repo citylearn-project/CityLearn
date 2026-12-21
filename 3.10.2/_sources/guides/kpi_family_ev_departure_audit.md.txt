@@ -1,0 +1,293 @@
+# KPIs: EV departure audit
+
+A stricter count of EV departure service: it states which departures are counted, whether each one could be served (yes, no or unknown) and why a case is unknown. Every member has these rows.
+
+| | |
+|---|---|
+| KPIs in this family | 128 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`ev_departure_audit_departures_count`
+
+> count; building and district rows. Every detected departure at a charger active at that step, whether or not its EV, target or SOC is known.
+
+`ev_departure_audit_service_{observed,unknown}_count`
+
+> count; building and district rows. Departures whose service was observed (a valid target and a departure SOC in [0, 1]) or not; the two sum to the departure count.
+
+`ev_departure_audit_service_coverage_ratio`
+
+> ratio; building and district rows. Observed departures over all departures; undefined without departures.
+
+`ev_departure_audit_{target,min_acceptable,within_tolerance}_{feasible,infeasible,unknown}_count`
+
+> count; building and district rows. Departures whose threshold was reachable, not reachable, or could not be judged by the audit replay; the three sum to the departure count.
+
+`ev_departure_audit_{target,min_acceptable,within_tolerance}_unknown_{missing_target,missing_ev,missing_battery,invalid_capacity,invalid_charger_power,invalid_charger_efficiency,invalid_time_step,missing_arrival_soc,unsupported_battery_model,invalid_battery_parameters,outage_supply_not_replayed}_count`
+
+> count; building and district rows. Unknown departures by their first applicable reason; the reasons sum to the threshold's unknown count.
+
+`ev_departure_audit_{target,min_acceptable,within_tolerance}_service_met_count`
+
+> count; building and district rows. Observed departures that met the threshold, whatever their feasibility.
+
+`ev_departure_audit_{target,min_acceptable,within_tolerance}_feasible_service_{observed,met}_count`
+
+> count; building and district rows. Feasible departures whose service was observed, and those of them that met the threshold.
+
+`ev_departure_audit_{target,min_acceptable,within_tolerance}_coverage_ratio`
+
+> ratio; building and district rows. (Feasible + infeasible) over all departures: the share whose feasibility is known; undefined without departures.
+
+`ev_departure_audit_{target,min_acceptable,within_tolerance}_service_observed_ratio`
+
+> ratio; building and district rows. Departures that met the threshold over observed departures, feasible or not; undefined without observed departures.
+
+`ev_departure_audit_{target,min_acceptable,within_tolerance}_service_feasible_ratio`
+
+> ratio; building and district rows. Feasible observed departures that met the threshold over feasible observed departures; the canonical controller-comparison ratio, undefined when the denominator is 0.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "EV departure audit" of the
+[KPIs reference](kpis_reference.md#ev-departure-audit), which also has the rules shared by all the families.
+
+The audit reports departure service with an explicit population, and it separates feasibility that could not be judged from feasibility that failed. Every member emits the rows. A member without departures reports 0 counts and undefined ratios. It uses the departure detection, target normalisation, tolerances and met tests of [Electric vehicles](kpis_reference.md#electric-vehicles), applied to three thresholds:
+
+```text
+target           : tolerance tol_t
+min_acceptable   : tolerance tol_s
+within_tolerance : tolerance tol_w   (met test is symmetric: |s - s*| <= tol_w + eps)
+```
+
+### Population
+
+- **Departures.** `ev_departure_audit_departures_count` counts every detected departure, whether or not its EV, battery, target or SOC is known. Under dynamic topology, a departure at a charger that is not active at that step is skipped.
+- **Observed service.** A departure's service is observed when its target is valid and its departure SOC is finite and in [0, 1]. Otherwise it is unknown:
+
+```text
+service_observed_count + service_unknown_count = departures_count
+service_coverage_ratio = service_observed_count / departures_count
+```
+
+### Feasibility
+
+The audit gives each threshold a status of feasible, infeasible or unknown, so feasible + infeasible + unknown = departures for each threshold.
+
+**Unknown reasons.** A departure is unknown when the first failing prerequisite, in this order, applies:
+1. missing_target;
+2. missing_ev;
+3. missing_battery;
+4. invalid_capacity (not finite or ≤ 0);
+5. invalid_charger_power (not finite or < 0);
+6. invalid_charger_efficiency (outside [0, 1]);
+7. invalid_time_step (≤ 0);
+8. missing_arrival_soc;
+9. unsupported_battery_model (not the native battery model);
+10. invalid_battery_parameters (nominal power < 0, or efficiency, loss coefficient or maximum SOC outside [0, 1]).
+
+**Replay.** When every prerequisite holds, isolated single-charger replays (evaluated per charger session independently, not jointly across multiple EVs) judge all three thresholds:
+- **Start.** The connected interval starts at the session start and moves forward past any step at which this EV was not actually connected. The arrival SOC is the topology connection SOC, else the dataset current SOC at the start, else the dataset estimated arrival SOC, else the initial SOC at step 0. It never uses the simulated SOC history.
+- **Maximum charge (`s_max_replay`).** Charges a copy of the battery at the charger's maximum charging power, with the same headroom limits and deadband as the legacy rule.
+- **Minimum reachable SOC (`s_min_replay`).** Evaluates the `within_tolerance` upper bound `within_upper = min(s* + tol_w, 1)`. When `s_arrival <= within_upper + eps`, `s_min_replay = s_arrival`; otherwise it replays maximum discharging (or standby decay on unidirectional chargers) with the same battery model, deadband and headroom limits.
+- **Outages.** Power is zero at every power-outage step.
+
+```text
+feasible (target, min_acceptable) : s_max_replay + eps >= max(s* - tolerance, 0)
+feasible (within_tolerance)       : (s_max_replay + eps >= max(s* - tol_w, 0)) and (s_min_replay - eps <= min(s* + tol_w, 1))
+```
+
+**Unknown after the replay.** Two further cases make a threshold unknown:
+- `invalid_battery_parameters`, when the replay SOC is not finite;
+- `outage_supply_not_replayed`, when a threshold is not reached and any step of the interval had an outage:
+  - for a lower-bound failure (`target`, `min_acceptable`, or `within_tolerance` lower bound), zero outage charging is only a sufficient test because local PV or stationary storage might have supplied the EV, so the status becomes `unknown (outage_supply_not_replayed)`;
+  - for a `within_tolerance` upper-bound failure (when the lower bound passes), **both** unidirectional chargers (`max_discharging_power <= eps`) **and** bidirectional chargers with `outage_vehicle_to_building=False` remain `infeasible` even during an outage (an outage cannot add discharge capability or allow V2B discharge); only bidirectional chargers with `outage_vehicle_to_building=True` become `unknown (outage_supply_not_replayed)` because V2B discharge might have lowered SOC during the outage.
+
+The reason counts of a threshold sum to its unknown count.
+
+### Ratios
+
+```text
+coverage_ratio          = (feasible + infeasible) / departures
+service_observed_ratio  = service_met / service_observed
+service_feasible_ratio  = feasible_service_met / feasible_service_observed
+```
+
+- `service_met` counts observed departures that met the threshold, feasible or not.
+- `feasible_service_observed` counts departures that are feasible and observed, and `feasible_service_met` counts those of them that met the threshold.
+- Every ratio is undefined when its denominator is 0.
+
+### Differences from the legacy rows
+
+| | `ev_events` / `ev_performance` | Audit |
+|---|---|---|
+| Population | Departures with EV, battery, valid target and finite SOC | All detected departures at active chargers |
+| Missing data | Counted as feasible | Unknown, with a reason |
+| Outage steps | Zero power always; stays infeasible | Zero power always; infeasible with an outage becomes unknown (except unidirectional or non-V2B upper-bound failures) |
+| Feasible-rate denominator | All feasible counted departures | Feasible departures with observed service |
+| Coverage | Not reported | Service and feasibility coverage ratios |
+
+### District and portfolio
+
+**District:** counts are sums over members, and the ratios are recomputed from the summed counts.
+
+**Portfolio:**
+- counts are summed;
+- the ratios are pooled from the summed counts (#428): the coverage ratios over `departures_count`, the `service_observed_ratio` rows over `service_observed_count` and the `service_feasible_ratio` rows over the threshold's `feasible_service_observed_count`. Community weights are not used.
+
+### Which KPI to use
+
+For controller comparison, use the following rows, as in the default scorecard:
+- `ev_departure_audit_min_acceptable_service_feasible_ratio` for service;
+- `ev_departure_audit_within_tolerance_service_feasible_ratio` for target accuracy.
+
+Always report `ev_departure_audit_service_coverage_ratio`, the threshold's `coverage_ratio` and its unknown count with them. A high feasible ratio over low coverage covers few departures. The `service_observed_ratio` rows include departures that no controller could have served.
+
+### Known limits
+
+- Each departure is replayed on its own, without the other EVs that share the same limits, so joint feasibility is not tested.
+- The headroom uses the run's own base load, so with electrical limits the feasible population can differ between controllers on the same scenario.
+
+## Every name
+
+```text
+building_ev_departure_audit_departures_count
+building_ev_departure_audit_min_acceptable_coverage_ratio
+building_ev_departure_audit_min_acceptable_feasible_count
+building_ev_departure_audit_min_acceptable_feasible_service_met_count
+building_ev_departure_audit_min_acceptable_feasible_service_observed_count
+building_ev_departure_audit_min_acceptable_infeasible_count
+building_ev_departure_audit_min_acceptable_service_feasible_ratio
+building_ev_departure_audit_min_acceptable_service_met_count
+building_ev_departure_audit_min_acceptable_service_observed_ratio
+building_ev_departure_audit_min_acceptable_unknown_count
+building_ev_departure_audit_min_acceptable_unknown_invalid_battery_parameters_count
+building_ev_departure_audit_min_acceptable_unknown_invalid_capacity_count
+building_ev_departure_audit_min_acceptable_unknown_invalid_charger_efficiency_count
+building_ev_departure_audit_min_acceptable_unknown_invalid_charger_power_count
+building_ev_departure_audit_min_acceptable_unknown_invalid_time_step_count
+building_ev_departure_audit_min_acceptable_unknown_missing_arrival_soc_count
+building_ev_departure_audit_min_acceptable_unknown_missing_battery_count
+building_ev_departure_audit_min_acceptable_unknown_missing_ev_count
+building_ev_departure_audit_min_acceptable_unknown_missing_target_count
+building_ev_departure_audit_min_acceptable_unknown_outage_supply_not_replayed_count
+building_ev_departure_audit_min_acceptable_unknown_unsupported_battery_model_count
+building_ev_departure_audit_service_coverage_ratio
+building_ev_departure_audit_service_observed_count
+building_ev_departure_audit_service_unknown_count
+building_ev_departure_audit_target_coverage_ratio
+building_ev_departure_audit_target_feasible_count
+building_ev_departure_audit_target_feasible_service_met_count
+building_ev_departure_audit_target_feasible_service_observed_count
+building_ev_departure_audit_target_infeasible_count
+building_ev_departure_audit_target_service_feasible_ratio
+building_ev_departure_audit_target_service_met_count
+building_ev_departure_audit_target_service_observed_ratio
+building_ev_departure_audit_target_unknown_count
+building_ev_departure_audit_target_unknown_invalid_battery_parameters_count
+building_ev_departure_audit_target_unknown_invalid_capacity_count
+building_ev_departure_audit_target_unknown_invalid_charger_efficiency_count
+building_ev_departure_audit_target_unknown_invalid_charger_power_count
+building_ev_departure_audit_target_unknown_invalid_time_step_count
+building_ev_departure_audit_target_unknown_missing_arrival_soc_count
+building_ev_departure_audit_target_unknown_missing_battery_count
+building_ev_departure_audit_target_unknown_missing_ev_count
+building_ev_departure_audit_target_unknown_missing_target_count
+building_ev_departure_audit_target_unknown_outage_supply_not_replayed_count
+building_ev_departure_audit_target_unknown_unsupported_battery_model_count
+building_ev_departure_audit_within_tolerance_coverage_ratio
+building_ev_departure_audit_within_tolerance_feasible_count
+building_ev_departure_audit_within_tolerance_feasible_service_met_count
+building_ev_departure_audit_within_tolerance_feasible_service_observed_count
+building_ev_departure_audit_within_tolerance_infeasible_count
+building_ev_departure_audit_within_tolerance_service_feasible_ratio
+building_ev_departure_audit_within_tolerance_service_met_count
+building_ev_departure_audit_within_tolerance_service_observed_ratio
+building_ev_departure_audit_within_tolerance_unknown_count
+building_ev_departure_audit_within_tolerance_unknown_invalid_battery_parameters_count
+building_ev_departure_audit_within_tolerance_unknown_invalid_capacity_count
+building_ev_departure_audit_within_tolerance_unknown_invalid_charger_efficiency_count
+building_ev_departure_audit_within_tolerance_unknown_invalid_charger_power_count
+building_ev_departure_audit_within_tolerance_unknown_invalid_time_step_count
+building_ev_departure_audit_within_tolerance_unknown_missing_arrival_soc_count
+building_ev_departure_audit_within_tolerance_unknown_missing_battery_count
+building_ev_departure_audit_within_tolerance_unknown_missing_ev_count
+building_ev_departure_audit_within_tolerance_unknown_missing_target_count
+building_ev_departure_audit_within_tolerance_unknown_outage_supply_not_replayed_count
+building_ev_departure_audit_within_tolerance_unknown_unsupported_battery_model_count
+district_ev_departure_audit_departures_count
+district_ev_departure_audit_min_acceptable_coverage_ratio
+district_ev_departure_audit_min_acceptable_feasible_count
+district_ev_departure_audit_min_acceptable_feasible_service_met_count
+district_ev_departure_audit_min_acceptable_feasible_service_observed_count
+district_ev_departure_audit_min_acceptable_infeasible_count
+district_ev_departure_audit_min_acceptable_service_feasible_ratio
+district_ev_departure_audit_min_acceptable_service_met_count
+district_ev_departure_audit_min_acceptable_service_observed_ratio
+district_ev_departure_audit_min_acceptable_unknown_count
+district_ev_departure_audit_min_acceptable_unknown_invalid_battery_parameters_count
+district_ev_departure_audit_min_acceptable_unknown_invalid_capacity_count
+district_ev_departure_audit_min_acceptable_unknown_invalid_charger_efficiency_count
+district_ev_departure_audit_min_acceptable_unknown_invalid_charger_power_count
+district_ev_departure_audit_min_acceptable_unknown_invalid_time_step_count
+district_ev_departure_audit_min_acceptable_unknown_missing_arrival_soc_count
+district_ev_departure_audit_min_acceptable_unknown_missing_battery_count
+district_ev_departure_audit_min_acceptable_unknown_missing_ev_count
+district_ev_departure_audit_min_acceptable_unknown_missing_target_count
+district_ev_departure_audit_min_acceptable_unknown_outage_supply_not_replayed_count
+district_ev_departure_audit_min_acceptable_unknown_unsupported_battery_model_count
+district_ev_departure_audit_service_coverage_ratio
+district_ev_departure_audit_service_observed_count
+district_ev_departure_audit_service_unknown_count
+district_ev_departure_audit_target_coverage_ratio
+district_ev_departure_audit_target_feasible_count
+district_ev_departure_audit_target_feasible_service_met_count
+district_ev_departure_audit_target_feasible_service_observed_count
+district_ev_departure_audit_target_infeasible_count
+district_ev_departure_audit_target_service_feasible_ratio
+district_ev_departure_audit_target_service_met_count
+district_ev_departure_audit_target_service_observed_ratio
+district_ev_departure_audit_target_unknown_count
+district_ev_departure_audit_target_unknown_invalid_battery_parameters_count
+district_ev_departure_audit_target_unknown_invalid_capacity_count
+district_ev_departure_audit_target_unknown_invalid_charger_efficiency_count
+district_ev_departure_audit_target_unknown_invalid_charger_power_count
+district_ev_departure_audit_target_unknown_invalid_time_step_count
+district_ev_departure_audit_target_unknown_missing_arrival_soc_count
+district_ev_departure_audit_target_unknown_missing_battery_count
+district_ev_departure_audit_target_unknown_missing_ev_count
+district_ev_departure_audit_target_unknown_missing_target_count
+district_ev_departure_audit_target_unknown_outage_supply_not_replayed_count
+district_ev_departure_audit_target_unknown_unsupported_battery_model_count
+district_ev_departure_audit_within_tolerance_coverage_ratio
+district_ev_departure_audit_within_tolerance_feasible_count
+district_ev_departure_audit_within_tolerance_feasible_service_met_count
+district_ev_departure_audit_within_tolerance_feasible_service_observed_count
+district_ev_departure_audit_within_tolerance_infeasible_count
+district_ev_departure_audit_within_tolerance_service_feasible_ratio
+district_ev_departure_audit_within_tolerance_service_met_count
+district_ev_departure_audit_within_tolerance_service_observed_ratio
+district_ev_departure_audit_within_tolerance_unknown_count
+district_ev_departure_audit_within_tolerance_unknown_invalid_battery_parameters_count
+district_ev_departure_audit_within_tolerance_unknown_invalid_capacity_count
+district_ev_departure_audit_within_tolerance_unknown_invalid_charger_efficiency_count
+district_ev_departure_audit_within_tolerance_unknown_invalid_charger_power_count
+district_ev_departure_audit_within_tolerance_unknown_invalid_time_step_count
+district_ev_departure_audit_within_tolerance_unknown_missing_arrival_soc_count
+district_ev_departure_audit_within_tolerance_unknown_missing_battery_count
+district_ev_departure_audit_within_tolerance_unknown_missing_ev_count
+district_ev_departure_audit_within_tolerance_unknown_missing_target_count
+district_ev_departure_audit_within_tolerance_unknown_outage_supply_not_replayed_count
+district_ev_departure_audit_within_tolerance_unknown_unsupported_battery_model_count
+```
+
+## Next
+
+[KPIs: Flexible appliances](kpi_family_deferrable_appliance.md)

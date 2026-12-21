@@ -1,58 +1,118 @@
-==========================================
-Peer-to-peer auction and custom mechanisms
-==========================================
+==========================
+Run a peer-to-peer market
+==========================
 
-A community market mechanism determines how buildings share electricity inside a
-community and how local exchanges are priced relative to the public electricity
-grid. Ex-post settlement matches realized surpluses and deficits without bids,
-whereas a bid-based mechanism adds step-ahead quantity and limit-price actions
-to each building and clears them inside ``env.step(actions)``.
+On this page you turn on the peer-to-peer market for a public community, run
+it for one day with a controller that bids, read what the market did, and then
+replace the auction with a clearing rule of your own. You need CityLearn
+installed, nothing more. :doc:`../guides/community_market_modes` explains how
+the market works; read it first.
 
-Save this complete script as ``p2p_market_auction.py`` and run
-``python p2p_market_auction.py``. It runs the built-in uniform double auction
-with :py:class:`~citylearn.agents.baseline.RBCMarketPolicy` and
-:py:class:`~citylearn.reward_function.CostReward`, and also defines a custom
-:py:class:`~citylearn.market.MarketMechanism` subclass.
+Run the auction
+***************
+
+Save the script `p2p_market_auction.py
+<https://github.com/citylearn-project/CityLearn/blob/master/examples/p2p_market_auction.py>`__
+from the ``examples`` folder of the repository, and run it:
+
+.. code-block:: console
+
+   python p2p_market_auction.py
+
+It runs this function:
 
 .. literalinclude:: ../../../examples/p2p_market_auction.py
    :language: python
+   :pyobject: run_uniform_double_auction
 
-Run the built-in uniform double auction
-***************************************
+1. **It turns the market on.** No public dataset has a peer-to-peer market, so
+   the function adds a ``community_market`` block to the schema of
+   ``citylearn_challenge_2022_phase_all_plus_evs``: an auction with prices in
+   steps of 0.01 EUR/kWh, two price and quantity pairs in each bid, and 0.04
+   EUR/kWh paid by the grid for exports.
+2. **It runs 24 time steps** with ``RBCMarketPolicy``, a controller with fixed
+   rules that bids for each building, and ``CostReward``, whose reward is
+   minus the bill after the market.
+3. **It prints three KPIs** of the market. Then the script runs the clearing
+   rule of your own described below.
 
-``run_uniform_double_auction`` enables ``type: "uniform_double_auction"`` with a
-two-step bid curve (``bid_levels: 2``) and a feed-in floor of ``0.04`` EUR/kWh.
-At each control step ``t``, the action vector of every building carries its
-equipment commands for interval ``t`` together with its normalized quantity and
-limit-price bids for interval ``t + 1``. After physical execution and financial
-settlement of interval ``t``, CityLearn advances to ``t + 1`` and clears the
-submitted order book so that the returned observations report each building's
-locked contract (``market_cleared_price`` and ``market_cleared_quantity_kwh``).
+It prints:
 
-Implement your own clearing rule
-********************************
+.. literalinclude:: ../../../examples/p2p_market_auction.out
+   :language: text
+   :lines: 1-4
 
-``MidpointSpreadAuction`` subclasses
-:py:class:`~citylearn.market.MarketMechanism` with ``uses_bids = True`` and
-implements ``clear(...) -> MarketClearingResult``:
+Read the results
+****************
 
-* Call ``super().__init__(**kwargs)`` so ``bid_levels``, ``grid_export_price``,
-  ``participants`` and ``max_bid_quantity_kwh`` follow the standard schema
-  contract.
-* Use ``self.resolve_participants(building_names)`` so multi-building teams
-  configured under ``community_market.attributes.participants`` net opposing
-  orders before entering the external order book.
-* Return balanced ``building_quantities_kwh`` summing to zero across active
-  buildings (positive for buyers, negative for sellers). Populate
-  ``building_prices`` whenever buyers and sellers face distinct prices, such as
-  in pay-as-bid rules or markets with an operator fee; CityLearn records any
-  resulting surplus in ``district_cost_community_market_operator_balance_total_eur``.
+* ``district_community_market_clearing_rate_ratio``: the auction traded energy
+  in 70% of its rounds. There are 23 rounds, not 24, because the first time step
+  has no contract yet.
+* ``district_community_market_traded_volume_total_kwh``: the members traded
+  122.86 kWh with one another during the day.
+* ``district_cost_community_market_savings_total_eur``: the community paid
+  6.86 EUR less than if every member had dealt with the grid alone.
 
-In JSON schemas, reference a custom class by its importable dotted path under
-``community_market.type`` and place its constructor arguments under
-``community_market.attributes``. In Python scripts, you may also pass an
-instantiated ``MarketMechanism`` object directly.
+After a run, ``env.community_market_clearing_history`` holds every round of the
+auction, with its bids, its price and its volume. The script returns it next to
+the KPIs.
 
-Next, inspect :doc:`../guides/community_market_modes` for a comparison of all
-four market configurations, :doc:`../guides/schema_reference` for every schema
-attribute, and :doc:`../guides/kpis_reference` for the market and auction KPIs.
+Write your own clearing rule
+****************************
+
+A clearing rule is a subclass of :py:class:`~citylearn.market.MarketMechanism`
+with ``uses_bids = True`` and a method ``clear``. The script defines one,
+``MidpointSpreadAuction``: every trade happens around the middle of the grid
+import and export prices, and the market keeps a fee on each kWh.
+
+.. literalinclude:: ../../../examples/p2p_market_auction.py
+   :language: python
+   :pyobject: MidpointSpreadAuction
+
+Follow three rules when you write a clearing rule:
+
+1. Call ``super().__init__(**kwargs)`` in ``__init__``, so that
+   ``bid_levels``, ``grid_export_price``, ``participants`` and
+   ``max_bid_quantity_kwh`` work as in the built-in auction.
+2. In ``clear``, use ``self.resolve_participants(building_names)`` to group
+   the buildings that ``participants`` puts in one team, so that a team nets
+   its own bids before it trades with the others.
+3. Return a :py:class:`~citylearn.market.MarketClearingResult` whose
+   ``building_quantities_kwh`` add up to zero: positive for a building that
+   buys, negative for one that sells. Otherwise ``step`` raises a
+   ``ValueError``. Fill ``building_prices`` when buyers and sellers pay
+   different prices, as here.
+
+To run it, pass an instance as the ``type`` of the market, as
+``run_custom_mechanism`` in the script does. The script runs it after the
+auction, with a fee of 0.01 EUR/kWh, and prints what the market traded and
+kept:
+
+.. literalinclude:: ../../../examples/p2p_market_auction.out
+   :language: text
+   :lines: 5-7
+
+The market kept 0.01 EUR on each of the 72.98 kWh traded: 0.73 EUR.
+
+In a schema file, give the import path of the class instead, for example
+``"type": "my_project.markets.MidpointSpreadAuction"``, and its arguments under
+``"attributes"``. Python must be able to import that path where the simulation
+runs.
+
+What it does not do
+*******************
+
+* ``RBCMarketPolicy`` follows fixed rules. It is the reference to compare a
+  learning controller with, not the best possible bidder.
+* A contract is a promise, not energy: a building that cannot deliver it buys
+  or sells the difference on the grid.
+  :doc:`../guides/community_market_modes` explains the other limits.
+
+See also
+********
+
+* :doc:`../guides/community_market_modes`, how the auction works, and
+  :doc:`../guides/feature_energy_sharing`, sharing inside the community without
+  bids.
+* :doc:`../guides/schema_reference`, every setting of the market.
+* :doc:`../guides/kpis_reference`, every market KPI and its formula.

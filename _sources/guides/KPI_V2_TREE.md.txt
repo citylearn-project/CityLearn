@@ -1,10 +1,9 @@
 # KPI catalogue
 
-This page lists every KPI name that `evaluate_v2()` emits, grouped by family, with a short
-definition. It is generated from `citylearn/misc/kpi_catalogue.yml` by `scripts/docs/kpi_catalogue.py`,
-and a test checks that every name the simulator emits is listed here. The equations, the
-district aggregation and the undefined-value rules of each family are in the
-[KPI reference](kpis_reference.md), which each family links to.
+Every KPI name that `evaluate_v2()` can return, grouped by family, with a short definition.
+[KPIs](https://www.citylearn.net/kpis.html) explains what a KPI is and which ones to start with.
+The formulas, how the rows of the community are added up and the rules for undefined values
+of each family are in the [KPIs reference](kpis_reference.md), which each family links to.
 
 Names read `<level>_<family>_<subfamily>_<metric>[_<variant>]_<unit>`. The level is
 `building` or `district`; `MultiCommunityEnv` adds `portfolio` rows built from the district
@@ -43,7 +42,7 @@ Rows marked **Legacy** keep an older definition so earlier results stay comparab
 
 ## Cost
 
-Electricity cost of each member and of the district over the evaluated episode; the rows appear in every run.
+The electricity bill of each member and of the community over the evaluated episode. These rows appear in every run.
 
 Equations and rules: [Cost](kpis_reference.md#cost).
 
@@ -88,7 +87,7 @@ district_cost_total_delta_to_business_as_usual_eur
 
 ## Grid energy and load shape
 
-Energy exchanged with the grid by each member and by the district, and the shape of the district load (peaks, ramping, load factor); the rows appear in every run, the shape rows at district level only.
+The energy that each member and the community exchange with the grid, and the shape of the community load: peaks, ramping and load factor. These rows appear in every run; the shape rows exist for the community only.
 
 Equations and rules: [Grid energy and load shape](kpis_reference.md#grid-energy-and-load-shape).
 
@@ -260,7 +259,7 @@ district_energy_grid_window_average_power_delta_to_business_as_usual_kw
 
 ## Emissions
 
-Carbon emissions of the electricity imported from the grid by each member and by the district; the rows appear in every run.
+The carbon emissions of the electricity that each member and the community import from the grid. These rows appear in every run.
 
 Equations and rules: [Emissions](kpis_reference.md#emissions).
 
@@ -311,7 +310,7 @@ district_emissions_total_delta_to_business_as_usual_kgco2
 
 ## Solar self-consumption
 
-PV generation and how much of it is used inside each member or the district rather than exported or curtailed; the rows appear in every run and are zero or undefined without PV.
+PV generation, and how much of it is used inside each member or the community instead of being exported or curtailed. These rows appear in every run and are zero or undefined without PV.
 
 Equations and rules: [Solar self-consumption](kpis_reference.md#solar-self-consumption).
 
@@ -370,7 +369,7 @@ district_solar_self_consumption_total_generation_kwh
 
 ## Community market
 
-Local energy trading between the members of a community and its settlement. The rows appear in every run (zero, or undefined shares, when `community_market.enabled` is false), except `local_traded` and `import_share`, which need the market and their KPI switches.
+Energy traded between the members of a community, through energy sharing or the peer-to-peer market, and its settlement. The rows appear in every run (zero, or undefined shares, when `community_market.enabled` is false), except `local_traded` and `import_share`, which need the market and their KPI switches.
 
 Equations and rules: [Community market](kpis_reference.md#community-market).
 
@@ -385,7 +384,7 @@ Equations and rules: [Community market](kpis_reference.md#community-market).
 | `cost_community_market_operator_balance_total_eur` | district | EUR | Money the market keeps (positive) or pays (negative): importers' local payments minus exporters' local revenue. It is zero when all members share one local price at each step. |
 | `solar_self_consumption_community_market_import_share_ratio` | district | ratio | Canonical local share of demand: `local import / (local import + grid import after local)`, the share of the members' gross import covered by local trading. Emitted only when the market is enabled and `community_market.kpis.community_self_consumption_enabled` is true. |
 | `solar_self_consumption_community_market_local_share_of_demand_ratio` | building | ratio | Local import over local import plus grid import after local trading (emitted in every run, undefined only when the denominator is 0); the only share of demand at building level. |
-| `solar_self_consumption_community_market_local_share_of_demand_ratio` | district | ratio | **Deprecated** alias of `solar_self_consumption_community_market_import_share_ratio`. Deprecated alias, kept for compatibility: same formula as `import_share` (emitted in every run, undefined only when the denominator is 0). |
+| `solar_self_consumption_community_market_local_share_of_demand_ratio` | district | ratio | **Deprecated** alias of `solar_self_consumption_community_market_import_share_ratio`. Same formula as `import_share`, emitted in every run and undefined only when the denominator is 0. |
 | `solar_self_consumption_community_market_local_share_of_export_ratio` | building, district | ratio | `local export / (local export + grid export after local)`: the share of the members' gross export sold to other members. |
 | `community_market_clearing_rate_ratio` | district | ratio | Share of executed auction-held steps (`t >= 1`) in which a bid-based community market cleared a positive peer-to-peer volume; undefined when no auction step has executed yet. Emitted only when `community_market` uses an enabled bid-based mechanism. No BAU row. |
 | `community_market_clearing_price_mean_eur_per_kwh` | district | EUR/kWh | Arithmetic mean of the peer-to-peer clearing price over all executed steps that cleared a positive volume; undefined when no step traded. Emitted only for enabled bid-based mechanisms. No BAU row. |
@@ -445,7 +444,7 @@ district_solar_self_consumption_community_market_local_share_of_export_ratio
 
 ## Batteries
 
-Activity and wear of the stationary batteries; the rows appear in every run, with zero energy and undefined cycles and fade for members without a battery.
+Use and wear of the stationary batteries. These rows appear in every run, with zero energy and undefined cycles and fade for members without a battery.
 
 Equations and rules: [Batteries](kpis_reference.md#batteries).
 
@@ -506,7 +505,7 @@ district_battery_total_throughput_kwh
 
 ## Electrical service and phases
 
-Compliance with the declared total and per-phase power limits of the electrical service, and the balance and peaks of the phases; the values are zero or undefined unless the schema configures an electrical service.
+Whether the total and per-phase power limits of the electrical service are respected, and the balance and peaks of the phases. The values are zero or undefined unless the schema sets an electrical service.
 
 Equations and rules: [Electrical service and phases](kpis_reference.md#electrical-service-and-phases).
 
@@ -551,7 +550,7 @@ district_electrical_service_phase_violations_event_count
 
 ## Electric vehicles
 
-Departure service, charging and V2G energy of electric vehicles at the members' chargers, and opt-in EV battery health and wear (`evaluate_v2(include_battery_health_audit=True)`). Every member emits the departure and energy rows; without chargers, counts and energies are 0 and rates are undefined.
+Departure service, charging and vehicle-to-grid (V2G) energy of the electric vehicles at the members' chargers and, on request, EV battery health and wear (`evaluate_v2(include_battery_health_audit=True)`). Every member has the departure and energy rows; without chargers, counts and energies are 0 and rates are undefined.
 
 Equations and rules: [Electric vehicles](kpis_reference.md#electric-vehicles).
 
@@ -661,7 +660,7 @@ district_ev_window_net_exchange_control_kwh
 
 ## EV departure audit
 
-Audited EV departure service, with an explicit population, a three-way feasibility status and the reason for each unknown case. Every member emits these rows.
+A stricter count of EV departure service: it states which departures are counted, whether each one could be served (yes, no or unknown) and why a case is unknown. Every member has these rows.
 
 Equations and rules: [EV departure audit](kpis_reference.md#ev-departure-audit).
 
@@ -816,13 +815,13 @@ district_ev_departure_audit_within_tolerance_unknown_unsupported_battery_model_c
 
 ## Flexible appliances
 
-Cycle service of deferrable (flexible) appliances from their cycle states and nominal cycle energies. Every member emits these rows; without appliances, counts and energies are 0 and rates are undefined. The control counts, service level and energies are legacy rows; the flexible-appliance audit (`deferrable_appliance_audit_*`) is canonical. These rows keep the only comparison with the BAU.
+Cycle service of flexible appliances, from their cycle states and nominal cycle energies. Every member has these rows; without appliances, counts and energies are 0 and rates are undefined. The control counts, service level and energies are older rows: use the flexible-appliance audit (`deferrable_appliance_audit_*`) instead. These rows keep the only comparison with business as usual.
 
 Equations and rules: [Flexible appliances](kpis_reference.md#flexible-appliances).
 
 | Names | Levels | Unit | Meaning |
 |---|---|---|---|
-| `deferrable_appliance_service_completed_cycles_count` | building, district | count | **Legacy**; canonical row: `deferrable_appliance_audit_completed_count`. Cycles that ran their full profile. Legacy; the audited count is `deferrable_appliance_audit_completed_count`. |
+| `deferrable_appliance_service_completed_cycles_count` | building, district | count | **Legacy**; canonical row: `deferrable_appliance_audit_completed_count`. Cycles that ran their full profile. |
 | `deferrable_appliance_service_completed_cycles{_business_as_usual,_delta_to_business_as_usual}_count` | building, district | count | Cycles that ran their full profile; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules. |
 | `deferrable_appliance_service_missed_cycles_count` | building, district | count | **Legacy**; canonical row: `deferrable_appliance_audit_missed_count`. Cycles not started by their latest start step, plus running cycles interrupted by a power outage. Legacy; the audited count is `deferrable_appliance_audit_missed_count`. |
 | `deferrable_appliance_service_missed_cycles{_business_as_usual,_delta_to_business_as_usual}_count` | building, district | count | Cycles not started by their latest start step, plus running cycles interrupted by a power outage; BAU variants as in the shared rules. |
@@ -893,7 +892,7 @@ district_deferrable_appliance_service_unserved_energy_total_kwh
 
 ## Flexible-appliance audit
 
-Audited cycle service of flexible appliances from metered energy in executed intervals, with an explicit population and exclusive states. Every member emits these rows.
+Cycle service of flexible appliances, measured from the energy metered while they ran. It states which cycles are counted and puts each cycle in exactly one state. Every member has these rows.
 
 Equations and rules: [Flexible-appliance audit](kpis_reference.md#flexible-appliance-audit).
 
@@ -992,7 +991,7 @@ district_deferrable_appliance_audit_service_balance_residual_kwh
 
 ## Escalators
 
-Passenger service, operating-state changes and electricity use of escalators. Every member emits these rows; without escalators, totals are 0 and the service level is undefined.
+Passengers served, changes of operating state and electricity use of escalators. Every member has these rows; without escalators, totals are 0 and the service level is undefined.
 
 Equations and rules: [Escalators](kpis_reference.md#escalators).
 
@@ -1026,7 +1025,7 @@ district_escalator_service_unserved_passengers_total_count
 
 ## Comfort and resilience
 
-Legacy thermal-comfort and outage-resilience rows of each building, always emitted; the district value is the plain mean of the building values, and the canonical discomfort KPI is `district_thermal_service_audit_discomfort_ratio`.
+Older rows on thermal comfort and on resilience to power outages, for each building, always present. The community value is the plain mean of the building values. For discomfort, use `district_thermal_service_audit_discomfort_ratio`.
 
 Equations and rules: [Comfort and resilience](kpis_reference.md#comfort-and-resilience).
 
@@ -1072,7 +1071,7 @@ district_comfort_resilience_resilience_unserved_energy_outage_normalized_ratio
 
 ## Thermal-service audit
 
-Interval counts, hours, energy and ratios that audit thermal comfort and service energy of each building, always emitted; the district pools the counts, and `district_thermal_service_audit_discomfort_ratio` is the canonical discomfort KPI.
+Counts, hours, energy and ratios that check the thermal comfort and the heating and cooling service of each building, always present. The community value pools the counts; `district_thermal_service_audit_discomfort_ratio` is the discomfort KPI to use.
 
 Equations and rules: [Thermal-service audit](kpis_reference.md#thermal-service-audit).
 
@@ -1165,7 +1164,7 @@ district_thermal_service_audit_unserved_service_ratio
 
 ## Equity
 
-Relative cost benefit of each building against the conventional baseline and its distribution over the district, always emitted; the canonical Gini KPI is `district_equity_audit_positive_benefit_gini_ratio`.
+How the cost benefit of each building, compared with the baseline run, is spread across the community, always present. For the Gini coefficient, use `district_equity_audit_positive_benefit_gini_ratio`.
 
 Equations and rules: [Equity](kpis_reference.md#equity).
 
@@ -1192,7 +1191,7 @@ district_equity_distribution_top20_benefit_ratio
 
 ## Equity audit
 
-District equity rows with their member population, always emitted; `district_equity_audit_positive_benefit_gini_ratio` is the canonical Gini KPI.
+Equity rows of the community, with the members that they count, always present. `district_equity_audit_positive_benefit_gini_ratio` is the Gini KPI to use.
 
 Equations and rules: [Equity audit](kpis_reference.md#equity-audit).
 
@@ -1222,7 +1221,7 @@ district_equity_audit_positive_benefit_top20_ratio
 
 ## Demand response
 
-Delivery against dataset demand-response requests, measured from a pre-event baseline, and its settlement; the rows appear when `demand_response.enabled` is true.
+How well the members deliver the demand-response requests of the dataset, measured against their net consumption before each event, and its settlement. The rows appear when `demand_response.enabled` is true.
 
 Equations and rules: [Demand response](kpis_reference.md#demand-response).
 
@@ -1273,7 +1272,7 @@ district_demand_response_valid_requested_total_kwh
 
 ## Demand-response audit
 
-District demand-response totals, coverage and exclusions split by the declared request purpose (`all`, `service`, `stress`, `unspecified`); the rows appear when demand response is enabled, for all four purposes.
+Community totals of demand response, coverage and exclusions, split by the purpose that each request declares (`all`, `service`, `stress`, `unspecified`). The rows appear when demand response is enabled, for all four purposes.
 
 Equations and rules: [Demand-response audit](kpis_reference.md#demand-response-audit).
 
@@ -1370,7 +1369,7 @@ district_demand_response_audit_unspecified_valid_requested_kwh
 
 ## Robustness
 
-Counters of the observation, forecast, action and asset perturbations applied by dataset robustness events; the rows appear when `robustness.enabled` is true.
+Counts of the changes that the fault events of the dataset make to observations, forecasts, actions and equipment. The rows appear when `robustness.enabled` is true.
 
 Equations and rules: [Robustness](kpis_reference.md#robustness).
 
@@ -1409,7 +1408,7 @@ district_robustness_observation_corruption_count
 
 ## Energy provenance
 
-Traces every kWh of electricity from its origin (own or neighbour PV, grid import, or storage inventory of unknown origin) to its destination (load, storage, mobility, export, losses and others), with the grid carbon it carries; rows appear whenever the environment keeps the provenance ledger (`energy_provenance=True`, the default).
+Follows every kWh of electricity from its origin (own or neighbour PV, grid import, or storage whose origin is unknown) to its use (load, storage, mobility, export, losses and others), with the grid carbon it carries. The rows appear whenever the environment keeps this record (`energy_provenance=True`, the default).
 
 Equations and rules: [Energy provenance](kpis_reference.md#energy-provenance).
 
@@ -1782,7 +1781,7 @@ district_energy_provenance_unknown_stored_kwh
 
 ## Dynamic topology
 
-Lifecycle bookkeeping for members of a dynamic topology; the row appears only with `topology_mode='dynamic'`.
+Bookkeeping of the members that join and leave the community; the row appears only with `topology_mode='dynamic'`.
 
 Equations and rules: [Dynamic topology](kpis_reference.md#dynamic-topology).
 

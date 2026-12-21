@@ -1,0 +1,169 @@
+# KPIs: Demand response
+
+How well the members deliver the demand-response requests of the dataset, measured against their net consumption before each event, and its settlement. The rows appear when `demand_response.enabled` is true.
+
+| | |
+|---|---|
+| KPIs in this family | 23 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`demand_response_events_count`
+
+> count; building and district rows. Distinct requests with at least one settled step; for a building, the requests active while it was a member.
+
+`demand_response_active_time_step_count`
+
+> count; building and district rows. Executed steps with an active request, including steps with an invalid baseline; for a building, those steps at which it was a member.
+
+`demand_response_invalid_baseline_time_step_count`
+
+> count; building and district rows. Active steps whose pre-event baseline was invalid, which are excluded from delivery and cash.
+
+`demand_response_requested_total_kwh`
+
+> kWh; building and district rows. Requested energy, `target power · step hours`, over all active steps; split equally over the active members at building level.
+
+`demand_response_valid_requested_total_kwh`
+
+> kWh; district rows. Requested energy of the active steps with a valid baseline: the denominator of the compliance ratio.
+
+`demand_response_delivered_total_kwh`
+
+> kWh; building and district rows. Signed movement from the baseline in the requested direction, uncapped and without tolerance, over valid steps; at building level, the member's own movement.
+
+`demand_response_credited_total_kwh`
+
+> kWh; district rows. Delivery credited against the requests: positive delivery capped at the target, without the tolerance; the numerator of the compliance ratio.
+
+`demand_response_shortfall_total_kwh`
+
+> kWh; building and district rows. `max(target − delivery − tolerance, 0)` energy over valid steps; at building level, the district shortfall allocated by penalty weight.
+
+`demand_response_compliance_ratio`
+
+> ratio; building and district rows. Credited energy over valid requested energy, clipped to [0, 1]; undefined without valid requested energy. At building level, the member's credited share over its equal share of the request.
+
+`demand_response_{revenue,penalty,net_revenue}_total_eur`
+
+> EUR; building and district rows. Revenue (credited energy · activation price), penalty (shortfall · penalty price) and their difference.
+
+`demand_response_uncapped_contribution_total_kwh`
+
+> kWh; building rows. Diagnostic: the member's own positive movement in the requested direction, without tolerance or cap; it does not add up to any district value.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Demand response" of the
+[KPIs reference](kpis_reference.md#demand-response), which also has the rules shared by all the families.
+
+Demand response measures how the district follows the requests in the `demand_response.requests_file` dataset, and settles revenue and penalties. The rows appear when `demand_response.enabled` is true, which requires the entity interface. Requests cannot overlap.
+
+A request is active at local step t when `start_time_step <= episode_start + t <= end_time_step`. Each active step is settled after the physics update of that step.
+
+Baseline of a request starting at local step s (fixed once computed):
+
+```text
+h          = seconds_per_time_step / 3600
+w          = max(1, ceil(baseline_window_seconds / seconds_per_time_step))     (default 3600 s)
+P_base,i   = mean(n_i over local steps s-w .. s-1) / h       (kW, member i)
+P_base     = sum_i P_base,i
+```
+
+The members are those active when the baseline is first computed. The baseline is invalid for a step for one of four reasons:
+- `insufficient_history`: the request starts before the episode, or `s - w < 0`;
+- `nonfinite_history`: a member's net energy in the window is missing or not finite;
+- `no_members`: there is no active member;
+- `topology_changed`: with dynamic topology, the topology version changes between `s - w` and the current step. Every later step of that request is then invalid as well.
+
+Settlement at an active step t, with `target` and `tolerance` in kW from the request:
+
+```text
+R_t = target * h                                     requested energy (all active steps)
+V_t = R_t if the baseline is valid, else 0           valid requested energy
+P_t = district net electricity consumption at t / h
+d_t = P_t - P_base   (direction up)    or   P_base - P_t   (direction down)
+D_t = d_t * h                                        delivered, signed, uncapped
+C_t = min(max(d_t, 0), target) * h                   credited
+S_t = max(target - d_t - tolerance, 0) * h           shortfall
+revenue_t = C_t * activation_price_eur_per_kwh
+penalty_t = S_t * shortfall_penalty_eur_per_kwh
+```
+
+Credited energy is capped at the target. The tolerance applies only to the shortfall, not to the credit. At a step with an invalid baseline, V, D, C, S, revenue and penalty are 0, while R still counts. Totals sum these values over the active steps; a non-finite value counts as 0.
+
+Compliance:
+
+```text
+compliance = clip(sum_t C_t / sum_t V_t, 0, 1)       undefined if sum_t V_t <= 1e-12
+```
+
+At district level the clip never binds, because `C_t <= R_t = V_t` at each valid step.
+
+Members. At each active step, the district settlement is split over the n active members. Let `c_i = P_i - P_base,i` for an up request and `P_base,i - P_i` for a down request, with `P_i` the member's net power (a non-finite value counts as 0).
+
+```text
+requested_i, valid requested_i = R_t / n, V_t / n
+delivered_i                    = c_i * h
+w+_i = max(c_i,0) / sum_j max(c_j,0)          (1/n if that sum <= 1e-12)
+w-_i = max(-c_i,0) / sum_j max(-c_j,0);  else |P_base,i| / sum_j |P_base,j|;  else 1/n
+credited_i = C_t * w+_i      revenue_i = revenue_t * w+_i
+shortfall_i = S_t * w-_i     penalty_i = penalty_t * w-_i
+uncapped contribution_i = max(c_i, 0) * h
+building compliance = clip(sum credited_i / sum valid requested_i, 0, 1)
+```
+
+Requested, delivered, credited and shortfall energy, revenue, penalty and net revenue add up from the members to the district. The counts do not add up: a building counts each event and each active or invalid step at which it was a member. The uncapped contribution is a building-only diagnostic and adds up to nothing. Valid requested and credited energy are emitted at district level only; they are the additive components of compliance.
+
+Portfolio:
+- Energy, cash and counts are summed over communities. A request ID used in two communities counts twice.
+- Compliance is pooled with weight `valid_requested_total_kwh` (#312), so the portfolio value is the summed credited energy over the summed valid requested energy.
+- Building rows are not carried to the portfolio.
+
+Which KPI to use:
+- Use the district compliance ratio for performance, and `net_revenue_total_eur` for economics.
+- To check how much of the request could be judged at all, use the [demand-response audit](kpis_reference.md#demand-response-audit) coverage ratios.
+- A building compliance is the member's credited share over its equal share of the request, capped at 1. Every member that delivered more than its equal share therefore reads 1. To compare the members' own movement, use `uncapped_contribution_total_kwh`.
+
+Known limits:
+- The baseline is measured on the controlled run itself. A controller that changes its consumption before an event also changes its baseline.
+- With stable membership, the mean of the building compliance ratios cannot exceed the district ratio. With dynamic topology, this bound does not hold, because members have different valid requested energy.
+- If the district net is not finite at an active step, delivered, credited and shortfall energy and the cash terms count as 0, while valid requested energy still counts.
+
+## Every name
+
+```text
+building_demand_response_active_time_step_count
+building_demand_response_compliance_ratio
+building_demand_response_delivered_total_kwh
+building_demand_response_events_count
+building_demand_response_invalid_baseline_time_step_count
+building_demand_response_net_revenue_total_eur
+building_demand_response_penalty_total_eur
+building_demand_response_requested_total_kwh
+building_demand_response_revenue_total_eur
+building_demand_response_shortfall_total_kwh
+building_demand_response_uncapped_contribution_total_kwh
+district_demand_response_active_time_step_count
+district_demand_response_compliance_ratio
+district_demand_response_credited_total_kwh
+district_demand_response_delivered_total_kwh
+district_demand_response_events_count
+district_demand_response_invalid_baseline_time_step_count
+district_demand_response_net_revenue_total_eur
+district_demand_response_penalty_total_eur
+district_demand_response_requested_total_kwh
+district_demand_response_revenue_total_eur
+district_demand_response_shortfall_total_kwh
+district_demand_response_valid_requested_total_kwh
+```
+
+## Next
+
+[KPIs: Demand-response audit](kpi_family_demand_response_audit.md)

@@ -1,0 +1,104 @@
+# KPIs: Robustness
+
+Counts of the changes that the fault events of the dataset make to observations, forecasts, actions and equipment. The rows appear when `robustness.enabled` is true.
+
+| | |
+|---|---|
+| KPIs in this family | 16 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`robustness_events_count`
+
+> count; building and district rows. Distinct robustness events with at least one recorded application (for a building, attributed to it).
+
+`robustness_active_time_step_count`
+
+> count; building and district rows. Steps with at least one recorded application, including the terminal observation.
+
+`robustness_{observation,forecast,action}_corruption_count`
+
+> count; building and district rows. Distinct (event, target) corruptions of observations, forecasts or actions, summed over steps.
+
+`robustness_asset_unavailable_time_step_count`
+
+> count; building and district rows. Asset-steps of unavailability: each (event, asset) counts once per step.
+
+`robustness_missing_observation_count`
+
+> count; building and district rows. Observation or forecast applications in `missing` mode, plus observations hidden by asset events.
+
+`robustness_action_dropout_count`
+
+> count; building and district rows. Action applications in `dropout` mode, plus actions blocked by asset events.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Robustness" of the
+[KPIs reference](kpis_reference.md#robustness), which also has the rules shared by all the families.
+
+Robustness counts the perturbations that dataset events apply to observations, forecasts, actions and assets. The rows appear when `robustness.enabled` is true. Observation and forecast corruption changes only what the agent sees. Action and asset events change the applied action, and so the physics and the other KPIs.
+
+Every application is recorded at a global step k (episode start plus local step), with a key:
+- `event:kind:target` for observation, forecast and action applications;
+- `event:asset:asset` for an asset application, so an asset counts once per step however many fields and ports it hides.
+
+A key is counted once per step. Let K_k(kind) be the set of keys of a kind recorded at step k.
+
+```text
+corruption count (kind)        = sum_k |K_k(kind)|          kind = observation, forecast, action
+asset_unavailable_time_step    = sum_k |K_k(asset)|
+missing_observation            = sum_k |K_k(missing)|       missing mode, plus observation applications of asset events
+action_dropout                 = sum_k |K_k(dropout)|       dropout mode, plus action applications of asset events
+active_time_step (district)    = number of k with any observation, forecast, action or asset key
+events_count                   = number of distinct event IDs with at least one application
+```
+
+Building rows count only the applications attributed to that building. Their active steps are the steps with at least one such application. District rows count every application, including those without a building. Building values therefore need not add up to the district value.
+
+The counted population includes:
+- every queried observation, including the terminal observation after the last executed step;
+- applications that the hidden-fault observation contract masks later.
+
+Counts restricted to executed intervals are reported only in the `robustness_audit` metadata of the `evaluate_v2()` result (`attrs['robustness_audit']['executed_intervals']`).
+
+Portfolio: all rows end in `_count` and are summed over communities.
+
+Which KPI to use:
+- `asset_unavailable_time_step_count` measures outage duration, in asset-steps.
+- `missing_observation_count` and `action_dropout_count` overlap with the corruption counts: they are subsets by mode, not additional events.
+
+Known limits:
+- The counters include the terminal observation, so they can exceed the number of executed steps.
+- Counts are taken before masking.
+
+## Every name
+
+```text
+building_robustness_action_corruption_count
+building_robustness_action_dropout_count
+building_robustness_active_time_step_count
+building_robustness_asset_unavailable_time_step_count
+building_robustness_events_count
+building_robustness_forecast_corruption_count
+building_robustness_missing_observation_count
+building_robustness_observation_corruption_count
+district_robustness_action_corruption_count
+district_robustness_action_dropout_count
+district_robustness_active_time_step_count
+district_robustness_asset_unavailable_time_step_count
+district_robustness_events_count
+district_robustness_forecast_corruption_count
+district_robustness_missing_observation_count
+district_robustness_observation_corruption_count
+```
+
+## Next
+
+[KPIs: Energy provenance](kpi_family_energy_provenance.md)

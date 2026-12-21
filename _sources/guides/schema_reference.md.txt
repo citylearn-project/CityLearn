@@ -1,14 +1,13 @@
-# Schema Reference
+# Schema reference
 
-This page documents every key of `schema.json` that CityLearn reads: where it goes, what it
-accepts, its default and unit, what it does, what it depends on, which version changes it and
-which `CityLearnEnv` argument overrides it. Start with [Find what you need](#find-what-you-need)
-when you know what you want to model, or with [How a schema is organised](#how-a-schema-is-organised)
-when you are writing a schema from scratch.
+This page lists every key of `schema.json` that CityLearn reads: where it goes, what it accepts, its
+default and unit, what it does and which `CityLearnEnv` argument overrides it.
+[The schema](https://www.citylearn.net/overview/schema.html) explains what a schema is, and each page of
+[What you can simulate](https://www.citylearn.net/features.html) shows its own part of one. The
+[full reference schema](schema_full_reference.md) is one file that writes out the keys, to copy from.
 
-A complete schema that sets every option is shipped as
-[`examples/schema_full_reference.json`](https://github.com/citylearn-project/CityLearn/blob/master/examples/schema_full_reference.json),
-and the [full reference schema walkthrough](schema_full_reference.md) explains it key by key.
+[Find what you need](#find-what-you-need) leads from a task to its keys, and
+[How a schema is organised](#how-a-schema-is-organised) gives the levels of the file.
 
 ## Find what you need
 
@@ -17,7 +16,7 @@ and the [full reference schema walkthrough](schema_full_reference.md) explains i
 | Run a shorter period | `simulation_start_time_step`, `simulation_end_time_step` | [Time window](#time-window-and-control-step) |
 | Train on many short episodes | `episode_time_steps`, `rolling_episode_split`, `random_episode_split` | [Episodes](#episodes) |
 | Use 15-minute or 15-second data | `seconds_per_time_step` equal to the data step | [Time window](#time-window-and-control-step) |
-| Reproduce a CityLearn 3.6.0 result | Use CityLearn 3.7; this release removed the 3.6.0 versions | [Versions](#versions) |
+| Reproduce a CityLearn 3.6.0 result | Use CityLearn 3.7; the 3.6.0 versions were removed in 3.8.1 | [Versions](#versions) |
 | Make runs repeatable | `random_seed` | [Seeds and random streams](#seeds-and-random-streams) |
 | Control all buildings with one agent | `central_agent: true`, `shared_in_central_agent` | [Observations](#observations) |
 | Choose what the agent sees | `observations.<name>.active`, `buildings.<b>.inactive_observations` | [Observations and actions](#observations-and-actions) |
@@ -95,7 +94,7 @@ Each key is read at one level only. A building setting placed at the root (for e
 |---|---|---|
 | Path to a JSON file or to a folder containing `schema.json` | `CityLearnEnv("data/my_dataset/schema.json")` | Optional. `null` or missing: the schema's folder. Absolute: used as is. Relative: resolved from the schema's folder, then from its parent folders. |
 | Name of a public dataset | `CityLearnEnv("citylearn_challenge_2022_phase_all_plus_evs")` | Replaced by the folder that `DataSet().get_dataset(name)` returns, whatever the schema says: a complete local copy, cached under a digest of its files, or else a download of the release. |
-| Python `dict` | `CityLearnEnv(schema_dict)` | **Required key.** `null` means the current working directory, so relative file names are read from there. |
+| Python `dict` | `CityLearnEnv(schema_dict)` | `null` or missing: the current working directory, so relative file names are read from there. |
 
 Every file name in the schema (`energy_simulation`, `charger_simulation`, `requests_file`, ...) is resolved from
 `root_directory` unless it is absolute. The `root_directory` argument of `CityLearnEnv` replaces the schema value for
@@ -129,7 +128,8 @@ ignored without a warning.
 | `observations` | `KeyError` at construction, even when inactive (per-device template names are not checked) | `ValueError` for a non-boolean `active` |
 | `actions` | an unknown active name raises at construction | `ValueError` for a non-boolean `active` |
 | `electrical_service.available_grid_power` | `ValueError` | `ValueError` |
-| `demand_response`, `robustness`, `derived_forecasts`, `observation_bundles`, `topology_events` | ignored | `ValueError` for most values |
+| `observation_bundles` | `ValueError` that lists the accepted bundle names (with either interface) | |
+| `demand_response`, `robustness`, `derived_forecasts`, `topology_events` | ignored | `ValueError` for most values |
 | `MultiCommunityEnv` entries | `ValueError` | `ValueError` |
 
 ### General rules
@@ -154,7 +154,6 @@ ignored without a warning.
 
 | Key | Type | Notes |
 |---|---|---|
-| `root_directory` | string or `null` | Required in a `dict` schema; see [Loading a schema](#loading-a-schema). |
 | `central_agent` | bool | Unless the `central_agent` argument is given. |
 | `seconds_per_time_step` | number | Unless the `seconds_per_time_step` argument is given. |
 | `simulation_start_time_step`, `simulation_end_time_step` | int | Unless the arguments are given. |
@@ -281,8 +280,8 @@ are summed.
 
 | Class | Attributes and defaults | Reward |
 |---|---|---|
-| `citylearn.reward_function.RewardFunction` | `exponent` (1.0); `charging_constraint_penalty_coefficient` is accepted but only `Electric_Vehicles_Reward_Function` uses it | `-(max(net consumption, 0) ** exponent)` per building. |
-| `citylearn.reward_function.MARL` | none | Penalty on the building's consumption coupled to the district's net consumption. |
+| `citylearn.reward_function.RewardFunction` | `exponent` (1.0); `charging_constraint_penalty_coefficient` is accepted but only `Electric_Vehicles_Reward_Function` and `CostReward` use it | `-(max(net consumption, 0) ** exponent)` per building. |
+| `citylearn.reward_function.MARL` | none | Penalty on the building's consumption coupled to the community's net consumption. |
 | `citylearn.reward_function.IndependentSACReward` | none | `min(-net consumption, 0)`. |
 | `citylearn.reward_function.SolarPenaltyReward` | none | Penalises import, more when storage is not used to absorb PV. |
 | `citylearn.reward_function.ComfortReward` | `band` (`null`: the `comfort_band` column), `lower_exponent` (2.0), `higher_exponent` (2.0), `version` (2) | Penalises the distance outside the comfort band, on the side the HVAC mode sets. Version 1, which followed the demand sign instead, was removed in 3.8.1. |
@@ -291,7 +290,7 @@ are summed.
 | `citylearn.reward_function.OutageUnservedEnergyReward` | `coefficient` (1.0), `base_reward` (import path or `{type, attributes}`, default `RewardFunction`), other keys passed to the base reward | Base reward minus `coefficient` times the unserved energy during outages. |
 | `citylearn.reward_function.CostReward` | `scale` (1.0), `charging_constraint_penalty_coefficient` (1.0) | `-scale * net_electricity_consumption_cost - charging_constraint_penalty_coefficient * charging_constraint_violation_kwh` per building, reflecting the step-settled electricity bill (grid, community settlement or P2P auction contract). |
 
-See the [reward function overview](https://www.citylearn.net/overview/reward_function.html) for the formulas.
+See [Rewards](https://www.citylearn.net/overview/reward_function.html) for what each reward does; the formulas are in the documentation of `citylearn.reward_function`.
 
 ### Agent
 
@@ -304,7 +303,7 @@ See the [reward function overview](https://www.citylearn.net/overview/reward_fun
 
 | Key | Values | Default | Effect | Argument | Since |
 |---|---|---|---|---|---|
-| `interface` | `flat`, `entity` | `flat` | `flat`: one vector per building (or one for the central agent). `entity`: tables and edges; required by demand response, dynamic topology and `hidden_faults`. Escalators are flat only. See [Flat and entity interfaces](interfaces_flat_entity.md). | `interface` | 3.0.0 |
+| `interface` | `flat`, `entity` | `flat` | `flat`: one vector per building (or one for the central agent). `entity`: tables and edges; required by demand response, dynamic topology and `hidden_faults`. See [Flat and entity interfaces](interfaces_flat_entity.md). | `interface` | 3.0.0 |
 | `topology_mode` | `static`, `dynamic` | `static` | `dynamic` applies `topology_events` and needs `interface: "entity"`. | `topology_mode` | 3.0.0 |
 
 ### Output, rendering and exports
@@ -331,7 +330,7 @@ See the [reward function overview](https://www.citylearn.net/overview/reward_fun
 | `physics_invariant_checks` | bool | `false` | Checks energy balances every step and raises `PhysicsInvariantError` on a violation. Slower. | 3.0.0 |
 | `energy_provenance` | bool | `true` | Keeps the per-step energy provenance ledger and its KPIs. `false` is faster and changes no simulated value; provenance audits then raise. | 3.2.0 |
 | `metrics_log_interval` | int | `0` | Every N steps, and at the end, log one INFO line with energy, cost and emissions. `0` disables it. | 3.0.0 |
-| `district_electrical_service` | object | off | Opt-in monitoring of the district feeder import and export limits on the settled district net power. It reports the exceedances and does not curtail any device. See [District electrical service](#district-electrical-service). | after 3.6.0 |
+| `district_electrical_service` | object | off | Opt-in monitoring of the community feeder's import and export limits on the settled net power of the community. It reports the exceedances and does not curtail any device. See [District electrical service](#district-electrical-service). | after 3.6.0 |
 
 All six have a constructor argument of the same name.
 
@@ -339,9 +338,9 @@ All six have a constructor argument of the same name.
 
 | Key | Type | Default | Effect | Argument | Since |
 |---|---|---|---|---|---|
-| `ev_departure_within_tolerance` | number, SOC fraction | `0.05` | A departure is within tolerance when `abs(SOC - target) <= tolerance`. Finite and at least 0. | yes | 2.6.0 |
+| `ev_departure_within_tolerance` | number, SOC fraction | `0.05` | A departure is within tolerance when `abs(SOC - target) <= tolerance`. Finite and at least 0. | yes | 3.0.0 |
 | `ev_departure_service_tolerance` | number, SOC fraction | `0.05` | A departure gives acceptable service when `SOC + tolerance >= target`. Finite and at least 0. It also caps the fixed margin (`EV_SERVICE_SOC_TOLERANCE`, 0.005) of the target met and target-feasibility KPIs, which count a departure as met when `SOC >= target - min(0.005, tolerance)`; see [Departures](kpis_reference.md#departures). | yes | 3.0.0 |
-| `business_as_usual_ev_charge_target` | `full`, `requested` | `full` | Charging policy of the native BAU used by `evaluate_v2()`: `full` charges to 100 % on arrival, `requested` stops at the requested departure SOC. Case-sensitive. The KPI baseline of `baseline_version` 2 always uses `full`. See [Baselines](baselines.md#choosing-the-bau-charging-target). | yes | 3.4.0 |
+| `business_as_usual_ev_charge_target` | `full`, `requested` | `full` | Charging policy of the native BAU used by `evaluate_v2()`: `full` charges to 100 % on arrival, `requested` stops at the requested departure SOC. Case-sensitive. The KPI baseline of `baseline_version` 2 always uses `full`. See [Baselines reference](baselines.md#choosing-the-bau-charging-target). | yes | 3.4.0 |
 
 ### Metadata keys
 
@@ -365,7 +364,7 @@ reported as incompatible. Start the name of a comment or note key with `_` to ke
 | `simulate_power_outage` | `buildings.<b>.power_outage.simulate_power_outage` | Bool, or one bool per building. |
 | `start_date` | `start_date` | Also overrides the calendar for exported timestamps. |
 | `render_mode`, `render` | same | The schema value wins. |
-| `render_file_format`, `render_chunk_size`, `render_session_name`, `export_kpis_on_episode_end`, `export_only_final_episode`, `debug_timing`, `check_observation_limits`, `physics_invariant_checks`, `energy_provenance`, `metrics_log_interval` | same | |
+| `render_file_format`, `render_chunk_size`, `render_session_name`, `export_kpis_on_episode_end`, `export_only_final_episode`, `evaluation_window`, `debug_timing`, `check_observation_limits`, `physics_invariant_checks`, `energy_provenance`, `metrics_log_interval`, `district_electrical_service` | same | |
 | `ev_departure_within_tolerance`, `ev_departure_service_tolerance`, `business_as_usual_ev_charge_target` | same | |
 
 Constructor-only options, which have no schema key: `offline` (or the `CITYLEARN_OFFLINE` environment variable),
@@ -433,7 +432,7 @@ Observations added by the [electrical service](#electrical-service) (not listed 
 `charging_building_headroom_kw`, `charging_building_export_headroom_kw`, `charging_phase_<phase>_headroom_kw`,
 `charging_phase_<phase>_export_headroom_kw`, `charging_constraint_violation_kwh`,
 `charging_phase_one_hot_<charger>_<phase>` and `available_grid_power`. Switch them with
-`electrical_service.observations`. Community-market, demand-response, forecast and temporal features are
+`electrical_service.observations`. Demand-response, derived-forecast and temporal features are
 entity-interface only; see [observation bundles](#entity-interface-observation-bundles-and-derived-forecasts).
 
 ### Actions
@@ -454,7 +453,7 @@ entity-interface only; see [observation bundles](#entity-interface-observation-b
 | `cooling_or_heating_device` | same | [-1, 1] | negative cools, positive heats | a dynamics building type; do not combine with `cooling_device`/`heating_device` |
 | `electric_vehicle_storage` | `electric_vehicle_storage_<charger>` | [-1, 1], or [0, 1] when `max_discharging_power` is 0 | `max_charging_power` (negative: `max_discharging_power`) | chargers |
 | `deferrable_appliance` | `deferrable_appliance_<appliance>` | [0, 1] | start the next feasible cycle when the value exceeds `trigger_threshold` | deferrable appliances |
-| `escalator` | `escalator_<escalator>` | [0, 1] | below 1/3 standby, below 2/3 slow, else normal | escalators (flat interface) |
+| `escalator` | `escalator_<escalator>` | [0, 1] | below 1/3 standby, below 2/3 slow, else normal | escalators |
 | `market_bid_quantity` | `market_bid_quantity` (`bid_levels == 1`) or `market_bid_quantity_<level>` (`bid_levels > 1`) | [-1, 1] | normalized step-ahead buy (+) or sell (-) quantity, scaled by `max_bid_quantity_kwh` (or the building's physical single-step exchange bound) | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`) |
 | `market_bid_price` | `market_bid_price` (`bid_levels == 1`) or `market_bid_price_<level>` (`bid_levels > 1`) | [0, 1] | normalized step-ahead limit price mapped to `[grid_export_price, grid_import_price]` for the target step | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`) |
 
@@ -834,9 +833,9 @@ settled `t - 1` building power (or the live step `t` limit alone at `t = 0`).
 
 Only charging is limited; discharging (V2G) is not. Requests above a limit are scaled down proportionally.
 
-## District Electrical Service
+## District electrical service
 
-`district_electrical_service` monitors shared feeder import and export power limits on the settled district net power without enforcing or curtailing device dispatch (see [KPI reference](kpis_reference.md#district-feeder-limit-exceedances)). Every simulated quantity remains identical to a run without `district_electrical_service`.
+`district_electrical_service` monitors the import and export power limits of the community's shared feeder on the settled net power of the community, without enforcing them or curtailing any device (see [KPIs reference](kpis_reference.md#district-feeder-limit-exceedances)). Every simulated quantity remains identical to a run without `district_electrical_service`.
 
 ```json
 {
@@ -852,7 +851,7 @@ Only charging is limited; discharging (V2G) is not. Requests above a limit are s
 
 | Field | Default | Purpose |
 |---|---:|---|
-| `enabled` | `false` | Enables per-step feeder exceedance tracking (`env.feeder_import_exceedance_kw`, `env.feeder_export_exceedance_kw`) and district feeder exceedance KPIs in `evaluate_v2()`. |
+| `enabled` | `false` | Enables per-step feeder exceedance tracking (`env.feeder_import_exceedance_kw`, `env.feeder_export_exceedance_kw`) and the feeder exceedance KPIs in `evaluate_v2()`. |
 | `limits.import_kw` | `null` | Non-negative scalar in `kW`, dataset-step-0 anchored sequence of `kW`/`null` values covering all executed steps (`episode_start_time_step + time_step`), or `null` when import is unmonitored. |
 | `limits.export_kw` | `null` | Non-negative scalar in `kW`, dataset-step-0 anchored sequence of `kW`/`null` values covering all executed steps (`episode_start_time_step + time_step`), or `null` when export is unmonitored. |
 
@@ -889,7 +888,7 @@ column names the EV connected or arriving at each step.
 | `charger_simulation` | path | required | Charger schedule file; see [charger columns](dataset_reference.md#charger-simulation-columns). | |
 | `attributes` | object | `{}` | See [Charger attributes](#charger-attributes). | |
 | `soc_unit` | `percent`, `fraction` | inferred per column | Unit of the SOC columns of the schedule file. Omitted, it is inferred once per column from the whole file; see [SOC unit](dataset_reference.md#soc-unit). | after 3.6.0 |
-| `noise_std` | number | `0.0` | Gaussian noise, in SOC percentage points, added to the required departure SOC and the estimated arrival SOC. It changes the targets the KPIs use, not only the observations. | 2.x |
+| `noise_std` | number | `0.0` | Gaussian noise, in SOC percentage points, added to the required departure SOC and the estimated arrival SOC. It changes the targets the KPIs use, not only the observations. | 2.4.0 |
 | `autosize` | | | Accepted and ignored: chargers have no autosizer. | |
 
 Another key gives a `UserWarning` that suggests the closest key and is ignored.
@@ -900,7 +899,7 @@ Another key gives a `UserWarning` that suggests the closest key and is ignored.
 |---|---|---|---|
 | `nominal_power` | kW | none | Rated power; default of `max_charging_power`. |
 | `max_charging_power` | kW | `nominal_power`, else 50 with a warning | Power for an action of 1.0. |
-| `min_charging_power` | kW | 0 | Requests below it give 0; requests above it are at least this. |
+| `min_charging_power` | kW | 0 | A request below it gives 0. |
 | `max_discharging_power` | kW | **0** (no V2G) with a warning | Power for an action of -1.0. With 0 the action range is [0, 1]. |
 | `min_discharging_power` | kW | 0 | Minimum discharge power, as for charging. |
 | `efficiency` | ratio, (0, 1] | 1.0, with a warning when used | Charging stores `AC × efficiency` in the EV; discharging delivers `battery energy × efficiency`. Used in a direction without a curve. |
@@ -1000,13 +999,14 @@ A cycle becomes visible in observations only once `current_global >= announced_t
 
 ## Escalators
 
-Escalators work with the flat interface only.
+Escalators work with both interfaces. In the entity interface the action is the column
+`escalator_<escalator>` of the `building` action table.
 
 ```json
 {"escalators": {
-  "EscadaRolante_1": {
+  "Escalator_1": {
     "type": "citylearn.energy_model.Escalator",
-    "simulation": "EscadaRolante_1.csv",
+    "simulation": "Escalator_1.csv",
     "attributes": {
       "standby_power": 0.08,
       "slow_power": 0.42,
@@ -1051,23 +1051,13 @@ rows from 0.
 | `vehicle_to_building` | bool | `false` | Let a connected EV discharge to the building during an outage, up to the islanded load that PV and the battery leave uncovered. The charger needs `max_discharging_power` above 0. The discharge can take the vehicle below its required departure SOC. | |
 
 During an outage the building is islanded: it is supplied by PV, the battery, thermal storage and (with
-`vehicle_to_building`) EVs; unserved energy is reported as `power_outage_unserved_energy`. The
-battery and EVs discharge after the thermal storage and before the loads are served; see
-[What each version changes](#what-each-version-changes).
-
-Charging takes only the supply that the loads leave. The cooling, heating and DHW devices serve
-their demand and the non-shiftable load is served first; then running deferrable cycles and
-feasible new deferrable starts are served from the remaining islanded supply (including battery
-and `vehicle_to_building` backup discharge), followed right away by escalators; finally, the
-thermal storages, the battery and the EVs charge, each from what is left. During an outage an escalator bypasses
-`minimum_state_steps` whenever the remaining islanded supply cannot sustain its held state, clips
-its consumption to the available islanded supply and records passengers as unserved when
-unpowered. Until CityLearn 3.8.0 a charging thermal storage ran before the heating and DHW devices
-and the non-shiftable load, and could leave them unserved.
+`vehicle_to_building`) EVs; unserved energy is reported as `power_outage_unserved_energy`. The battery and
+EVs discharge after the thermal storage and before the loads are served, and charging takes only the supply
+that the loads leave. The [actions reference](actions_reference.md#step-ordering) gives the full order.
 
 ## Community market and settlement
 
-CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level `community_market` section with an explicit `type` and mechanism-specific `attributes` (see [Community market modes](community_market_modes.md) for when to choose each mode and how to write a custom `MarketMechanism`):
+CityLearn configures community energy sharing and peer-to-peer (P2P) market clearing through one top-level `community_market` section with an explicit `type` and mechanism-specific `attributes` ([Energy sharing](feature_energy_sharing.md) explains settlement, and the [peer-to-peer market](community_market_modes.md) explains the auction and how to write a custom `MarketMechanism`):
 
 ```json
 {"community_market": {
@@ -1151,13 +1141,13 @@ See the [community market KPIs](kpis_reference.md#community-market).
 
 ### Validation
 
-The settings are checked when the env is built, even with `enabled: false`. Legacy flat CityLearn 3.9 keys at the top level of `community_market` (such as `local_price_ratio_to_grid_import` or `intra_community_sell_ratio` outside `attributes`), unknown keys, invalid parameter ranges, and buildings in `import_member_weights`, `tariff_files` or `participants` that are not in the schema raise `ValueError` (or `TypeError` for unknown mechanism constructor arguments). Tariff files are also validated when the market is disabled.
+The settings are checked when the env is built, even with `enabled: false`. The keys that CityLearn 3.9 read at the top level of `community_market` (such as `local_price_ratio_to_grid_import` or `intra_community_sell_ratio` outside `attributes`), unknown keys, invalid parameter ranges, and buildings in `import_member_weights`, `tariff_files` or `participants` that are not in the schema raise `ValueError` (or `TypeError` for unknown mechanism constructor arguments). Tariff files are also validated when the market is disabled.
 
 The settings are read from the schema at construction. Mutating `env.community_market_*` attributes after construction is not supported (`evaluate_v2()` raises `ValueError`). To change the market, edit `schema['community_market']` and build a new env.
 
-## Evaluation Window
+## Evaluation window
 
-`evaluation_window` adds opt-in recurring local-window KPIs (`*_energy_grid_window_average_power_*_kw` and `*_ev_window_net_exchange_control_kwh`; see [KPI reference](kpis_reference.md#recurring-evaluation-window)) without changing simulation physics or KPI names when bounds change.
+`evaluation_window` adds opt-in recurring local-window KPIs (`*_energy_grid_window_average_power_*_kw` and `*_ev_window_net_exchange_control_kwh`; see [KPIs reference](kpis_reference.md#recurring-evaluation-window)) without changing simulation physics or KPI names when bounds change.
 
 ```json
 {
@@ -1181,8 +1171,8 @@ The resolved `start`, `end` and `timezone` are recorded in `exported_kpis.manife
 
 ## Demand response
 
-Demand response is dataset-driven and requires `interface: "entity"`. The agent observes district-level flexibility
-requests and responds through the physical actions that already exist, such as storage, EVs and flexible loads.
+Demand response is dataset-driven and requires `interface: "entity"`. The agent observes the flexibility requests made to
+the community and responds through the physical actions that already exist, such as storage, EVs and flexible loads.
 
 ```json
 {"demand_response": {
@@ -1203,19 +1193,8 @@ requests and responds through the physical actions that already exist, such as s
 | `allow_overlapping_requests` | `false` | Overlapping requests raise `ValueError`; with `true` they raise `NotImplementedError`. Keep requests apart. |
 | `request_purposes` | `{}` | `{"<request_id>": "service"}` (or `"stress"`, `"unspecified"`); overrides the `purpose` column and splits the demand-response audit KPIs. |
 
-Request file columns:
-
-| Column | Unit/domain | Meaning |
-|---|---:|---|
-| `request_id` | string | Unique request ID. Exposed in observation `meta`. |
-| `issuer` | `dso`/`tso` | Entity that issued the request. |
-| `direction` | `up`/`down` | Load perspective: `up` increases net load, `down` reduces net load. |
-| `start_time_step`, `end_time_step` | global timestep | Inclusive activation window. |
-| `target_power_kw` | kW | District target power, at least 0. |
-| `activation_price_eur_per_kwh` | currency/kWh | Credited delivery price. |
-| `shortfall_penalty_eur_per_kwh` | currency/kWh | Penalty for shortfall. |
-| `tolerance_power_kw` | kW | Optional column; `0` when the column is absent. An empty cell raises. |
-| `purpose` | `service`/`stress`/`unspecified` | Optional column for the audit KPIs. |
+The columns of the requests file are listed in the
+[dataset reference](dataset_reference.md#demand-response-request-files).
 
 Settlement per active step: delivered power = actual minus baseline (`up`) or baseline minus actual (`down`);
 shortfall = `max(target - delivered - tolerance, 0)`; credited = delivered clipped to [0, target]. Revenue is credited
@@ -1256,33 +1235,19 @@ and asset-control events change the action effectively applied.
 | `missing_replacement_value` | `-9999.0` | Value written for `missing` events and unavailable telemetry. |
 | `modules.<observations/forecasts/actions/assets>` | `true` each | Enable each module; `{"enabled": bool}` or a bool. |
 | `agent_observation_contract.mode` | `known_faults` | `known_faults`: the agent sees fault labels. `hidden_faults`: every entity feature not listed in `features` is masked to `-9999.0` and fault labels are hidden; needs the entity interface. |
-| `agent_observation_contract.features` | `{}` | `{"<table>": ["<feature>", ...]}`: the features the agent sees under `hidden_faults`. At most one feature per measured quantity, and no `robustness_*` or `fault_*` names. |
+| `agent_observation_contract.features` | `{}` | `{"<table>": ["<feature>", ...]}`: the features the agent sees under `hidden_faults`, where it must not be empty. At most one feature per measured quantity, and no `robustness_*` or `fault_*` names. |
 
-Event file columns:
-
-| Column | Unit/domain | Meaning |
-|---|---:|---|
-| `event_id` | string | Unique event ID exposed in metadata. |
-| `module` | `observation`/`forecast`/`action`/`asset` | Perturbation module. |
-| `target_type` | entity type | `district`, `building`, `storage`, `charger`, `ev`, `pv` or `deferrable_appliance`. |
-| `target_id` | id or `*` | Target entity name/id, or all compatible targets (empty means `*`). |
-| `target_feature` | feature/action | For assets use `telemetry`, `control` or `both` (empty means `*`). |
-| `start_time_step`, `end_time_step` | global timestep | Inclusive activation window, at least 0. |
-| `mode` | enum | Observation/forecast: `missing`, `noise`, `bias`, `stuck`, `clip`; action: `dropout`, `noise`, `bias`, `stuck`, `delay`, `clip`; asset: `unavailable`. |
-| `value`, `std`, `min_value`, `max_value` | numeric | Optional mode parameters (`std` at least 0, `min_value <= max_value`). |
-| `replacement_value` | numeric | Optional missing/telemetry sentinel. |
-| `delay_steps` | count | Optional action delay horizon, default 1. |
-| `event_domain` | enum | Optional: `ASSET_AVAILABILITY`, `SENSOR_CHANNEL`, `ACTUATOR_CHANNEL`, `COMMUNICATION_LINK`, `VALUE_QUALITY`. |
-
-With entity observations, the `entity_robustness` bundle adds the diagnostics to the district table. Metadata is
-exposed under `observations["meta"]["robustness"]`. See the [robustness reference](robustness_reference.md).
+The [robustness reference](robustness_reference.md#events-file) lists the columns of the events file, the
+modes of each module and what the controller sees of a fault. With entity observations, the `entity_robustness`
+bundle adds the diagnostics to the `district` table.
 
 ## Entity interface: observation bundles and derived forecasts
 
 ### `observation_bundles`
 
-Root key read with `interface: "entity"` only. Each value is a bool or `{"active": bool}`. A misspelt bundle name is
-ignored, so check `env.observation_space` after construction.
+Root key used by the entity interface. Each value is a bool or `{"active": bool}`. A misspelt bundle name raises
+`ValueError` at construction, with either interface, and the message lists the accepted names; `entity_base` is not a
+key, because it is always on.
 
 ```json
 {"observation_bundles": {
@@ -1299,16 +1264,16 @@ ignored, so check `env.observation_space` after construction.
 
 | Bundle | Default | Adds |
 |---|---:|---|
-| `entity_base` | always on | Essential charger, storage, phase and deferrable features. |
+| `entity_base` | always on | Essential charger, storage, PV and deferrable appliance features, and the phase connections when `observations.phase_encoding` is on. |
 | `entity_core_electrical` | `false` | Power, step energy, PV, BESS, EV, efficiency and building electrical metrics. |
-| `entity_community_operational` | `false` | District/community aggregates, headroom, counts and topology version. |
+| `entity_community_operational` | `false` | Community aggregates: power, headroom, flexible capacity, active counts and topology version. |
 | `entity_forecasts_existing` | `false` | Forecasts already present in the dataset. |
 | `entity_forecasts_derived` | `false` | Compact point forecasts for price, load, PV and net demand; see `derived_forecasts`. |
-| `entity_demand_response` | `false` | Current district DR request fields, frozen baseline and previous-step delivery/shortfall. |
-| `entity_robustness` | `false` | Active robustness state and previous-step corruption counters in the district table. |
-| `entity_temporal_derived` | `false` | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar sin/cos features (`district` only). |
+| `entity_demand_response` | `false` | The active demand-response request of the community, its frozen baseline and the delivery and shortfall of the previous step. |
+| `entity_robustness` | `false` | Active robustness state and previous-step corruption counters in the `district` table. |
+| `entity_temporal_derived` | `false` | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar sin/cos features and `is_weekend` (`district` only). |
 | `entity_action_feedback` | `false` | Requested, limited and applied action feedback plus clipping-reason flags. |
-| `entity_market` | `false` (`true` when `uses_bids: true`) | Cleared step-ahead P2P contract (`market_cleared_price`, `market_cleared_quantity_kwh` on `building`; `market_cleared_price`, `market_cleared_volume_kwh` on `district`), settled previous-step summary (`market_last_clearing_price`, `market_last_clearing_volume_kwh` on `district`) and `observations["meta"]["community_market"]`. |
+| `entity_market` | `false` (`true` when `uses_bids: true`) | Cleared step-ahead P2P contract (`market_cleared_price`, `market_cleared_quantity_kwh` on `building`; `market_cleared_price`, `market_cleared_volume_kwh` on `district`), the grid price bounds of the next bid (`market_next_grid_import_price`, `market_next_grid_export_price` on `building`), settled previous-step summary (`market_last_clearing_price`, `market_last_clearing_volume_kwh` on `district`) and `observations["meta"]["community_market"]`. |
 
 ### `derived_forecasts`
 
@@ -1382,7 +1347,7 @@ accepted and failed, or did nothing, when they fired.
 Adding PV or storage replaces the building's current one. Removing a deferrable appliance cancels pending/running
 cycles and clears future consumption. Removing PV creates a zero PV. Removing storage creates a zero BESS. What a
 replaced or removed PV or battery produced or consumed before the event stays in the building's series, so the
-baselines without storage and the district sums keep it. A schema with `topology_events` raises `ValueError` unless
+baselines without storage and the community sums keep it. A schema with `topology_events` raises `ValueError` unless
 `topology_mode` is `dynamic`.
 
 A member's time-series files (energy simulation, chargers, escalators) are either full-horizon, with one row per dataset time step, or member-window files, shorter than the dataset, whose first row is the time step of the member's `add_member` event. A member-window file should cover the member's active steps in the simulation window (otherwise its last row is repeated, with a warning), and a member that joins again after leaving needs full-horizon files. A member that joins mid-episode starts its battery and thermal storage at `initial_soc`.
@@ -1390,10 +1355,11 @@ A member's time-series files (energy simulation, chargers, escalators) are eithe
 ## Multiple communities
 
 `MultiCommunityEnv` has no schema keys of its own. It takes a list of communities, each
-`{"community_id": ..., "schema": ..., "env_kwargs": {...}, "weight": 1.0}`; other entry keys raise `ValueError`. Every
-community must use the same `interface`, `central_agent`, `seconds_per_time_step`, episode length, `physics_version`,
-`random_stream_version` and `baseline_version`. `render_directory` and `render_session_name` in `env_kwargs` are
-replaced by those of the wrapper. See the [multi-community reference](multi_community_reference.md).
+`{"community_id": ..., "schema": ..., "env_kwargs": {...}, "weight": 1.0}`; other entry keys raise `ValueError`. The
+communities must share the settings that the
+[synchronization contract](multi_community_reference.md#synchronization-contract) lists, such as `interface`,
+`seconds_per_time_step` and `physics_version`. `render_directory` and `render_session_name` in `env_kwargs` are
+replaced by those of the wrapper.
 
 ## What each version changes
 
@@ -1429,7 +1395,7 @@ definitions (version 1, `v1`) were removed in CityLearn 3.8.1.
 
 On datasets without HVAC actions the BAU, its definition and its identity are the same as in 3.6.0. Evaluating a
 dataset with chargers runs the native BAU; if it cannot run, evaluation raises `ValueError`. See
-[Baselines](baselines.md#hvac-and-the-baseline-version). With dynamic topology, a removed or replaced battery's past
+[Baselines reference](baselines.md#hvac-and-the-baseline-version). With dynamic topology, a removed or replaced battery's past
 stays in the building's series; 3.6.0 lost it.
 
 ### `random_stream_version`
@@ -1447,7 +1413,7 @@ same.
 
 | Mistake | What happens | Do instead |
 |---|---|---|
-| A typo in a root key (`seconds_per_timestep`) or in `demand_response`, `robustness`, `derived_forecasts`, `observation_bundles` | Ignored; the default is used. | Check `env.get_metadata()` and the observation names after construction. |
+| A typo in a root key (`seconds_per_timestep`) or in `demand_response`, `robustness`, `derived_forecasts` | Ignored; the default is used. | Check `env.get_metadata()` and the observation names after construction. |
 | Writing booleans as strings | `"false"` counts as true for `rolling_episode_split`, `random_episode_split`, `power_outage.simulate_power_outage`, `stochastic_power_outage` and `vehicle_to_building`. | Use JSON `true` / `false`. |
 | Leaving `random_seed` out | A new seed at every construction; robustness noise and drawn device parameters change. | Set `random_seed`. |
 | Expecting drawn defaults to be the same for different seeds | Battery curves, efficiencies and loss coefficients are drawn. | Set the attributes. |
@@ -1465,7 +1431,6 @@ same.
 | Changing `env.community_market_*` after construction | `evaluate_v2()` raises. | Edit `schema["community_market"]` and build a new env. |
 | `price_source` left at the default (`known_future_market_input`) for a causal day-ahead benchmark | The agent reads future prices past the day-ahead publication boundary (`load_pv_method` already defaults to causal `daily_persistence`). | Set `price_source` to `publication_aware_day_ahead_market_input` or `daily_persistence`. |
 | Non-zero `noise_std` for a building without `pricing` or `carbon_intensity` | Random prices or emissions appear. | Add the files or keep `noise_std` at 0. |
-| EV batteries above 100 kWh with `connected_electric_vehicle_at_charger_battery_capacity` | The observation exceeds its space bound. | Normalise by the capacity, or leave it inactive. |
 | An attribute that a built-in reward does not use, such as a misspelt `exponant` | `TypeError` at construction, with the closest valid name. Rewards defined outside `citylearn.reward_function` still receive unknown keys. | Fix the name, or remove the key. |
 | `request_purposes` written as a list | `AttributeError` when the requests are loaded. | Write an object, `{"<request_id>": "service"}`. |
 | Non-integer or negative `start_time_step` / `end_time_step` in a demand-response request file | Decimals are truncated with `int()` (3.7 becomes 3), and negative values are accepted. | Write whole, non-negative data-row indices. |
@@ -1474,6 +1439,7 @@ same.
 ## Full reference schema
 
 [`examples/schema_full_reference.json`](https://github.com/citylearn-project/CityLearn/blob/master/examples/schema_full_reference.json)
-sets every option of this page on a two-building community of the
-`citylearn_challenge_2022_phase_all_plus_evs` dataset. Copy it and change only what you need. The
+writes out the options of this page on a two-building community of the
+`citylearn_challenge_2022_phase_all_plus_evs` dataset; the options that need files of their own are left empty, and
+its market is the settlement one. Copy it and change only what you need. The
 [walkthrough](schema_full_reference.md) explains each key and its alternatives.

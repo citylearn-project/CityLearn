@@ -1,0 +1,106 @@
+============================
+The CityLearn Challenge 2021
+============================
+
+The second edition was a multi-agent control challenge. Teams coordinated the
+storage of nine buildings in a simulated microgrid to flatten and smooth the
+electricity demand of the community. Five teams took part over six months
+:cite:p:`10.1145/3486611.3492226`.
+
+Task
+****
+
+Each building had up to three storage devices to control: a domestic hot water
+tank, a chilled water tank and a battery. Agents could control one building or
+several, act at the same time or in sequence, and share information. Most of the
+objectives depended on the joint actions of all the buildings.
+
+The simulation was a single episode of four years in hourly steps, with no
+separate training episodes, so the agents had to learn while they controlled.
+The rules also required that:
+
+* agents were not pre-trained and did not read the data files;
+* a run took less than 10 hours in a free Google Colab notebook with a GPU;
+* the agents were based on reinforcement learning, possibly combined with other
+  controllers. Agents without reinforcement learning competed in a separate
+  category.
+
+Data
+****
+
+Teams designed their agents on the ``Climate_Zone_5`` data of CityLearn
+``v1.0.0``: nine buildings and four years of hourly data. The organisers scored
+the submissions on a different set of nine buildings. The data are public
+:cite:p:`T8/Q2EIQC_2021`. The current version of CityLearn includes the dataset
+``citylearn_challenge_2021``, with nine buildings and four years of hourly data.
+
+Scoring
+*******
+
+CityLearn ``v1.0.0`` returns six metrics at the end of a simulation:
+
+1. ``ramping``: the ramping of the net electricity consumption.
+2. ``1-load_factor``: one minus the ratio of the average to the maximum net
+   electricity load.
+3. ``average_daily_peak``: the average daily peak of net demand.
+4. ``peak_demand``: the maximum net demand.
+5. ``net_electricity_consumption``: the total electricity consumed.
+6. ``carbon_emissions``: the total carbon emissions.
+
+The submissions were ranked on five objectives:
+
+* **Total**: the average of metrics 1 to 6 over the four years.
+* **Total last year**: the same average over the last year only.
+* **Coordination score**: the average of metrics 1 to 4 over the four years.
+* **Coordination score last year**: the same average over the last year only.
+* **Carbon emissions**: metric 6.
+
+Each rank on each objective gave points, as in the table below. A team could
+collect points on several objectives, and the team with the most points won.
+Each point was worth one US dollar of prize money.
+
+.. csv-table:: Points per objective and rank
+   :file: ../../../assets/tables/citylearn_challenge_2021_scoring.csv
+   :header-rows: 1
+
+Organisation
+************
+
+Zoltan Nagy, José R. Vázquez-Canteli, Sourav Dey and Gregor Henze organised the
+challenge :cite:p:`10.1145/3486611.3492226`. Submissions closed on 8 August
+2021. The results were announced at the RLEM 2021 workshop and presented in a
+poster at BuildSys 2021 :cite:p:`10.1145/3486611.3492226`. The sponsors were
+`Onboard Data <https://www.onboarddata.io>`_, the
+`Machine Learning Laboratory <https://ml.utexas.edu>`_ and the
+`Energy Institute <https://energy.utexas.edu>`_ of The University of Texas at
+Austin, and the `Renewable and Sustainable Energy Institute
+<https://www.colorado.edu/rasei/>`_ of the University of Colorado Boulder.
+
+Results
+*******
+
+ZoRL & ROLEVT ranked first with 1,580 points, followed by ICD-CA (710),
+IDLab-EMIB (350) and Breakfast Club (190).
+
+.. image:: ../../../assets/images/citylearn_challenge_2021_leaderboard.png
+   :alt: Final leaderboard of the 2021 edition with the points of each team on each objective.
+   :align: center
+
+Papers
+******
+
+The organisers summarise the edition in :cite:t:`10.1145/3486611.3492226`.
+:cite:t:`khattar2023winning` describe an agent that, they report, ranked first
+in the 2021 edition.
+
+Reproduce
+*********
+
+The 2021 edition used CityLearn ``v1.0.0``, which is not on PyPI. To get it, run:
+
+.. code-block:: bash
+
+   git clone -b v1.0.0 https://github.com/citylearn-project/CityLearn.git
+
+To run the dataset of this edition in the current version, pass
+``citylearn_challenge_2021`` to ``CityLearnEnv`` (see :doc:`../datasets`).

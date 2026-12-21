@@ -1,0 +1,83 @@
+/* Preserve the theme while allowing reference tables and figures to fit. */
+.wy-table-responsive table td,
+.wy-table-responsive table th { white-space: normal; }
+.wy-table-responsive table { table-layout: auto; }
+.wy-table-responsive { overflow-x: auto; }
+.rst-content code.literal { overflow-wrap: anywhere; }
+.rst-content img.citylearn-overview { max-width: 100%; height: auto; }
+.rst-content .citylearn-version-note { margin-bottom: 1.5em; }
+.rst-content .citylearn-version-note p { margin-bottom: 0; }
+/* Dataset catalogue: keep each dataset name on one line; the table scrolls horizontally. */
+.rst-content #all-public-datasets td:first-child code.literal { white-space: nowrap; overflow-wrap: normal; }
+/* The colours of the CityLearn logo. */
+:root { --citylearn-navy: #003778; --citylearn-blue: #0094ff; --citylearn-green: #40c646; }
+/* Sidebar: the logo in colour on white, above the dark menu. */
+.wy-side-nav-search { background: #ffffff; padding: 18px 16px 16px; border-bottom: 3px solid var(--citylearn-blue); }
+.wy-side-nav-search > a { margin: 0 0 12px; padding: 0; }
+.wy-side-nav-search > a:hover { background: transparent; }
+.wy-side-nav-search > a img.logo { width: 86%; max-width: 230px; height: auto; margin: 0; padding: 0; }
+.wy-side-nav-search input[type="text"] { border: 1px solid #c3ccd6; border-radius: 4px; box-shadow: none; padding: 7px 12px; }
+.wy-nav-top { background: var(--citylearn-navy); }
+.wy-nav-side { background: #0f2238; }
+.wy-menu-vertical { padding-top: 10px; }
+.wy-menu-vertical a { color: #dfe6ee; }
+.wy-menu-vertical li.toctree-l1 > a { padding: 10px 20px 10px 30px; font-size: 100%; }
+.wy-menu-vertical li.toctree-l1.current > a { padding-left: 30px; }
+.wy-menu-vertical li.toctree-l1 > a:hover { background: #1b3352; }
+.wy-menu-vertical li.toctree-l1 > a button.toctree-expand { color: #9fb3c8; }
+.wy-menu-vertical p.caption { color: #7fb8f0; }
+/* An open section keeps the dark menu; the page being read carries a blue mark. */
+.wy-menu-vertical li.current { background: #14293f; }
+.wy-menu-vertical li.current a { color: #d3dde8; border-right: 0; }
+.wy-menu-vertical li.current a:hover { background: #1b3352; }
+.wy-menu-vertical li.current > a,
+.wy-menu-vertical li.on a { background: transparent; color: #ffffff; }
+.wy-menu-vertical li.toctree-l1.current > a { background: #1b3352; border-top: 0; border-bottom: 0; }
+.wy-menu-vertical li.toctree-l2 a,
+.wy-menu-vertical li.toctree-l3 a,
+.wy-menu-vertical li.toctree-l4 a { color: #d3dde8; }
+.wy-menu-vertical li.toctree-l2.current > a,
+.wy-menu-vertical li.toctree-l2.current li.toctree-l3 > a,
+.wy-menu-vertical li.toctree-l3.current > a,
+.wy-menu-vertical li.toctree-l3.current li.toctree-l4 > a { background: transparent; }
+.wy-menu-vertical li.toctree-l2.current li.toctree-l3 > a:hover,
+.wy-menu-vertical li.toctree-l3.current li.toctree-l4 > a:hover { background: #1b3352; }
+.wy-menu-vertical li a.current { background: #23466f; color: #ffffff; box-shadow: inset 3px 0 0 var(--citylearn-blue); }
+.wy-menu-vertical li.toctree-l1.current > a.current { background: #23466f; }
+.wy-menu-vertical li button.toctree-expand,
+.wy-menu-vertical li.current > a button.toctree-expand,
+.wy-menu-vertical li.toctree-l2.current > a button.toctree-expand,
+.wy-menu-vertical li.toctree-l3.current > a button.toctree-expand { color: #9fb3c8; }
+/* Link cards on the entry pages. */
+.citylearn-cards { display: grid; gap: 14px; margin: 20px 0 28px; }
+.citylearn-cards-1 { grid-template-columns: 1fr; }
+.citylearn-cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.citylearn-cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rst-content a.citylearn-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+  border: 1px solid #dfe3e6; border-radius: 8px; background: #ffffff; color: #404040; text-decoration: none;
+  transition: border-color .15s ease, box-shadow .15s ease; }
+.rst-content a.citylearn-card:hover { border-color: var(--citylearn-blue); box-shadow: 0 2px 10px rgba(0, 55, 120, .10); }
+.citylearn-card-body { display: block; min-width: 0; }
+.citylearn-card-body strong { display: block; margin-bottom: 2px; font-size: 105%; color: var(--citylearn-navy); }
+.citylearn-card-body span { display: block; font-size: 92%; line-height: 1.45; color: #55606a; }
+.citylearn-card-icon { flex: none; width: 56px; height: 56px; }
+.citylearn-cards-1 a.citylearn-card::after { content: '\203A'; margin-left: auto; padding-left: 12px; font-size: 150%; line-height: 1; color: #9aa7b3; }
+.citylearn-cards-1 a.citylearn-card:hover::after { color: var(--citylearn-blue); }
+/* Room under a figure without a caption. */
+.rst-content figure.align-center { margin-bottom: 24px; }
+/* A wider page, so tables and figures have room. */
+.wy-nav-content { max-width: 920px; }
+.citylearn-card-number { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--citylearn-navy);
+  color: #ffffff; font-weight: 700; line-height: 34px; text-align: center; }
+.rst-content p.citylearn-lead { font-size: 108%; line-height: 1.6; }
+@media screen and (max-width: 768px) {
+  .citylearn-cards-2, .citylearn-cards-3 { grid-template-columns: 1fr; }
+}
+/* Headline numbers at the top of a page. */
+.citylearn-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 20px 0 12px; }
+.citylearn-stat { padding: 14px 12px; border: 1px solid #dfe3e6; border-radius: 8px; background: #ffffff; text-align: center; }
+.citylearn-stat strong { display: block; font-size: 210%; line-height: 1.2; color: var(--citylearn-blue); }
+.citylearn-stat span { display: block; font-size: 92%; line-height: 1.4; color: #55606a; }
+@media screen and (max-width: 768px) {
+  .citylearn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

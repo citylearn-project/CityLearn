@@ -1,108 +1,68 @@
-=====================
-Your first simulation
-=====================
+=========================
+Run your first simulation
+=========================
 
-This page is the quickstart: two short scripts, about a minute each including
-the first dataset download. Install CityLearn as described in
-:doc:`installation`. Terms in *italics* are defined in the :doc:`glossary`.
+On this page you run one day of a public community with a controller that
+comes with CityLearn. The script takes about a minute, including the download
+of the dataset on the first run.
 
-Step 1: run one day with the reference controller
-*************************************************
+You need CityLearn installed, as described in :doc:`installation`. Terms in
+*italics* are defined in the :doc:`glossary`.
 
-Save the following code as ``first_simulation.py`` and run
-``python first_simulation.py``.
+Run one day
+***********
+
+Save the following code as ``first_simulation.py``:
 
 .. literalinclude:: ../../examples/first_simulation.py
    :language: python
 
-Expected output:
+Run it:
+
+.. code-block:: console
+
+   python first_simulation.py
+
+It prints four results for the whole community:
 
 .. literalinclude:: ../../examples/first_simulation.out
    :language: text
 
-Values may differ in the last digits on other platforms.
+The values may differ in the last digits on other platforms.
 
-What happens in this example?
------------------------------
+What the script does
+********************
 
-1. The environment resolves a public *dataset* by name. On first use it downloads
-   the data from the official repository at the installed package's version tag
-   and caches it locally. Internet access is needed for that download;
-   no repository clone or private dataset is required. The :doc:`guides/dataset_catalogue`
-   lists every public dataset.
-2. ``reset(seed=0)`` starts the *episode* and returns observations plus information.
-3. The built-in ``BusinessAsUsualAgent`` selects actions. It is the *business as
-   usual* (BAU) controller: it charges connected EVs at full power until 100% SOC
-   (``ev_charge_target='requested'`` stops at the user's requested departure SOC
-   instead), starts ready flexible appliances and uses stationary storage for PV
-   self-consumption.
-4. ``step`` returns observations, rewards, termination, truncation and information,
-   in that order. The loop stops when either termination flag is true.
-5. ``evaluate_v2()`` returns the KPI table with ``cost_function``, ``value``,
-   ``name``, ``level``, ``unit``, ``description``, ``status`` and
-   ``replacement``. The example prints four
-   district indicators covering cost, imported energy, feasible EV minimum
-   service and residual phase-limit violation energy.
+1. **It loads a community.** ``CityLearnEnv`` takes the name of a public
+   *dataset*. On first use, CityLearn downloads it and keeps a local copy. The
+   :doc:`guides/dataset_catalogue` lists every public dataset.
+   ``interface="entity"`` asks for the observations as named tables: one for
+   the community, one for the buildings and one for each kind of equipment.
+   You will read them in the last step of this guide.
+2. **It starts the day.** ``reset(seed=0)`` starts the *episode* and returns the
+   first observations: what the controller can see, such as the hour, the price
+   and the state of each battery.
+3. **A controller decides.** ``BusinessAsUsualAgent`` is the reference
+   controller, called *business as usual* (BAU). It charges each connected EV at
+   full power, starts each flexible appliance as soon as it is ready and uses
+   the batteries to store solar energy for later. :doc:`overview/baselines`
+   explains it with the other reference controllers.
+4. **The community advances one time step.** ``step`` applies the actions and
+   returns the new observations, the rewards and two flags that say whether the
+   episode has ended. The loop stops when one of them is true.
+5. **It reports the results.** ``evaluate_v2()`` returns the table of KPIs, and
+   the script prints four of them: the cost, the energy imported from the grid,
+   the share of EVs that left with at least their minimum charge (counting the
+   EVs that had time to reach it) and the energy above the electrical limits.
 
-This dataset uses hourly time steps. The 24-state episode has 23 control
-transitions: the final state is the observation after the last action.
+This dataset has one time step per hour. A day has 24 states, so the controller
+acts 23 times: the last state is what it observes after its last action.
 
-Because this run uses the BAU controller itself, it is also its own reference:
-every difference to the BAU in its KPI table is zero. Step 2 shows what a
-different controller changes.
+A KPI name starts with ``district`` when it describes the community as a whole
+and with ``building`` when it describes one member.
 
-Step 2: compare a controller with the BAU
-*****************************************
+Next step
+*********
 
-Save the following code as ``compare_with_business_as_usual.py`` and run it. It
-runs the same day with ``RBCBasicPolicy``, a rule-based controller that charges
-EVs only as much as their departure target needs and starts appliances when they
-are urgent or cheap.
-
-.. literalinclude:: ../../examples/compare_with_business_as_usual.py
-   :language: python
-
-Expected output:
-
-.. literalinclude:: ../../examples/compare_with_business_as_usual.out
-   :language: text
-
-``evaluate_v2()``, which ``scorecard()`` calls, runs the BAU on the same day and
-reports it next to the controller: ``*_control_*`` rows are this run,
-``*_business_as_usual_*`` rows the BAU and ``*_delta_to_business_as_usual_*`` rows
-their difference. Here the controller imports less energy and costs about 26%
-less than the BAU, while every EV still leaves with its minimum acceptable charge.
-
-``env.scorecard()`` returns the default selection of the KPI table
-(``CityLearnEnv.SCORECARD_DEFAULT_KPIS``); pass ``level="building"`` for the
-building rows.
-
-Read the results
-****************
-
-Start with total cost, imported energy, minimum EV departure service and
-electrical-limit violations. The :doc:`guides/scorecard` explains these together,
-including the distinction between service and target-SOC accuracy. The
-:doc:`kpis` page leads to the definitions, units and references of every KPI.
-
-To save the full KPI table:
-
-.. code-block:: python
-
-   kpis = env.evaluate_v2()
-   kpis.to_csv("kpis.csv", index=False)
-
-``evaluate_v2()`` includes the BAU comparison by default. Use
-``include_business_as_usual=False`` when you only need the current run and the
-conventional *baseline*; the :doc:`glossary` explains the difference.
-
-Next steps
-**********
-
-* :doc:`overview/index`: the model behind the simulation.
-* :doc:`guides/features`: choose assets and services.
-* :doc:`guides/baselines`: understand the default controller and references.
-* :doc:`guides/running_simulations`: use a local schema, the CLI or result exports.
-* :doc:`guides/interfaces_flat_entity`: choose flat vectors or entity tables.
-* :doc:`usage/agents`: explore RBC and reinforcement-learning tutorials.
-* :doc:`ui`: inspect exported simulation data in CityLearn UI.
+You have four numbers, but nothing to compare them with yet. Continue with
+:doc:`read_results`.

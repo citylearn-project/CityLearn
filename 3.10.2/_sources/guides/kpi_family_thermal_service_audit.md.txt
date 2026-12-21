@@ -1,0 +1,220 @@
+# KPIs: Thermal-service audit
+
+Counts, hours, energy and ratios that check the thermal comfort and the heating and cooling service of each building, always present. The community value pools the counts; `district_thermal_service_audit_discomfort_ratio` is the discomfort KPI to use.
+
+| | |
+|---|---|
+| KPIs in this family | 64 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`thermal_service_audit_{executed,known_occupancy,occupied,evaluated_occupied,excluded_occupied}_intervals_count`
+
+> count; building and district rows. Executed intervals; intervals with a known occupant count (finite, ≥ 0); occupied intervals (count > 0); occupied intervals with valid temperature, set points and band (evaluated); occupied intervals without them (excluded).
+
+`thermal_service_audit_{discomfort,cold,hot}_intervals_count`
+
+> count; building and district rows. Evaluated occupied intervals that are too cold (T < T_heat − band), too hot (T > T_cool + band) or either.
+
+`thermal_service_audit_{outage,unknown_outage,outage_occupied,evaluated_outage_occupied,outage_discomfort}_intervals_count`
+
+> count; building and district rows. Intervals with a power outage (signal > 0) and with an unknown outage signal, whatever the occupancy; then outage intervals that are occupied, occupied and evaluated, and uncomfortable.
+
+`thermal_service_audit_energy_evaluated_intervals_count`
+
+> count; building and district rows. Intervals whose expected and served energy are finite and non-negative for all four end uses; the others are left out of the service-energy totals.
+
+`thermal_service_audit_{occupied,evaluated_occupied,discomfort}_hours`
+
+> hours; building and district rows. The matching interval count times the step length in hours. Not carried to the portfolio.
+
+`thermal_service_audit_{cold,hot}_degree_hours`
+
+> degC_h; building and district rows. Degree-hours (°C·h) of discomfort: the sum over too-cold intervals of (T_heat − T), or over too-hot intervals of (T − T_cool), times the step length in hours; measured from the set point, not the band edge. Not carried to the portfolio.
+
+`thermal_service_audit_{expected,served,unserved,outage_expected,outage_unserved}_service_energy_kwh`
+
+> kWh; building and district rows. Expected, served and unserved service energy over the energy-evaluated intervals, and the expected and unserved energy during outages; unserved energy is the sum over end uses of max(expected − served, 0).
+
+`thermal_service_audit_discomfort_ratio`
+
+> ratio; building and district rows. Canonical discomfort KPI: discomfort intervals over evaluated occupied intervals, undefined when there are none. The district value is the ratio of the summed building counts.
+
+`thermal_service_audit_outage_discomfort_ratio`
+
+> ratio; building and district rows. Outage discomfort intervals over evaluated occupied outage intervals; undefined when there are none.
+
+`thermal_service_audit_{thermal,outage_thermal}_coverage_ratio`
+
+> ratio; building and district rows. Evaluated occupied intervals over occupied intervals, overall or during outages; undefined when there is no occupied interval.
+
+`thermal_service_audit_{occupancy,energy}_coverage_ratio`
+
+> ratio; building and district rows. Intervals with known occupancy, or with valid service energy, over executed intervals.
+
+`thermal_service_audit_{unserved,outage_unserved}_service_ratio`
+
+> ratio; building and district rows. Unserved over expected service energy, overall or during outages; undefined, not 0, when the expected energy is zero (for example without outages).
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Thermal-service audit" of the
+[KPIs reference](kpis_reference.md#thermal-service-audit), which also has the rules shared by all the families.
+
+The `thermal_service_audit` rows report thermal comfort and service energy for each building. Next to each
+rate they give the counts behind it, so the population and its coverage can be checked. They are always
+emitted. They use the comfort band, the evaluated occupied steps and the cold and hot conditions of
+[Comfort and resilience](kpis_reference.md#comfort-and-resilience). Units and undefined values follow the
+[shared rules](kpis_reference.md#shared-rules). None of these rows has a business-as-usual variant.
+
+**Intervals.** The audit counts the executed intervals of each building (`executed`). In dynamic topologies,
+it counts only the intervals in which the building was active.
+
+```text
+known occupancy_t   = N_t finite and N_t >= 0
+occupied_t          = known occupancy_t and N_t > 0
+evaluated_t         = occupied_t and thermally known (as in Comfort and resilience)
+excluded_t          = occupied_t and not evaluated_t
+outage_t            = outage signal finite and > 0
+unknown outage_t    = outage signal not finite or < 0
+energy evaluated_t  = e_i,t and s_i,t finite and >= 0 for all four end uses
+```
+
+`*_intervals_count` rows count these intervals. Discomfort intervals are `cold or hot`. The outage counts
+combine the outage condition with occupied, evaluated and discomfort intervals. `occupied_hours`,
+`evaluated_occupied_hours` and `discomfort_hours` are the matching counts times the step length `dt` in hours.
+
+**Degree-hours.** They are measured from the set point, like the comfort deltas:
+
+```text
+cold_degree_hours = dt * sum_{cold t} (T_heat,t - T_t)        [degC·h]
+hot_degree_hours  = dt * sum_{hot t}  (T_t - T_cool,t)        [degC·h]
+```
+
+**Service energy.** It uses the same four end uses as the unserved-energy ratios. An interval that is not
+energy-evaluated adds nothing to any total.
+
+```text
+expected_service_energy_kwh = sum_{energy evaluated t} sum_i e_i,t
+served_service_energy_kwh   = sum_{energy evaluated t} sum_i s_i,t                (not capped at demand)
+unserved_service_energy_kwh = sum_{energy evaluated t} sum_i max(e_i,t - s_i,t, 0)
+outage_expected_service_energy_kwh, outage_unserved_service_energy_kwh: the same over outage intervals
+```
+
+**Ratios.** Each ratio is `numerator / denominator`, undefined (never 0 or 1) when the denominator is 0:
+
+```text
+discomfort_ratio               = discomfort intervals              / evaluated occupied intervals
+outage_discomfort_ratio        = outage discomfort intervals       / evaluated outage occupied intervals
+thermal_coverage_ratio         = evaluated occupied intervals      / occupied intervals
+outage_thermal_coverage_ratio  = evaluated outage occupied intervals / outage occupied intervals
+occupancy_coverage_ratio       = known occupancy intervals         / executed intervals
+energy_coverage_ratio          = energy evaluated intervals        / executed intervals
+unserved_service_ratio         = unserved_service_energy_kwh        / expected_service_energy_kwh
+outage_unserved_service_ratio  = outage_unserved_service_energy_kwh / outage_expected_service_energy_kwh
+```
+
+**District and portfolio.** The district sums every count, hour and kWh over the buildings, then recomputes
+each ratio from the sums. For example:
+
+```text
+district discomfort_ratio = sum_b discomfort intervals_b / sum_b evaluated occupied intervals_b
+```
+
+This is a rate weighted by occupied exposure. In the portfolio, `_count` and `_kwh` rows are summed over
+communities. The `_hours` and `_degree_hours` rows are not carried over. The ratios are recomputed from the
+summed portfolio counts and energies in the same way (#428), for example
+`portfolio_thermal_service_audit_discomfort_ratio = portfolio_thermal_service_audit_discomfort_intervals_count / portfolio_thermal_service_audit_evaluated_occupied_intervals_count`.
+
+**Canonical choice.** `district_thermal_service_audit_discomfort_ratio` is the canonical discomfort KPI for
+comparing controllers, for four reasons:
+- It is the share of occupied, evaluated time that was uncomfortable, so rarely occupied buildings do not dominate it.
+- It is undefined, never a synthetic 0, when nothing could be evaluated.
+- Its numerator, denominator and coverage are published with it.
+- It belongs to the default scorecard.
+
+Report it with `thermal_coverage_ratio` and `evaluated_occupied_intervals_count`, and use the cold and hot
+degree-hours for severity. For the same reasons, `outage_discomfort_ratio` is preferred to
+`resilience_one_minus_thermal_ratio`, and `unserved_service_ratio` to the legacy unserved-energy ratios.
+
+Known limits:
+- Degree-hours and comfort conditions do not consider whether heating or cooling was available (HVAC mode).
+
+## Every name
+
+```text
+building_thermal_service_audit_cold_degree_hours
+building_thermal_service_audit_cold_intervals_count
+building_thermal_service_audit_discomfort_hours
+building_thermal_service_audit_discomfort_intervals_count
+building_thermal_service_audit_discomfort_ratio
+building_thermal_service_audit_energy_coverage_ratio
+building_thermal_service_audit_energy_evaluated_intervals_count
+building_thermal_service_audit_evaluated_occupied_hours
+building_thermal_service_audit_evaluated_occupied_intervals_count
+building_thermal_service_audit_evaluated_outage_occupied_intervals_count
+building_thermal_service_audit_excluded_occupied_intervals_count
+building_thermal_service_audit_executed_intervals_count
+building_thermal_service_audit_expected_service_energy_kwh
+building_thermal_service_audit_hot_degree_hours
+building_thermal_service_audit_hot_intervals_count
+building_thermal_service_audit_known_occupancy_intervals_count
+building_thermal_service_audit_occupancy_coverage_ratio
+building_thermal_service_audit_occupied_hours
+building_thermal_service_audit_occupied_intervals_count
+building_thermal_service_audit_outage_discomfort_intervals_count
+building_thermal_service_audit_outage_discomfort_ratio
+building_thermal_service_audit_outage_expected_service_energy_kwh
+building_thermal_service_audit_outage_intervals_count
+building_thermal_service_audit_outage_occupied_intervals_count
+building_thermal_service_audit_outage_thermal_coverage_ratio
+building_thermal_service_audit_outage_unserved_service_energy_kwh
+building_thermal_service_audit_outage_unserved_service_ratio
+building_thermal_service_audit_served_service_energy_kwh
+building_thermal_service_audit_thermal_coverage_ratio
+building_thermal_service_audit_unknown_outage_intervals_count
+building_thermal_service_audit_unserved_service_energy_kwh
+building_thermal_service_audit_unserved_service_ratio
+district_thermal_service_audit_cold_degree_hours
+district_thermal_service_audit_cold_intervals_count
+district_thermal_service_audit_discomfort_hours
+district_thermal_service_audit_discomfort_intervals_count
+district_thermal_service_audit_discomfort_ratio
+district_thermal_service_audit_energy_coverage_ratio
+district_thermal_service_audit_energy_evaluated_intervals_count
+district_thermal_service_audit_evaluated_occupied_hours
+district_thermal_service_audit_evaluated_occupied_intervals_count
+district_thermal_service_audit_evaluated_outage_occupied_intervals_count
+district_thermal_service_audit_excluded_occupied_intervals_count
+district_thermal_service_audit_executed_intervals_count
+district_thermal_service_audit_expected_service_energy_kwh
+district_thermal_service_audit_hot_degree_hours
+district_thermal_service_audit_hot_intervals_count
+district_thermal_service_audit_known_occupancy_intervals_count
+district_thermal_service_audit_occupancy_coverage_ratio
+district_thermal_service_audit_occupied_hours
+district_thermal_service_audit_occupied_intervals_count
+district_thermal_service_audit_outage_discomfort_intervals_count
+district_thermal_service_audit_outage_discomfort_ratio
+district_thermal_service_audit_outage_expected_service_energy_kwh
+district_thermal_service_audit_outage_intervals_count
+district_thermal_service_audit_outage_occupied_intervals_count
+district_thermal_service_audit_outage_thermal_coverage_ratio
+district_thermal_service_audit_outage_unserved_service_energy_kwh
+district_thermal_service_audit_outage_unserved_service_ratio
+district_thermal_service_audit_served_service_energy_kwh
+district_thermal_service_audit_thermal_coverage_ratio
+district_thermal_service_audit_unknown_outage_intervals_count
+district_thermal_service_audit_unserved_service_energy_kwh
+district_thermal_service_audit_unserved_service_ratio
+```
+
+## Next
+
+[KPIs: Equity](kpi_family_equity.md)

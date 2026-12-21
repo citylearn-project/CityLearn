@@ -1,360 +1,274 @@
-# Running Simulations
+# Run simulations
 
-This page is the operational reference for installing the simulator, creating environments, running episodes, using the CLI and understanding the main execution parameters.
+This page shows how to run a simulation from Python and from the command line,
+how to choose the days that an episode covers, how to save the results to
+files and how to repeat a run exactly. You need CityLearn installed: see
+[Install CityLearn](https://www.citylearn.net/installation.html).
+[Run your first simulation](https://www.citylearn.net/quickstart.html) explains
+each line of the loop that this page uses.
 
-## Installation
+## Run from Python
 
-| Case | Command | Notes |
-|---|---|---|
-| Standard install | `pip install citylearn` | The Python import path is `citylearn`. |
-| LSTM thermal dynamics | `pip install "citylearn[dynamics]"` | Adds PyTorch; required by the 2023 challenge, Quebec, `baeda_3dem` and EULP neighbourhood datasets. |
-| SAC and MARLISA | `pip install "citylearn[rl]"` | Adds PyTorch and scikit-learn. For a CPU-only PyTorch, first run `pip install torch --index-url https://download.pytorch.org/whl/cpu`. |
-| Parquet datasets | `pip install "citylearn[parquet]"` | Required when schemas or exports use Parquet. |
-| Stable Baselines3 | `pip install "stable-baselines3>=2.4"` | Required only for Stable Baselines3 agents, in Python or in the CLI. |
-| PV autosizing | `pip install "citylearn[pysam]"` | Required only for EPW/PySAM autosizing. |
-| Local development | `.venv/bin/pip install -e .` | Use the repo `.venv` when available. |
-
-## Episode Loop Without a Controller
-
-For a first run with its expected output, and a comparison with the
-business-as-usual controller, follow the
-[quickstart](https://www.citylearn.net/quickstart.html). The loop below is the
-smallest possible episode: it sends zero for every action, whose effect
-follows each device's action contract.
+Every run has the same four parts: create the environment, call `reset()`, call
+`step()` until the episode ends, and read the results. This script runs three
+one-day episodes in a row, as a training loop does, with the business-as-usual
+controller:
 
 ```python
-import numpy as np
+from citylearn.agents.baseline import BusinessAsUsualAgent
 from citylearn.citylearn import CityLearnEnv
 
-schema = "citylearn_challenge_2022_phase_all_plus_evs"
-env = CityLearnEnv(schema, interface="flat", episode_time_steps=24, render_mode="none")
+env = CityLearnEnv(
+    "citylearn_challenge_2022_phase_all_plus_evs",
+    interface="entity",
+    episode_time_steps=24,
+)
+agent = BusinessAsUsualAgent(env)
 
-observations, info = env.reset()
-terminated = truncated = False
+for episode in range(3):
+    observations, info = env.reset()
+    terminated = truncated = False
 
-while not (terminated or truncated):
-    actions = [np.zeros(space.shape, dtype="float32") for space in env.action_space]
-    observations, reward, terminated, truncated, info = env.step(actions)
+    while not (terminated or truncated):
+        actions = agent.predict(observations)
+        observations, rewards, terminated, truncated, info = env.step(actions)
 
-kpis_v2 = env.evaluate_v2()
+    kpis = env.evaluate_v2(include_business_as_usual=False).set_index("cost_function")["value"]
+    print(
+        f"Episode {episode}: time steps {env.episode_tracker.episode_start_time_step} to "
+        f"{env.episode_tracker.episode_end_time_step}, "
+        f"cost {kpis['district_cost_total_control_eur']:.2f} EUR"
+    )
+
+env.close()
 ```
 
-### How an episode ends
-
-A CityLearn episode always ends because its simulation window or episode split ends. That is a time limit: after it, the buildings, batteries and EVs would carry on, and the energy left in a battery still has value. So, as the Gymnasium API defines it, the last step returns `terminated=False, truncated=True`. A learner should stop bootstrapping only on `terminated`, and reset the environment on `terminated or truncated`:
+It prints:
 
 ```text
-target = reward + gamma * (1 - terminated) * next_value  # not (1 - (terminated or truncated))
+Episode 0: time steps 0 to 23, cost 127.66 EUR
+Episode 1: time steps 23 to 46, cost 120.86 EUR
+Episode 2: time steps 46 to 69, cost 115.92 EUR
 ```
 
-Treating the end of a window as terminal teaches the learner that whatever is stored at the end is worth nothing, which biases the values of the last steps of every episode towards draining the batteries and leaving EVs uncharged. The bundled SAC, MARLISA and Q-learning agents, Stable Baselines3 and RLlib already use the two flags this way. Simulation results and KPIs do not depend on these flags. `env.done` says whether the episode is over, and the `env.terminated` property keeps that meaning, so loops written as `while not env.terminated:` keep working.
+Each `reset()` starts the next episode, and the first one gives the cost of the
+first simulation. `include_business_as_usual=False` skips the run of the
+business-as-usual controller that `evaluate_v2()` makes to compare with: here
+the controller is that reference already. To use your own controller, replace
+`BusinessAsUsualAgent`, as in
+[Write your own controller](https://www.citylearn.net/usage/custom_controller.html).
+To use your own community, give the path of its schema file instead of the name
+of a public dataset; [Load a community](https://www.citylearn.net/usage/load_environment.html)
+shows the three ways.
 
-## Entity Interface Example
+### When an episode ends
+
+An episode ends only when its window of time ends. That is a time limit, not a
+natural end: the batteries and the EVs would carry on, and the energy stored at
+the end still has value. So the last `step()` returns `terminated=False` and
+`truncated=True`, as the Gymnasium API defines a time limit.
+
+- Stop the loop on `terminated or truncated`, as above. `env.done`, and its
+  alias `env.terminated`, also say whether the episode is over.
+- A learning controller should stop looking ahead only on `terminated`:
+
+  ```text
+  target = reward + gamma * (1 - terminated) * next_value  # not (1 - (terminated or truncated))
+  ```
+
+  If it treats the end of the window as the end of everything, it learns that
+  stored energy is worth nothing at the end. It then empties the batteries and
+  leaves the EVs uncharged in the last steps of every episode.
+
+The bundled SAC, MARLISA and Q-learning controllers, Stable Baselines3 and
+RLlib already read the two flags this way. The KPIs do not depend on them.
+
+## Choose the episode window
+
+Two settings choose the data that a run uses:
+
+- `simulation_start_time_step` and `simulation_end_time_step` are the first
+  and the last rows of the data that CityLearn loads, both included. The rows
+  outside them are not read.
+- `episode_time_steps` splits those rows into episodes. A number `N` gives
+  episodes of `N` rows each. A list gives the `[start, end]` rows of each
+  episode. Without it, one episode covers all the rows.
+
+This example defines a training week and an evaluation week, and starts the
+second one:
 
 ```python
 from citylearn.citylearn import CityLearnEnv
 
 env = CityLearnEnv(
-    "citylearn_three_phase_dynamic_topology_demo",
+    "citylearn_challenge_2022_phase_all_plus_evs",
     interface="entity",
-    topology_mode="dynamic",
+    episode_time_steps=[[0, 167], [168, 335]],
 )
-
-obs, info = env.reset()
-specs = env.entity_specs
-
-actions = {
-    "tables": {
-        "building": env.action_space["tables"]["building"].sample(),
-        "charger": env.action_space["tables"]["charger"].sample(),
-        "deferrable_appliance": env.action_space["tables"]["deferrable_appliance"].sample(),
-    }
-}
-
-obs, reward, terminated, truncated, info = env.step(actions)
+observations, info = env.reset(options={"episode_index": 1})
+print("Time steps", env.episode_tracker.episode_start_time_step, "to", env.episode_tracker.episode_end_time_step)
+print("Control steps:", env.time_steps - 1)
+env.close()
 ```
 
-## Multi-Community Example
+It prints:
 
-Use `MultiCommunityEnv` when one training loop should step several independent communities in lockstep. Each child keeps its own physics, KPIs and demand-response files.
+```text
+Time steps 168 to 335
+Control steps: 167
+```
+
+An episode of 168 rows has 167 control steps: the last row is what the
+controller observes after its last action. Without `episode_index`, each
+`reset()` takes the next episode, and after the last one CityLearn starts again
+from the first. With a number, two episodes in a row share their boundary row,
+as the first example on this page shows. For training, `random_episode_split=True`
+draws an episode at random at each reset.
+[Episodes](schema_reference.md#episodes) in the schema reference lists every
+rule.
+
+The [Stable Baselines3 example](https://www.citylearn.net/usage/rl_training.html)
+trains on one week and evaluates on the next, which it has not seen.
+
+### Smoke-test a large dataset
+
+Before a long run on a large dataset, such as one with 15-second time steps,
+run a short window to check that everything works: pass
+`simulation_start_time_step=0` and `simulation_end_time_step=120` to load only
+the first 121 rows, then call `evaluate_v2()`. A mistake in the data or in the
+controller then shows in seconds, not after the whole year.
+
+## Save the results to files
+
+`render_mode="end"` writes the time series of the episode and its KPIs when the
+episode ends:
 
 ```python
-from citylearn.multi_community import MultiCommunityEnv
+from pathlib import Path
 
-env = MultiCommunityEnv(
-    communities=[
-        {
-            "community_id": "community_a",
-            "schema": "citylearn_challenge_2022_phase_all_plus_evs",
-            "env_kwargs": {"interface": "entity", "episode_time_steps": 48},
-            "weight": 1.0,
-        },
-        {
-            "community_id": "community_b",
-            "schema": "citylearn_challenge_2022_phase_all",
-            "env_kwargs": {"interface": "entity", "episode_time_steps": 48},
-            "weight": 1.0,
-        },
-    ]
+from citylearn.agents.baseline import BusinessAsUsualAgent
+from citylearn.citylearn import CityLearnEnv
+
+env = CityLearnEnv(
+    "citylearn_challenge_2022_phase_all_plus_evs",
+    interface="entity",
+    episode_time_steps=24,
+    render_mode="end",
+    render_directory="outputs",
+    render_session_name="bau_day",
 )
+agent = BusinessAsUsualAgent(env)
+observations, info = env.reset()
+terminated = truncated = False
 
-observations, info = env.reset(seed=0)
+while not (terminated or truncated):
+    actions = agent.predict(observations)
+    observations, rewards, terminated, truncated, info = env.step(actions)
+
+env.close()
+folder = Path(env.new_folder_path)
+names = sorted(path.name for path in folder.iterdir())
+print(len(names), "files in", folder.relative_to(Path.cwd()), "among them:")
+for name in names:
+    if "building_" not in name and "electric_vehicle_" not in name:
+        print(" ", name)
 ```
 
-All communities must share `seconds_per_time_step`, effective episode length, `interface`, `central_agent` mode, `physics_version`, `random_stream_version` and `baseline_version`. `evaluate_v2()` returns local rows with `community_id` plus portfolio rows with `level="portfolio"`. See [multi_community_reference.md](multi_community_reference.md).
+It prints:
 
-## `CityLearnEnv` Parameters
-
-| Parameter | Type | Default | Purpose | Notes |
-|---|---:|---:|---|---|
-| `schema` | `str`, `Path`, `Mapping` | required | Dataset name, schema path or preloaded dict. | Relative paths are resolved from `root_directory`. |
-| `root_directory` | path | schema | Base folder for dataset files. | Overrides schema value. |
-| `buildings` | list | schema | Subset of buildings to load. | Names or indices. |
-| `electric_vehicles` | list | schema | Subset of EVs to load. | Names, indices or `ElectricVehicle` instances; overrides `electric_vehicles_def.<ev>.include`. |
-| `simulation_start_time_step` | int | schema | First global timestep. | Inclusive. |
-| `simulation_end_time_step` | int | schema | Last global timestep. | Inclusive. |
-| `episode_time_steps` | int/list | schema | Episode size or explicit windows. | Can be used with rolling/random splits. |
-| `rolling_episode_split` | bool | schema | Every row can start an episode (overlapping windows). | Useful for training. |
-| `random_episode_split` | bool | schema | Random window episodes. | Uses `random_seed`. |
-| `episode_split_boundary` | str | `shared` | How consecutive (non-rolling) splits meet. | `shared` shares the boundary row so every interval is simulated; `disjoint` restores the 3.6.0 splits. |
-| `ev_soc_carryover` | bool | `False` | Start each EV of an episode that continues the previous one in time from its SOC (with exact gap standby decay across `disjoint` boundaries) and degraded capacity / SOH at the end of that episode. | Only EV battery state (SOC and SOH) is carried; stationary batteries, thermal storage, indoor temperatures and deferrable appliances still reset. Off, episodes are independent but a session across a boundary loses its charge; on, consecutive episodes depend on the previous controller. See the [KPI reference](kpis_reference.md#departures). |
-| `seconds_per_time_step` | float | schema | Physical duration of each step. | Examples: 15, 60, 300, 900, 3600. |
-| `time_step_ratio` | int/float | inferred | Ratio between control step and dataset spacing. | Inferred from the data; a value passed here must match it. |
-| `time_step_ratio_mode` | str | `reject` | What to do when the control step differs from the dataset step. | `reject` raises an error; `compress` keeps the 3.6.0 behaviour (one data row per step, energies scaled). |
-| `reward_function` | class/path | schema | Reward used by `step`. | Supports `reward_function_kwargs`. |
-| `reward_function_kwargs` | dict | `{}` | Constructor kwargs for the reward. | Pass-through. |
-| `central_agent` | bool | schema | Single controller for all buildings. | `False` returns one vector per building. |
-| `shared_observations` | list | schema | Shared observations in central mode. | Included once in central vectors. |
-| `active_observations` | list/list[list] | schema | Enable only these observations. | Global or per-building override. |
-| `inactive_observations` | list/list[list] | schema/building | Disable observations. | Applied after active selection. |
-| `active_actions` | list/list[list] | schema | Enable only these actions. | Global or per-building override. |
-| `inactive_actions` | list/list[list] | schema/building | Disable actions. | Applied after active selection. |
-| `simulate_power_outage` | bool | schema/building | Enable outage simulation. | Uses data series or stochastic model. |
-| `solar_generation` | bool/list | `True` | `False` (or one bool per building) removes the PV. | Constructor only; there is no schema key. |
-| `random_seed` | int | schema | Random seed. | Affects splits and stochastic attributes. |
-| `offline` | bool | `False` | Disable network fallbacks. | Requires local datasets. |
-| `interface` | `flat`/`entity` | schema/flat | Observation/action contract. | Entity returns tables and edges. |
-| `topology_mode` | `static`/`dynamic` | schema/static | Enable dynamic topology events. | Dynamic requires `interface="entity"`. |
-| `start_date` | date/string | schema, else from `month` and `day_type` | Date of global row 0 in render/export timestamps; the time of day comes from the `hour` column (see [Exported timestamps](#exported-timestamps)). | Does not change physics. |
-| `render_mode` | `none`/`during`/`end` | `none` | CSV export policy. | `end` is preferred for performance. |
-| `render_session_name` | string | schema/None | Export session subfolder. | Must be relative. |
-| `export_kpis_on_episode_end` | bool | render flag | Export KPIs at episode end. | Can be enabled without full render. |
-
-## Extra `**kwargs`
-
-| Parameter | Type | Default | Purpose |
-|---|---:|---:|---|
-| `render_directory` | path | `./render_logs` | Base export folder; relative paths resolve against the working directory. |
-| `render_directory_name` | string | `render_logs` | Legacy export folder name. |
-| `render` | bool | derived | Legacy render switch. |
-| `debug_timing` | bool | schema/False | Runtime timing logs. |
-| `check_observation_limits` | bool | schema/False | Validate observations against estimated bounds. |
-| `physics_invariant_checks` | bool | schema/False | Run physical invariant checks at runtime. |
-| `metrics_log_interval` | int | schema/0 | Runtime metric log cadence. |
-| `random_stream_namespace` | string | None | Added to the key of every random stream; `MultiCommunityEnv` sets it to the `community_id`. |
-
-## Reward Observation Payloads
-
-`step()` builds a smaller reward observation payload when the reward function declares which observation names it needs. Built-in rewards already do this. Custom rewards can opt in with one of these compatible forms:
-
-```python
-class MyReward:
-    required_observation_names = ("net_electricity_consumption",)
-
-    def calculate(self, observations):
-        return [-sum(o["net_electricity_consumption"] for o in observations)]
+```text
+56 files in outputs/bau_day among them:
+  exported_data_business_as_usual_ep0.csv
+  exported_data_community_ep0.csv
+  exported_data_pricing_ep0.csv
+  exported_kpis.csv
+  exported_kpis.deferrable_service.json
+  exported_kpis.manifest.json
 ```
 
-The alias `required_observations` and method `get_required_observation_names()` are also supported. If a custom reward does not declare requirements, CityLearn falls back to full `include_all` observations for backward compatibility.
+| File | What it holds |
+|---|---|
+| `exported_data_community_ep0.csv` | One row per time step for the whole community: net consumption, solar generation, emissions and cost. |
+| `exported_data_building_1_ep0.csv`, `exported_data_building_1_battery_ep0.csv`, ... | The same for each building, battery and charger. |
+| `exported_data_electric_vehicle_1_ep0.csv`, ... | The state of each EV. |
+| `exported_data_pricing_ep0.csv` | The electricity prices. |
+| `exported_data_business_as_usual_ep0.csv` | The business-as-usual run on the same days. |
+| `exported_kpis.csv` | The KPIs: one row per KPI, one column per building and a `District` column for the community. |
+| `exported_kpis.manifest.json` | What produced the run: the version, the schema, the data files, the seeds and the window. [Comparing two exported runs](#comparing-two-exported-runs) reads it. |
+| `exported_kpis.deferrable_service.json` | The service of each flexible appliance. |
 
-## Macro-Steps / Action Repeat
+`ep0` is the number of the episode. The folder is
+`render_directory/render_session_name`. Without `render_directory`, it is
+`render_logs` in the working directory; without `render_session_name`, it is
+named after the date and time. Give each run its own session name: a name used
+again writes into the same folder. Set `render_file_format="parquet"` to write
+Parquet files instead of CSV; it needs the `parquet` extra.
+[CityLearn UI](https://www.citylearn.net/ui.html) opens these folders in a
+browser.
 
-`step_many()` repeats one selected action across multiple internal simulator steps and returns one macro transition for RL replay buffers:
+### Choose when the files are written
 
-```python
-obs, rewards, terminated, truncated, info = env.step_many(
-    action,
-    repeat_steps=20,
-    stop_on_done=True,
-    return_substeps=False,
-)
-```
-
-The simulator still advances every internal step at `seconds_per_time_step` resolution. Constraints, EV charging/departures, batteries, deferrables, phases/headroom, rewards, KPIs and render/export time series are updated exactly as they are for repeated `step()` calls. The returned observation is only the final observation after the executed substeps, and `rewards` is the per-agent reward sum.
-
-`info["executed_steps"]` is always present so RL code can discount macro transitions correctly:
-
-```python
-gamma_macro = gamma ** info["executed_steps"]
-```
-
-When `return_substeps=True`, `info` also includes `substep_rewards`, `substep_infos` and `substep_actions_applied` for debugging. Keep it disabled in long training runs.
-
-## Reading Latest Step Values
-
-`CityLearnEnv` stores episode rewards and the three district net-consumption series in preallocated `float64` buffers. Accessing a full-history list property (`env.rewards`, `env.net_electricity_consumption`, `env.net_electricity_consumption_cost`, `env.net_electricity_consumption_emission`) lazily materializes a tracked Python `list` that extends incrementally per step and detaches before any in-place mutation, so existing `[-1]` monitoring loops remain `O(1)` per step while caller edits stay isolated.
-
-Read the latest value with `[-1]`. Each read takes constant time per step. Once read, the list is kept for the rest of the episode, so the memory saving of the buffers holds only while nothing reads these properties during the episode. In training loops, use the reward returned by `env.step()`, as the CityLearn agents do, and read the histories at the end of the episode.
-
-```python
-latest_reward_row = env.rewards[-1]
-latest_net_kwh = env.net_electricity_consumption[-1]
-latest_cost_eur = env.net_electricity_consumption_cost[-1]
-latest_emission_kgco2 = env.net_electricity_consumption_emission[-1]
-```
-
-## CLI
-
-The CLI needs only CityLearn for its listing commands and for the default
-agent, the business-as-usual `BusinessAsUsualAgent`. Training or evaluating a
-Stable Baselines3 agent also needs `stable-baselines3>=2.4`, and the bundled
-`SAC` and `MARLISA` agents need the `rl` extra. Every command works on Python
-3.10 or newer.
-
-```bash
-citylearn --version
-citylearn list_datasets
-citylearn list_default_time_series_variables
-citylearn simulate data/datasets/my_dataset/schema.json train -e 3
-citylearn simulate data/datasets/my_dataset/schema.json evaluate
-```
-
-`simulate` writes a training summary (`<simulation_id>-train.json`), the
-evaluation files and, with `--save_agent`, the agent to the output directory,
-and prints the path of each file it writes. `evaluate` and `train --evaluate`
-write two evaluation files:
-
-- `<simulation_id>-evaluation_v2.csv`: the `evaluate_v2()` table, with the
-  columns `cost_function`, `value`, `name`, `level`, `unit`, `description`,
-  `status` and `replacement`, one row per KPI and scope. It holds the community market rows when the
-  scenario has a market, and the `*_business_as_usual_*` rows. This is the table
-  that the [KPI reference](kpis_reference.md) and the scorecard describe; read
-  it with `pandas.read_csv`.
-- `<simulation_id>-evaluation.json`: the evaluation window and timestamps, the
-  rewards, the actions and the time series, plus the legacy `evaluate()` KPIs
-  under `evaluation`. Its format does not change, so existing parsers keep
-  working, but compare controllers with the `evaluate_v2()` file.
-
-The business-as-usual rows need a second rollout of `BusinessAsUsualAgent` on the
-evaluation window, as `evaluate_v2()` does in Python. `--no_business_as_usual`
-skips it and writes the table without those rows.
-
-### Stable Baselines3 agent
-
-A Stable Baselines3 agent needs its policy in the agent arguments and the
-environment wrapped into one flat observation and action vector, which requires
-a central agent. This command trains SAC for five daily episodes on the first
-week and evaluates it on the first training episode:
-
-```bash
-citylearn simulate citylearn_challenge_2022_phase_all_plus_evs \
-  -a stable_baselines3.SAC -ka '{"policy": "MlpPolicy"}' \
-  -w citylearn.wrappers.NormalizedObservationWrapper citylearn.wrappers.StableBaselines3Wrapper \
-  -ke '{"central_agent": true, "episode_time_steps": 24, "simulation_end_time_step": 167}' \
-  -rs 0 -d outputs/sb3_sac -sid sb3_sac train -e 5 --evaluate --save_agent
-```
-
-Without `"policy"`, the CLI raises a `TypeError` that shows the argument to add.
-Use `-te start end` to evaluate on other windows, such as unseen days.
-
-To evaluate or keep training a saved model, pass it with `-fa` and name the
-algorithm that saved it with `-a`, for example `-a stable_baselines3.SAC -fa
-outputs/sb3_sac/sb3_sac-agent.zip`. Write to another directory with `-d`:
-`simulate` empties its output directory first, so it refuses to run when that
-directory holds the model to load.
-
-What the Stable Baselines3 integration supports:
-
-- **Central agent, flat interface.** `StableBaselines3Wrapper` turns the central
-  agent's observation and action vectors into one `Box` each. With
-  `central_agent=False` there is one vector per building, and the wrapper raises
-  an error; for one policy per building, use `RLlibMultiAgentEnv`.
-- **No entity interface.** The entity observations are dictionaries of tables
-  whose sizes can change, which the SB3 policies cannot take. The `pt_rec_*`,
-  three-phase, demand-response and robustness datasets default to the entity
-  interface, so pass `"interface": "flat"` in `-ke` (or `interface="flat"` in
-  Python). Dynamic topology and demand response need the entity interface and
-  cannot be used with SB3.
-- **Action bounds.** The action space keeps each device's bounds, for example
-  [-1, 1] for storage and EV chargers and [0, 1] for others, so `check_env`
-  warns that it is not symmetric. SAC rescales its actions to the bounds and PPO
-  clips them, so both work as they are.
-- **Robustness faults.** A missing sensor reading is replaced by
-  `missing_replacement_value` (-9999 in `citylearn_challenge_2022_phase_all_robustness`),
-  which normalises far outside [0, 1]. SB3 does not check observation bounds,
-  but the policy sees that value as it is.
-
-`tests/test_stable_baselines3_integration.py` runs `check_env`, a few SAC and PPO
-updates, `predict` over one episode with every observation inside its space,
-`evaluate_v2()`, and the CLI saving and loading a model.
-
-### Evaluation window
-
-`evaluate` runs one episode of the environment's episode windows, or the
-windows that `-te` gives. `train --evaluate` evaluates on the first training
-episode window: with `-ke '{"episode_time_steps": 24}'` it evaluates 24 time
-steps, not the whole dataset. Without `episode_time_steps`, the episode, and so
-the evaluation, covers the whole simulation window.
-
-### Host information
-
-The training summary records the machine host name and the user name only with
-`--record_host`, so results can be shared without them.
-
-| Option | Example | Purpose |
+| `render_mode` | Writes | Use it for |
 |---|---|---|
-| `schema` | dataset name or `schema.json` path | Dataset to run. |
-| `-a`, `--agent_name` | `citylearn.agents.baseline.BusinessAsUsualAgent` | Agent class path. |
-| `-ke`, `--env_kwargs` | `'{"interface":"entity"}'` | JSON kwargs for `CityLearnEnv`. |
-| `-ka`, `--agent_kwargs` | `'{"x":1}'` | JSON kwargs for the agent. |
-| `-w`, `--wrappers` | wrapper class paths | Gymnasium wrappers. |
-| `-tv`, `--time_series_variables` | `net_electricity_consumption` | Series stored after evaluation. |
-| `-sid`, `--simulation_id` | `run_001` | Output naming ID. |
-| `-fa`, `--agent_filepath` | `outputs/agent.pkl` | Load/save agent path. |
-| `-d`, `--output_directory` | `outputs/run_001` | Output folder. |
-| `-te`, `--evaluation_episode_time_steps` | `0 2879` | Evaluation window. Can repeat. |
-| `-p`, `--append` | flag | Do not overwrite existing output. |
-| `-rs`, `--random_seed` | `42` | Seed. |
-| `--offline` | flag | Require local files. |
-| `--record_host` | flag | Record the host and user names in the training summary. |
-| `--no_business_as_usual` | flag | Write the `evaluate_v2()` table without the business-as-usual rows. |
-| `train -e` | `train -e 10` | Number of training episodes. |
-| `train --save_agent` | flag | Save agent at the end. |
-| `train --evaluate` | flag | Evaluate after training, on the first training episode window unless `-te` is given. |
-| `evaluate` | subcommand | Deterministic evaluation. |
+| `"none"`, the default | Nothing | Training. |
+| `"end"` | The time series and the KPIs when the episode ends | Most runs. |
+| `"during"` | The time series at every step, the KPIs when the episode ends | Following a run while it is still going. Each step is slower. |
 
-## Render and Export
+[Output, rendering and exports](schema_reference.md#output-rendering-and-exports)
+lists every setting.
 
-| `render_mode` | Runtime cost | Output | Use case |
-|---|---:|---|---|
-| `none` | lowest | No render CSV | Training. |
-| `during` | high | Writes rows each step | Short debugging runs. |
-| `end` | medium | Writes full episode at end | Long episodes with final CSV output. |
+### Export only the last episode
 
-Set `render_file_format="parquet"` to write render, KPI and BAU time-series exports as chunked parquet part files instead of CSV. `render_chunk_size` controls the number of rows per parquet part; the default is `50000` for parquet and `100000` for CSV.
-
-KPI and BAU exports are episode-scoped, so training loops can keep export disabled and turn it on only for the final episode. If normal time-series outputs are needed on that final episode, create the environment with `render_mode="end"` and toggle `render_enabled`; for KPI-only output, leave render disabled and call `export_final_kpis()` manually after the final episode.
+A training run has many episodes, and only the last one is worth saving. Turn
+the export off for the others:
 
 ```python
+from citylearn.agents.baseline import BusinessAsUsualAgent
+from citylearn.citylearn import CityLearnEnv
+
+env = CityLearnEnv(
+    "citylearn_challenge_2022_phase_all_plus_evs",
+    interface="entity",
+    episode_time_steps=24,
+    render_mode="end",
+    render_directory="outputs",
+    render_session_name="training",
+)
+agent = BusinessAsUsualAgent(env)
+episodes = 3
+
 for episode in range(episodes):
     last_episode = episode == episodes - 1
     env.render_enabled = last_episode
     env.export_kpis_on_episode_end = last_episode
     observations, info = env.reset()
-    # run episode...
+    terminated = truncated = False
+
+    while not (terminated or truncated):
+        actions = agent.predict(observations)
+        observations, rewards, terminated, truncated, info = env.step(actions)
+
+env.close()
 ```
 
-`export_final_kpis()` controls the BAU cost separately:
+The folder `outputs/training` then holds the files of episode 2 only, such as
+`exported_data_community_ep2.csv`. The `learn()` method of the bundled
+controllers and the command line do this for you.
 
-| Call | Output | BAU sidecar cost |
-|---|---|---:|
-| `env.export_final_kpis(include_business_as_usual=False)` | KPI file and audit metadata | on datasets with EV chargers, a lean run for the baseline EV charging |
-| `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=False)` | KPI file with BAU rows and audit metadata | yes |
-| `env.export_final_kpis(include_business_as_usual=True, export_business_as_usual_timeseries=True)` | KPI file with BAU rows and BAU time-series file | yes |
+### Export the KPIs only
 
-Normal episode time series are controlled by `render_mode`/`render_enabled`, not by `export_final_kpis()`.
+With `render_mode="none"`, call `export_final_kpis()` after the episode. It
+writes `exported_kpis.csv` and its manifest without the time series:
 
-For exact final-episode choices, keep `export_kpis_on_episode_end=False` and call `export_final_kpis()` yourself after the episode terminates.
+| Call | Writes |
+|---|---|
+| `env.export_final_kpis()` | The KPIs with the business-as-usual rows, and the business-as-usual time series. |
+| `env.export_final_kpis(export_business_as_usual_timeseries=False)` | The KPIs with the business-as-usual rows. |
+| `env.export_final_kpis(include_business_as_usual=False)` | The KPIs of your controller only. This is the fastest. |
+
+To choose these options for the last episode yourself, create the environment
+with `export_kpis_on_episode_end=False` and call `export_final_kpis()` after
+that episode.
 
 ### Exported timestamps
 
@@ -362,7 +276,7 @@ Every exported time series has a `timestamp` column. With a calendar file (`time
 calendar instant converted to `timezone`, unless `start_date` is passed to `CityLearnEnv`. Otherwise it is built
 from the calendar columns of the data, read as the evaluation window and the calendar observations read them:
 
-- The time of day of global row 0 is `hour − 1` hours (hour 1 starts at 00:00), plus `minutes` and `seconds`.
+- The time of day of row 0 of the data is `hour − 1` hours (hour 1 starts at 00:00), plus `minutes` and `seconds`.
 - Its date is `start_date` (argument or schema key). Without one, the date comes from the `month` and `day_type`
   columns: if the month changes within 32 days, the first row of the new month is on its first day, otherwise
   the first row is on the first day of its month; the year is the latest up to 2024 in which that date falls on
@@ -372,7 +286,7 @@ from the calendar columns of the data, read as the evaluation window and the cal
   written in that zone with their UTC offset (`2023-06-27T03:00:00+01:00`), so they follow daylight-saving
   changes. Without it they have no offset.
 
-The bundled datasets start at:
+The public datasets start at:
 
 | Datasets | First timestamp | Notes |
 |---|---|---|
@@ -388,12 +302,164 @@ The bundled datasets start at:
 To read the local time of day, keep the first 19 characters, which are the same with and without an offset:
 `pd.to_datetime(frame["timestamp"].str[:19])`.
 
+Known issue ([#616](https://github.com/citylearn-project/CityLearn/issues/616)): in CityLearn 3.10.2 and earlier, without
+`start_date`, the timestamps are wrong when an episode does not start at the first row of the data. For example, the episode `[[168, 191]]` of `citylearn_challenge_2022_phase_all_plus_evs`
+starts at `2021-08-08T23:00:00` instead of `2022-08-07T23:00:00`. Until it is fixed, pass `start_date` with the date
+of the first timestamp in the table above, here `start_date="2022-07-31"`, which gives the right timestamps.
+
+## Run from the command line
+
+The `citylearn` command runs a simulation without any Python of your own. This
+command runs the same day as the first simulation:
+
+```console
+citylearn simulate citylearn_challenge_2022_phase_all_plus_evs -ke '{"interface": "entity", "episode_time_steps": 24}' -d outputs/bau -sid bau evaluate
+```
+
+It prints:
+
+```text
+Wrote the evaluation to outputs/bau/bau-evaluation.json
+Wrote the evaluate_v2() KPIs to outputs/bau/bau-evaluation_v2.csv
+```
+
+`-ke` gives the arguments of `CityLearnEnv` as JSON, `-d` the output folder and
+`-sid` the start of the file names. Without `-a`, the controller is the
+business-as-usual controller. The two files are:
+
+- `bau-evaluation_v2.csv`: the table of `evaluate_v2()`, with the columns
+  `cost_function`, `value`, `name`, `level`, `unit`, `description`, `status`
+  and `replacement`. Its `district_cost_total_control_eur` is 127.655568, as in
+  the first simulation. Read it with `pandas.read_csv`, and use it to compare
+  controllers.
+- `bau-evaluation.json`: the window and the start and end times of the
+  evaluation, the rewards, the actions, the time series, and the KPIs of
+  `evaluate()` under `evaluation`. Its format stays the same for the programs
+  that already read it.
+
+The KPI table holds the business-as-usual rows, so the command runs that
+controller a second time on the same days. `--no_business_as_usual` skips it
+and writes the table without those rows.
+
+`simulate` empties its output folder before it writes; `-p` keeps what is
+there. The training summary records the name of the computer and of the user
+only with `--record_host`, so that results can be shared without them.
+[Command line interface](https://www.citylearn.net/cli.html) lists every option.
+
+### Train and evaluate
+
+`train` trains a controller for a number of episodes. `--evaluate` then
+evaluates it, and `--save_agent` saves it. The bundled SAC controller needs the
+`rl` extra; it uses the flat interface, which is the default of this dataset:
+
+```console
+citylearn simulate citylearn_challenge_2022_phase_all_plus_evs -a citylearn.agents.sac.SAC -ke '{"episode_time_steps": 24}' -rs 0 -d outputs/sac -sid sac train -e 3 --evaluate --save_agent
+```
+
+It logs the rewards of each training episode, then the files it writes:
+
+```text
+Wrote the training summary to outputs/sac/sac-train.json
+Wrote the agent to outputs/sac/sac-agent.pkl
+Wrote the evaluation to outputs/sac/sac-evaluation.json
+Wrote the evaluate_v2() KPIs to outputs/sac/sac-evaluation_v2.csv
+```
+
+To evaluate the saved controller again, pass it with `-fa` and write to another
+folder, because `simulate` would empty the one that holds it:
+
+```console
+citylearn simulate citylearn_challenge_2022_phase_all_plus_evs -fa outputs/sac/sac-agent.pkl -ke '{"episode_time_steps": 24}' -te 168 191 -d outputs/sac_day8 -sid sac evaluate
+```
+
+### Choose the days to evaluate
+
+`evaluate` runs one episode: the first episode of the environment, or the
+window that `-te start end` gives. The command above evaluates on day 8, time
+steps 168 to 191, which the controller did not see in training. With several
+`-te` windows, it runs only the first one, so run the command once for each
+window. `train --evaluate` evaluates on the first training
+episode unless `-te` is given: with `"episode_time_steps": 24` that is one day,
+not the whole dataset.
+
+### Stable Baselines3 agent
+
+A Stable Baselines3 agent needs its policy in the agent arguments, and the
+environment wrapped into one flat observation and action vector, which
+requires a central agent. It also needs `stable-baselines3>=2.4`. This command
+trains SAC for five daily episodes on the first week and evaluates it on the
+first training episode:
+
+```bash
+citylearn simulate citylearn_challenge_2022_phase_all_plus_evs \
+  -a stable_baselines3.SAC -ka '{"policy": "MlpPolicy"}' \
+  -w citylearn.wrappers.NormalizedObservationWrapper citylearn.wrappers.StableBaselines3Wrapper \
+  -ke '{"central_agent": true, "episode_time_steps": 24, "simulation_end_time_step": 167}' \
+  -rs 0 -d outputs/sb3_sac -sid sb3_sac train -e 5 --evaluate --save_agent
+```
+
+Without `"policy"`, the command raises a `TypeError` that shows the argument to
+add. To evaluate the saved model, pass it with `-fa` and name the algorithm
+that saved it with `-a`, for example
+`-a stable_baselines3.SAC -fa outputs/sb3_sac/sb3_sac-agent.zip`.
+
+What the Stable Baselines3 wrapper supports:
+
+- **A central agent with the flat interface only.** `StableBaselines3Wrapper`
+  turns the central agent's observation and action vectors into one `Box` each,
+  and raises an error with `central_agent=False`. For one policy per building,
+  use `RLlibMultiAgentEnv`.
+- **No entity interface.** The entity observations are tables whose size can
+  change, which the Stable Baselines3 policies cannot take. The `pt_rec_*`,
+  three-phase, demand-response and robustness datasets use the entity
+  interface by default, so pass `"interface": "flat"` in `-ke`. Dynamic
+  topology and demand response need the entity interface, so they cannot be
+  used with Stable Baselines3.
+- **Action bounds.** Each action keeps the bounds of its device, for example
+  [-1, 1] for batteries and EV chargers and [0, 1] for others, so `check_env`
+  warns that the action space is not symmetric. SAC rescales its actions to the
+  bounds and PPO clips them, so both work.
+- **Faults.** A missing sensor reading is replaced by
+  `missing_replacement_value` (-9999 in
+  `citylearn_challenge_2022_phase_all_robustness`), which falls far outside
+  [0, 1] after normalisation. The policy sees that value as it is.
+
+### Run many simulations in parallel
+
+Write one `citylearn simulate` command per line in a text file, then run them
+all:
+
+```console
+citylearn run_work_order work_order.txt -w 4
+```
+
+Each line runs in its own process, up to `-w` at a time (by default, as many
+as the computer has CPUs). Lines that start with `#` are skipped. The command
+fails when any of the lines fails.
+
+## Repeat a run
+
+A run gives the same results when it uses the same code, the same version of
+CityLearn and the same seed:
+
+- **The seed.** The public datasets set `random_seed` in their schema. Pass
+  `random_seed` to `CityLearnEnv` to choose another one. It decides the values
+  that CityLearn draws, such as device parameters, the first state of charge of
+  the EVs and the order of random episodes; see
+  [Seeds and random streams](schema_reference.md#seeds-and-random-streams).
+  `reset(seed=...)` restarts the draws of the episodes only, so pass the seed
+  when you create the environment.
+- **The version.** Pin the version of CityLearn in the dependencies of your
+  project. The manifest of each export records it.
+
 ### Comparing two exported runs
 
-`export_final_kpis()` writes `exported_kpis.manifest.json` next to the KPI file. `compare_exports(left, right)`
-reads two KPI files and their manifests; `compare_manifests(left, right)` does the same check on manifests already
-loaded as dictionaries. Both are exported from `citylearn.comparison` (and from the top-level `citylearn` package). They report whether the difference between the
-two runs can be read as a controller difference:
+`export_final_kpis()` writes `exported_kpis.manifest.json` next to the KPI file.
+`compare_exports(left, right)` reads two KPI files and their manifests and says
+whether the difference between the two runs can be read as a difference between
+controllers. `compare_manifests(left, right)` does the same with manifests
+already loaded as dictionaries. Both are in `citylearn.comparison`, and in the
+`citylearn` package itself.
 
 | `status` | Meaning |
 |---|---|
@@ -401,8 +467,8 @@ two runs can be read as a controller difference:
 | `'incompatible'` | A setting that changes the results differs; it is listed in `mismatches`. |
 | `'unknown'` | Evidence is missing from a manifest; it is listed in `missing_evidence`. |
 
-The simulator cannot tell which controller chose the actions, so each run declares it with
-`env.set_experiment_identity(implementation, version, parameters, observation_access='agent_payload')`.
+CityLearn cannot tell which controller chose the actions, so each run declares
+it with `env.set_experiment_identity(implementation, version, parameters)`.
 **Without it, two otherwise identical runs compare as `status='unknown'` with
 `missing_evidence=['controller_identity']`.**
 
@@ -413,16 +479,21 @@ The simulator cannot tell which controller chose the actions, so each run declar
 | `parameters` | A dictionary with the settings that define this controller. It must be JSON-serializable with finite numbers; use `{}` when there are none. |
 | `observation_access` | What the controller observes. The default `'agent_payload'` is the observations returned by `reset()` and `step()`. Two runs with different values are `incompatible` (`controller_observation_access`). |
 
-The identity is written to the manifest as `controller_identity`. It stays on the environment across `reset()`,
-so call it once after creating the environment; it must be set before `export_final_kpis()` runs, including the
-automatic export at the end of the episode when `export_kpis_on_episode_end=True`. The rule-based baselines
-declare their own identity through `agent.comparison_identity()`: pass the agent to
-`env.export_final_kpis(model=agent)` and it is recorded for you, with `observation_access='entity_observations'`.
-With `MultiCommunityEnv`, call `mc.set_experiment_identity(...)`, which sets it on every community; `compare_exports()` then pairs two portfolio exports community by community ([multi-community export](multi_community_reference.md#export)).
-`compare_exports(left, right, mode='sharing')` compares one controller with sharing on and off, and also
-requires the two identities to be equal.
+The identity is written to the manifest as `controller_identity`. It stays on
+the environment across `reset()`, so call it once after creating the
+environment, before `export_final_kpis()` runs, including the automatic export
+at the end of the episode when `export_kpis_on_episode_end=True`. The
+rule-based baselines declare their own identity: pass the agent to
+`env.export_final_kpis(model=agent)` and it is recorded for you, with
+`observation_access='entity_observations'`. With `MultiCommunityEnv`, call
+`mc.set_experiment_identity(...)`, which sets it on every community;
+`compare_exports()` then pairs two portfolio exports community by community
+([multi-community export](multi_community_reference.md#export)).
+`compare_exports(left, right, mode='sharing')` compares one controller with
+energy sharing on and off, and also requires the two identities to be equal.
 
-This example runs one simple controller with two parameter values, exports both runs and compares them:
+This example runs one simple controller with two values of its parameter,
+exports both runs and compares them:
 
 ```python
 from pathlib import Path
@@ -433,7 +504,7 @@ from citylearn.comparison import compare_exports
 
 def run(name, battery_action):
     env = CityLearnEnv(
-        "citylearn_challenge_2022_phase_all_plus_evs", central_agent=True, episode_time_steps=24,
+        "citylearn_challenge_2022_phase_all_plus_evs", interface="entity", episode_time_steps=24,
         render_directory="runs", render_session_name=name, export_kpis_on_episode_end=False,
     )
     env.set_experiment_identity(
@@ -441,8 +512,8 @@ def run(name, battery_action):
         parameters={"battery_action": battery_action},
     )
     env.reset()
+    actions = {"map": {f"building:{b.name}": {"electrical_storage": battery_action} for b in env.buildings}}
     while not env.done:
-        actions = [[battery_action if n.startswith("electrical_storage") else 0.0 for n in env.action_names[0]]]
         env.step(actions)
     env.export_final_kpis(export_business_as_usual_timeseries=False)
     path = Path(env.new_folder_path) / "exported_kpis.csv"
@@ -454,59 +525,56 @@ report = compare_exports(run("idle", 0.0), run("charge", 0.2))
 print(report["status"], report["missing_evidence"], report["mismatches"])
 ```
 
+It prints:
+
 ```text
 paired [] []
 ```
 
-## Smoke-Test a Large Dataset
+## Speed up long runs
 
-For large 15s datasets, always run a short window first:
+- **Write no files while training.** Keep `render_mode="none"` and
+  [export only the last episode](#export-only-the-last-episode).
+- **Read the reward that `step()` returns.** `env.rewards`,
+  `env.net_electricity_consumption`, `env.net_electricity_consumption_cost` and
+  `env.net_electricity_consumption_emission` hold the whole episode. Read them
+  at the end of the episode, not at every step.
+- **Turn off what you do not report.** `energy_provenance=False` skips the
+  record of where each kWh comes from. It changes no simulated value, but the
+  provenance KPIs are then missing; see
+  [Diagnostics and accounting](schema_reference.md#diagnostics-and-accounting).
+  The opposite, `physics_invariant_checks=True`, checks the energy balances at
+  every step and is slower; use it to
+  [check the physics of your own run](validation.md#check-the-physics-of-your-own-run).
 
-```bash
-python - <<'PY'
-import numpy as np
-from citylearn.citylearn import CityLearnEnv
+### Repeat one action over several time steps
 
-env = CityLearnEnv(
-    "citylearn_three_phase_electrical_service_demo_15s_parquet",
-    simulation_start_time_step=0,
-    simulation_end_time_step=120,
-    episode_time_steps=120,
-)
-obs, info = env.reset()
-for _ in range(100):
-    if isinstance(env.action_space, list):
-        actions = [np.zeros(space.shape, dtype="float32") for space in env.action_space]
-    else:
-        actions = {
-            "tables": {
-                name: np.zeros(space.shape, dtype="float32")
-                for name, space in env.action_space["tables"].spaces.items()
-            }
-        }
-    obs, reward, terminated, truncated, info = env.step(actions)
-    if terminated or truncated:
-        break
-print(env.evaluate_v2().head())
-PY
+`step_many()` applies the same action for several time steps and returns one
+transition, for controllers that decide less often than the data changes:
+
+```python
+observations, rewards, terminated, truncated, info = env.step_many(actions, repeat_steps=4)
+gamma_macro = gamma ** info["executed_steps"]
 ```
 
-## Validation from a Source Checkout
+CityLearn still simulates every time step, so the physics, the KPIs and the
+exported files are the same as with four calls to `step()`. The observations
+are those after the last step, and `rewards` holds the sum of the rewards of
+each agent. `info["executed_steps"]` gives the number of steps taken, fewer at
+the end of the episode, to discount the transition. `return_substeps=True` adds
+`substep_rewards`, `substep_infos` and `substep_actions_applied` to `info`, for
+debugging.
 
-The test suite and the audit scripts are in the repository, not in the package
-that `pip install citylearn` installs. Run them from a clone, with the test
-requirements installed (see the [developer guide](developer_guide.md) and the
-[validation guide](validation.md)):
+## See also
 
-```bash
-python -m pytest -q
-python scripts/audit/audit_entity_contract.py --strict
-python scripts/audit/audit_physics.py
-python -m ruff check citylearn tests scripts/manual scripts/ci
-```
-
-KPI-only exports include a manifest and service-audit JSON sidecars. They do not
-enable episode time-series output; CityLearn UI can load the folder as before.
-The manifest identifies input files by their path below the dataset root;
-[Portable experiment evidence](developer_guide.md#portable-experiment-evidence)
-lists which spellings of a file reference record the same evidence.
+- [Schema reference](schema_reference.md): every setting of the environment,
+  with the
+  [constructor arguments](schema_reference.md#constructor-arguments-that-override-schema-keys).
+- [Command line interface](https://www.citylearn.net/cli.html): every option of
+  the `citylearn` command.
+- [Examples and tutorials](https://www.citylearn.net/usage/index.html): complete
+  runs, including training with Stable Baselines3 and RLlib.
+- [Several communities](feature_several_communities.md): run several
+  communities in one loop.
+- [Validation and performance](validation.md#run-the-simulation-audits): the
+  tests and audits of the simulator, run from a clone of the repository.

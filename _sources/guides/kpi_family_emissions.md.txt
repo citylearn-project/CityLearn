@@ -1,0 +1,116 @@
+# KPIs: Emissions
+
+The carbon emissions of the electricity that each member and the community import from the grid. These rows appear in every run.
+
+| | |
+|---|---|
+| KPIs in this family | 28 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`emissions_{total,daily_average}_{control,baseline,delta}_kgco2`
+
+> kgCO2; building and district rows. Emissions of grid import for the controlled run, the conventional counterfactual and control minus baseline; the district value is that of the netted district import, not the sum of the buildings.
+
+`emissions_total_{control,baseline,business_as_usual}_member_sum_kgco2`
+
+> kgCO2; district rows. 3.6.0 district definition kept for comparison: the sum of the members' own emissions in the control, baseline or BAU run.
+
+`emissions_ratio_to_baseline_total_ratio`
+
+> ratio; building and district rows. Control emissions total over baseline emissions total; the district ratio divides the netted district totals.
+
+`emissions_ratio_to_baseline_total_building_mean_ratio`
+
+> ratio; district rows. 3.6.0 definition kept for comparison: the unweighted mean of the building ratios.
+
+`emissions_{total,daily_average}_{business_as_usual,delta_to_business_as_usual}_kgco2`
+
+> kgCO2; building and district rows. Emissions of grid import; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`emissions_ratio_to_business_as_usual_total_ratio`
+
+> ratio; building and district rows. Control emissions total over BAU emissions total.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Emissions" of the
+[KPIs reference](kpis_reference.md#emissions), which also has the rules shared by all the families.
+
+The carbon emissions of the electricity imported from the grid. The rows appear in every run.
+
+A building's emissions are those of its own import:
+
+```text
+E_b = Σ_t max(0, net_b,t · CI_b,t)
+CI_b,t = carbon intensity of member b at step t, in kgCO2/kWh
+```
+
+The district emissions are those of the netted district import, so energy that one member exports and another imports in the same step carries no grid carbon. At each step, with `i_b = max(net_b, 0)` the import of member b, `D = max(Σ_b net_b, 0)` the district import, and importers the members with `i_b > 1e-6`:
+
+```text
+e_t = 0                         if no member imports
+e_t = D · CI                    if all importers have the same carbon intensity CI
+e_t = Σ_b (i_b − l_b) · CI_b    otherwise
+l_b = share of the locally traded energy min(Σ_b i_b, Σ_b max(−net_b, 0)) allocated to importer b,
+      in proportion to the member import weights (1 by default), capped at i_b and reallocated until exhausted
+E_district = Σ_t e_t
+```
+
+When a community market is enabled with `local_trading_enabled` false, no energy is exchanged locally, so every member import comes from the grid and `e_t = Σ_b i_b · CI_b`, the member sum. The local price ratio only prices the exchange and never enters the emissions ([#327](https://github.com/citylearn-project/CityLearn/issues/327)).
+
+A non-finite net value or carbon intensity counts as zero. The control total equals `energy_provenance_external_purchase_emissions_kgco2` in every market configuration.
+
+Because of the netting, the district total is smaller than or equal to the sum of the building totals. The 3.6.0 district definition, the sum of the members' own emissions, is kept as `emissions_total_{control,baseline,business_as_usual}_member_sum_kgco2`.
+
+Ratios use the plain ratio (emissions are never negative). The district ratio to the baseline divides the netted district totals. `emissions_ratio_to_baseline_total_building_mean_ratio` keeps the 3.6.0 value, the unweighted mean of the building ratios. Daily averages divide a member's total by the member's active days, and the district total by the simulated days ([shared rules](kpis_reference.md#shared-rules)).
+
+**Portfolio.** Totals, `member_sum` totals and daily averages are summed. Ratios to the baseline and to the BAU are ratios of the summed totals. The `building_mean` ratio is a mean weighted by community `weight`.
+
+**Which KPI.** Use the netted district totals, `emissions_total_control_kgco2` and its references. Use the `member_sum` and `building_mean` rows only to compare with results up to 3.6.0. Do not add building emissions to obtain a district value.
+
+**Known limits.**
+- A building's baseline emissions are set to 0 when the carbon intensity sums to 0 over its window; the control value is not.
+
+## Every name
+
+```text
+building_emissions_daily_average_baseline_kgco2
+building_emissions_daily_average_business_as_usual_kgco2
+building_emissions_daily_average_control_kgco2
+building_emissions_daily_average_delta_kgco2
+building_emissions_daily_average_delta_to_business_as_usual_kgco2
+building_emissions_ratio_to_baseline_total_ratio
+building_emissions_ratio_to_business_as_usual_total_ratio
+building_emissions_total_baseline_kgco2
+building_emissions_total_business_as_usual_kgco2
+building_emissions_total_control_kgco2
+building_emissions_total_delta_kgco2
+building_emissions_total_delta_to_business_as_usual_kgco2
+district_emissions_daily_average_baseline_kgco2
+district_emissions_daily_average_business_as_usual_kgco2
+district_emissions_daily_average_control_kgco2
+district_emissions_daily_average_delta_kgco2
+district_emissions_daily_average_delta_to_business_as_usual_kgco2
+district_emissions_ratio_to_baseline_total_building_mean_ratio
+district_emissions_ratio_to_baseline_total_ratio
+district_emissions_ratio_to_business_as_usual_total_ratio
+district_emissions_total_baseline_kgco2
+district_emissions_total_baseline_member_sum_kgco2
+district_emissions_total_business_as_usual_kgco2
+district_emissions_total_business_as_usual_member_sum_kgco2
+district_emissions_total_control_kgco2
+district_emissions_total_control_member_sum_kgco2
+district_emissions_total_delta_kgco2
+district_emissions_total_delta_to_business_as_usual_kgco2
+```
+
+## Next
+
+[KPIs: Solar self-consumption](kpi_family_solar_self_consumption.md)

@@ -1,98 +1,65 @@
-# Community market and settlement modes
+# Peer-to-peer market
 
-CityLearn separates each building's public electricity grid tariff (`pricing.csv`) from the community layer configured under `schema["community_market"]`. Choose the mode that matches the decision problem of your study:
+In a peer-to-peer market the members of a community trade energy with one
+another at a price that they set themselves. At each time step every building
+bids to buy or to sell energy for the next time step, and an auction sets one
+local price for all of them. Unlike [energy sharing](feature_energy_sharing.md),
+the controller takes part: the bids are part of its actions.
 
-| Mode | Schema configuration | Choose it when | Added actions and observations |
-|---|---|---|---|
-| Grid-only | Omit `community_market` or set `{"enabled": false}` | Each building settles independently with the electricity grid at its retail import and export tariffs. | None |
-| Ex-post community settlement | `{"enabled": true, "type": "settlement", "attributes": {...}}` | Same-step community surpluses and deficits are matched after physical execution using a tariff ratio, per-member tariffs, or importer weights, without bidding. | None (`uses_bids = False`) |
-| Step-ahead P2P uniform double auction | `{"enabled": true, "type": "uniform_double_auction", "attributes": {...}}` | Controllers submit step-ahead buy and sell price-quantity bid curves, discover an endogenous clearing price, and dispatch storage or multi-building portfolios against locked forward contracts. | `market_bid_quantity`, `market_bid_price` (or `_1..K`); 6 `market_*` observations and `entity_market` bundle |
-| Custom market mechanism | `{"enabled": true, "type": "package.CustomMechanism", "attributes": {...}}` | You want to evaluate a custom clearing rule (such as pay-as-bid, midpoint pricing, or an operator spread) within CityLearn's step lifecycle and KPI suite. | Controlled by `uses_bids` and `bid_levels` on your `MarketMechanism` subclass |
+| | |
+|---|---|
+| Part of the schema | `community_market`, with `type: "uniform_double_auction"` |
+| What the controller decides | A bid for each building: how much energy to buy or sell in the next time step, and at what price |
+| How it is measured | The energy traded, the local price, and the bill of the community with and without the market |
+| Public dataset to try | None turns it on: [Run a peer-to-peer market](https://www.citylearn.net/usage/p2p_market.html) adds it to `citylearn_challenge_2022_phase_all_plus_evs` |
 
-All modes are mutually exclusive within one community environment. In `MultiCommunityEnv`, different communities in the same portfolio can run different configurations (`enabled: false`, `settlement`, `uniform_double_auction`, or a custom `MarketMechanism`).
+## How it works
 
-## Grid-only operation
+The market runs inside the usual call to `env.step(actions)`. At each time
+step:
 
-Omit `community_market` or set `"enabled": false` when buildings do not trade locally:
+1. **The controller acts and bids.** Its actions hold the commands for the
+   devices in this time step and the bids of each building for the next one.
+2. **CityLearn runs the time step** with the device commands, as it does
+   without a market.
+3. **CityLearn settles the time step.** Each building pays or receives the
+   local price for the energy of its contract. The difference between the
+   contract and what the building really imported or exported is traded with
+   the grid.
+4. **CityLearn clears the bids for the next time step.** The auction sets the
+   local price and the contract of each building, and the observations that
+   `step` returns show them, so the controller can prepare.
 
-```json
-{
-  "community_market": {
-    "enabled": false
-  }
-}
-```
+At the first time step there is no contract yet, and every building deals with
+the grid alone.
 
-Each building pays the retail import price in `pricing.csv` for positive net consumption (`e_{i,t} > 0`) and earns zero on exports unless a market mechanism with `grid_export_price` is active. No bidding actions or market observations are added, and runtime overhead is zero.
+**The auction.** The possible prices run from the grid export price to the
+grid import price, in steps of `price_step`. At each price, the auction adds up
+the energy that the buyers want and the energy that the sellers offer, and it
+chooses the price at which the most energy changes hands. Every trade happens
+at that one price. If the buyers want more than the sellers offer, every seller
+sells all that it offered, and the buyers share that energy in proportion to
+their bids; the reverse holds when the sellers offer more. A building never
+trades with itself. Because a bid price lies between the grid prices of the
+building, no buyer pays more than its grid import price, and no seller receives
+less than the grid export price.
 
-## Ex-post community settlement
+**A contract is a promise, not energy.** The devices do what the controller
+commands, whatever the contract says. A building that sold 2 kWh but exports
+only 1 kWh buys the missing 1 kWh from the grid at the import price. A building
+that bought 2 kWh but needs only 1 kWh sells the extra 1 kWh to the grid at the
+export price.
 
-Ex-post settlement (`type: "settlement"`, implemented by `citylearn.market.SettlementMechanism`) is an accounting rule applied after physical imports and exports are realized at interval `t`, rather than a bidding market. Controllers choose only physical equipment actions (`electrical_storage`, chargers, HVAC, flexible appliances). Once interval `t` finishes, CityLearn pools realized member exports `max(-e_{i,t}, 0)` against realized member imports `max(e_{i,t}, 0)` within the same step:
+**Teams.** `participants` groups several buildings into one bidder. Their bids
+are added up before the auction. After the time step, the gaps between the
+contracts and the real flows of the members are balanced inside the team
+first, and only the rest goes to the grid.
 
-1. Local volume equals `min(total_export, total_import)` when `local_trading_enabled` is `true` (or `0` when `local_trading_enabled` is `false`, which prices pure grid operation with per-member tariffs and feed-in export revenue).
-2. Exporters share local sales proportionally to their physical export, while importers receive local supply proportionally to `max(e_{i,t}, 0) * weight_i` (`import_member_weights`).
-3. Each matched kWh is billed at `local_price_ratio_to_grid_import * grid_import_price` (or the local buy/sell columns in `tariff_files`), while unmatched imports pay the grid import tariff and unmatched exports receive `grid_export_price` when `"settlement_version": 2` (`0` under `"settlement_version": 1`).
+## In the schema
 
-```python
-from citylearn.agents.baseline import RBCCommunityPolicy
-from citylearn.citylearn import CityLearnEnv
-from citylearn.data import DataSet
-
-schema = DataSet().get_schema("citylearn_challenge_2022_phase_all_plus_evs")
-schema["community_market"] = {
-    "enabled": True,
-    "type": "settlement",
-    "attributes": {
-        "local_price_ratio_to_grid_import": 0.8,
-        "settlement_version": 2,
-        "grid_export_price": 0.04,
-    },
-}
-
-env = CityLearnEnv(schema, episode_time_steps=25, render_mode="none", random_seed=0)
-try:
-    agent = RBCCommunityPolicy(env)
-    observations, _ = env.reset(seed=0)
-    while not env.terminated:
-        observations, _, _, _, _ = env.step(agent.predict(observations))
-    kpis = env.evaluate_v2(include_business_as_usual=False)
-    savings = float(
-        kpis.loc[
-            kpis["cost_function"] == "district_cost_community_market_savings_total_eur",
-            "value",
-        ].iloc[0]
-    )
-finally:
-    env.close()
-```
-
-See [Settlement attributes](schema_reference.md#settlement-attributes-settlementmechanism) for every `attributes` key, including per-member `tariff_files` and `import_member_weights`. Legacy CityLearn 3.9 flat keys placed directly under `community_market` outside `attributes` raise `ValueError` at environment construction.
-
-## Step-ahead P2P uniform double auction
-
-The uniform double auction (`type: "uniform_double_auction"`, implemented by `citylearn.market.UniformDoubleAuction`) introduces endogenous price discovery while preserving the standard single-call Gymnasium `env.step(actions)` loop.
-
-### Single-step lifecycle
-
-Each building's action vector bundles physical equipment commands for interval `t` with step-ahead market bids for interval `t + 1`:
-
-1. **Initial state (`env.reset()`):** At `t = 0`, no prior auction has cleared for the opening interval, so locked contracts start at zero (`q_{i,0} = 0`, `market_cleared_price = 0.0`, `market_cleared_quantity_kwh = 0.0`) while `market_next_grid_import_price` and `market_next_grid_export_price` already publish the tariff bounds for slot `t = 1`.
-2. **Physical execution (`t`):** Calling `env.step(actions)` applies physical equipment commands at interval `t`. Stationary battery commands remain normalized power actions in `[-1, 1]`.
-3. **Contractual financial settlement (`t`):** Each participant settles its locked forward quantity `q_{i,t}` at the locked clearing price `p*_t`, while any physical deviation `e_{i,t} - q_{i,t}` settles against the electricity grid (`max(e_{i,t} - q_{i,t}, 0)` at `grid_import_price`, `max(q_{i,t} - e_{i,t}, 0)` at `grid_export_price`). Selling locally without exporting physical energy (`q_{i,t} < 0` with `e_{i,t} >= 0`) therefore triggers automatic grid buy-back at the retail import tariff.
-4. **Clock advance and step-ahead clearing (`t + 1`):** CityLearn advances to `t + 1`, applies any scheduled dynamic topology events, and clears the bids submitted during `step(actions)` across the active community members to lock `(p*_{t+1}, q_{i,t+1})`. The observations returned by `step(actions)` expose this locked contract so the controller can adjust physical dispatch during interval `t + 1`.
-
-### Bid encoding, stepped curves, and observations
-
-When `bid_levels` is `1` (default), CityLearn appends `market_bid_quantity` in `[-1, 1]` and `market_bid_price` in `[0, 1]` to each building's active actions. Setting `"bid_levels": K` (`K > 1`) appends `market_bid_quantity_1`, `market_bid_price_1`, ..., `market_bid_quantity_K`, `market_bid_price_K` so an agent can submit a stepped marginal-value bid curve (for example, one price-quantity pair for inflexible solar surplus and another for discretionary battery arbitrage):
-
-- **Quantity decoding:** `quantity_kwh = action_q * scale_kwh`, where positive values buy (`> 0`) and negative values sell (`< 0`). By default, `scale_kwh` is derived automatically from each building's peak load, PV capacity, storage power, and EV charger limits over the step duration; set `attributes.max_bid_quantity_kwh` to impose an explicit uniform scale.
-- **Limit-price decoding:** `limit_price = p_exp + action_p * (p_imp - p_exp)`, using the target slot's `market_next_grid_export_price` (`p_exp`) and `market_next_grid_import_price` (`p_imp`), snapped onto the discrete price grid `build_price_grid(p_imp, step=price_step, export_price=p_exp)`.
-- **Clearing rule:** `UniformDoubleAuction` nets opposing buy and sell bids within the same participant so nobody trades with itself, maximizes cleared volume `min(D(p), S(p))`, breaks ties by minimum imbalance `|D(p) - S(p)|` and then the midpoint grid index, fills the short side in full, and rations the long side pro rata.
-- **Observations:** In `flat` mode, every building receives `market_cleared_price`, `market_cleared_quantity_kwh`, `market_next_grid_import_price`, `market_next_grid_export_price`, `market_last_clearing_price`, and `market_last_clearing_volume_kwh`. In `entity` mode, the `entity_market` bundle adds the building-level contract columns, district clearing columns, and `observations["meta"]["community_market"]` ([Interfaces](interfaces_flat_entity.md), [Observations reference](observations_reference.md)).
-
-### Multi-building teams and physical provenance
-
-To group several buildings into one bidding portfolio or student team, map participant identifiers to building lists under `attributes.participants`:
+No public dataset has a peer-to-peer market. This is the block that
+[Run a peer-to-peer market](https://www.citylearn.net/usage/p2p_market.html)
+adds to the schema of `citylearn_challenge_2022_phase_all_plus_evs`:
 
 ```json
 {
@@ -102,145 +69,111 @@ To group several buildings into one bidding portfolio or student team, map parti
     "attributes": {
       "price_step": 0.01,
       "bid_levels": 2,
-      "grid_export_price": 0.04,
-      "participants": {
-        "team_alpha": ["Building_1", "Building_2"]
-      }
-    }
-  }
-}
-```
-
-Unclaimed buildings trade individually. Within a multi-building participant, orders are aggregated before market clearing and opposing delivery mismatches (`e_{m,t} - q_{m,t}`) are pooled internally across teammates before any residual hits the grid, without affecting external peers.
-
-CityLearn keeps financial billing separate from physical energy and carbon provenance. While financial settlement prices forward contracts `q_{i,t}` and grid residuals `e_{i,t} - q_{i,t}`, physical solar self-consumption and carbon accounting track realized physical exports and imports `min(physical_export, physical_import)`. Unbacked financial sales never create synthetic solar energy or distort carbon emissions, and `*_community_market_backed_export_total_kwh` measures how much cleared local export was physically delivered ([KPIs reference](kpis_reference.md#community-market)).
-
-### Reference policy, reward, and histories
-
-Use `citylearn.agents.baseline.RBCMarketPolicy` ([Baselines](baselines.md#rule-based-baselines)) as a causal non-learning reference controller when a bid-based market is active, and `citylearn.reward_function.CostReward` when training learning agents on settled electricity bills. After or during an episode, inspect `env.community_market_clearing_history` (order books, demand and supply curves, cleared prices, and volumes) and `env.community_market_settlement_history` (per-building settled costs, local/grid kWh, and counterfactual savings):
-
-```python
-from citylearn.agents.baseline import RBCMarketPolicy
-from citylearn.citylearn import CityLearnEnv
-from citylearn.data import DataSet
-from citylearn.reward_function import CostReward
-
-schema = DataSet().get_schema("citylearn_challenge_2022_phase_all_plus_evs")
-schema["community_market"] = {
-    "enabled": True,
-    "type": "uniform_double_auction",
-    "attributes": {
-        "price_step": 0.01,
-        "bid_levels": 2,
-        "grid_export_price": 0.04,
-    },
-}
-
-env = CityLearnEnv(
-    schema,
-    episode_time_steps=25,
-    reward_function=CostReward,
-    render_mode="none",
-    random_seed=0,
-)
-try:
-    agent = RBCMarketPolicy(env)
-    observations, _ = env.reset(seed=0)
-    while not env.terminated:
-        observations, _, _, _, _ = env.step(agent.predict(observations))
-    kpis = env.evaluate_v2(include_business_as_usual=False)
-    clearing_steps = len(env.community_market_clearing_history)
-finally:
-    env.close()
-```
-
-## Write a custom market mechanism
-
-Just as `reward_function` accepts any `RewardFunction` subclass, `schema["community_market"]["type"]` accepts any importable `citylearn.market.MarketMechanism` subclass (or an instantiated `MarketMechanism` object in Python).
-
-### Contract of `MarketMechanism`
-
-Subclass `citylearn.market.MarketMechanism` (`uses_bids = True` by default) to implement a custom bidding and clearing rule:
-
-1. **`__init__(self, ..., **kwargs)`:** Accept your mechanism's parameters from `community_market.attributes` and forward `**kwargs` to `super().__init__(**kwargs)` so `bid_levels`, `grid_export_price`, `participants`, and `max_bid_quantity_kwh` remain configurable from the schema.
-2. **`clear(self, *, bids_by_building, grid_import_prices, grid_export_prices, building_names, time_step) -> MarketClearingResult`:** Receive decoded physical-unit bids `[(quantity_kwh, limit_price_eur_per_kwh), ...]` per active building (`quantity_kwh > 0` for buy orders, `< 0` for sell orders) and return a `MarketClearingResult`:
-   - `building_quantities_kwh` must be finite and balance to zero across `building_names` (`abs(sum(building_quantities_kwh.values())) <= 1e-6`). Use `MarketClearingResult.empty(building_names=building_names)` when no trade clears.
-   - Set `price` for uniform-price clearing. When buyers and sellers settle at distinct prices (such as pay-as-bid auctions or mechanisms with an operator fee), populate `building_prices={building_name: price_eur_per_kwh}`; CityLearn settles each building at its own price and records the net operator surplus or subsidy in `district_cost_community_market_operator_balance_total_eur`.
-   - Call `self.resolve_participants(building_names)` if you want your mechanism to support multi-building portfolios configured in `attributes.participants`.
-3. **Optional hooks:** Override `reset(self)` to clear episode-local state on stateful mechanisms, `price_bounds(self, grid_min, grid_max)` to tighten observation-space price bounds if your clearing prices obey known limits, and `get_metadata(self)` to record custom hyperparameters in exported experiment manifests.
-
-```python
-from citylearn.agents.baseline import RBCMarketPolicy
-from citylearn.citylearn import CityLearnEnv
-from citylearn.data import DataSet
-from citylearn.market import MarketClearingResult, MarketMechanism
-from citylearn.reward_function import CostReward
-
-
-class MidpointAuction(MarketMechanism):
-    def __init__(self, fee_eur_per_kwh=0.01, **kwargs):
-        super().__init__(**kwargs)
-        self.fee_eur_per_kwh = float(fee_eur_per_kwh)
-
-    def clear(self, *, bids_by_building, grid_import_prices, grid_export_prices, building_names, time_step):
-        names = [str(n) for n in building_names]
-        midpoint = 0.5 * (
-            sum(grid_import_prices[n] for n in names) / len(names)
-            + sum(grid_export_prices[n] for n in names) / len(names)
-        )
-        buy_p = midpoint + 0.5 * self.fee_eur_per_kwh
-        sell_p = midpoint - 0.5 * self.fee_eur_per_kwh
-        buys = {n: sum(q for q, p in bids_by_building.get(n, ()) if q > 0 and p >= buy_p) for n in names}
-        sells = {n: sum(-q for q, p in bids_by_building.get(n, ()) if q < 0 and p <= sell_p) for n in names}
-        net_buy = {n: max(buys[n] - sells[n], 0.0) for n in names}
-        net_sell = {n: max(sells[n] - buys[n], 0.0) for n in names}
-        vol = min(sum(net_buy.values()), sum(net_sell.values()))
-        if vol <= 1.0e-9:
-            return MarketClearingResult.empty(building_names=names)
-        b_fill = vol / sum(net_buy.values())
-        s_fill = vol / sum(net_sell.values())
-        quantities = {n: net_buy[n] * b_fill - net_sell[n] * s_fill for n in names}
-        prices = {n: (buy_p if quantities[n] > 0 else sell_p if quantities[n] < 0 else midpoint) for n in names}
-        return MarketClearingResult(
-            price=midpoint,
-            volume_kwh=vol,
-            participant_quantities_kwh=dict(quantities),
-            building_quantities_kwh=quantities,
-            building_prices=prices,
-        )
-
-
-schema = DataSet().get_schema("citylearn_challenge_2022_phase_all_plus_evs")
-schema["community_market"] = {
-    "enabled": True,
-    "type": MidpointAuction(fee_eur_per_kwh=0.01, bid_levels=1, grid_export_price=0.04),
-}
-
-env = CityLearnEnv(schema, episode_time_steps=25, reward_function=CostReward, render_mode="none", random_seed=0)
-try:
-    agent = RBCMarketPolicy(env)
-    observations, _ = env.reset(seed=0)
-    while not env.terminated:
-        observations, _, _, _, _ = env.step(agent.predict(observations))
-    kpis = env.evaluate_v2(include_business_as_usual=False)
-finally:
-    env.close()
-```
-
-To declare the same mechanism in a standalone `schema.json` file, place the class in an importable module (for example `my_project/markets.py`) and reference its dotted path:
-
-```json
-{
-  "community_market": {
-    "enabled": true,
-    "type": "my_project.markets.MidpointAuction",
-    "attributes": {
-      "fee_eur_per_kwh": 0.01,
-      "bid_levels": 1,
       "grid_export_price": 0.04
     }
   }
 }
 ```
 
-For a complete runnable script covering both `UniformDoubleAuction` and multi-building participant support in a custom `MarketMechanism`, see `examples/p2p_market_auction.py`.
+| Key | What it means |
+|---|---|
+| `enabled` | The switch. With `false`, or with no block at all, every building deals with the grid alone. |
+| `type` | The kind of sharing. `"uniform_double_auction"` is the auction that this page describes. |
+| `price_step` | The step between two possible prices, in EUR/kWh. The default is 0.01. |
+| `bid_levels` | The number of price and quantity pairs in the bid of each building. The default is 1. |
+| `grid_export_price` | What the grid pays for exports, in EUR/kWh, and the lowest price of a bid. The default is 0. |
+| `participants` | Teams of buildings that bid as one, for example `{"team_a": ["Building_1", "Building_2"]}`. By default each building bids alone. |
+| `max_bid_quantity_kwh` | The energy of a bid of 1, in kWh. By default CityLearn sets it for each building from the most energy that the building can exchange with the grid in one time step. |
+
+**A market rule of your own.** `type` can also be the import path of your own
+class, for example `"my_project.markets.MidpointAuction"`, with its parameters
+in `attributes`. The class is a subclass of `citylearn.market.MarketMechanism`
+with a method `clear`: it receives the bids of each building, in kWh and
+EUR/kWh, and the grid prices, and it returns the price and what each building
+buys or sells, which must add up to zero.
+[Run a peer-to-peer market](https://www.citylearn.net/usage/p2p_market.html)
+has a complete example, a midpoint auction with a fee for the market operator.
+
+## What the controller sees and does
+
+With `bid_levels` at 1, each building has two more actions:
+
+| Action | What it does |
+|---|---|
+| `market_bid_quantity` | From -1 to 1. A positive value buys and a negative value sells. CityLearn multiplies it by `max_bid_quantity_kwh` of the building. |
+| `market_bid_price` | From 0 to 1. 0 is the grid export price and 1 the grid import price of the next time step. For a buyer it is the highest price it accepts, and for a seller the lowest. |
+
+With `bid_levels` above 1, the pairs are numbered, `market_bid_quantity_1`,
+`market_bid_price_1` and so on, and make a curve: for example, one price for
+the solar surplus and another for the energy of the battery.
+
+With the entity interface, the bids are columns of the `building` table of
+actions, and the observation bundle `entity_market` is turned on. Its
+`building` table shows the contract of the building for the coming time step,
+`market_cleared_price` and `market_cleared_quantity_kwh`, and the grid prices
+that bound the next bid, `market_next_grid_import_price` and
+`market_next_grid_export_price`. Its `district` table shows the price and the
+volume of the coming contract and of the last one. With the flat interface,
+each building receives six `market_*` observations with the same content.
+
+`RBCMarketPolicy` is a rule-based controller that bids, and it is the reference
+to compare with. `CostReward` gives as reward the bill after the market.
+
+## What it is not
+
+- **A contract does not create energy.** A building that sells without
+  exporting adds no solar energy to the community. The provenance and emission
+  KPIs follow the real flows, whatever the contracts say.
+- **One kind of sharing in each community.** A community uses the grid alone,
+  [energy sharing](feature_energy_sharing.md), the peer-to-peer market or a rule
+  of your own. They cannot be combined. With
+  [several communities](feature_several_communities.md), each community chooses
+  its own.
+- **Not a wholesale market.** The grid prices are data. The local price moves
+  between them, and the community cannot change them.
+- **The auction does not know the electrical limits.** It clears bids, not
+  flows. A building that cannot deliver its contract settles the difference
+  with the grid.
+
+## How it is measured
+
+The [community market](kpis_reference.md#community-market) family compares the
+bill with the market, `district_cost_community_market_settled_total_eur`, with
+the bill if every member had dealt with the grid alone,
+`district_cost_community_market_counterfactual_total_eur`. The difference is the
+saving, `district_cost_community_market_savings_total_eur`.
+
+Five KPIs describe the auction: the share of the auctions that traded,
+`district_community_market_clearing_rate_ratio`, the average local price,
+`district_community_market_clearing_price_mean_eur_per_kwh`, the same weighted
+by the energy traded,
+`district_community_market_clearing_price_volume_weighted_eur_per_kwh`, the
+energy traded, `district_community_market_traded_volume_total_kwh`, and the
+part of the energy sold that was really exported,
+`district_community_market_backed_export_total_kwh`. With a rule of your own
+that gives buyers and sellers different prices,
+`district_cost_community_market_operator_balance_total_eur` is the money that
+the market keeps.
+
+After a run, `env.community_market_clearing_history` holds every auction, with
+its bids, its price and its volume, and
+`env.community_market_settlement_history` holds the bill of each building at
+each time step.
+
+## All the options
+
+- [Auction attributes](schema_reference.md#uniform_double_auction-attributes-uniformdoubleauction)
+  in the schema reference, with every key and its default, and
+  [how bids are cleared and settled](schema_reference.md#ex-post-settlement-vs-step-ahead-auction-clearing),
+  step by step.
+- The bid actions in the [actions reference](actions_reference.md#action-names),
+  and the market observations in the
+  [observations reference](observations_reference.md#entity-tables).
+- [Community market](kpis_reference.md#community-market) in the KPIs reference,
+  with every formula.
+- [Run a peer-to-peer market](https://www.citylearn.net/usage/p2p_market.html),
+  with a complete script for the auction and for a rule of your own.
+
+## Next
+
+[Demand response](feature_demand_response.md)

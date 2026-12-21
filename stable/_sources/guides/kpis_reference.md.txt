@@ -1,10 +1,17 @@
-# KPIs Reference
+# KPIs reference
 
 This page defines every KPI that CityLearn computes: what each family measures,
-its equations, how members are aggregated to the district and the portfolio, and
-when a value is undefined. Each equation is stated here and nowhere else. The
-[KPI catalogue](KPI_V2_TREE.md) lists every name with a one-line meaning and
-links back to these sections.
+its equations, how members are aggregated to the community (`district`) and the
+portfolio, and when a value is undefined. Each equation is written once, here; the
+page of each KPI family shows its own section of this page. [KPIs](https://www.citylearn.net/kpis.html) explains what the KPIs are for
+and where to start, and the [KPI catalogue](KPI_V2_TREE.md) lists every name with
+a one-line meaning.
+
+Contents: [Units](kpis_reference.md#units), [Levels](kpis_reference.md#levels), [Naming contract](kpis_reference.md#naming-contract)
+(with the list of families), [Shared rules](kpis_reference.md#shared-rules), one section per family
+from [Cost](kpis_reference.md#cost) to [Dynamic topology](kpis_reference.md#dynamic-topology),
+[Outage event resilience audit](kpis_reference.md#outage-event-resilience-audit), [Export](kpis_reference.md#export)
+and [Definitions changed after 3.6.0](kpis_reference.md#definitions-changed-after-360).
 
 | API | Status | Format | Recommended use |
 |---|---|---|---|
@@ -26,11 +33,39 @@ print(names.to_string(index=False))
 Which rows appear follows the scenario's assets and services. A missing value
 is not a zero measurement; keep it missing when exporting or comparing.
 
+```{toctree}
+:hidden:
+:maxdepth: 1
+
+Cost <kpi_family_cost>
+Grid energy and load shape <kpi_family_energy_grid>
+Emissions <kpi_family_emissions>
+Solar self-consumption <kpi_family_solar_self_consumption>
+Community market <kpi_family_community_market>
+Batteries <kpi_family_battery>
+Electrical service and phases <kpi_family_electrical_service_phase>
+Electric vehicles <kpi_family_ev>
+EV departure audit <kpi_family_ev_departure_audit>
+Flexible appliances <kpi_family_deferrable_appliance>
+Flexible-appliance audit <kpi_family_deferrable_appliance_audit>
+Escalators <kpi_family_escalator>
+Comfort and resilience <kpi_family_comfort_resilience>
+Thermal-service audit <kpi_family_thermal_service_audit>
+Equity <kpi_family_equity>
+Equity audit <kpi_family_equity_audit>
+Demand response <kpi_family_demand_response>
+Demand-response audit <kpi_family_demand_response_audit>
+Robustness <kpi_family_robustness>
+Energy provenance <kpi_family_energy_provenance>
+Dynamic topology <kpi_family_topology>
+```
+
 ## Units
 
 | Unit suffix | Meaning |
 |---|---|
 | `eur` | Monetary cost, in the currency of the dataset's prices. |
+| `eur_per_kwh` | Price per kWh, in the currency of the dataset's prices. |
 | `kwh` | Energy accumulated over the evaluated steps. |
 | `kgco2` | Carbon emissions in `kgCO2` (kilograms of CO2) accumulated over the evaluated steps (reported as `unit="kgCO2"`). |
 | `kw` | Power. |
@@ -51,6 +86,9 @@ scope and the name starts with it.
 | `district` | One row for the community (`name` is `District`). | The district series or the members' values, as each family section states. |
 | `portfolio` | One row for a `MultiCommunityEnv` portfolio (`community_id` is `__portfolio__`). | The district rows of the communities, by the rules below. |
 
+On this page *district* is the name of the community level, as in the KPI names:
+a district value is a value for the whole community.
+
 `MultiCommunityEnv.evaluate_v2()` returns each community's building and district
 rows, with their `community_id`, plus the portfolio rows. A portfolio name
 replaces the `district_` prefix with `portfolio_`. Each district KPI is
@@ -62,16 +100,18 @@ aggregated by the first rule that applies:
    generation and export, EV charge and V2G export, battery charge, discharge and
    throughput, and flexible-appliance cycles and energy) are the ratio of the
    totals summed over the communities that report both, with the rules of
-   [Shared rules](kpis_reference.md#shared-rules).
+   [Shared rules](kpis_reference.md#shared-rules). They ignore the community
+   `weight`, and a one-community portfolio ratio equals the district ratio.
 2. **Rates and means with an additive denominator** are pooled: the mean of the
    community values weighted by that denominator, which equals the ratio of the
    pooled numerator and denominator. The family sections name each pooled row
    and its weight; the BAU deltas and ratios of pooled rows are taken between the
-   pooled values.
+   pooled values. The community `weight` plays no part: a community with weight 0
+   still counts, and a community whose value is undefined carries no weight.
 3. **Names ending in `_kwh`, `_eur`, `_kgco2` or `_count`** are summed, except the
    ledger's `*_max_residual_kwh` diagnostics, which take the largest community value.
-4. **Other `_ratio` and `_percent` names** are means weighted by the community
-   `weight`.
+4. **Other `_ratio`, `_percent` and `_eur_per_kwh` names** are means weighted by
+   the community `weight`.
 5. **Everything else** (`_kw`, `_c`, `_hours` and other point values) has no
    portfolio row, except `energy_grid_window_average_power_*_kw`, which sums the
    synchronized community window averages when `evaluation_window` is enabled.
@@ -82,7 +122,7 @@ portfolio row states its rule before the district definition. The
 [multi-community reference](multi_community_reference.md#kpi-aggregation) explains the
 portfolio itself.
 
-## Naming Contract
+## Naming contract
 
 ```text
 level_family_subfamily_metric_variant_unit
@@ -129,7 +169,7 @@ explained in its own section below:
 - [Energy provenance](kpis_reference.md#energy-provenance): Traces every kWh of electricity from its origin (own or neighbour PV, grid import, or storage inventory of unknown origin) to its destination (load, storage, mobility, export, losses and others), with the grid carbon it carries; rows appear whenever the environment keeps the provenance ledger (`energy_provenance=True`, the default).
 - [Dynamic topology](kpis_reference.md#dynamic-topology): Lifecycle bookkeeping for members of a dynamic topology; the row appears only with `topology_mode='dynamic'`.
 
-## Shared Rules
+## Shared rules
 
 ### Energy series
 
@@ -151,7 +191,7 @@ a step. With dynamic topology a member counts only while it is active.
 |---|---|
 | `control` | The run being evaluated. |
 | `baseline` | The conventional counterfactual of the same run: the members without their battery and thermal storage (and without partial-load control for buildings with LSTM dynamics), PV retained, read from the simulator's own series. The EV charging of the run is replaced by that of the native BAU with the `'full'` target (charged on arrival until full, no V2G), the same for every controller; the deferrable appliances stay as the controller ran them, and so does the HVAC except in buildings with LSTM dynamics, which use the dataset's ideal-load heating and cooling demand. CityLearn 3.6.0 added no EV charging back. `evaluate_v2(baseline_condition=...)` selects another condition. At power-outage steps its net, cost and emission series are zero, like those of the controlled run. |
-| `business_as_usual` | The native business-as-usual rollout of the same scenario and window (see [Baselines](baselines.md)). Its HVAC delivers the dataset heating and cooling demand; in CityLearn 3.6.0 it requested zero ([HVAC and the baseline version](baselines.md#hvac-and-the-baseline-version)). |
+| `business_as_usual` | The native business-as-usual rollout of the same scenario and window (see the [Baselines reference](baselines.md)). Its HVAC delivers the dataset heating and cooling demand; in CityLearn 3.6.0 it requested zero ([HVAC and the baseline version](baselines.md#hvac-and-the-baseline-version)). |
 | `delta` | `control - baseline`. |
 | `delta_to_business_as_usual` | `control - business_as_usual`. |
 
@@ -303,7 +343,7 @@ penalty   L = mean over windows w of (1 − mean_{t∈w} x_t / max_{t∈w} x_t)
 - Non-finite steps are left out of each window. A peak window with no finite value is skipped.
 - A load-factor window whose maximum is ≤ 1e-6 has no penalty and is skipped. `L` is undefined when no window is defined. With `_signed_net`, a negative window mean gives a penalty above 1.
 - `R_avg` is undefined when there is no finite transition (including `t = 0`, before any step executes). At `t = 0`, `ramping_average_to_baseline_ratio` is also undefined (`NaN`).
-- A net exporter can have a negative peak. The `evaluate_v2()` peak ratios to the baseline and to the BAU therefore use the signed ratio of the [cost section](#cost), `1 + (control − reference) / |reference|` when the reference peak is negative, so a higher control peak never reads as below 1; the legacy `evaluate()` rows keep the plain ratio.
+- A net exporter can have a negative peak. The `evaluate_v2()` peak ratios to the baseline and to the BAU therefore use the signed ratio of the [cost section](kpis_reference.md#cost), `1 + (control − reference) / |reference|` when the reference peak is negative, so a higher control peak never reads as below 1; the legacy `evaluate()` rows keep the plain ratio.
 
 Two sets of rows use different series:
 
@@ -576,7 +616,7 @@ fade_district = Σ_b max(capacity_start,b − capacity_end,b, 0) / Σ_b capacity
 
 **Portfolio.** Charge, discharge and throughput are summed, and their ratios to the BAU are ratios of the summed totals. Equivalent full cycles are total throughput divided by twice the total nominal battery capacity, independently for the control and BAU runs. The result is undefined when the total nominal capacity is zero. The BAU delta and ratio compare these two portfolio values. Capacity fade, control and BAU, is pooled the same way: the mean of the community values weighted by their nominal capacity, which is the capacity lost over the total nominal capacity; its BAU delta and ratio compare the two pooled values.
 
-**Shared rules.** The BAU ratios for charge, discharge, throughput, equivalent full cycles and capacity fade follow the `#403` negligible-reference rule in [Safe division and undefined values](#safe-division-and-undefined-values). Before any step executes (`t = 0`), `EFC` and `fade` are undefined (`NaN`), while `charge`, `discharge` and `throughput` are `0.0`.
+**Shared rules.** The BAU ratios for charge, discharge, throughput, equivalent full cycles and capacity fade follow the `#403` negligible-reference rule in [Safe division and undefined values](kpis_reference.md#safe-division-and-undefined-values). Before any step executes (`t = 0`), `EFC` and `fade` are undefined (`NaN`), while `charge`, `discharge` and `throughput` are `0.0`.
 
 **Which KPI.** Use throughput for energy moved and equivalent full cycles for battery activity relative to nominal capacity. Report battery activity alongside cost and service.
 
@@ -623,7 +663,7 @@ The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)
 
 **District.** Energies and counts are sums over buildings; a count is a number of building-steps.
 
-**Portfolio.** Energies and counts are summed. The imbalance is a mean weighted by community `weight`. The phase peaks in kW are not carried over.
+**Portfolio.** Energies and counts are summed. The imbalance is a mean weighted by community `weight`. The phase peaks in kW are not carried over. Known issue: CityLearn 3.10.2 still sums the imbalance and the phase peaks over the communities ([#614](https://github.com/citylearn-project/CityLearn/issues/614)).
 
 **Which KPI.** Use the violation energy to judge whether applied power respected the limits. Requested pressure measures how often and how far the controller asked for more than the limits allow; it is not a violation.
 
@@ -738,7 +778,7 @@ When `evaluation_window.enabled` is true, `ev_window_net_exchange_control_kwh` r
 ev_window_net_exchange_control_kwh = Σ_t w_t · ac_net,t
 ```
 
-`w_t` is the step overlap weight from [Grid energy and load shape](kpis_reference.md#recurring-evaluation-window), and `ac_net,t` is the signed AC electricity consumption of the active chargers at step `t` (positive when charging EVs, negative when delivering V2X energy to the building or grid). Members without EV chargers report `0.0` when `H_W > 0`. When `H_W = 0`, the value is undefined (`NaN`). District and portfolio values sum the signed member and community values, and the portfolio value is undefined if any community value is undefined.
+`w_t` is the step overlap weight from the [recurring evaluation window](kpis_reference.md#recurring-evaluation-window), and `ac_net,t` is the signed AC electricity consumption of the active chargers at step `t` (positive when charging EVs, negative when delivering V2X energy to the building or grid). Members without EV chargers report `0.0` when `H_W > 0`. When `H_W = 0`, the value is undefined (`NaN`). District and portfolio values sum the signed member and community values, and the portfolio value is undefined if any community value is undefined.
 
 ### Energy accounting
 
@@ -1068,8 +1108,9 @@ An escalator runs in standby, slow or normal state. For each counted step `t`:
 ```text
 p_t        = max(passengers_expected_15min_t, 0)
 required_t = p_t > service_threshold_passengers           (default 0.5)
-met_t      = not required_t or (state_t in {slow, normal} and available_t)
+met_t      = not required_t or (state_t in {slow, normal} and available_t and powered_t)
 unserved_t = p_t if not met_t else 0
+powered_t  = false only at a power-outage step whose local supply cannot cover the state's energy
 
 requested_passengers_total = sum_t p_t
 unserved_passengers_total  = sum_t unserved_t
@@ -1093,7 +1134,7 @@ The other two rows are as follows:
 
 ### Known limits
 
-- A non-finite passenger value makes the requested total non-finite, while the per-step service test treats it as 0.
+- Passenger counts must be finite: an escalator file with a missing or non-finite value in a required column is rejected when it is loaded.
 - Under dynamic topology, the rows use only the escalators attached at evaluation time.
 
 ## Comfort and resilience
@@ -1735,45 +1776,7 @@ Members that did take part are evaluated over their active steps only:
 
 Known limits: the placeholder carries no measurement; use the lifecycle columns, not its value.
 
-## Definitions changed after 3.6.0
-
-The KPI definition version (`kpi_definition_version` in the
-`energy_accounting` metadata of `evaluate_v2()`) is `2.0.0`. These rows of
-`evaluate_v2()` changed definition. Where a 3.6.0 value may have been used in
-published comparisons, it is kept under a distinct name, and the legacy
-`evaluate()` rows keep their own 3.6.0 definitions, apart from the baseline of
-datasets with EV chargers (the EV charger row).
-
-| KPI | New definition | 3.6.0 value kept as |
-|---|---|---|
-| `district_energy_grid_ratio_to_baseline_import_total_ratio` | District import total over district baseline total. | `district_energy_grid_ratio_to_baseline_import_total_building_mean_ratio`; legacy `electricity_consumption_total` |
-| `district_energy_grid_ratio_to_baseline_net_exchange_total_ratio` | Signed ratio of the district net-exchange totals. | `district_energy_grid_ratio_to_baseline_net_exchange_total_building_mean_ratio`; legacy `zero_net_energy` |
-| `district_emissions_ratio_to_baseline_total_ratio` | District emissions total over district baseline total. | `district_emissions_ratio_to_baseline_total_building_mean_ratio`; legacy `carbon_emissions_total` |
-| `district_emissions_total_{control,baseline,business_as_usual}_kgco2` and their deltas, daily averages and ratios | Emissions of the netted district import. | `district_emissions_total_{control,baseline,business_as_usual}_member_sum_kgco2` |
-| `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_to_baseline_ratio` | Load factor of import power; windows without import are undefined. | `..._to_baseline_signed_net_ratio`; legacy `daily_one_minus_load_factor_average`, `monthly_one_minus_load_factor_average` |
-| `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_{business_as_usual,delta_to_business_as_usual}_ratio`, `..._to_business_as_usual_ratio` | As above. | `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_signed_net_*` |
-| `district_energy_grid_shape_quality_ramping_average_{business_as_usual,delta_to_business_as_usual}_kw` | Mean upward ramp per step transition. The ratio to the BAU is unchanged. | `district_energy_grid_shape_quality_ramping_total_{business_as_usual,delta_to_business_as_usual}_kw` |
-| `*_deferrable_appliance_service_average_start_delay_hours` | Undefined when no cycle completed (was 0). | none |
-| Ratios with an undefined control or reference | Undefined (were read as 0, or 1 when both were undefined). | none |
-| `*_deferrable_appliance_ratio_to_business_as_usual_*_ratio` with both totals zero | Undefined (was 1). | none |
-| `*_ev_events_departure_met_count` (legacy `ev_departure_met_events_count`), `*_ev_performance_departure_success_ratio`, `*_ev_performance_departure_success_feasible_ratio`, `*_ev_events_departure_target_{feasible,infeasible}_count`, `*_ev_departure_audit_target_*` | A departure meets its target within 0.005 SOC (was 1e-6), so a car that the rule-based baselines stop 0.001 short of its target counts as served. | none |
-| Comfort rows (`*_comfort_resilience_*`, `*_thermal_service_audit_*` discomfort rows, legacy `discomfort_*` and `one_minus_thermal_resilience_proportion`) of a building without set-point columns | Undefined (was judged against a 0 °C cooling set point). | none |
-| `*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio` with both totals zero, and their portfolio values | Undefined (was 1). | none |
-| Total ratios to the baseline or the BAU whose reference total is below 1% of the mean \|reference\| of the members (#403) | Undefined (was the finite, arbitrarily large quotient). | none; the control and reference totals stay in the table |
-| `building_demand_response_{shortfall_total_kwh,compliance_ratio}` | Allocated from the district settlement. | `building_demand_response_uncapped_contribution_total_kwh` (diagnostic) |
-| Portfolio EV departure rates and means, deferrable and escalator service levels, start delay and solar self-consumption (`MultiCommunityEnv`) | Pooled from their additive denominators. | none |
-| Portfolio community-market local shares, demand-response compliance and demand-response audit coverage ratios (`MultiCommunityEnv`, #285) | Pooled from local plus grid energy, valid requested energy, requested energy and active intervals. | none |
-| Portfolio stationary-battery equivalent full cycles and their BAU comparisons (`MultiCommunityEnv`, #330) | Total throughput over twice the total nominal capacity, with BAU delta and ratio derived from the two portfolio values. | none |
-| Portfolio EV departure audit, thermal-service audit and flexible-appliance audit ratios, equity audit coverage and losers percentage, useful PV ratios and stationary-battery capacity fade, with their BAU comparisons (`MultiCommunityEnv`, #428) | Pooled from the counts, energies and nominal capacities the audits report, instead of means weighted by community `weight`. | none |
-| Portfolio `energy_provenance_{storage,bus}_max_residual_kwh` and their BAU and delta rows (`MultiCommunityEnv`, #428) | Largest community value instead of the sum. | none |
-| On datasets with EV chargers: every `*_baseline_*`, `*_delta_*` (not `*_delta_to_business_as_usual_*`) and `*_ratio_to_baseline_*` row, the equity KPIs built on them, and the whole legacy `evaluate()` table (#365) | The baseline charges the EVs as the native BAU with the `'full'` target does, instead of not charging them (`baseline_version=2`). | none (`baseline_version=1` was removed in 3.8.1) |
-| On datasets with HVAC actions: every `*_business_as_usual` row and every `*_delta_to_business_as_usual_*` and `*_ratio_to_business_as_usual_*` value (#362) | The native BAU delivers the dataset heating and cooling demand instead of sending zero to the HVAC actions (`baseline_version=2`). | none (`baseline_version=1` was removed in 3.8.1) |
-
-In the legacy rows, a load-factor window whose signed peak is not positive is
-now undefined; it used to give an infinite or negative penalty, which safe
-division reported as a perfect 0.
-
-## Outage Event Resilience Audit
+## Outage event resilience audit
 
 For event-by-event inspection of grid interruptions on static-topology scenarios without changing `evaluate_v2()`, call `env.evaluate_outage_events()` (returns `(events_df, summary_df)`) or `env.get_outage_resilience_audit()` (returns a JSON-ready dictionary including `district_windows`).
 
@@ -1812,4 +1815,40 @@ and `kpi_export`, which records `include_business_as_usual`, `include_battery_he
 and `kpi_round_decimals`. `export_final_kpis(include_battery_health_audit=True)` adds the
 opt-in EV battery-health rows. The KPI file continues to contain one numeric column per scope.
 
-A new KPI must be added to `citylearn/misc/kpi_catalogue.yml`, which generates the [KPI catalogue](KPI_V2_TREE.md) (`python scripts/docs/kpi_catalogue.py`), and its equations to the family section of this page; `tests/test_kpi_catalogue.py` fails while an emitted name is missing from the catalogue. Changes of definition are recorded in [releases.md](releases.md).
+## Definitions changed after 3.6.0
+
+The KPI definition version (`kpi_definition_version` in the
+`energy_accounting` metadata of `evaluate_v2()`) is `2.0.0`. These rows of
+`evaluate_v2()` changed definition. Where a 3.6.0 value may have been used in
+published comparisons, it is kept under a distinct name, and the legacy
+`evaluate()` rows keep their own 3.6.0 definitions, apart from the baseline of
+datasets with EV chargers (the EV charger row).
+
+| KPI | New definition | 3.6.0 value kept as |
+|---|---|---|
+| `district_energy_grid_ratio_to_baseline_import_total_ratio` | District import total over district baseline total. | `district_energy_grid_ratio_to_baseline_import_total_building_mean_ratio`; legacy `electricity_consumption_total` |
+| `district_energy_grid_ratio_to_baseline_net_exchange_total_ratio` | Signed ratio of the district net-exchange totals. | `district_energy_grid_ratio_to_baseline_net_exchange_total_building_mean_ratio`; legacy `zero_net_energy` |
+| `district_emissions_ratio_to_baseline_total_ratio` | District emissions total over district baseline total. | `district_emissions_ratio_to_baseline_total_building_mean_ratio`; legacy `carbon_emissions_total` |
+| `district_emissions_total_{control,baseline,business_as_usual}_kgco2` and their deltas, daily averages and ratios | Emissions of the netted district import. | `district_emissions_total_{control,baseline,business_as_usual}_member_sum_kgco2` |
+| `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_to_baseline_ratio` | Load factor of import power; windows without import are undefined. | `..._to_baseline_signed_net_ratio`; legacy `daily_one_minus_load_factor_average`, `monthly_one_minus_load_factor_average` |
+| `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_{business_as_usual,delta_to_business_as_usual}_ratio`, `..._to_business_as_usual_ratio` | As above. | `district_energy_grid_shape_quality_load_factor_penalty_{daily,monthly}_average_signed_net_*` |
+| `district_energy_grid_shape_quality_ramping_average_{business_as_usual,delta_to_business_as_usual}_kw` | Mean upward ramp per step transition. The ratio to the BAU is unchanged. | `district_energy_grid_shape_quality_ramping_total_{business_as_usual,delta_to_business_as_usual}_kw` |
+| `*_deferrable_appliance_service_average_start_delay_hours` | Undefined when no cycle completed (was 0). | none |
+| Ratios with an undefined control or reference | Undefined (were read as 0, or 1 when both were undefined). | none |
+| `*_deferrable_appliance_ratio_to_business_as_usual_*_ratio` with both totals zero | Undefined (was 1). | none |
+| `*_ev_events_departure_met_count` (legacy `ev_departure_met_events_count`), `*_ev_performance_departure_success_ratio`, `*_ev_performance_departure_success_feasible_ratio`, `*_ev_events_departure_target_{feasible,infeasible}_count`, `*_ev_departure_audit_target_*` | A departure meets its target within 0.005 SOC (was 1e-6), so a car that the rule-based baselines stop 0.001 short of its target counts as served. | none |
+| Comfort rows (`*_comfort_resilience_*`, `*_thermal_service_audit_*` discomfort rows, legacy `discomfort_*` and `one_minus_thermal_resilience_proportion`) of a building without set-point columns | Undefined (was judged against a 0 °C cooling set point). | none |
+| `*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio` with both totals zero, and their portfolio values | Undefined (was 1). | none |
+| Total ratios to the baseline or the BAU whose reference total is below 1% of the mean \|reference\| of the members (#403) | Undefined (was the finite, arbitrarily large quotient). | none; the control and reference totals stay in the table |
+| `building_demand_response_{shortfall_total_kwh,compliance_ratio}` | Allocated from the district settlement. | `building_demand_response_uncapped_contribution_total_kwh` (diagnostic) |
+| Portfolio EV departure rates and means, deferrable and escalator service levels, start delay and solar self-consumption (`MultiCommunityEnv`) | Pooled from their additive denominators. | none |
+| Portfolio community-market local shares, demand-response compliance and demand-response audit coverage ratios (`MultiCommunityEnv`, #285) | Pooled from local plus grid energy, valid requested energy, requested energy and active intervals. | none |
+| Portfolio stationary-battery equivalent full cycles and their BAU comparisons (`MultiCommunityEnv`, #330) | Total throughput over twice the total nominal capacity, with BAU delta and ratio derived from the two portfolio values. | none |
+| Portfolio EV departure audit, thermal-service audit and flexible-appliance audit ratios, equity audit coverage and losers percentage, useful PV ratios and stationary-battery capacity fade, with their BAU comparisons (`MultiCommunityEnv`, #428) | Pooled from the counts, energies and nominal capacities the audits report, instead of means weighted by community `weight`. | none |
+| Portfolio `energy_provenance_{storage,bus}_max_residual_kwh` and their BAU and delta rows (`MultiCommunityEnv`, #428) | Largest community value instead of the sum. | none |
+| On datasets with EV chargers: every `*_baseline_*`, `*_delta_*` (not `*_delta_to_business_as_usual_*`) and `*_ratio_to_baseline_*` row, the equity KPIs built on them, and the whole legacy `evaluate()` table (#365) | The baseline charges the EVs as the native BAU with the `'full'` target does, instead of not charging them (`baseline_version=2`). | none (`baseline_version=1` was removed in 3.8.1) |
+| On datasets with HVAC actions: every `*_business_as_usual` row and every `*_delta_to_business_as_usual_*` and `*_ratio_to_business_as_usual_*` value (#362) | The native BAU delivers the dataset heating and cooling demand instead of sending zero to the HVAC actions (`baseline_version=2`). | none (`baseline_version=1` was removed in 3.8.1) |
+
+In the legacy rows, a load-factor window whose signed peak is not positive is
+now undefined; it used to give an infinite or negative penalty, which safe
+division reported as a perfect 0.

@@ -1,0 +1,106 @@
+============================
+The CityLearn Challenge 2020
+============================
+
+The first edition asked teams to use reinforcement learning to shape the
+electricity demand of four communities of buildings. Four teams took part over
+six months :cite:p:`10.1145/3408308.3431122`.
+
+Task
+****
+
+Each community had nine buildings and was in a different climate zone of the
+United States. In every building, the agents controlled when to charge and
+discharge a chilled water storage tank for cooling and a domestic hot water
+storage tank. The environment of 2020 had no batteries
+:cite:p:`https://doi.org/10.48550/arxiv.2012.10504`.
+
+Teams could use one central agent or several decentralised agents, choose the
+observations and actions of each building, and write their own reward function.
+The agents could not read the data files.
+
+.. image:: ../../../assets/images/citylearn_challenge_2020_reinforcement_learning_overview.jpeg
+   :alt: Diagram of the 2020 task: agents control the hot water and cooling storage of the buildings to minimise five load-shaping metrics.
+   :align: center
+
+Data
+****
+
+The challenge had three stages, each with its own dataset of four communities
+of nine buildings, one per anonymised climate zone:
+
+1. **Design.** Teams received a dataset with one year of hourly cooling and hot
+   water demand, appliance electricity use, solar generation and weather. They
+   used it to design and train their agents.
+2. **Evaluation.** The organisers ran the submitted agents on different
+   buildings in the same climate zones and published the scores on a
+   leaderboard.
+3. **Challenge.** The organisers ran the final agents on a third dataset to
+   find the winner.
+
+The data are public :cite:p:`T8/ZQKK6E_2020`. The current version of CityLearn
+includes four datasets from this edition, ``citylearn_challenge_2020_climate_zone_1``
+to ``citylearn_challenge_2020_climate_zone_4``, each with nine buildings and one
+year of hourly data. Their schemas give every building a battery, which the 2020
+task did not have.
+
+Scoring
+*******
+
+The score was the average of five metrics of the whole community, each divided
+by the value that a hand-tuned rule-based controller (RBC) achieved:
+
+1. Peak demand over the year.
+2. Average daily peak demand.
+3. Ramping.
+4. 1 − load factor.
+5. Net electricity consumption.
+
+Lower is better. A score of 0.88 means that the agents did 12% better than the
+RBC. Each agent ran for one year in each of the four communities, and the four
+scores were averaged.
+
+Organisation
+************
+
+José R. Vázquez-Canteli and Zoltan Nagy (The University of Texas at Austin) and
+Sourav Dey and Gregor Henze (University of Colorado Boulder) organised the
+challenge :cite:p:`https://doi.org/10.48550/arxiv.2012.10504`. It ran in the
+first half of 2020, and final submissions closed on 21 June 2020. The
+organisers presented the results in a poster at BuildSys 2020
+:cite:p:`10.1145/3408308.3431122`.
+
+Results
+*******
+
+PikaPika won with a score of 0.879 on the challenge dataset.
+
+.. csv-table:: Final scores on the challenge dataset
+   :file: ../../../assets/tables/citylearn_challenge_2020_leaderboard.csv
+   :header-rows: 1
+
+.. image:: ../../../assets/images/citylearn_challenge_2020_challenge_dataset_leaderboard_1.jpeg
+   :alt: Final leaderboard of the 2020 edition with the score of each team in each climate zone of the challenge dataset.
+   :align: center
+
+Papers
+******
+
+The CityLearn paper of 2020 describes the challenge in its section 3.1
+:cite:p:`https://doi.org/10.48550/arxiv.2012.10504`. Two members of the
+ProtoBuds team describe a centralised soft actor-critic agent for CityLearn in
+:cite:t:`Kathirgamanathan2020`.
+
+Reproduce
+*********
+
+The repository has no release tag for the code of 2020; that code is only in
+the history of the repository. The first tag, ``v1.0.0`` (November 2021), is the
+version of the 2021 edition, and it adds batteries. To get it, run:
+
+.. code-block:: bash
+
+   git clone -b v1.0.0 https://github.com/citylearn-project/CityLearn.git
+
+To run the datasets of this edition in the current version, pass their names to
+``CityLearnEnv`` (see :doc:`../datasets`).
