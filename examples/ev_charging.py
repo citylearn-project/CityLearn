@@ -9,10 +9,10 @@ from citylearn.citylearn import CityLearnEnv
 
 DATASET = "citylearn_challenge_2022_phase_all_plus_evs"
 CHARGER_ACTION_PREFIX = "electric_vehicle_storage_"
-DEPARTURE_MARGIN_STEPS = 2
+DEPARTURE_MARGIN_STEPS = 8
 EV_KPIS = [
     "district_ev_total_charge_kwh",
-    "district_ev_performance_departure_success_ratio",
+    "district_ev_departure_audit_min_acceptable_service_feasible_ratio",
     "district_cost_total_control_eur",
 ]
 
@@ -21,8 +21,9 @@ class CheapPriceEVAgent(BusinessAsUsualAgent):
     """Business-as-usual actions, except for the EV chargers.
 
     A connected vehicle charges at full power when the price now is no higher
-    than each of the next three forecast prices, or when it leaves within
-    ``DEPARTURE_MARGIN_STEPS`` time steps. Otherwise its charger stays idle.
+    than each of the three forecast prices (6, 12 and 24 hours ahead in this
+    dataset), or when it leaves within ``DEPARTURE_MARGIN_STEPS`` time steps.
+    Otherwise its charger stays idle.
     """
 
     def predict(self, observations: List[List[float]], deterministic: Optional[bool] = None) -> List[List[float]]:
@@ -31,7 +32,7 @@ class CheapPriceEVAgent(BusinessAsUsualAgent):
             self.observation_names, observations, self.action_names, actions
         ):
             value = dict(zip(names, observation))
-            forecast_prices = [value[f"electricity_pricing_predicted_{hours}"] for hours in (1, 2, 3)]
+            forecast_prices = [value[f"electricity_pricing_predicted_{horizon}"] for horizon in (1, 2, 3)]
             cheap = value["electricity_pricing"] <= min(forecast_prices)
             for index, name in enumerate(action_names):
                 if not name.startswith(CHARGER_ACTION_PREFIX):
@@ -41,12 +42,11 @@ class CheapPriceEVAgent(BusinessAsUsualAgent):
                 steps_to_departure = value[f"connected_electric_vehicle_at_charger_{charger}_departure_time"]
                 leaving_soon = 0 <= steps_to_departure <= DEPARTURE_MARGIN_STEPS
                 action[index] = 1.0 if connected and (cheap or leaving_soon) else 0.0
-        self.actions = actions
         return actions
 
 
 def run_episode(agent_class: Type[BusinessAsUsualAgent], episode_time_steps: int) -> pd.Series:
-    """Run one episode and return the district EV KPIs.
+    """Run one episode and return the community EV KPIs.
 
     Parameters
     ----------

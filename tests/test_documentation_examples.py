@@ -138,16 +138,27 @@ def test_custom_controller_and_reward(central_agent, monkeypatch, tmp_path):
     assert reward.calculate(observations) == ([-2.0] if central_agent else [-2.0, 0.0])
 
 
-def test_ev_charging_example(monkeypatch, tmp_path):
+def printed_columns(text):
+    """KPI name -> values of a printed table with one column for each run."""
+    rows = [line.split() for line in text.strip().splitlines()[2:]]
+    return {name: [float(value) for value in values] for name, *values in rows}
+
+
+def test_ev_charging_example(monkeypatch, tmp_path, capsys):
     from examples.ev_charging import EV_KPIS, run
 
     monkeypatch.chdir(tmp_path)
-    table = run(episode_time_steps=24)
+    table = run()
     assert list(table.index) == EV_KPIS
     assert list(table.columns) == ["business_as_usual", "cheap_price_rule"]
-    assert table.notna().all().all()
-    assert (ROOT / "docs/source/usage/ev_charging.rst").is_file()
-    assert "../../../examples/ev_charging.py" in (ROOT / "docs/source/usage/ev_charging.rst").read_text(encoding="utf-8")
+    documented = printed_columns((ROOT / "examples/ev_charging.out").read_text(encoding="utf-8"))
+    printed = printed_columns(capsys.readouterr().out)
+    assert printed.keys() == documented.keys() == set(EV_KPIS)
+    for name, values in documented.items():
+        assert printed[name] == pytest.approx(values, rel=1.0e-5, abs=1.0e-3), name
+    page = (ROOT / "docs/source/usage/ev_charging.rst").read_text(encoding="utf-8")
+    assert "../../../examples/ev_charging.py" in page
+    assert "../../../examples/ev_charging.out" in page
 
 
 def test_ui_export_example(monkeypatch, tmp_path):
