@@ -14,12 +14,13 @@ The contributing guide gives the commands that
 in `.venv`. The commands in this guide assume that the environment is active.
 
 `requirements.txt` and `test_requirements.txt` install everything that the
-tests need, including PyTorch, scikit-learn, Stable Baselines3 and pyarrow. A
-few tools are installed only when you need them:
+tests need, including PyTorch, scikit-learn, Stable Baselines3 and pyarrow. To
+run the tests in several processes, add `-n` and their number
+(`python -m pytest -q -n 4 --dist loadfile`); each process needs its own memory.
+A few tools are installed only when you need them:
 
 | To | Install |
 |---|---|
-| Run the tests in parallel (`python -m pytest -q -n 4`) | `python -m pip install pytest-xdist` |
 | Run the example notebooks | `python -m pip install nbclient nbformat ipykernel`, and `"ray[rllib]"` for the RLlib tutorial |
 | Run the tests of the RLlib wrappers | `python -m pip install "ray[rllib]"` (`tests/test_rllib_wrappers.py` skips without it) |
 | Build the package | `python -m pip install build twine` |
@@ -66,11 +67,20 @@ files in the second column and run the command before you push.
 ## What the automatic checks run
 
 Every pull request runs the **CI** workflow (`.github/workflows/run_tests.yml`).
-All of its jobs must pass before a pull request is merged.
+All of its jobs must pass before a pull request is merged. What runs depends on
+the change:
+
+- **Only the documentation:** `lint`, `documentation-tests` and `notebooks`. The
+  documentation is what `scripts/ci/change_scope.py` lists: mainly `docs/`,
+  `examples/` and the Markdown files at the root.
+- **Anything else:** every job except `documentation-tests`.
+
+Every push to `master` runs all the tests, whatever the change.
 
 | Job | What it does |
 |---|---|
 | `lint` | Ruff, with the rules in `pyproject.toml`. |
+| `documentation-tests` | The tests that read the documentation, on one Python version. |
 | `test` | The full test suite on Python 3.10 to 3.14 with NumPy 2, and on Python 3.10 with NumPy 1. Each job also installs the built package and runs an export with it, and the job on Python 3.10 with NumPy 2 runs the [performance check](#measure-performance). |
 | `test-windows` | A subset of the tests on Windows. |
 | `notebooks` | Runs the example notebooks. |

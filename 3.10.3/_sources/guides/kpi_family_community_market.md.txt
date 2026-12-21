@@ -1,0 +1,228 @@
+# KPIs: Community market
+
+Energy traded between the members of a community, through energy sharing or the peer-to-peer market, and its settlement. The rows appear in every run (zero, or undefined shares, when `community_market.enabled` is false), except `local_traded` and `import_share`, which need the market and their KPI switches.
+
+| | |
+|---|---|
+| KPIs in this family | 42 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`energy_grid_community_market_local_{import,export}_{total,daily_average}_kwh`
+
+> kWh; building and district rows. Energy bought from (import) or sold to (export) other members through local trading, summed over the executed steps; daily averages as in the shared rules.
+
+`energy_grid_community_market_grid_{import,export}_after_local_{total,daily_average}_kwh`
+
+> kWh; building and district rows. Each member's grid import still needed, or surplus still exported to the grid, after local trading, summed over members without further netting; daily averages as in the shared rules.
+
+`energy_grid_community_market_local_traded_{total,daily_average}_kwh`
+
+> kWh; district rows. Energy traded locally; equal to the district local import. Emitted only when the market is enabled and `community_market.kpis.community_local_traded_enabled` is true.
+
+`cost_community_market_settled_{total,daily_average}_eur`
+
+> EUR; building and district rows. Cost after local settlement: grid import and local purchases minus local sales and grid export revenue; can be negative.
+
+`cost_community_market_counterfactual_{total,daily_average}_eur`
+
+> EUR; building and district rows. Grid-only cost of the same controlled flows without local trading, `import · grid import price − export · grid export price`; not the `baseline` evaluation condition.
+
+`cost_community_market_savings_{total,daily_average}_eur`
+
+> EUR; building and district rows. Counterfactual cost minus settled cost; positive when local trading lowered the cost.
+
+`cost_community_market_operator_balance_total_eur`
+
+> EUR; district rows. Money the market keeps (positive) or pays (negative): importers' local payments minus exporters' local revenue. It is zero when all members share one local price at each step.
+
+`solar_self_consumption_community_market_import_share_ratio`
+
+> ratio; district rows. Canonical local share of demand: `local import / (local import + grid import after local)`, the share of the members' gross import covered by local trading. Emitted only when the market is enabled and `community_market.kpis.community_self_consumption_enabled` is true.
+
+`solar_self_consumption_community_market_local_share_of_demand_ratio`
+
+> ratio; building rows. Local import over local import plus grid import after local trading (emitted in every run, undefined only when the denominator is 0); the only share of demand at building level.
+
+`solar_self_consumption_community_market_local_share_of_export_ratio`
+
+> ratio; building and district rows. `local export / (local export + grid export after local)`: the share of the members' gross export sold to other members.
+
+`community_market_clearing_rate_ratio`
+
+> ratio; district rows. Share of executed auction-held steps (`t >= 1`) in which a bid-based community market cleared a positive peer-to-peer volume; undefined when no auction step has executed yet. Emitted only when `community_market` uses an enabled bid-based mechanism. No BAU row.
+
+`community_market_clearing_price_mean_eur_per_kwh`
+
+> EUR/kWh; district rows. Arithmetic mean of the peer-to-peer clearing price over all executed steps that cleared a positive volume; undefined when no step traded. Emitted only for enabled bid-based mechanisms. No BAU row.
+
+`community_market_clearing_price_volume_weighted_eur_per_kwh`
+
+> EUR/kWh; district rows. Volume-weighted mean peer-to-peer clearing price over executed steps, `sum(price · volume) / sum(volume)`; undefined when total traded volume is zero. Emitted only for enabled bid-based mechanisms. No BAU row.
+
+`community_market_traded_volume_total_kwh`
+
+> kWh; district rows. Total peer-to-peer energy cleared across executed steps in an enabled bid-based community market. No BAU row.
+
+`community_market_backed_export_total_kwh`
+
+> kWh; building and district rows. Peer-to-peer energy sold by a member that was backed by realized physical net export in the same step, `min(contractual sale, physical net export)`, summed over executed steps. Emitted only for enabled bid-based mechanisms. No BAU row.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Community market" of the
+[KPIs reference](kpis_reference.md#community-market), which also has the rules shared by all the families.
+
+The community market settles, at each executed step, the energy that members exchange with one another before the rest goes to or comes from the grid. Settlement runs only when `community_market.enabled` is true. The building and district rows are still emitted in every run: without the market, the energy and cost rows are 0 and the shares are undefined. Two district rows are conditional:
+- `local_traded` needs the market and `community_market.kpis.community_local_traded_enabled`;
+- `import_share` needs the market and `community_market.kpis.community_self_consumption_enabled`.
+
+Both switches default to true.
+
+Settlement at step t, over the members active at that step:
+
+```text
+n_i      = net electricity consumption of member i in the controlled run (kWh; import > 0)
+imp_i    = max(n_i, 0)          exp_i = max(-n_i, 0)
+traded   = min(sum_i imp_i, sum_i exp_i)      (0 when community_market.local_trading_enabled is false)
+li_i     = local import of i: traded shared over the importers in proportion to
+           community_market.import_member_weights (default 1; equal shares if all weights are 0),
+           never above imp_i, redistributed until traded is allocated
+le_i     = local export of i = exp_i * traded / sum_j exp_j
+gi_i     = max(imp_i - li_i, 0)   grid import after local
+ge_i     = max(exp_i - le_i, 0)   grid export after local
+```
+
+The district sums of `li_i` and `le_i` both equal `traded`.
+
+Prices of member i at step t:
+- `p_imp` is the member's grid import price.
+- `p_exp`, `p_buy` and `p_sell` come from the member's `tariff_files` series when one is given.
+- Otherwise, `p_exp` is `community_market.grid_export_price` when `settlement_version` is 2, and 0 otherwise.
+- Otherwise, `p_buy = p_sell = r * p_imp`, where r is `community_market.local_price_ratio_to_grid_import` (legacy key `intra_community_sell_ratio`), clipped to [0, 1] (default 0.8).
+
+```text
+settled_i        = gi_i*p_imp + li_i*p_buy - le_i*p_sell - ge_i*p_exp
+counterfactual_i = imp_i*p_imp - exp_i*p_exp
+savings_i        = counterfactual_i - settled_i
+operator_i       = li_i*p_buy - le_i*p_sell
+```
+
+All the energy and cost totals are sums over executed steps. The settled cost also replaces the member's cost in the controlled run. The counterfactual is the grid-only cost of the same controlled flows. It is not the `baseline` evaluation condition: that one is a separate counterfactual, whose cost the cost family also settles with the market rules.
+
+Operator balance, district only (#239):
+
+```text
+operator_balance = sum_t sum_i operator_i
+sum_i settled_i  = sum_i (gi_i*p_imp - ge_i*p_exp) + operator_balance
+```
+
+The operator balance is positive when the market keeps money. It is zero when every member has the same local price at each step. It is nonzero when members have different grid import prices or tariff series, because each side of a local trade is then priced at its own member's price.
+
+Shares:
+
+```text
+import_share          = sum li / (sum li + sum gi)        undefined if the denominator <= 1e-6
+local_share_of_demand = sum li / (sum li + sum gi)        undefined if the denominator <= 0
+local_share_of_export = sum le / (sum le + sum ge)        undefined if the denominator <= 0
+```
+
+When `community_market` uses a bid-clearing mechanism (`type: "uniform_double_auction"` or custom `MarketMechanism`, `uses_bids: true`), `li_i = max(q_i, 0)`, `le_i = max(-q_i, 0)`, `gi_i = max(n_i - q_i, 0)` and `ge_i = max(q_i - n_i, 0)` follow each participant's locked P2P contract `(p*, q_i)` (with intra-aggregator netting when `participants` groups multiple buildings), `operator_balance` is identically `0` because `sum_i q_i = 0` at a uniform clearing price, and five additional auction diagnostics are emitted:
+
+```text
+district_community_market_clearing_rate_ratio                         = cleared_steps / auction_held_steps
+district_community_market_clearing_price_mean_eur_per_kwh             = (Σ_{t cleared} p*_t) / cleared_steps
+district_community_market_clearing_price_volume_weighted_eur_per_kwh  = (Σ_{t cleared} p*_t · V_t) / (Σ_{t cleared} V_t)
+district_community_market_traded_volume_total_kwh                     = Σ_{t cleared} V_t
+{building,district}_community_market_backed_export_total_kwh          = Σ_t min(max(−q_i,t, 0), max(−n_i,t, 0))
+```
+
+Notice that `energy_provenance_*` and netted `district_emissions_*` always track strictly realized physical exports and imports (`min(Σ imp_i, Σ exp_i)`), so an unbacked ("phantom") P2P sale incurs the financial grid buy-back cost `p_imp` without creating phantom physical PV or carbon savings.
+
+The sums run over the executed steps, and over the members for the district value. The denominator of the demand share is the members' gross import (the sum of positive member nets), not their load.
+
+District and portfolio:
+- District energy and cost totals are sums over the members that took part in the episode, including members that later left. District shares are ratios of these totals.
+- Daily averages follow the [shared rules](kpis_reference.md#shared-rules): building rows divide by the member's active days, district rows by the simulated days.
+- Portfolio: energy and cost rows, including their daily averages, are summed over communities. The communities share the step length and the episode length, so the sum of daily averages equals the pooled total per day.
+- Portfolio shares are pooled (#312), which gives the share of the summed totals:
+  - `import_share` and `local_share_of_demand` are weighted by local import plus grid import after local;
+  - `local_share_of_export` by local export plus grid export after local.
+- Portfolio with and without markets (#373): when some communities have a community market and others do not, a community without a market enters the portfolio market rows with its plain grid settlement. It trades nothing locally; its grid import and export after local are its members' own grid import and export, the sums of their positive and negative nets; its settled and counterfactual costs are its `cost_total_control_eur`, because without a market the members pay the grid; its savings and operator balance are 0. Its shares therefore count as 0, pooled by its grid flows. The portfolio settled cost then equals the portfolio `cost_total_control_eur`, as each market community's control cost is its settled cost, and the shares describe the whole portfolio. The community's own district rows keep their zeros. When no community has a market, the portfolio rows are the sums of those zeros.
+
+Which KPI to use:
+- For the share of demand covered locally, use `district_solar_self_consumption_community_market_import_share_ratio`.
+- `local_share_of_demand_ratio` is a deprecated alias with the same formula, kept for compatibility. It differs from `import_share` in two ways: it is emitted in every run, and it is undefined only for a zero denominator, not one at or below 1e-6. At building level it is the only demand share, because `import_share` is not emitted for buildings.
+- `local_traded` repeats the district local import.
+- None of these shares is the solar self-consumption ratio of the `solar_self_consumption` family.
+
+Known limits:
+- The rows exist when the market is disabled: zeros are not a measurement of local trading. In a portfolio that mixes communities with and without a market, those zeros are replaced by the plain grid settlement (see above).
+- The name `local_share_of_demand` says demand, but its denominator is gross member import.
+- Shares and the operator balance have no business-as-usual variant.
+
+## Older names
+
+These rows are kept so that existing studies still run. A new study uses the name given as
+the replacement.
+
+`solar_self_consumption_community_market_local_share_of_demand_ratio`
+
+> Use `solar_self_consumption_community_market_import_share_ratio` instead.
+
+## Every name
+
+```text
+building_community_market_backed_export_total_kwh
+building_cost_community_market_counterfactual_daily_average_eur
+building_cost_community_market_counterfactual_total_eur
+building_cost_community_market_savings_daily_average_eur
+building_cost_community_market_savings_total_eur
+building_cost_community_market_settled_daily_average_eur
+building_cost_community_market_settled_total_eur
+building_energy_grid_community_market_grid_export_after_local_daily_average_kwh
+building_energy_grid_community_market_grid_export_after_local_total_kwh
+building_energy_grid_community_market_grid_import_after_local_daily_average_kwh
+building_energy_grid_community_market_grid_import_after_local_total_kwh
+building_energy_grid_community_market_local_export_daily_average_kwh
+building_energy_grid_community_market_local_export_total_kwh
+building_energy_grid_community_market_local_import_daily_average_kwh
+building_energy_grid_community_market_local_import_total_kwh
+building_solar_self_consumption_community_market_local_share_of_demand_ratio
+building_solar_self_consumption_community_market_local_share_of_export_ratio
+district_community_market_backed_export_total_kwh
+district_community_market_clearing_price_mean_eur_per_kwh
+district_community_market_clearing_price_volume_weighted_eur_per_kwh
+district_community_market_clearing_rate_ratio
+district_community_market_traded_volume_total_kwh
+district_cost_community_market_counterfactual_daily_average_eur
+district_cost_community_market_counterfactual_total_eur
+district_cost_community_market_operator_balance_total_eur
+district_cost_community_market_savings_daily_average_eur
+district_cost_community_market_savings_total_eur
+district_cost_community_market_settled_daily_average_eur
+district_cost_community_market_settled_total_eur
+district_energy_grid_community_market_grid_export_after_local_daily_average_kwh
+district_energy_grid_community_market_grid_export_after_local_total_kwh
+district_energy_grid_community_market_grid_import_after_local_daily_average_kwh
+district_energy_grid_community_market_grid_import_after_local_total_kwh
+district_energy_grid_community_market_local_export_daily_average_kwh
+district_energy_grid_community_market_local_export_total_kwh
+district_energy_grid_community_market_local_import_daily_average_kwh
+district_energy_grid_community_market_local_import_total_kwh
+district_energy_grid_community_market_local_traded_daily_average_kwh
+district_energy_grid_community_market_local_traded_total_kwh
+district_solar_self_consumption_community_market_import_share_ratio
+district_solar_self_consumption_community_market_local_share_of_demand_ratio
+district_solar_self_consumption_community_market_local_share_of_export_ratio
+```
+
+## Next
+
+[KPIs: Batteries](kpi_family_battery.md)

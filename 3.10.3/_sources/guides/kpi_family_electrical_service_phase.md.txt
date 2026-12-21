@@ -1,0 +1,120 @@
+# KPIs: Electrical service and phases
+
+Whether the total and per-phase power limits of the electrical service are respected, and the balance and peaks of the phases. The values are zero or undefined unless the schema sets an electrical service.
+
+| | |
+|---|---|
+| KPIs in this family | 22 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`electrical_service_phase_violations_energy_total_kwh`
+
+> kWh; building and district rows. Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW are ignored and outage steps record 0.
+
+`electrical_service_phase_violations_event_count`
+
+> count; building and district rows. Number of time steps with a violation above 1e-9 kWh, summed over buildings at district level.
+
+`electrical_service_phase_requested_pressure_energy_total_kwh`
+
+> kWh; building and district rows. Energy by which the controller's request, before projection onto the limits, would have exceeded them, computed per step as max(total excess, sum of phase excesses); it is not an applied violation.
+
+`electrical_service_phase_requested_pressure_event_count`
+
+> count; building and district rows. Number of time steps with requested pressure above 1e-9 kWh, summed over buildings at district level.
+
+`electrical_service_phase_imbalance_phase_average_ratio`
+
+> ratio; building and district rows. Mean over time steps of (max |P| − min |P|) / mean |P| over the three phases, 0 when mean |P| ≤ 1e-9 kW; three-phase buildings only, and the district value is the mean over all building-steps.
+
+`electrical_service_phase_phase_peaks_{import,export}_peak_{l1,l2,l3}_kw`
+
+> kW; building and district rows. Highest import or export power on each phase; the district value is the peak of the summed phase power of its members.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Electrical service and phases" of the
+[KPIs reference](kpis_reference.md#electrical-service-and-phases), which also has the rules shared by all the families.
+
+Compliance with the declared total and per-phase power limits of the electrical service, and the balance and peaks of the phases. Unless the schema configures an electrical service, the energies and counts are 0, the imbalance is undefined and the building has no phase-peak rows.
+
+```text
+Δh = step length in hours
+P_t = applied power on the checked quantity (total, or one phase), in kW
+import excess_t = max(P_t − limit_import, 0)
+export excess_t = max(−P_t − limit_export, 0)
+excess ≤ 1e-5 kW is set to 0
+v_total,t = total import excess_t + total export excess_t
+v_phases,t = Σ_ph (phase import excess_ph,t + phase export excess_ph,t)
+v_t = max(v_total,t, v_phases,t)
+
+violation energy = Σ_t Δh · v_t
+violation count  = number of steps with Δh · v_t > 1e-9 kWh
+```
+
+Taking `max(v_total,t, v_phases,t)` ensures that a single physical overload crossing both a phase limit and the site total limit is not counted twice. The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. During a `power_outage`, grid connection limits do not apply and both grid power and grid exceedance are recorded as 0. Requested pressure `r_t` uses the same `max(total, sum of phases)` rule on the controller's request before projection onto the limits:
+
+```text
+requested pressure energy = Σ_t max(r_t, 0)
+requested pressure count  = number of steps with r_t > 1e-9 kWh
+```
+
+Phase imbalance applies to three-phase buildings with L1, L2 and L3 power histories:
+
+```text
+u_t = (max_ph |P_ph,t| − min_ph |P_ph,t|) / mean_ph |P_ph,t|      ph ∈ {L1, L2, L3}
+u_t = 0 when mean_ph |P_ph,t| ≤ 1e-9 kW
+imbalance_building = mean of u_t over the steps of the member's window
+imbalance_district = Σ_b Σ_t u_b,t / Σ_b n_b       n_b = steps counted for building b
+```
+
+So the district value is the mean over all building-steps of the three-phase buildings, not the mean of the building values. It is undefined when no building is three-phase.
+
+The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)` (export), and 0 if the power never has that sign. A building has a row for each phase in its history. The district takes the peak of the per-phase power summed over its members, for each phase that at least one member has.
+
+**District.** Energies and counts are sums over buildings; a count is a number of building-steps.
+
+**Portfolio.** Energies and counts are summed. The imbalance is a mean weighted by community `weight`. The phase peaks in kW are not carried over. Known issue: CityLearn 3.10.3 still sums the imbalance and the phase peaks over the communities ([#614](https://github.com/citylearn-project/CityLearn/issues/614)).
+
+**Which KPI.** Use the violation energy to judge whether applied power respected the limits. Requested pressure measures how often and how far the controller asked for more than the limits allow; it is not a violation.
+
+**Known limits.**
+- Imbalance is defined only for three-phase buildings.
+
+## Every name
+
+```text
+building_electrical_service_phase_imbalance_phase_average_ratio
+building_electrical_service_phase_phase_peaks_export_peak_l1_kw
+building_electrical_service_phase_phase_peaks_export_peak_l2_kw
+building_electrical_service_phase_phase_peaks_export_peak_l3_kw
+building_electrical_service_phase_phase_peaks_import_peak_l1_kw
+building_electrical_service_phase_phase_peaks_import_peak_l2_kw
+building_electrical_service_phase_phase_peaks_import_peak_l3_kw
+building_electrical_service_phase_requested_pressure_energy_total_kwh
+building_electrical_service_phase_requested_pressure_event_count
+building_electrical_service_phase_violations_energy_total_kwh
+building_electrical_service_phase_violations_event_count
+district_electrical_service_phase_imbalance_phase_average_ratio
+district_electrical_service_phase_phase_peaks_export_peak_l1_kw
+district_electrical_service_phase_phase_peaks_export_peak_l2_kw
+district_electrical_service_phase_phase_peaks_export_peak_l3_kw
+district_electrical_service_phase_phase_peaks_import_peak_l1_kw
+district_electrical_service_phase_phase_peaks_import_peak_l2_kw
+district_electrical_service_phase_phase_peaks_import_peak_l3_kw
+district_electrical_service_phase_requested_pressure_energy_total_kwh
+district_electrical_service_phase_requested_pressure_event_count
+district_electrical_service_phase_violations_energy_total_kwh
+district_electrical_service_phase_violations_event_count
+```
+
+## Next
+
+[KPIs: Electric vehicles](kpi_family_ev.md)

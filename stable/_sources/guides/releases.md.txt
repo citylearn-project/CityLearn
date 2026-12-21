@@ -6,6 +6,34 @@ CityLearn release. Older notes are retained in the [release archive](releases_ar
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## v3.10.3 - 2026-12-21
+
+### What's new
+
+3.10.3 is a patch release that updates the documentation site and the description of the project on PyPI. Simulation results do not change.
+
+### Changed
+
+- **Questions go to GitHub Discussions.** The Getting help page and the page that opens a new issue send questions to [Discussions](https://github.com/citylearn-project/CityLearn/discussions), and the governance document lists it as a channel of the project ([#622](https://github.com/citylearn-project/CityLearn/pull/622), [#623](https://github.com/citylearn-project/CityLearn/pull/623)).
+- **One description of the project.** The home page, the README and PyPI open with the description that the GitHub repository shows ([#622](https://github.com/citylearn-project/CityLearn/pull/622)).
+- **A shorter site menu.** The menu no longer lists the versions of the documentation. The development version and the earlier releases keep a selector to change version ([#620](https://github.com/citylearn-project/CityLearn/pull/620)).
+- **Code of Conduct contact.** Reports go to LF Energy, at `conduct@lfenergy.org` ([#629](https://github.com/citylearn-project/CityLearn/pull/629)).
+- **Faster checks on pull requests.** The test suite runs in parallel, and a pull request that changes only documentation runs fewer checks ([#621](https://github.com/citylearn-project/CityLearn/pull/621)).
+
+### Fixed
+
+- **Broken links.** The links to PVWatts, to two data files in the API reference and to the GitHub stars open the right page. The weekly link check skips the sites that refuse automated requests, so a failure now means a broken link ([#628](https://github.com/citylearn-project/CityLearn/pull/628)).
+
+### Validation
+
+On the pull requests above and the release pull request, every automatic check passed. The release pull request runs the test suite on Python 3.10 to 3.14 and the documentation build. Since 3.10.2 the only changes in `citylearn/` are the version number and two links in docstrings. The built package passed `twine check`.
+
+### Contributors
+
+- **Tiago Fonseca** ([@calofonseca](https://github.com/calofonseca)): [#620](https://github.com/citylearn-project/CityLearn/pull/620) to [#623](https://github.com/citylearn-project/CityLearn/pull/623), [#628](https://github.com/citylearn-project/CityLearn/pull/628), [#629](https://github.com/citylearn-project/CityLearn/pull/629).
+
+[Full changelog](https://github.com/citylearn-project/CityLearn/compare/v3.10.2...v3.10.3)
+
 ## v3.10.2 - 2026-12-21
 
 ### What's new

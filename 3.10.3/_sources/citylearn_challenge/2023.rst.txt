@@ -1,0 +1,124 @@
+============================
+The CityLearn Challenge 2023
+============================
+
+The fourth edition was part of the NeurIPS 2023 Competition Track and ran on
+`AIcrowd <https://www.aicrowd.com/challenges/neurips-2023-citylearn-challenge>`_.
+It had two tracks: one to control the energy systems of a community of homes,
+including during power outages, and one to forecast their loads and the
+conditions of the community.
+
+Tasks
+*****
+
+**Control track.** The agents controlled the batteries, the domestic hot water
+storage and the power of the heat pumps of the homes. Teams could use
+reinforcement learning, with one agent or several, or model predictive control.
+The goals were thermal comfort, low carbon emissions, a demand that is easy for
+the grid, and resilience. From Phase II on, the simulation included random power
+outages, based on reliability metrics of distribution grids in the United States.
+
+**Forecast track.** Teams forecast, 48 hours ahead, the cooling load, the
+domestic hot water load and the equipment electricity use of each building,
+plus the carbon intensity of the grid and the solar generation.
+
+Data
+****
+
+The community is synthetic: six single-family homes generated from the NREL
+End-Use Load Profiles, at a location in the United States that was not
+disclosed. The data are hourly.
+
+1. **Phase I**: one month of data for three buildings.
+2. **Phase II**: three months of another year. Teams were scored online on
+   three buildings.
+3. **Final evaluation**: all six buildings over the same three months, with
+   three new private seeds for the power outages. The winners came from this
+   private leaderboard.
+
+The data are public :cite:p:`T8/SXFWTI_2024`. The current version of CityLearn
+includes them as ``citylearn_challenge_2023_phase_1``,
+``citylearn_challenge_2023_phase_2_local_evaluation``,
+``citylearn_challenge_2023_phase_2_online_evaluation_1`` to ``_3`` and
+``citylearn_challenge_2023_phase_3_1`` to ``_3``.
+
+Scoring
+*******
+
+**Control track.** The score was a weighted average of four scores. Lower is
+better.
+
+* Comfort: the share of occupied time steps with the indoor temperature outside
+  the comfort band.
+* Emissions: carbon emissions.
+* Grid: the average of ramping, 1 − load factor, average daily peak and
+  all-time peak.
+* Resilience: the average of 1 − thermal resilience, which counts discomfort
+  during outages only, and the normalised unserved energy, the share of demand
+  not met because of outages.
+
+The emissions and grid indicators are divided by their values when no battery,
+storage tank or heat pump is controlled.
+
+.. list-table:: Weights of the control score
+   :header-rows: 1
+
+   * - Phase
+     - Comfort
+     - Emissions
+     - Grid
+     - Resilience
+   * - I
+     - 0.3
+     - 0.1
+     - 0.6
+     - 0
+   * - II and final
+     - 0.3
+     - 0.1
+     - 0.3
+     - 0.3
+
+**Forecast track.** The score was the normalised root mean square error of the
+forecasts, averaged over all the forecast variables.
+
+Organisation
+************
+
+The NeurIPS page of the competition lists Zoltan Nagy, Kingsley Nweye, Sharada
+Mohanty, Ruchi Choudhary, Max Langtry, Gregor Henze, Jan Drgona, Sourav Dey,
+Alfonso Capozzoli and Mohamed Ouf as organisers. On AIcrowd, the competition is
+presented by AIcrowd, the Intelligent Environments Laboratory and the Energy
+Efficient Cities Initiative of the University of Cambridge. Phase I ran from
+21 August to 18 September 2023 and Phase II from 19 September to 15 November
+2023. Phase III, from 16 to 30 November 2023, was for review and the selection
+of the winners.
+
+Results
+*******
+
+The results were presented at the `competition workshop at NeurIPS 2023
+<https://neurips.cc/virtual/2023/competition/66590>`_. Teams Vanguards, Michael
+Ibrahim and Pluto presented forecast solutions there, and teams Hello Rookie,
+HKUST_Smart_Building and croissant_codebreakers presented control solutions.
+
+Papers
+******
+
+:cite:t:`garmendia2024winning` describe a control-track solution that, they
+report, won the 2023 edition. The organisers review this edition together with
+the earlier ones in :cite:t:`nagy2025fouryears`.
+
+Reproduce
+*********
+
+The 2023 edition used CityLearn 2.1b12. To install it, run:
+
+.. code-block:: bash
+
+   pip install CityLearn==2.1b12
+
+The source of this version is at tag
+`v2.1b12 <https://github.com/citylearn-project/CityLearn/tree/v2.1b12>`_. To run
+the datasets of this edition in the current version, pass their names to
+``CityLearnEnv`` (see :doc:`../datasets`).

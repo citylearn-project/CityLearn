@@ -1,0 +1,99 @@
+# KPIs: Cost
+
+The electricity bill of each member and of the community over the evaluated episode. These rows appear in every run.
+
+| | |
+|---|---|
+| KPIs in this family | 24 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`cost_{total,daily_average}_{control,baseline,delta}_eur`
+
+> EUR; building and district rows. Electricity cost of the controlled run (`control`), of the conventional counterfactual (`baseline`) and control minus baseline (`delta`), as an episode total or a daily average.
+
+`cost_ratio_to_baseline_total_ratio`
+
+> ratio; building and district rows. Signed ratio of the control cost total to the baseline cost total; it stays lower-is-better when the totals are negative.
+
+`cost_{total,daily_average}_{business_as_usual,delta_to_business_as_usual}_eur`
+
+> EUR; building and district rows. Electricity cost; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`cost_ratio_to_business_as_usual_total_ratio`
+
+> ratio; building and district rows. Signed ratio of the control cost total to the BAU cost total.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Cost" of the
+[KPIs reference](kpis_reference.md#cost), which also has the rules shared by all the families.
+
+The electricity cost of each member and of the district over the evaluated episode. The rows appear in every run.
+
+```text
+cost_t   = max(net_t, 0) · price_t
+total    = Σ_t cost_t
+net_t    = net electricity of the member at step t, in kWh (import > 0, export < 0)
+price_t  = electricity price at step t
+```
+
+Without a community market only imports are charged: exported energy earns nothing, so the totals are never negative. With a community market, the controlled run and the conventional counterfactual are both settled with the scenario's market rules, and the totals can be negative. `control` uses the series of the controlled run, and `baseline` uses the conventional counterfactual series (by default without storage and, for dynamic building models, without partial-load control). `delta = control − baseline`.
+
+Ratios to the baseline and to the BAU use the signed ratio:
+
+```text
+ratio = control / reference                       if reference > 0
+ratio = 1 + (control − reference) / |reference|   if reference < 0
+```
+
+So 1 means no change, and a higher control cost always gives a higher ratio. Daily averages divide a member's total by the member's active days, and the district total by the simulated days ([shared rules](kpis_reference.md#shared-rules)).
+
+**District.** The district cost is the sum of the members' costs: it is not the cost of the netted district import, unlike the district emissions. The district ratios divide the district totals.
+
+**Portfolio.** The totals and daily averages are summed over communities. The ratios are signed ratios of the summed control and reference totals, over the communities that report both.
+
+**Which KPI.** Use `cost_total_control_eur` with `cost_total_business_as_usual_eur` and its delta to compare controllers against the native BAU. Use the `baseline` rows only to compare against the conventional counterfactual, and do not mix the two references.
+
+**Known limits.**
+- Without a community market, exports are not credited, so a controller gets no value from exporting.
+- A missing cost total is reported as 0, not as undefined.
+
+## Every name
+
+```text
+building_cost_daily_average_baseline_eur
+building_cost_daily_average_business_as_usual_eur
+building_cost_daily_average_control_eur
+building_cost_daily_average_delta_eur
+building_cost_daily_average_delta_to_business_as_usual_eur
+building_cost_ratio_to_baseline_total_ratio
+building_cost_ratio_to_business_as_usual_total_ratio
+building_cost_total_baseline_eur
+building_cost_total_business_as_usual_eur
+building_cost_total_control_eur
+building_cost_total_delta_eur
+building_cost_total_delta_to_business_as_usual_eur
+district_cost_daily_average_baseline_eur
+district_cost_daily_average_business_as_usual_eur
+district_cost_daily_average_control_eur
+district_cost_daily_average_delta_eur
+district_cost_daily_average_delta_to_business_as_usual_eur
+district_cost_ratio_to_baseline_total_ratio
+district_cost_ratio_to_business_as_usual_total_ratio
+district_cost_total_baseline_eur
+district_cost_total_business_as_usual_eur
+district_cost_total_control_eur
+district_cost_total_delta_eur
+district_cost_total_delta_to_business_as_usual_eur
+```
+
+## Next
+
+[KPIs: Grid energy and load shape](kpi_family_energy_grid.md)

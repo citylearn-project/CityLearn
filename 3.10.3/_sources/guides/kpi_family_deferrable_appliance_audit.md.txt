@@ -1,0 +1,232 @@
+# KPIs: Flexible-appliance audit
+
+Cycle service of flexible appliances, measured from the energy metered while they ran. It states which cycles are counted and puts each cycle in exactly one state. Every member has these rows.
+
+| | |
+|---|---|
+| KPIs in this family | 68 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`deferrable_appliance_audit_{catalogue,offered,excluded}_count`
+
+> count; building and district rows. Cycle requests in the catalogue, those included in the audited population (offered), and the rest (excluded = catalogue − offered).
+
+`deferrable_appliance_audit_duplicate_offered_count`
+
+> count; building and district rows. Offered requests seen again on a later instance of the same appliance, for example after a reinstall; only the first is kept.
+
+`deferrable_appliance_audit_{pending,running,completed,missed,cancelled}_count`
+
+> count; building and district rows. Offered requests by exclusive final state.
+
+`deferrable_appliance_audit_resolved_count`
+
+> count; building and district rows. completed + missed + cancelled.
+
+`deferrable_appliance_audit_excluded_{expired_before_episode,expired_before_activation,not_yet_available,removed_before_available,outside_episode_service_horizon,already_accounted_previous_instance}_count`
+
+> count; building and district rows. Excluded requests by their first applicable exclusion reason; the reasons sum to the excluded count.
+
+`deferrable_appliance_audit_reason_{profile_delivered,profile_energy_shortfall,start_window_elapsed,asset_removed,member_removed,window_open,profile_in_progress}_count`
+
+> count; building and district rows. Offered requests by the reason for their state.
+
+`deferrable_appliance_audit_{requested,served,final_unserved,outstanding}_energy_kwh`
+
+> kWh; building and district rows. Over offered requests: requested energy, metered energy attributed to the cycles, the remainder of missed and cancelled requests, and the remainder of pending and running ones.
+
+`deferrable_appliance_audit_excluded_requested_energy_kwh`
+
+> kWh; building and district rows. Requested energy of the excluded requests.
+
+`deferrable_appliance_audit_physical_energy_kwh`
+
+> kWh; building and district rows. Metered appliance energy in all executed intervals, before attribution to cycles.
+
+`deferrable_appliance_audit_physical_balance_residual_kwh`
+
+> kWh; building and district rows. Physical energy − served energy: metered energy that no offered request accounts for.
+
+`deferrable_appliance_audit_service_balance_residual_kwh`
+
+> kWh; building and district rows. Requested − served − final unserved − outstanding; about 0 by construction, a consistency check.
+
+`deferrable_appliance_audit_observed_completion_ratio`
+
+> ratio; building and district rows. completed / offered; undefined when nothing was offered.
+
+`deferrable_appliance_audit_resolved_completion_ratio`
+
+> ratio; building and district rows. completed / resolved; undefined when nothing was resolved.
+
+`deferrable_appliance_audit_resolved_coverage_ratio`
+
+> ratio; building and district rows. resolved / offered; undefined when nothing was offered.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Flexible-appliance audit" of the
+[KPIs reference](kpis_reference.md#flexible-appliance-audit), which also has the rules shared by all the families.
+
+The audit reports cycle service from the energy the appliances actually consumed in executed intervals, with an explicit population and exclusive states. Every member emits the rows. Requests are identified by member, appliance and cycle id. When an appliance is reinstalled, the first included record of a request is kept, and each further included copy adds 1 to `duplicate_offered_count`.
+
+### Energy attribution
+
+At each executed step `k` before the terminal step of the episode, the appliance's metered energy `E_k` is shared among its running cycles in proportion to their profile values at that step:
+
+```text
+served_c += E_k * w_c,k / sum_j w_j,k      (w = profile value at the cycle's current offset)
+physical_energy_kwh = sum_k E_k
+```
+
+A cycle is finished once the step of its last profile value has been executed.
+
+### Population
+
+A request is offered (included) when a full cycle could have started in an executed active interval:
+
+```text
+valid_first = max(earliest_start, activation_step)
+valid_last  = min(latest_start, deadline - duration + 1, terminal_step - duration)
+```
+
+Otherwise it is excluded, with the first applicable reason:
+1. **already_accounted_previous_instance:** an earlier instance of the appliance already offered the request.
+2. **expired_before_episode:** the latest start is before the episode start.
+3. **expired_before_activation:** the latest start is before the appliance became active.
+4. **outside_episode_service_horizon:** valid_first > valid_last.
+5. **removed_before_available** (if the appliance was removed) or **not_yet_available** (otherwise): no executed step falls in [valid_first, valid_last].
+
+### States
+
+Each offered request takes the first state that applies:
+1. **completed** (profile_delivered): finished and |requested − served| ≤ 1e-6 · max(1, requested).
+2. **missed** (profile_energy_shortfall): finished otherwise, for example after an outage interruption.
+3. **missed** (start_window_elapsed): never started and the latest start has been executed.
+4. **cancelled** (asset_removed or member_removed): the appliance or member was removed.
+5. **running** (profile_in_progress): started.
+6. **pending** (window_open): none of the above.
+
+### Equations
+
+```text
+remainder              = max(requested - served, 0)
+final_unserved_energy  = remainder of missed and cancelled requests
+outstanding_energy     = remainder of pending and running requests
+resolved               = completed + missed + cancelled
+
+observed_completion_ratio = completed / offered
+resolved_completion_ratio = completed / resolved
+resolved_coverage_ratio   = resolved / offered
+
+physical_balance_residual = physical_energy - served_energy
+service_balance_residual  = requested - served - final_unserved - outstanding
+```
+
+- **Energy sums.** The energies are sums over offered requests. `excluded_requested_energy_kwh` sums the requested energy of the excluded requests.
+- **Residuals.** The physical residual is metered energy that no offered request accounts for. The service residual is close to 0 by construction and serves as a consistency check.
+- **Undefined values.** A ratio with a zero denominator is undefined.
+
+### District and portfolio
+
+**District:** all counts and energies are sums over members, and the ratios are recomputed from them.
+
+**Portfolio:**
+- counts and energies are summed;
+- the ratios are pooled from the summed counts (#428): observed completion and resolved coverage over `offered_count`, resolved completion over `resolved_count`.
+
+### Which KPI to use
+
+**To compare controllers:**
+- use `deferrable_appliance_audit_resolved_completion_ratio` with `deferrable_appliance_audit_resolved_coverage_ratio`;
+- or use `observed_completion_ratio` when pending and running requests at the end of the episode should count against the controller.
+
+The service rows of [Flexible appliances](kpis_reference.md#flexible-appliances) count excluded requests that expired within the episode as missed, and they use nominal energy.
+
+### Known limits
+
+- Terminal-step energy is not recorded: the terminal observation is not an executed interval.
+
+## Every name
+
+```text
+building_deferrable_appliance_audit_cancelled_count
+building_deferrable_appliance_audit_catalogue_count
+building_deferrable_appliance_audit_completed_count
+building_deferrable_appliance_audit_duplicate_offered_count
+building_deferrable_appliance_audit_excluded_already_accounted_previous_instance_count
+building_deferrable_appliance_audit_excluded_count
+building_deferrable_appliance_audit_excluded_expired_before_activation_count
+building_deferrable_appliance_audit_excluded_expired_before_episode_count
+building_deferrable_appliance_audit_excluded_not_yet_available_count
+building_deferrable_appliance_audit_excluded_outside_episode_service_horizon_count
+building_deferrable_appliance_audit_excluded_removed_before_available_count
+building_deferrable_appliance_audit_excluded_requested_energy_kwh
+building_deferrable_appliance_audit_final_unserved_energy_kwh
+building_deferrable_appliance_audit_missed_count
+building_deferrable_appliance_audit_observed_completion_ratio
+building_deferrable_appliance_audit_offered_count
+building_deferrable_appliance_audit_outstanding_energy_kwh
+building_deferrable_appliance_audit_pending_count
+building_deferrable_appliance_audit_physical_balance_residual_kwh
+building_deferrable_appliance_audit_physical_energy_kwh
+building_deferrable_appliance_audit_reason_asset_removed_count
+building_deferrable_appliance_audit_reason_member_removed_count
+building_deferrable_appliance_audit_reason_profile_delivered_count
+building_deferrable_appliance_audit_reason_profile_energy_shortfall_count
+building_deferrable_appliance_audit_reason_profile_in_progress_count
+building_deferrable_appliance_audit_reason_start_window_elapsed_count
+building_deferrable_appliance_audit_reason_window_open_count
+building_deferrable_appliance_audit_requested_energy_kwh
+building_deferrable_appliance_audit_resolved_completion_ratio
+building_deferrable_appliance_audit_resolved_count
+building_deferrable_appliance_audit_resolved_coverage_ratio
+building_deferrable_appliance_audit_running_count
+building_deferrable_appliance_audit_served_energy_kwh
+building_deferrable_appliance_audit_service_balance_residual_kwh
+district_deferrable_appliance_audit_cancelled_count
+district_deferrable_appliance_audit_catalogue_count
+district_deferrable_appliance_audit_completed_count
+district_deferrable_appliance_audit_duplicate_offered_count
+district_deferrable_appliance_audit_excluded_already_accounted_previous_instance_count
+district_deferrable_appliance_audit_excluded_count
+district_deferrable_appliance_audit_excluded_expired_before_activation_count
+district_deferrable_appliance_audit_excluded_expired_before_episode_count
+district_deferrable_appliance_audit_excluded_not_yet_available_count
+district_deferrable_appliance_audit_excluded_outside_episode_service_horizon_count
+district_deferrable_appliance_audit_excluded_removed_before_available_count
+district_deferrable_appliance_audit_excluded_requested_energy_kwh
+district_deferrable_appliance_audit_final_unserved_energy_kwh
+district_deferrable_appliance_audit_missed_count
+district_deferrable_appliance_audit_observed_completion_ratio
+district_deferrable_appliance_audit_offered_count
+district_deferrable_appliance_audit_outstanding_energy_kwh
+district_deferrable_appliance_audit_pending_count
+district_deferrable_appliance_audit_physical_balance_residual_kwh
+district_deferrable_appliance_audit_physical_energy_kwh
+district_deferrable_appliance_audit_reason_asset_removed_count
+district_deferrable_appliance_audit_reason_member_removed_count
+district_deferrable_appliance_audit_reason_profile_delivered_count
+district_deferrable_appliance_audit_reason_profile_energy_shortfall_count
+district_deferrable_appliance_audit_reason_profile_in_progress_count
+district_deferrable_appliance_audit_reason_start_window_elapsed_count
+district_deferrable_appliance_audit_reason_window_open_count
+district_deferrable_appliance_audit_requested_energy_kwh
+district_deferrable_appliance_audit_resolved_completion_ratio
+district_deferrable_appliance_audit_resolved_count
+district_deferrable_appliance_audit_resolved_coverage_ratio
+district_deferrable_appliance_audit_running_count
+district_deferrable_appliance_audit_served_energy_kwh
+district_deferrable_appliance_audit_service_balance_residual_kwh
+```
+
+## Next
+
+[KPIs: Escalators](kpi_family_escalator.md)

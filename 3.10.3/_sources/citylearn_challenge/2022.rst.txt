@@ -1,0 +1,104 @@
+============================
+The CityLearn Challenge 2022
+============================
+
+The third edition was part of the NeurIPS 2022 Competition Track and ran on
+`AIcrowd <https://www.aicrowd.com/challenges/neurips-2022-citylearn-challenge>`_.
+Teams controlled the batteries of 17 homes to lower electricity cost and carbon
+emissions and to make the demand of the community easier for the grid
+:cite:p:`nweye2022challenge`.
+
+Task
+****
+
+The community is a digital twin of a real zero-net-energy neighbourhood of
+single-family homes in Fontana, California. Every home has solar panels and a
+battery. Every hour, the agents set how much each battery charges or
+discharges. The goals were lower electricity cost, lower carbon emissions, less
+ramping and a higher load factor.
+
+Data
+****
+
+The data cover one year in hourly steps. The 17 buildings were released in
+three phases:
+
+1. **Phase I**: five public training buildings.
+2. **Phase II**: five private validation buildings were added.
+3. **Phase III**: seven private test buildings were added, together with the
+   grid indicator *D* (see below).
+
+The data are public :cite:p:`T8/0YLJ6Q_2023`. The current version of CityLearn
+includes them as ``citylearn_challenge_2022_phase_1`` (buildings 1 to 5),
+``citylearn_challenge_2022_phase_2`` (buildings 6 to 10),
+``citylearn_challenge_2022_phase_3`` (buildings 11 to 17) and
+``citylearn_challenge_2022_phase_all`` (all 17). Three variants of the last one
+add electric vehicles and flexible appliances, demand-response requests or
+faults (see :doc:`../datasets`).
+
+Scoring
+*******
+
+Each indicator compares a submission with the same buildings without battery
+control:
+
+* *C*: electricity cost.
+* *G*: carbon emissions.
+* *D*: the grid indicator, the average of ramping and 1 − load factor.
+
+Lower is better. In Phases I and II, the score was the average of *C* and *G*.
+In Phase III, each group of buildings was scored on the average of *C*, *G* and
+*D*. The public leaderboard weighted the training and validation buildings 0.4
+and 0.6. The private leaderboard weighted the training, validation and test
+buildings 0.2, 0.3 and 0.5, and the winners came from it. The organisers
+reviewed the code of the selected submissions before the results.
+
+Organisation
+************
+
+The NeurIPS page of the competition lists Zoltan Nagy, Kingsley Nweye, Sharada
+Mohanty, Siva Sankaranarayanan, Jan Drgona, Tianzhen Hong, Sourav Dey and Gregor
+Henze as organisers. The competition started on 18 July 2022. It received 1,005
+valid submissions from 655 participants, of whom 201 formed 105 teams. The
+winners were announced at a virtual workshop on 7 December 2022
+(`recording <https://youtu.be/Yel5zybmvwg>`_).
+
+Results
+*******
+
+The top five teams on the Phase III private leaderboard
+:cite:p:`nweye2022challenge`:
+
+1. **Together**: forecasting, optimisation and reinforcement learning combined.
+2. **ambitiousengineers**: forecasting and a policy optimised with evolution
+   strategies.
+3. **CUFE**: linear forecasting models and a linear program in each building.
+4. **DivMARL**: an ensemble of a hand-crafted policy and a soft actor-critic
+   policy.
+5. **Greener**: one policy network trained by imitation learning for all
+   buildings.
+
+The full leaderboards are on `AIcrowd
+<https://www.aicrowd.com/challenges/neurips-2022-citylearn-challenge/leaderboards>`__.
+
+Papers
+******
+
+The organisers and the top teams describe the edition and the solutions in
+:cite:t:`nweye2022challenge`. Team Together describes its solution in
+:cite:t:`jiang2023stochastic`. Other studies use the task of this edition, for
+example :cite:t:`rocchetta2023rulebased` and :cite:t:`genov2025balancing`.
+
+Reproduce
+*********
+
+The 2022 edition used CityLearn 1.3.6. To install it, run:
+
+.. code-block:: bash
+
+   pip install CityLearn==1.3.6
+
+The source of this version is at tag
+`v1.3.6 <https://github.com/citylearn-project/CityLearn/tree/v1.3.6>`_. To run the
+datasets of this edition in the current version, pass their names to
+``CityLearnEnv`` (see :doc:`../datasets`).

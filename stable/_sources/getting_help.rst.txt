@@ -3,9 +3,11 @@ Getting help
 ============
 
 Use this page to find an answer in the documentation, ask a question or report a
-problem. The maintainers answer in the
-`issue tracker <https://github.com/citylearn-project/CityLearn/issues>`_ on GitHub,
-where questions and answers stay public and searchable.
+problem. The maintainers answer on GitHub: questions in
+`Discussions <https://github.com/citylearn-project/CityLearn/discussions>`_,
+and bugs and feature requests in the
+`issue tracker <https://github.com/citylearn-project/CityLearn/issues>`_. Both
+are public, so an answer also helps the next person who searches for it.
 
 Look in the documentation first
 *******************************
@@ -35,10 +37,11 @@ Look in the documentation first
 Ask a question
 **************
 
-Search the `open and closed issues <https://github.com/citylearn-project/CityLearn/issues?q=is%3Aissue>`_
+Search `Discussions <https://github.com/citylearn-project/CityLearn/discussions>`_
+and the `open and closed issues <https://github.com/citylearn-project/CityLearn/issues?q=is%3Aissue>`_
 first, because another user may have asked the same question. If the question is
-new, `open an issue <https://github.com/citylearn-project/CityLearn/issues/new/choose>`_
-and choose **Question**. State:
+new, `start a discussion <https://github.com/citylearn-project/CityLearn/discussions/new?category=q-a>`_
+in the **Q&A** category. You need a GitHub account. State:
 
 - what you want to do, and the code, schema or command that you ran;
 - the documentation pages that you read;
@@ -48,7 +51,8 @@ and choose **Question**. State:
 Report a bug
 ************
 
-Choose **Bug report** when CityLearn stops with an error or returns a result
+`Open an issue <https://github.com/citylearn-project/CityLearn/issues/new/choose>`_
+and choose **Bug report** when CityLearn stops with an error or returns a result
 that differs from what the documentation describes. A report is quickest to
 resolve when it includes:
 
@@ -67,13 +71,14 @@ which explains how to report it privately.
 Suggest a feature
 *****************
 
-Choose **Feature request** and describe the problem that the feature would solve,
+`Open an issue <https://github.com/citylearn-project/CityLearn/issues/new/choose>`_,
+choose **Feature request** and describe the problem that the feature would solve,
 the behaviour that you expect and any alternative that you considered.
 
 What happens next
 *****************
 
-A maintainer replies in the issue within seven days. If no one has replied by
+A maintainer replies within seven days. If no one has replied by
 then, add a comment to remind us. A fix reaches installed copies of CityLearn
 with a new release, and the :doc:`Releases <guides/releases>` page describes what
 each release fixes. To propose the fix yourself, follow the

@@ -1,0 +1,55 @@
+# Dataset catalogue
+
+Every public dataset, with its size and what it contains. To choose one, start with the
+families on [Datasets and benchmarks](../datasets.rst).
+
+Pass a name to `CityLearnEnv` to download and keep the dataset on first use; the size
+is the download. *Default window* is the period that the schema simulates, which
+`simulation_start_time_step` and `simulation_end_time_step` can shorten; `episode_time_steps`
+splits it into episodes. *Buildings* counts the members at the start; a building that joins
+later or only lends equipment is not counted.
+Parquet datasets need `pip install "citylearn[parquet]"`, and datasets with a learned
+temperature model need PyTorch; see [Install CityLearn](../installation.rst).
+
+## All public datasets
+
+| Dataset | Origin | Buildings | EVs | Step | Default window | Format | Size | Features |
+|---|---|---:|---:|---:|---:|---|---:|---|
+| `baeda_3dem` | Neighbourhood | 4 | 0 | 1 h | 122 days | CSV | 2 MB | thermal storage, learned temperature model (PyTorch) |
+| `ca_alameda_county_neighborhood` | Neighbourhood | 100 | 0 | 1 h | 365 days | CSV | 80 MB | batteries, thermal storage, learned temperature model (PyTorch) |
+| `citylearn_challenge_2020_climate_zone_1` | CityLearn Challenge 2020 | 9 | 0 | 1 h | 365 days | CSV | 5 MB | batteries, thermal storage |
+| `citylearn_challenge_2020_climate_zone_2` | CityLearn Challenge 2020 | 9 | 0 | 1 h | 365 days | CSV | 5 MB | batteries, thermal storage |
+| `citylearn_challenge_2020_climate_zone_3` | CityLearn Challenge 2020 | 9 | 0 | 1 h | 365 days | CSV | 5 MB | batteries, thermal storage |
+| `citylearn_challenge_2020_climate_zone_4` | CityLearn Challenge 2020 | 9 | 0 | 1 h | 365 days | CSV | 5 MB | batteries, thermal storage |
+| `citylearn_challenge_2021` | CityLearn Challenge 2021 | 9 | 0 | 1 h | 1460 days | CSV | 19 MB | batteries, thermal storage |
+| `citylearn_challenge_2022_phase_1` | CityLearn Challenge 2022 | 5 | 0 | 1 h | 365 days | CSV | 3 MB | batteries |
+| `citylearn_challenge_2022_phase_2` | CityLearn Challenge 2022 | 5 | 0 | 1 h | 365 days | CSV | 3 MB | batteries |
+| `citylearn_challenge_2022_phase_3` | CityLearn Challenge 2022 | 7 | 0 | 1 h | 365 days | CSV | 3 MB | batteries |
+| `citylearn_challenge_2022_phase_all` | CityLearn Challenge 2022 | 17 | 0 | 1 h | 365 days | CSV | 7 MB | batteries |
+| `citylearn_challenge_2022_phase_all_demand_response` | CityLearn Challenge 2022 buildings with demand-response requests | 17 | 0 | 1 h | 365 days | CSV | 7 MB | batteries, demand response |
+| `citylearn_challenge_2022_phase_all_plus_evs` | CityLearn Challenge 2022 buildings with EVs; the dataset of Get started | 17 | 8 | 1 h | 365 days | CSV | 13 MB | EVs, flexible appliances, batteries |
+| `citylearn_challenge_2022_phase_all_robustness` | CityLearn Challenge 2022 buildings with faults | 17 | 0 | 1 h | 365 days | CSV | 7 MB | batteries, faults |
+| `citylearn_challenge_2023_phase_1` | CityLearn Challenge 2023 | 3 | 0 | 1 h | 30 days | CSV | < 1 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_challenge_2023_phase_2_local_evaluation` | CityLearn Challenge 2023 | 3 | 0 | 1 h | 30 days | CSV | < 1 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_challenge_2023_phase_2_online_evaluation_1` | CityLearn Challenge 2023 | 3 | 0 | 1 h | 92 days | CSV | 1 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_challenge_2023_phase_2_online_evaluation_2` | CityLearn Challenge 2023 | 3 | 0 | 1 h | 92 days | CSV | 1 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_challenge_2023_phase_2_online_evaluation_3` | CityLearn Challenge 2023 | 3 | 0 | 1 h | 92 days | CSV | 1 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_challenge_2023_phase_3_1` | CityLearn Challenge 2023 | 6 | 0 | 1 h | 92 days | CSV | 2 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_challenge_2023_phase_3_2` | CityLearn Challenge 2023 | 6 | 0 | 1 h | 92 days | CSV | 2 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_challenge_2023_phase_3_3` | CityLearn Challenge 2023 | 6 | 0 | 1 h | 92 days | CSV | 2 MB | batteries, thermal storage, power outages, learned temperature model (PyTorch) |
+| `citylearn_three_phase_dynamic_asset_changes_demo_15s_parquet` | Feature demonstration | 17 | 9 | 15 s | 7 days | Parquet (pyarrow) | < 1 MB | EVs, batteries, phase limits, energy sharing, equipment that changes |
+| `citylearn_three_phase_dynamic_assets_only_demo` | Feature demonstration | 17 | 9 | 1 h | 365 days | CSV | 13 MB | EVs, batteries, phase limits, energy sharing, equipment that changes |
+| `citylearn_three_phase_dynamic_assets_only_demo_15s_parquet` | Feature demonstration | 17 | 9 | 15 s | 365 days | Parquet (pyarrow) | 13 MB | EVs, batteries, phase limits, energy sharing, equipment that changes |
+| `citylearn_three_phase_dynamic_topology_demo` | Feature demonstration | 17 | 9 | 1 h | 365 days | CSV | 13 MB | EVs, flexible appliances, batteries, phase limits, energy sharing, members that change |
+| `citylearn_three_phase_electrical_service_demo` | Feature demonstration | 17 | 8 | 1 h | 365 days | CSV | 13 MB | EVs, flexible appliances, batteries, phase limits, energy sharing |
+| `citylearn_three_phase_electrical_service_demo_15s_parquet` | Feature demonstration | 17 | 8 | 15 s | 365 days | Parquet (pyarrow) | 12 MB | EVs, flexible appliances, batteries, phase limits, energy sharing |
+| `pt_rec_100` | Portuguese renewable energy community ([Portugal REC datasets](portugal_rec_datasets.md)) | 100 | 85 | 15 min | 731 days | Parquet (pyarrow) | 113 MB | EVs, flexible appliances, batteries, phase limits, energy sharing |
+| `pt_rec_15` | Portuguese renewable energy community ([Portugal REC datasets](portugal_rec_datasets.md)) | 15 | 6 | 15 min | 731 days | Parquet (pyarrow) | 13 MB | EVs, flexible appliances, batteries, phase limits, energy sharing |
+| `pt_rec_30` | Portuguese renewable energy community ([Portugal REC datasets](portugal_rec_datasets.md)) | 30 | 19 | 15 min | 731 days | Parquet (pyarrow) | 84 MB | EVs, flexible appliances, batteries, phase limits, energy sharing |
+| `pt_rec_4` | Portuguese renewable energy community ([Portugal REC datasets](portugal_rec_datasets.md)) | 4 | 2 | 15 min | 731 days | Parquet (pyarrow) | 7 MB | EVs, flexible appliances, batteries, phase limits, energy sharing |
+| `quebec_neighborhood_with_demand_response_set_points` | Neighbourhood | 20 | 0 | 1 h | 270 days | CSV | 330 MB | learned temperature model (PyTorch) |
+| `quebec_neighborhood_without_demand_response_set_points` | Neighbourhood | 20 | 0 | 1 h | 270 days | CSV | 330 MB | learned temperature model (PyTorch) |
+| `tx_travis_county_neighborhood` | Neighbourhood | 100 | 0 | 1 h | 365 days | CSV | 80 MB | batteries, thermal storage, learned temperature model (PyTorch) |
+| `vt_chittenden_county_neighborhood` | Neighbourhood | 47 | 0 | 1 h | 365 days | CSV | 38 MB | batteries, thermal storage, learned temperature model (PyTorch) |
+
+To build your own dataset, see the [Dataset reference](dataset_reference.md).

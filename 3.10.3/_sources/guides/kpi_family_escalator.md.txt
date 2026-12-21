@@ -1,0 +1,99 @@
+# KPIs: Escalators
+
+Passengers served, changes of operating state and electricity use of escalators. Every member has these rows; without escalators, totals are 0 and the service level is undefined.
+
+| | |
+|---|---|
+| KPIs in this family | 12 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`escalator_service_requested_passengers_total_count`
+
+> count; building and district rows. Sum of the expected passenger values over the steps with an applied action.
+
+`escalator_service_{served,unserved}_passengers_total_count`
+
+> count; building and district rows. Unserved: passengers at steps where service was required but the escalator was in standby or unavailable; served: requested − unserved.
+
+`escalator_service_service_level_ratio`
+
+> ratio; building and district rows. served / requested passengers; undefined when none were requested.
+
+`escalator_energy_electricity_consumption_total_kwh`
+
+> kWh; building and district rows. Escalator electricity consumption over the steps with an applied action.
+
+`escalator_operation_state_changes_count`
+
+> count; building and district rows. Steps at which the applied operating state (standby, slow, normal) changed.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Escalators" of the
+[KPIs reference](kpis_reference.md#escalators), which also has the rules shared by all the families.
+
+These rows measure the passenger service, operating-state changes and electricity use of escalators. Every member emits the rows. A member without escalators reports 0 totals and an undefined service level. Only steps at which an action was applied to the escalator count. The rows read the escalators currently attached to each building.
+
+### Equations
+
+An escalator runs in standby, slow or normal state. For each counted step `t`:
+
+```text
+p_t        = max(passengers_expected_15min_t, 0)
+required_t = p_t > service_threshold_passengers           (default 0.5)
+met_t      = not required_t or (state_t in {slow, normal} and available_t and powered_t)
+unserved_t = p_t if not met_t else 0
+powered_t  = false only at a power-outage step whose local supply cannot cover the state's energy
+
+requested_passengers_total = sum_t p_t
+unserved_passengers_total  = sum_t unserved_t
+served_passengers_total    = max(requested - unserved, 0)
+service_level              = served / requested
+```
+
+- **No rescaling.** Passenger values are summed as given, without rescaling to the step length.
+- **Below the threshold.** Passengers at or below the threshold count as served in any state.
+- **Undefined values.** The service level is undefined when requested ≤ 0.
+
+The other two rows are as follows:
+- `escalator_energy_electricity_consumption_total_kwh` sums the escalator's electricity consumption, which is the applied state's power times the step length.
+- `escalator_operation_state_changes_count` counts the steps at which the applied state changed. A change happens only after the minimum dwell time, or when the escalator is forced to standby because it is unavailable.
+
+### District and portfolio
+
+**District:** totals are sums over escalators and members, and the service level is recomputed from the summed passengers.
+
+**Portfolio:** totals are summed, and the service level is pooled, weighted by requested passengers.
+
+### Known limits
+
+- Passenger counts must be finite: an escalator file with a missing or non-finite value in a required column is rejected when it is loaded.
+- Under dynamic topology, the rows use only the escalators attached at evaluation time.
+
+## Every name
+
+```text
+building_escalator_energy_electricity_consumption_total_kwh
+building_escalator_operation_state_changes_count
+building_escalator_service_requested_passengers_total_count
+building_escalator_service_served_passengers_total_count
+building_escalator_service_service_level_ratio
+building_escalator_service_unserved_passengers_total_count
+district_escalator_energy_electricity_consumption_total_kwh
+district_escalator_operation_state_changes_count
+district_escalator_service_requested_passengers_total_count
+district_escalator_service_served_passengers_total_count
+district_escalator_service_service_level_ratio
+district_escalator_service_unserved_passengers_total_count
+```
+
+## Next
+
+[KPIs: Comfort and resilience](kpi_family_comfort_resilience.md)
