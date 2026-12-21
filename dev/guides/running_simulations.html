@@ -1845,9 +1845,9 @@ folder, because <code class="docutils literal notranslate"><span class="pre">sim
 <h3>Choose the days to evaluate<a class="headerlink" href="#choose-the-days-to-evaluate" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">evaluate</span></code> runs one episode: the first episode of the environment, or the
 window that <code class="docutils literal notranslate"><span class="pre">-te</span> <span class="pre">start</span> <span class="pre">end</span></code> gives. The command above evaluates on day 8, time
-steps 168 to 191, which the controller did not see in training. With several
-<code class="docutils literal notranslate"><span class="pre">-te</span></code> windows, it runs only the first one, so run the command once for each
-window. <code class="docutils literal notranslate"><span class="pre">train</span> <span class="pre">--evaluate</span></code> evaluates on the first training
+steps 168 to 191, which the controller did not see in training. <code class="docutils literal notranslate"><span class="pre">-te</span></code> takes one
+window: a second <code class="docutils literal notranslate"><span class="pre">-te</span></code> stops the command with an error before it runs, so run the
+command once for each window. <code class="docutils literal notranslate"><span class="pre">train</span> <span class="pre">--evaluate</span></code> evaluates on the first training
 episode unless <code class="docutils literal notranslate"><span class="pre">-te</span></code> is given: with <code class="docutils literal notranslate"><span class="pre">&quot;episode_time_steps&quot;:</span> <span class="pre">24</span></code> that is one day,
 not the whole dataset.</p>
 </section>
