@@ -1,6 +1,6 @@
 {% extends "!layout.html" %}
-{#- Version notice, top selector and left-sidebar "Versions" navigation (#296): stable, dev and the five newest
-    releases, with older releases behind a collapsible "Other versions" toggle.
+{#- Version notice with a version selector (#296), at the top of the page. The latest stable release does not show it,
+    and the menu does not list the versions.
     docs_is_release is set (-A docs_is_release=true) when building a release tag (published at /<version>/, and at
     /stable/ and the site root / when it is the latest final release); development builds from master are published
     under /dev/. Inline styles keep older tags readable when the workflow copies this template into them. -#}
@@ -8,22 +8,8 @@
 {{ super() }}
 <script src="{{ pathto('_static/version_switcher.js', 1) }}" defer></script>
 <style>
-  .citylearn-version-toggle { display: block; width: 100%; padding: .4045em 1.618em; border: 0; background: none;
-    color: #d9d9d9; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
-  .citylearn-version-toggle:hover { background: #4e4a4a; }
-  .citylearn-version-toggle::before { content: "\25B8\00A0"; }
-  .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
-  .citylearn-older-versions[hidden] { display: none; }
   .citylearn-version-note[hidden] { display: none; }
-  .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
 </style>
-{% endblock %}
-{% block menu %}
-{{ super() }}
-<div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
-  <p class="caption" role="heading"><span class="caption-text">Versions</span></p>
-  <ul id="citylearn-version-list"></ul>
-</div>
 {% endblock %}
 {% block document %}
 {#- On a release build the notice starts hidden; version_switcher.js shows it only on a release that is not the
@@ -34,14 +20,13 @@
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
 {%- if docs_is_release %}
   This is the documentation of CityLearn {{ release }}<span id="citylearn-version-badge"></span>. Use the version
-  selector or the <strong>Versions</strong> section of the left sidebar to switch to the latest release, to another
-  release or to the development documentation (<code>dev</code>).</p>
+  selector to switch to the latest release, to another release or to the development documentation
+  (<code>dev</code>).</p>
 {%- else %}
   This documentation is built from the development branch, <code>master</code> (<code>/dev/</code>). It includes
   changes listed under <a href="{{ pathto('guides/releases') }}">Unreleased</a> that are not yet in a PyPI release.
-  Use the version selector or the <strong>Versions</strong> section of the left sidebar to switch to the latest stable
-  release or an earlier release (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on
-  GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v{{ release }}/docs">v{{ release }}</a>.</p>
+  Use the version selector to switch to the latest stable release or an earlier release
+  (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v{{ release }}/docs">v{{ release }}</a>.</p>
 {%- endif %}
 </div>
 {{ super() }}

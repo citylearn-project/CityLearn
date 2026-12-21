@@ -6,8 +6,8 @@
 The site root ``/`` (and ``/stable/``) serves the latest final (non-prerelease) release so the public Documentation
 link, the site home, and existing links to individual documentation pages open the latest stable release by default.
 Each release tag ``v<version>`` is also published under ``/<version>/``, and the ``master`` development documentation
-is published under ``/dev/``. ``versions.json`` lists these entries for the top selector and the left-sidebar
-**Other versions** navigation (``docs/source/_static/version_switcher.js``).
+is published under ``/dev/``. ``versions.json`` lists these entries for the version selector in the notice at the
+top of the page (``docs/source/_static/version_switcher.js``).
 
 Usage: python scripts/ci/update_versions.py [--existing OLD.json] --output NEW.json [--add VERSION]
 Prints ``stable=<version>`` and ``is_stable=true|false`` (whether ``--add`` is the latest final release) for CI.

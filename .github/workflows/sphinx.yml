@@ -46,7 +46,7 @@ jobs:
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
     - name: Use the version switcher of master
-      # Old tags do not have the switcher or sidebar template, so release builds take them from master.
+      # Old tags do not have the switcher or its template, so release builds take them from master.
       if: steps.version.outputs.version != ''
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       with:
