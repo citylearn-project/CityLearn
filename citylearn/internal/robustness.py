@@ -17,6 +17,7 @@ import pandas as pd
 from citylearn.utilities import parse_bool
 from citylearn.internal.actions import zero_building_action_kwargs
 from citylearn.internal.robustness_history import RobustnessHistory
+from citylearn.internal.temporal import PARQUET_SUFFIXES
 
 if TYPE_CHECKING:
     from citylearn.citylearn import CityLearnEnv
@@ -225,7 +226,7 @@ class CityLearnRobustnessService:
             raise FileNotFoundError(f"robustness.events_file does not exist: {path}")
 
         suffix = path.suffix.lower()
-        if suffix in {".parquet", ".pq"}:
+        if suffix in PARQUET_SUFFIXES:
             frame = pd.read_parquet(path)
         elif suffix in {".csv", ".txt"}:
             # Preserve explicit "nan"/"inf" parameters for validation; only

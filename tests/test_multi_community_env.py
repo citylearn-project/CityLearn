@@ -1058,6 +1058,21 @@ def test_portfolio_export_follows_the_parquet_render_format(tmp_path: Path):
     assert manifest["communities"]["community_a"]["manifest"] == "community_a/exported_kpis.manifest.json"
 
 
+def test_portfolio_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path: Path, no_parquet_engine):
+    env = MultiCommunityEnv(
+        communities=[_community("community_a", episode_time_steps=2, render_file_format="parquet")],
+        render_directory=tmp_path / "renders",
+    )
+
+    try:
+        env.reset(seed=0)
+        env.step(_multi_zero_actions(env))
+        with pytest.raises(ImportError, match=r'pip install "citylearn\[parquet\]"'):
+            env.export_final_kpis(include_business_as_usual=False, export_community_kpis=False)
+    finally:
+        env.close()
+
+
 def test_portfolio_scorecard_lists_the_default_kpis_of_every_level():
     env = MultiCommunityEnv(communities=[_community("community_a"), _community("community_b")])
     try:

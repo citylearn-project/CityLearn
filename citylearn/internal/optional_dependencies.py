@@ -3,6 +3,12 @@
 
 """Errors that name the installation command of a missing optional dependency."""
 
+import os
+from typing import TYPE_CHECKING, Union
+
+if TYPE_CHECKING:
+    import pandas as pd
+
 TORCH_CPU_INSTALL = 'pip install torch --index-url https://download.pytorch.org/whl/cpu'
 
 
@@ -21,3 +27,18 @@ def missing_dependency(feature: str, package: str, extra: str) -> ImportError:
         )
 
     return ImportError(message)
+
+
+def write_parquet(frame: 'pd.DataFrame', path: Union[str, os.PathLike]) -> None:
+    """Write ``frame`` to a Parquet file without its index.
+
+    Raises
+    ------
+    ImportError
+        If no Parquet engine is installed. The message names the CityLearn extra that provides one.
+    """
+
+    try:
+        frame.to_parquet(path, index=False)
+    except ImportError as error:
+        raise missing_dependency('Exporting to Parquet', 'pyarrow', 'parquet') from error

@@ -62,8 +62,7 @@ Optional dependencies
 The installation above runs most simulations. Some features need more
 packages, which you install as an *extra*. Skip this section until a feature
 asks for one: without its extra, the feature stops with an ``ImportError``. For
-the first three extras below, the message names the command to run; only an
-export to Parquet without ``pyarrow`` stops with the error of pandas instead.
+the first three extras below, the message names the command to run.
 
 .. list-table::
    :header-rows: 1
