@@ -2,9 +2,11 @@
 Python API
 ==========
 
-The supported API is the set of modules below. Their documented classes,
-functions and arguments follow the release notes and the migration guide when
-they change.
+This page lists the modules of the supported Python API and what each one is
+for. A change to their documented classes, functions or arguments is announced
+in the release notes, with the steps to follow in the
+:doc:`migration guide <guides/migration>`.
+:doc:`how_it_works` explains how the parts fit together.
 
 .. list-table::
    :header-rows: 1
@@ -14,7 +16,9 @@ they change.
      - Use it for
    * - :py:mod:`citylearn`
      - Top-level exports: ``CityLearnEnv``, ``MultiCommunityEnv``,
-       ``compare_exports``, ``compare_manifests`` and ``__version__``.
+       ``compare_exports``, ``compare_manifests``, the market classes
+       ``MarketMechanism``, ``SettlementMechanism``, ``UniformDoubleAuction`` and
+       ``MarketClearingResult``, and ``__version__``.
    * - :py:mod:`citylearn.citylearn`
      - ``CityLearnEnv``, the environment: ``reset``, ``step``, ``evaluate_v2``,
        ``scorecard`` and the exports. ``EvaluationCondition`` selects the series
@@ -32,8 +36,8 @@ they change.
        ``UniformDoubleAuction`` (step-ahead P2P double auction),
        ``MarketClearingResult``, ``build_price_grid`` and ``clear_price_grid``.
    * - :py:mod:`citylearn.agents`
-     - Controllers: ``Agent``, ``NoControlAgent``, ``BusinessAsUsualAgent`` and
-       the reference rule-based policies (``RBCBasicPolicy``, ``RBCSmartPolicy``,
+     - Controllers: ``Agent``, ``NoControlAgent``, ``BusinessAsUsualAgent``,
+       ``ZeroActionAgent`` and the reference rule-based policies (``RBCBasicPolicy``, ``RBCSmartPolicy``,
        ``RBCCommunityPolicy`` and ``RBCMarketPolicy``) from
        :py:mod:`citylearn.agents.baseline`, the flat-interface rule-based
        controllers from :py:mod:`citylearn.agents.rbc`, and the
@@ -42,7 +46,7 @@ they change.
      - Built-in rewards (including ``CostReward`` for settled tariff and P2P
        market costs) and the ``RewardFunction`` base class.
    * - :py:mod:`citylearn.wrappers`
-     - Gymnasium wrappers: normalised and discrete spaces, Stable-Baselines3 and RLlib adapters.
+     - Gymnasium wrappers: normalised and discrete spaces, Stable Baselines3 and RLlib adapters.
    * - :py:mod:`citylearn.data`
      - ``DataSet``: list, download and cache the public datasets.
    * - :py:mod:`citylearn.mobility.sumo_trace`

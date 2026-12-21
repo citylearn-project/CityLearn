@@ -19,11 +19,16 @@ You need Python 3.10 or newer. Follow the pages in order.
    :numbered:
 
    installation | Install CityLearn | One command, in a virtual environment.
-   quickstart | Run your first simulation | One day of a public community, and its results.
-   usage/custom_controller | Write your own controller | Replace the reference controller with yours.
-   kpis | Read the results | The KPIs and the scorecard, next to the reference.
+   quickstart | Run your first simulation | One day of a public community, with a controller that comes with CityLearn.
+   read_results | Read the results | What the numbers mean, next to a reference.
+   usage/custom_controller | Write your own controller | Replace the controller with yours.
 
-If something does not work, see :doc:`getting_help`.
+.. rubric:: If something does not work
+
+.. citylearn-cards::
+   :columns: 1
+
+   getting_help | Getting help | Find an answer, ask a question or report a problem.
 
 .. toctree::
    :hidden:
@@ -31,4 +36,6 @@ If something does not work, see :doc:`getting_help`.
 
    installation
    quickstart
+   read_results
+   usage/custom_controller
    getting_help

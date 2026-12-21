@@ -2,43 +2,62 @@
 Project
 ========
 
-CityLearn is an `LF Energy <https://lfenergy.org/projects/citylearn/>`_ project,
+CityLearn is an `LF Energy <https://lfenergy.org/projects/citylearn/>`_ Sandbox project,
 open source under the MIT license and developed in the open by its community.
 To take part, see :doc:`contribute`.
-
-.. rubric:: The project today
 
 .. citylearn-cards::
    :columns: 2
 
    citing | Cite CityLearn | The paper to cite, ready to copy.
-   guides/releases | Release notes | What each version brings and changes.
-   publications | Publications and applications | Studies that use CityLearn.
-   references | References | The bibliography.
+   guides/releases | Releases | What each version brings and changes.
+   publications | Publications and applications | The papers of the project and the studies that use it.
+   citylearn_challenge/index | The CityLearn Challenge | The competitions held with CityLearn from 2020 to 2023.
+
+.. rubric:: Status
+
+.. include:: _status_badges.inc
+
+The project holds the `OpenSSF Best Practices <https://www.bestpractices.dev/projects/18396>`_
+passing badge and is listed in the
+`Digital Public Goods Alliance Registry <https://www.digitalpublicgoods.net/r/citylearn>`_.
+
+.. rubric:: How the project is run
+
+The `governance <https://github.com/citylearn-project/CityLearn/blob/master/GOVERNANCE.md>`_
+says who decides and how, the
+`roadmap <https://github.com/citylearn-project/CityLearn/blob/master/ROADMAP.md>`_
+says what comes next, and the
+`security policy <https://github.com/citylearn-project/CityLearn/blob/master/SECURITY.md>`_
+says how to report a vulnerability. The
+`committers file <https://github.com/citylearn-project/CityLearn/blob/master/COMMITTERS.csv>`_
+lists who maintains the project.
+
+Project work is discussed in public: in the
+`GitHub issues and pull requests <https://github.com/citylearn-project/CityLearn/issues>`_
+and in the `project meetings <https://zoom-lfx.platform.linuxfoundation.org/meetings/citylearn>`_,
+which are open to everyone.
 
 .. rubric:: History
 
-CityLearn began as an environment for multi-agent reinforcement learning in
-demand response
+CityLearn began in 2019 at the Intelligent Environments Laboratory of The
+University of Texas at Austin, as an environment for multi-agent reinforcement
+learning in demand response
 :cite:p:`10.1145/3360322.3360998, https://doi.org/10.48550/arxiv.2012.10504`. CityLearn v2 turned it into
 an environment for comparing rule-based, model predictive and reinforcement
 learning control of the energy equipment of grid-interactive communities
 :cite:p:`doi:10.1080/19401493.2024.2418813`. CityLearn v3 extends it to
-configurable renewable energy communities and incorporates the extensions
-developed by the Soft-CPS Research Group alongside the project's building and
-thermal models :cite:p:`fonseca2026citylearnv3`.
-
-.. citylearn-cards::
-   :columns: 2
-
-   citylearn_challenge/index | The CityLearn Challenge | The competitions held with CityLearn.
+configurable renewable energy communities. It brings together the extensions
+developed by the Soft-CPS Research Group of ISEP, Polytechnic of Porto, and the
+building and thermal models of the earlier versions
+:cite:p:`fonseca2026citylearnv3`. The project then joined LF Energy, which
+hosts it today.
 
 .. toctree::
    :hidden:
    :maxdepth: 1
 
    citing
-   Release notes <guides/releases>
+   guides/releases
    publications
-   references
    citylearn_challenge/index

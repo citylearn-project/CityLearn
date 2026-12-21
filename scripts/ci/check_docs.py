@@ -69,14 +69,14 @@ def check_site(root, notebook_outputs=False):
                     errors.add(f"{source.relative_to(root)}: missing anchor {link}")
     required = [
         "index.html", "quickstart.html", "installation.html",
-        "guides/features.html", "guides/scorecard.html",
+        "features.html", "guides/feature_batteries.html", "guides/scorecard.html",
         "guides/scorecard_kpi_names.html", "guides/kpis_reference.html",
         "guides/releases.html", "_images/citylearn-v3-overview.png",
         "guides/baselines.html", "kpis.html", "ui.html", "publications.html",
         "usage/custom_controller.html", "_images/pv-storage-flow.svg",
         "_images/ev-service-window.svg", "_images/v3-timeseries.png",
         "_images/v3-scorecard.png",
-        "overview/index.html", "_images/dr.jpg",
+        "how_it_works.html", "overview/schema.html",
         "glossary.html", "guides/dataset_catalogue.html", "python_api.html", "guides/KPI_V2_TREE.html",
     ]
     for name in required:

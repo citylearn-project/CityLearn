@@ -10,7 +10,7 @@ def run(output_directory="outputs/ui_exports", session_name="bau_48h"):
     env = CityLearnEnv(
         "citylearn_challenge_2022_phase_all_plus_evs",
         episode_time_steps=48,
-        interface="flat",
+        interface="entity",
         render_mode="end",
         render_directory=Path(output_directory).resolve(),
         render_session_name=session_name,

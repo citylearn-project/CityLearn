@@ -1,0 +1,15 @@
+Buildings in the schema: 17
+Equipment of Building_1: pv, electrical_storage, chargers, deferrable_appliances
+Battery of Building_1: 10.0 kWh
+Episode: 24 time steps of 3600 seconds
+Observation table district has shape (1, 66)
+Observation table building has shape (17, 34)
+Observation table charger has shape (8, 50)
+Observation table ev has shape (8, 7)
+Observation table storage has shape (17, 32)
+Observation table pv has shape (17, 3)
+Observation table deferrable_appliance has shape (1, 28)
+Action table building -> electrical_storage | devices: 17
+Action table charger -> electric_vehicle_storage | devices: 8
+Action table deferrable_appliance -> start | devices: 1
+Rewards after one time step: 17 (one for each building)

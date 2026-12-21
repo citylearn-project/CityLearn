@@ -1,6 +1,10 @@
 # Retired dataset format notes
 
-## Retired 2023 Annual REC Suite
+This page keeps the format notes of datasets that CityLearn no longer
+distributes, for readers who reproduce older studies. It is not part of the
+documentation website.
+
+## Retired 2023 annual REC suite
 
 Versions 1.8.0 through 3.0.1 included a reproducible hybrid annual scenario ladder for thesis and
 algorithm experiments. Every family uses the full 2023 UTC timeline, 35,040
@@ -8,8 +12,9 @@ algorithm experiments. Every family uses the full 2023 UTC timeline, 35,040
 files. The old hourly 17-building scenario remains available for historical
 reproduction but is not part of this suite.
 
-These five `rec_2023_*` datasets were removed from the public repository and
-default dataset registry in CityLearn 3.0.2. This section is retained only as
+The five `rec_2023_*` folders, the four families below and their shared
+`rec_2023_source_data`, were removed from the public repository and default
+dataset registry in CityLearn 3.0.2. This section is retained only as
 historical format documentation; users must supply their own local data files.
 
 Routine schedules are constructed as `Europe/Lisbon` civil wall-clock times

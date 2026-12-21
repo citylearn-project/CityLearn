@@ -51,9 +51,9 @@ new number is more correct.
 | Area | Code | Tests | Guide |
 |---|---|---|---|
 | Environment and episode loop | `citylearn/citylearn.py`, `citylearn/internal/runtime.py` | `tests/unit/` | `docs/running_simulations.md` |
-| Buildings | `citylearn/building.py`, `citylearn/internal/building_ops.py` | `tests/unit/` | `docs/features.md` |
-| Batteries and other devices | `citylearn/energy_model.py` | `tests/unit/test_battery.py`, `tests/test_battery_*.py` | `docs/features.md` |
-| Electric vehicles and chargers | `citylearn/electric_vehicle.py`, `citylearn/electric_vehicle_charger.py` | `tests/unit/test_electric_vehicle_charger.py`, `tests/test_ev_*.py` | `docs/mobility_modes.md` |
+| Buildings | `citylearn/building.py`, `citylearn/internal/building_ops.py` | `tests/unit/` | `docs/feature_heating_cooling.md` |
+| Batteries and other devices | `citylearn/energy_model.py` | `tests/unit/test_battery.py`, `tests/test_battery_*.py` | `docs/feature_batteries.md` |
+| Electric vehicles and chargers | `citylearn/electric_vehicle.py`, `citylearn/electric_vehicle_charger.py` | `tests/unit/test_electric_vehicle_charger.py`, `tests/test_ev_*.py` | `docs/feature_electric_vehicles.md` |
 | Schemas and loading | `citylearn/internal/loading.py` | `tests/test_schema_reference.py` | `docs/schema_reference.md` |
 | Observations, actions and interfaces | `citylearn/internal/entity_interface.py`, `citylearn/internal/observation_contract.py` | `tests/test_entity_interface_contract.py` | `docs/observations_reference.md`, `docs/actions_reference.md`, `docs/interfaces_flat_entity.md` |
 | KPIs | `citylearn/internal/kpi.py`, `citylearn/misc/kpi_catalogue.yml` | `tests/test_kpi_catalogue.py` | `docs/kpis_reference.md` |
@@ -194,7 +194,7 @@ lint finding.
 
 | Rule | Detail |
 |---|---|
-| Keep results reproducible | Results on the bundled datasets stay the same. When the contributor agrees that a change must alter them, keep the earlier behaviour available through a versioned setting: parse it with `citylearn.internal.versions.parse_version()`, register it in `tests/test_versioned_settings.py`, and add a note under `## Unreleased` in `docs/migration.md` (create that heading above the newest `## Upgrade from ...` section when it does not exist). |
+| Keep results reproducible | Results on the bundled datasets stay the same. When the contributor agrees that a change must alter them, keep the earlier behaviour available through a versioned setting: parse it with `citylearn.internal.versions.parse_version()`, register it in `tests/test_versioned_settings.py`, and write the upgrade note in the pull request description; maintainers add it to `docs/migration.md`. |
 | Add observations, do not rename or remove them | Trained controllers and wrappers depend on the existing names. |
 | Keep NumPy 1.26 and NumPy 2.x equal | Use `as_float()` and `clip_scalar()` from `citylearn/internal/scalars.py` in the physics and the runtime. Reject non-finite values and invalid configuration with an explicit `ValueError`. |
 | Keep the core import light | `import citylearn` works without `torch`, `scikit-learn`, `pyarrow`, `ray` or `stable-baselines3`. Import them lazily and raise through `citylearn.internal.optional_dependencies.missing_dependency()`. An import must not change global logging, warnings or random number generators. |
@@ -203,7 +203,7 @@ lint finding.
 | Target Python 3.10 | Do not use syntax that needs Python 3.11 or newer. |
 | Leave data files alone | Do not edit or reformat files under `data/datasets/` or `tests/data/` unless the task requires it. |
 | Leave generated files alone | `docs/KPI_V2_TREE.md` is written by `python scripts/docs/kpi_catalogue.py`. The folders `docs/source/guides/`, `docs/source/api/` and `docs/build/` are build output, and Git ignores them. Do not update the audit snapshots (`--update-snapshots`) unless the contributor asked for it. |
-| Leave the release notes alone | Do not edit `docs/releases.md`. Maintainers compile it when they prepare a release. |
+| Leave the release notes alone | Do not edit `docs/releases.md` or `docs/migration.md`. Maintainers compile them when they prepare a release, from the pull request descriptions. |
 | Keep the documentation current, in English | A change is complete only when every page that describes it is up to date. The guides in `docs/*.md` are the reference text. |
 
 ## Check your work

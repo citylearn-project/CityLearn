@@ -1,6 +1,6 @@
 # Governance
 
-CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) project. It is
+CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) Sandbox project. It is
 governed in the open: anyone can take part, whatever their employer, and everyone
 who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -65,8 +65,6 @@ Project work is discussed in public:
 
 - [GitHub issues and pull requests](https://github.com/citylearn-project/CityLearn/issues),
   where questions, bug reports and technical decisions are recorded;
-- the [citylearn-discussion](https://lists.lfenergy.org/g/citylearn-discussion)
-  mailing list and the [LF Energy Slack](https://slack.lfenergy.org);
 - the [project meetings](https://zoom-lfx.platform.linuxfoundation.org/meetings/citylearn),
   which are open to everyone.
 

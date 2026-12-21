@@ -2,6 +2,8 @@
 CityLearn
 =========
 
+.. include:: _status_badges.inc
+
 CityLearn is an open-source Gymnasium environment for building energy coordination,
 demand response and reinforcement learning :cite:p:`https://doi.org/10.48550/arxiv.2012.10504, 10.1145/3360322.3360998, doi:10.1080/19401493.2024.2418813`.
 It provides a common environment in which controllers can be tested using the
@@ -22,39 +24,47 @@ New here?
    :columns: 1
 
    get_started | Get started | Install CityLearn and run a first simulation. | start
-   features | See the features | What a community can contain and what you can turn on. | features
-   datasets | Find a dataset | The public datasets, and how to build your own. | datasets
-   how_it_works | How it works | The schema, the observations, the actions and the KPIs. | controller
+   how_it_works | How CityLearn works | The schema, the observations, the actions and the KPIs. | controller
+   features | What you can simulate | The equipment, the markets, the limits and the failures that a community can have. | features
+   datasets | Datasets and benchmarks | The public communities to compare controllers on, and how to build your own. | datasets
 
 What you can study
 ******************
 
 A CityLearn community is configurable: buildings, PV, batteries, EVs and
-flexible loads can be studied with service deadlines, electrical limits, local
-settlement and peer-to-peer markets, changing members and assets, and data or
+flexible loads can be studied with service deadlines, electrical limits, energy
+sharing and peer-to-peer markets, changing members and assets, and data or
 equipment failures.
 
-.. figure:: ../../assets/images/citylearn-operation.png
-   :width: 640px
-   :class: citylearn-overview
-   :alt: Time series, requests and events enter a renewable energy community. Each site has a controller that receives observations and requests actions. The sites share energy locally, exchange the rest with the grid and produce evaluation records.
-   :align: center
-   :target: _images/citylearn-operation.png
+You study it with a control algorithm of your choice: fixed rules, an
+optimisation such as model predictive control, or reinforcement learning, with
+one controller for each building or one for the whole community. Every algorithm
+runs on the same scenarios and is measured with the same KPIs, so the results
+can be compared.
 
-   One time step of a community with two sites, from the decisions of each
-   site to the results of the community.
+.. figure:: ../../assets/images/citylearn-v3-overview.png
+   :width: 100%
+   :class: citylearn-overview
+   :alt: One or more renewable energy communities, each with buildings, heat pumps, PV, batteries, electric vehicles and flexible loads, their controllers, the local market and the connection to the grid.
+   :align: center
+   :target: _images/citylearn-v3-overview.png
+
+   What a CityLearn study can contain: the communities, the equipment of their
+   members, the controllers, the local market and the grid.
 
 Community and sustainability
 ****************************
 
-CityLearn is an `LF Energy <https://lfenergy.org/projects/citylearn/>`_ project,
+CityLearn is an `LF Energy <https://lfenergy.org/projects/citylearn/>`_ Sandbox project,
 open source under the MIT license and developed in the open by its community.
-To take part, see :doc:`contributing`.
+To ask a question or report a problem, see :doc:`getting_help`. To take part,
+see :doc:`contributing`. :doc:`project` explains how the project is run, and
+the studies that use CityLearn are listed in :doc:`publications`.
 
 .. panels::
    :column: col-lg-12 p-2
 
-   This output is listed in the `Digital Public Goods Alliance Registry <https://digitalpublicgoods.net/registry/>`_ and contributes to the following UN `Sustainable Development Goals (SDGs) <https://sdgs.un.org/goals>`_:
+   CityLearn is listed in the `Digital Public Goods Alliance Registry <https://www.digitalpublicgoods.net/r/citylearn>`_ and contributes to the following UN `Sustainable Development Goals (SDGs) <https://sdgs.un.org/goals>`_:
 
    .. image:: ../../assets/images/un_sdg_7.png
       :alt: United Nations Sustainable Development Goal 7: Affordable and Clean Energy
@@ -65,23 +75,17 @@ To take part, see :doc:`contributing`.
       :alt: United Nations Sustainable Development Goal 11: Sustainable Cities and Communities
       :scale: 8 %
       :target: https://sdgs.un.org/goals/goal11
-      
+
    .. image:: ../../assets/images/un_sdg_13.png
       :alt: United Nations Sustainable Development Goal 13: Climate Action
       :scale: 8 %
       :target: https://sdgs.un.org/goals/goal13
 
-Applications
-************
-
-CityLearn has been utilized in the following projects and publications:
-see :doc:`publications` for studies grouped by application, and :doc:`references`
-for the bibliography.
-
 .. toctree::
    :hidden:
    :maxdepth: 2
 
+   Home <self>
    get_started
    how_it_works
    features
@@ -104,11 +108,4 @@ Cite the paper that describes the current version
    :start-at: @misc{fonseca2026citylearnv3,
    :end-before: @misc{https://doi.org/10.48550/arxiv.2012.10504,
 
-For the papers of earlier versions, see :doc:`citing`.
-
-Indices and tables
-******************
-
-* :ref:`genindex`
-* :ref:`modindex`
-* :ref:`search`
+For the papers of earlier versions, see the full :doc:`citing` page.

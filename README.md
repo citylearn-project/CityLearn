@@ -1,85 +1,58 @@
-# CityLearn
+<p align="center">
+  <a href="https://www.citylearn.net/">
+    <img src="https://raw.githubusercontent.com/citylearn-project/CityLearn/master/assets/images/citylearn-logo.svg" alt="CityLearn, an LF Energy Sandbox project" width="340">
+  </a>
+</p>
 
 [![PyPI version](https://img.shields.io/pypi/v/citylearn)](https://pypi.org/project/citylearn/)
 [![Python versions](https://img.shields.io/pypi/pyversions/citylearn)](https://pypi.org/project/citylearn/)
 [![License: MIT](https://img.shields.io/pypi/l/citylearn)](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE)
 [![Tests](https://github.com/citylearn-project/CityLearn/actions/workflows/run_tests.yml/badge.svg?branch=master)](https://github.com/citylearn-project/CityLearn/actions/workflows/run_tests.yml)
 [![Documentation](https://github.com/citylearn-project/CityLearn/actions/workflows/sphinx.yml/badge.svg?branch=master)](https://www.citylearn.net/)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18396/badge)](https://www.bestpractices.dev/projects/18396)
+[![Downloads](https://img.shields.io/pepy/dt/citylearn?label=downloads)](https://pepy.tech/projects/citylearn)
+[![GitHub stars](https://img.shields.io/github/stars/citylearn-project/CityLearn?label=stars&style=flat)](https://github.com/citylearn-project/CityLearn/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/citylearn-project/CityLearn?label=forks&style=flat)](https://github.com/citylearn-project/CityLearn/forks)
 
 CityLearn is an open-source Gymnasium environment for building energy coordination, demand response and reinforcement learning. Use it to configure renewable energy communities, run controllers and compare energy, cost and service outcomes.
 
-CityLearn v3 brings together buildings and thermal systems, PV, batteries, EVs and flexible loads with electrical limits, local energy sharing, changing members and assets, and data or equipment failures. It builds on the CityLearn community's work and the extensions developed by the Soft-CPS Research Group.
+It brings together buildings and thermal systems, PV, batteries, EVs and flexible loads with electrical limits, local energy sharing, changing members and assets, and data or equipment failures. CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) Sandbox project, developed in the open by its community.
 
-CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) project, developed in the open by its community. The [governance](https://github.com/citylearn-project/CityLearn/blob/master/GOVERNANCE.md) describes the roles in the project and how decisions are taken.
+<p align="center">
+  <a href="https://www.citylearn.net/">
+    <img src="https://raw.githubusercontent.com/citylearn-project/CityLearn/master/assets/images/citylearn-v3-overview.png" alt="CityLearn communities: buildings with heat pumps, PV, batteries, electric vehicles and flexible loads, their controllers, the local market and the grid." width="680">
+  </a>
+</p>
 
-[Documentation](https://www.citylearn.net/) · [Features](https://www.citylearn.net/guides/features.html) · [KPIs and scorecard](https://www.citylearn.net/guides/scorecard.html) · [CityLearn UI](https://citylearnui.netlify.app/)
-
-## Install
+## Get started
 
 ```console
 python -m pip install citylearn
 ```
 
-Use Python 3.10 or newer in a virtual environment. The core installation needs no PyTorch; datasets with LSTM thermal dynamics need `pip install "citylearn[dynamics]"`, the bundled SAC and MARLISA controllers `pip install "citylearn[rl]"`, and Parquet datasets `pip install "citylearn[parquet]"`. See the [installation guide](https://www.citylearn.net/installation.html) for setup and optional dependencies, including a CPU-only PyTorch, the [dependency versions of each release](https://www.citylearn.net/installation.html#version-compatibility) and [installation troubleshooting](https://www.citylearn.net/installation.html#troubleshooting-installation).
+CityLearn needs Python 3.10 or newer. The documentation takes you from there:
 
-## Configure your community
+- [Install CityLearn](https://www.citylearn.net/installation.html): the steps, and the optional dependencies.
+- [Run your first simulation](https://www.citylearn.net/quickstart.html): one day of a public community. The next pages compare the results with a reference and show how to write your own controller.
+- [What you can simulate](https://www.citylearn.net/features.html): the equipment, the markets, the limits and the failures that a community can have.
+- [Datasets and benchmarks](https://www.citylearn.net/datasets.html): the public communities to compare controllers on, and how to build your own.
+- [KPIs](https://www.citylearn.net/kpis.html): how the results are measured and compared.
+- [CityLearn UI](https://citylearnui.netlify.app/): look at the results of a simulation in the browser, or set up a new one step by step.
 
-<p align="center">
-  <a href="https://raw.githubusercontent.com/citylearn-project/CityLearn/master/assets/images/citylearn-v3-overview.png">
-    <img src="https://raw.githubusercontent.com/citylearn-project/CityLearn/master/assets/images/citylearn-v3-overview.png" alt="CityLearn v3: configurable renewable energy communities with buildings, PV, storage, EVs, flexible loads, controllers, electrical limits, demand response and community KPIs." width="680">
-  </a>
-</p>
+The full documentation is at [www.citylearn.net](https://www.citylearn.net/).
 
-The figure illustrates community configurations and services available in CityLearn. Individual scenarios can use different time resolutions; synchronized multi-community runs use a common timestep.
+## Community
 
-## Run your first simulation
+- [Getting help](https://www.citylearn.net/getting_help.html): find an answer, ask a question or report a bug.
+- [Contributing guide](https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md): contribute code, documentation or datasets. New contributors are welcome.
+- [Code of Conduct](https://github.com/citylearn-project/CityLearn/blob/master/CODE_OF_CONDUCT.md): the rules that everyone who takes part follows.
+- [Governance](https://github.com/citylearn-project/CityLearn/blob/master/GOVERNANCE.md) and [roadmap](https://github.com/citylearn-project/CityLearn/blob/master/ROADMAP.md): who decides, how, and what comes next.
+- [Security policy](https://github.com/citylearn-project/CityLearn/security/policy): report a vulnerability in private.
 
-This example downloads a public dataset on first use, runs a short episode with the built-in business-as-usual controller and prints community KPIs. It works outside a repository checkout.
+## Cite CityLearn
 
-```python
-from citylearn.agents.baseline import BusinessAsUsualAgent
-from citylearn.citylearn import CityLearnEnv
+If you use CityLearn in your work, cite the paper given under [Cite CityLearn](https://www.citylearn.net/#cite-citylearn), or use the "Cite this repository" button of GitHub. [Publications and applications](https://www.citylearn.net/publications.html) lists the studies that use it.
 
-env = CityLearnEnv(
-    "citylearn_challenge_2022_phase_all_plus_evs",
-    episode_time_steps=24,
-    interface="flat",
-    render_mode="none",
-)
-agent = BusinessAsUsualAgent(env)
-observations, info = env.reset(seed=0)
-terminated = truncated = False
+## License
 
-while not (terminated or truncated):
-    actions = agent.predict(observations)
-    observations, rewards, terminated, truncated, info = env.step(actions)
-
-kpis = env.evaluate_v2()
-selected = [
-    "district_cost_total_control_eur",
-    "district_energy_grid_total_import_control_kwh",
-    "district_ev_departure_audit_min_acceptable_service_feasible_ratio",
-    "district_electrical_service_phase_violations_energy_total_kwh",
-]
-print(kpis.loc[
-    (kpis["level"] == "district") & kpis["cost_function"].isin(selected),
-    ["cost_function", "value"],
-].to_string(index=False))
-env.close()
-```
-
-The [first-simulation guide](https://www.citylearn.net/quickstart.html) explains the loop, outputs and next steps. A runnable copy is in [examples/first_simulation.py](https://github.com/citylearn-project/CityLearn/blob/master/examples/first_simulation.py).
-
-## Learn more
-
-- [Features and configuration](https://www.citylearn.net/guides/features.html): choose assets, services, interfaces and scenario conditions.
-- [Running simulations](https://www.citylearn.net/guides/running_simulations.html): Python, CLI, datasets, exports and advanced examples.
-- [Baselines](https://www.citylearn.net/guides/baselines.html), [KPIs](https://www.citylearn.net/kpis.html) and [scorecard](https://www.citylearn.net/guides/scorecard.html): understand the reference controllers, metrics and comparisons.
-- [CityLearn UI](https://citylearnui.netlify.app/): inspect exported time series and compare results.
-- [Architecture](https://www.citylearn.net/guides/architecture.html): the main parts of CityLearn, its classes and what happens in one time step.
-- [Getting help](https://www.citylearn.net/getting_help.html): find an answer in the documentation, ask a question or report a bug.
-- [Contributing](https://www.citylearn.net/contributing.html): report issues, contribute code and find the developer guide.
-
-## Cite and contribute
-
-See [Publications and applications](https://www.citylearn.net/publications.html) and [Cite CityLearn](https://www.citylearn.net/#cite-citylearn) for studies and the published reference. CityLearn is distributed under the [MIT license](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE); its development is supported by the [project contributors](https://github.com/citylearn-project/CityLearn/graphs/contributors). New contributors are welcome: to ask a question or report a problem, see [Getting help](https://www.citylearn.net/getting_help.html), and to contribute code, documentation or datasets, start with the [contributing guide](CONTRIBUTING.md). To report a security vulnerability, follow the [security policy](https://github.com/citylearn-project/CityLearn/security/policy).
+CityLearn is distributed under the [MIT license](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE).

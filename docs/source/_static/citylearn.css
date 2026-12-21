@@ -73,3 +73,11 @@
 @media screen and (max-width: 768px) {
   .citylearn-cards-2, .citylearn-cards-3 { grid-template-columns: 1fr; }
 }
+/* Headline numbers at the top of a page. */
+.citylearn-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 20px 0 12px; }
+.citylearn-stat { padding: 14px 12px; border: 1px solid #dfe3e6; border-radius: 8px; background: #ffffff; text-align: center; }
+.citylearn-stat strong { display: block; font-size: 210%; line-height: 1.2; color: var(--citylearn-blue); }
+.citylearn-stat span { display: block; font-size: 92%; line-height: 1.4; color: #55606a; }
+@media screen and (max-width: 768px) {
+  .citylearn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

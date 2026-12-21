@@ -1,59 +1,46 @@
-# Share energy inside the community
+# Energy sharing
 
-When one building produces more solar energy than it needs, CityLearn can sell
-that surplus to the neighbours that need energy at the same moment, before any
-of it goes to the grid. The seller earns more than the grid would pay, and the
-buyer pays less than the grid would charge.
-
-This page describes the simplest form of sharing, called *settlement*. It is an
-accounting rule that CityLearn applies after each time step. Nobody bids, and
-your controller does not change.
+When one member of a community produces more solar energy than it needs,
+CityLearn can pass that surplus to the members that need energy at the same
+moment, before any of it goes to the grid. The seller earns more than the grid
+would pay, and the buyer pays less than the grid would charge. This is an
+accounting rule that CityLearn applies after each time step, called
+*settlement*: nobody bids, and the controller does not change.
 
 | | |
 |---|---|
-| On by default | No |
-| Turned on with | `community_market.enabled` in the schema |
-| New actions or observations | None |
-| New KPIs | The community bill with and without sharing, the saving and the energy traded |
+| Part of the schema | `community_market`, with `type: "settlement"` |
+| What the controller decides | Nothing new: sharing changes the bills, not the actions |
+| How it is measured | The bill of the community with and without sharing, and the energy shared |
+| Public dataset to try | `pt_rec_4` (needs the `parquet` extra) |
 
 ## How it works
 
-Without sharing, every building deals with the grid alone. It pays its own
-tariff for the energy that it imports, and the energy that it exports earns
-nothing.
+Without sharing, every member deals with the grid alone. It pays its own price
+for the energy that it imports, and the energy that it exports earns nothing.
 
 With sharing turned on, CityLearn does three things at the end of every time
 step:
 
 1. **It finds the energy that can stay in the community.** It adds up the
-   surplus of the buildings that exported and the shortfall of the buildings
-   that imported. The smaller of the two totals can be traded between
-   neighbours.
-2. **It divides that energy.** Each seller sells in proportion to what it
-   exported, and each buyer receives in proportion to what it imported.
-3. **It prices each part.** Energy traded inside the community costs a fraction
-   of the grid import price of the member, 80 % by default. The rest is traded
-   with the grid: the remaining imports pay the normal tariff, and the
-   remaining exports receive the export price that you set.
+   surplus of the members that export and the needs of the members that
+   import. The smaller of the two totals is shared.
+2. **It divides that energy.** Each seller provides a share in proportion to
+   its surplus. The buyers receive equal shares, but none receives more than it
+   needs, and what one cannot take goes to the others.
+3. **It prices each part.** For the energy that it shares, a member pays or
+   receives a fraction of its own grid import price, 80 % by default. The rest
+   is traded with the grid: the remaining imports pay the normal price, and the
+   remaining exports receive the export price set in the schema, zero by
+   default.
 
 The physical simulation is the same with and without sharing. For the same
 actions, the batteries, the heat pumps and the chargers behave as before, and
 only the bills change.
 
-## When to use it
+## In the schema
 
-Use settlement when the members of a community share their surplus and the
-bills are computed afterwards. It answers the question "how much does this
-community save by sharing?" for any controller, because the controller needs no
-change.
-
-Choose the
-[peer-to-peer market](community_market_modes.md#step-ahead-p2p-uniform-double-auction)
-instead when the controllers must decide prices and quantities themselves.
-
-## Turn it on
-
-Add this block to the schema, the file that describes your community:
+This excerpt is from `pt_rec_4`, a renewable energy community of four homes:
 
 ```json
 {
@@ -62,8 +49,7 @@ Add this block to the schema, the file that describes your community:
     "type": "settlement",
     "attributes": {
       "local_price_ratio_to_grid_import": 0.8,
-      "settlement_version": 2,
-      "grid_export_price": 0.04
+      "grid_export_price": 0.0
     }
   }
 }
@@ -71,17 +57,50 @@ Add this block to the schema, the file that describes your community:
 
 | Key | What it means |
 |---|---|
-| `enabled` | The switch. With `false`, or with no block at all, every building deals with the grid alone. |
+| `enabled` | The switch. With `false`, or with no block at all, every member deals with the grid alone. |
 | `type` | The kind of sharing. `"settlement"` is the one that this page describes. |
-| `local_price_ratio_to_grid_import` | The price of the energy traded inside the community, as a fraction of the grid import price. A number from 0 to 1; the default is 0.8. |
+| `local_price_ratio_to_grid_import` | The price of the energy shared, as a fraction of the grid import price. A number from 0 to 1; the default is 0.8. |
 | `grid_export_price` | What the grid pays for the surplus that the community could not use, in EUR/kWh. The default is 0. |
 | `settlement_version` | `2` lets the grid pay for exports. With the default, `1`, exports to the grid earn nothing and `grid_export_price` must stay at 0. |
 
-## Try it
+Two more keys change the rule for some members: `tariff_files` gives a member
+its own prices for each time step, in place of the single ratio, and
+`import_member_weights` gives some buyers a larger share of the energy shared.
 
-This example runs one day of a public community with the business-as-usual
-controller and prints the bill with and without sharing. It runs with the core
-installation.
+## What the controller sees and does
+
+Sharing adds no action and no observation. A controller that works without
+sharing works with it. A reward based on the bill, such as `CostReward`,
+receives the bill after sharing.
+
+## What it is not
+
+- **Not a market.** Nobody bids, and the price follows a fixed rule. When the
+  controllers must decide prices and quantities themselves, use the
+  [peer-to-peer market](community_market_modes.md).
+- **One kind of sharing in each community.** A community uses the grid alone,
+  settlement, the peer-to-peer market or a rule of your own. They cannot be
+  combined. With [several communities](feature_several_communities.md), each
+  community chooses its own.
+- **No network between the members.** Any member can supply any other:
+  settlement does not look at the lines between them or at their limits.
+
+## How it is measured
+
+The [community market](kpis_reference.md#community-market) family compares two
+bills for the same energy flows: the bill with sharing,
+`district_cost_community_market_settled_total_eur`, and the bill if every member
+had dealt with the grid alone,
+`district_cost_community_market_counterfactual_total_eur`. The difference is the
+saving, `district_cost_community_market_savings_total_eur`, and
+`district_energy_grid_community_market_local_traded_total_kwh` is the energy
+shared. The three bills also exist for each member, with `building` in place
+of `district`. In these names, `district` means the whole community.
+
+This example runs one day of `citylearn_challenge_2022_phase_all_plus_evs`
+with sharing turned on and the business-as-usual controller, and prints these
+four KPIs. It sets `settlement_version` to 2 so that the grid pays 0.04 EUR/kWh
+for exports. It runs with the core installation.
 
 ```python
 from citylearn.agents.baseline import BusinessAsUsualAgent
@@ -134,46 +153,20 @@ It prints:
 district_energy_grid_community_market_local_traded_total_kwh 101.844670
 ```
 
-| Result | Meaning |
-|---|---|
-| `..._counterfactual_total_eur` | The bill of the community if every member had bought from and sold to the grid alone. |
-| `..._settled_total_eur` | The bill of the community with sharing. |
-| `..._savings_total_eur` | The difference between the two. |
-| `..._local_traded_total_kwh` | The energy that the members traded among themselves. |
-
-In the names of the indicators, `district` means the whole community.
-
-On this day the members traded 101.8 kWh among themselves. The community paid
-112.66 EUR instead of 122.97 EUR, a saving of 10.31 EUR, or about 8 %. The
-controller did nothing different.
+On this day the members shared 101.8 kWh. The community paid 112.66 EUR
+instead of 122.97 EUR, a saving of 10.31 EUR, or about 8 %. The controller did
+nothing different.
 
 The file is
 [`examples/share_energy_in_the_community.py`](https://github.com/citylearn-project/CityLearn/blob/master/examples/share_energy_in_the_community.py).
 
-## What it adds
-
-- **Actions and observations:** none. A controller that works without sharing
-  works with it.
-- **KPIs:** the bill with sharing, the bill without it, the saving and the
-  energy traded, for the community and for each member. The
-  [KPI reference](kpis_reference.md) lists them.
-
-## Works with, and limits
-
-- **One kind of sharing in each community.** A community uses the grid alone,
-  settlement, the peer-to-peer market or your own rule. They cannot be
-  combined.
-- **Several communities.** In a
-  [multi-community run](multi_community_reference.md), each community chooses
-  its own kind of sharing.
-- **A different price for each member.** `tariff_files` gives a member its own
-  prices for each time step, in place of the single ratio.
-- **Uneven shares.** `import_member_weights` gives some buyers a larger share
-  of the local energy.
-
 ## All the options
 
 - [Settlement attributes](schema_reference.md#settlement-attributes-settlementmechanism)
-  lists every key, its default and its unit.
-- [Community market and settlement modes](community_market_modes.md) explains
-  the rules in full, the peer-to-peer market and how to write your own rule.
+  in the schema reference, with every key, its default and its unit.
+- [Community market](kpis_reference.md#community-market) in the KPIs reference,
+  with the rule of settlement written as formulas.
+
+## Next
+
+[Peer-to-peer market](community_market_modes.md)

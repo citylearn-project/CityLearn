@@ -1,44 +1,36 @@
-# Robustness Reference
+# Robustness reference
 
-Robustness is optional and dataset-driven. If `schema["robustness"]["enabled"]` is missing or `false`, `CityLearnEnv` behaves as before.
+This page lists the faults that CityLearn can apply during a run: the columns of the events file, the modes
+of each module, what each fault changes and what the controller sees of it. [Faults and missing data](feature_faults.md)
+explains the idea, and the [schema reference](schema_reference.md#robustness) gives the `robustness` keys that
+turn faults on. If `robustness.enabled` is missing or `false`, no fault is applied.
 
-## Schema
+## Observation contract
 
-```json
-"robustness": {
-  "enabled": true,
-  "events_file": "robustness_events.csv",
-  "random_seed": 0,
-  "missing_replacement_value": -9999.0,
-  "modules": {
-    "observations": {"enabled": true},
-    "forecasts": {"enabled": true},
-    "actions": {"enabled": true},
-    "assets": {"enabled": true}
-  },
-  "agent_observation_contract": {
-    "mode": "known_faults",
-    "features": {}
-  }
-}
-```
+`robustness.agent_observation_contract.mode` decides what the controller is told about faults.
 
-`events_file` may be CSV or Parquet and is resolved relative to the dataset root. `agent_observation_contract.mode` defaults to `"known_faults"` (the agent receives `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]` when enabled). Under `"hidden_faults"` (entity interface only), `robustness` and `runtime_status` metadata are withheld and every entity feature not listed in `agent_observation_contract.features` is masked to `-9999.0` (see [Schema Reference: Robustness](schema_reference.md#robustness)).
-
-## Events File
-
-| Column | Meaning |
+| Mode | What the controller sees |
 |---|---|
-| `event_id` | Stable event identifier used in metadata and audits. |
-| `module` | `observation`, `forecast`, `action` or `asset`. |
-| `target_type` | `district`, `building`, `storage`, `charger`, `ev`, `pv` or `deferrable_appliance`. |
-| `target_id` | Entity id/name, or `*` for compatible targets. |
-| `target_feature` | Feature/action name. For assets use `telemetry`, `control` or `both`. |
-| `start_time_step`, `end_time_step` | Inclusive global timestep window. |
-| `mode` | Module-specific perturbation mode. |
-| `value`, `std`, `min_value`, `max_value` | Optional mode parameters. |
-| `replacement_value` | Missing/telemetry sentinel; defaults to `missing_replacement_value`. |
-| `delay_steps` | Action delay horizon; defaults to `1`. |
+| `known_faults` (default) | Every observation, with the faults applied. With the entity interface, also `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]`, whose active events give their start but not their `end_time_step`. |
+| `hidden_faults` | Entity interface only. `agent_observation_contract.features` maps each entity table to the columns the controller may read; every other column is set to `-9999.0`. `meta` keeps only the time, specification and topology-version keys and an `agent_observation_contract` entry that names the mode, and `step()` adds no `entity_action_execution` or `topology_events_applied` to `info`. `features` must name at least one column, no `robustness_*` or `fault_*` column, and no two columns that report the same measurement. |
+
+## Events file
+
+`events_file` is a CSV or Parquet file, resolved from the dataset's `root_directory`, with one row per event.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `event_id` | string | Unique event id, used in metadata and audits. |
+| `module` | `observation`, `forecast`, `action`, `asset` | What the event perturbs. |
+| `target_type` | `district`, `building`, `storage`, `charger`, `ev`, `pv`, `deferrable_appliance` | Kind of entity targeted. |
+| `target_id` | id or `*` | Entity id or name, or `*` (also an empty cell) for every compatible target. |
+| `target_feature` | name or `*` | Feature or action name (empty means `*`). For assets: `telemetry`, `control` or `both`. |
+| `start_time_step`, `end_time_step` | global time step | Inclusive window, at least 0. |
+| `mode` | see [Modes](robustness_reference.md#modes) | Perturbation of the module. |
+| `value`, `std`, `min_value`, `max_value` | number | Optional mode parameters (`std` at least 0, `min_value <= max_value`). |
+| `replacement_value` | number | Value written by `missing` events and for unavailable telemetry; defaults to `missing_replacement_value`. |
+| `delay_steps` | count | Delay of `delay` action events; defaults to `1`. |
+| `event_domain` | `ASSET_AVAILABILITY`, `SENSOR_CHANNEL`, `ACTUATOR_CHANNEL`, `COMMUNICATION_LINK`, `VALUE_QUALITY` | Optional; the runtime-status domain of the event, derived from the module and mode when empty. |
 
 ## Modes
 
@@ -56,11 +48,11 @@ For `action` events, `dropout` and `stuck` hold the last applied setpoint receiv
 
 The baselines in `citylearn.agents.baseline` read entity observations under both interfaces. Under the flat interface, `predict(observations)` applies the step's observation events to those entity observations as the entity interface does, so a baseline run as a controller takes the same actions under both interfaces. This draws from no random stream (noise is a function of `random_seed`, the event, the step and the target), records nothing in the robustness history or KPIs and leaves the flat observations unchanged. When robustness is enabled, the native business-as-usual sidecar of `evaluate_v2()` also receives the environment's robustness observation view at every step (as well as its action and asset faults), matching an external `BusinessAsUsualAgent(env)` rollout on the same scenario.
 
-An escalator action (flat interface only) is a `building` target whose `target_feature` is the action name, `escalator_<id>`; an `action` event on it changes the state requested from that escalator.
+An escalator action is a `building` target whose `target_feature` is the action name, `escalator_<id>`; an `action` event on it changes the state requested from that escalator.
 
 A PV array has no action. An `asset` event on a `pv` target with `target_feature` `control` or `both` takes the array out of service: it generates nothing during the event, so net consumption, cost, emissions, energy provenance and PV KPIs all use zero generation for those steps. The business-as-usual reference sees the same outage. With `telemetry` only the PV keeps generating and only its observations are hidden.
 
-## Entity Diagnostics
+## Entity diagnostics
 
 Enable the diagnostic bundle when using entity observations:
 
@@ -70,10 +62,12 @@ Enable the diagnostic bundle when using entity observations:
 }
 ```
 
-This adds district features for active state, previous-step corruption counts and active asset outages. Lightweight metadata is also exposed in `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]`. Under `known_faults`, agent-facing `runtime_status["active_events"]` records expose `start_time_step` and `active_duration_steps` but withhold `end_time_step` so future fault recovery times are never leaked to controllers; internal event tracking retains `end_time_step` for execution, history and audits.
+This adds features to the `district` table for active state, previous-step corruption counts and active asset outages. Lightweight metadata is also exposed in `observations["meta"]["robustness"]` and `observations["meta"]["runtime_status"]`. Under `known_faults`, agent-facing `runtime_status["active_events"]` records expose `start_time_step` and `active_duration_steps` but withhold `end_time_step` so future fault recovery times are never leaked to controllers; internal event tracking retains `end_time_step` for execution, history and audits.
 
 ## KPIs
 
-When robustness is enabled, `evaluate_v2()` adds district/building counters for event count, active timesteps, observation/forecast/action corruptions, asset unavailable applications, missing observations and action dropouts.
+When robustness is enabled, `evaluate_v2()` adds counters, for each building and for the community, of events, active steps,
+corrupted observations, forecasts and actions, asset outages, missing observations and action dropouts. The
+[KPIs reference](kpis_reference.md#robustness) defines them.
 
-In `MultiCommunityEnv`, robustness stays independent per child community. Portfolio rows aggregate robustness `_count` KPIs in the same way as other count KPIs.
+In `MultiCommunityEnv`, each community applies its own faults, and the portfolio sums the robustness `_count` KPIs like any other count.

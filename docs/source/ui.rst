@@ -2,116 +2,115 @@
 CityLearn UI
 ============
 
-CityLearn UI opens exported simulation folders in a browser. Use it to inspect
-time series, read the decision scorecard and compare runs at community, building
-and component level.
+CityLearn UI opens the results of a simulation in a browser. Use it to look at
+the time series, read the decision scorecard and compare runs, for the
+community, for each building and for each device. You need a run exported to a
+folder; this page shows how to make one.
 
 * `Open CityLearn UI <https://citylearnui.netlify.app/>`_
 * `Source code and local setup <https://github.com/Soft-CPS-Research-Group/citylearn-ui>`_
 
-The interface reads CSV and Parquet exports locally in the browser. Simulation setup, schemas and
-controller execution remain in Python or the CLI. For configuration, start with
-:doc:`guides/features` and :doc:`overview/schema`.
+The UI reads the CSV and Parquet files in your browser; it does not run
+simulations. You run them in Python or with the command line. The UI can also
+help you set one up: **Create a new simulation** builds a ``schema.json`` step
+by step and gives you a Python script to run it on your machine.
 
-Export a complete run
-=====================
+Export a run
+============
 
-This example runs 48 hourly states with the business-as-usual controller and
-exports both time series and KPIs. It uses a public dataset available through
-the installed CityLearn package.
-The initial state comes from ``reset()``; the 47 subsequent transitions produce
-47 time-series rows.
+This script runs two days of a public community, 48 hourly states, with the
+business-as-usual controller, and exports the time series and the KPIs:
 
 .. literalinclude:: ../../examples/export_for_ui.py
    :language: python
 
-The script prints the exact folder to import, normally
-``outputs/ui_exports/bau_48h`` below the working directory. Each run should have
-its own session name: reusing a name also reuses its export folder.
+It prints the folder to import, ``outputs/ui_exports/bau_48h`` below the
+working directory. The first state comes from ``reset()``, so the 47 steps
+after it give 47 rows in each time series.
 
-Choose an export mode
----------------------
+The folder holds ``exported_kpis.csv``, its manifest and one
+``exported_data_*_ep0.csv`` file for the community, the prices, the
+business-as-usual run, each building, each device and each EV. Keep the file
+names: the UI reads them to know what each file holds.
+Give each run its own ``render_session_name``: a name used again writes into
+the same folder.
 
-* ``render_mode="end"`` buffers the episode and writes the histories and final
-  KPIs when it finishes. This is convenient for short interactive experiments.
-* ``render_mode="during"`` writes the time series as the simulation advances
-  and exports the final KPIs at episode completion. Use this to avoid buffering
-  a long episode's export rows in memory.
-* ``render_mode="none"`` disables automatic file export. After the episode,
-  ``env.export_final_kpis(export_business_as_usual_timeseries=False)`` writes
-  a KPI-only result to the configured session folder. Import the directory
-  reported by ``env.new_folder_path`` to use the UI's KPIs view; there will be
-  no time-series data for that run.
-
-Use an absolute ``render_directory``, as in the example, to choose an explicit
-output location. The exported folder contains ``exported_kpis.csv`` and
-``exported_data_*_ep0.csv`` files for the available buildings, devices and
-community. Keep the filenames unchanged so the UI can identify their contents.
-The single-community KPI export is a wide table with a ``KPI`` column and one
-numeric column per scope. Its adjacent ``exported_kpis.manifest.json`` contains
-``kpi_definitions``. The Python ``evaluate_v2()`` result and the multi-community
-KPI CSV are long tables with ``unit`` and ``description`` columns.
+`Save the results to files
+<https://www.citylearn.net/guides/running_simulations.html#save-the-results-to-files>`__
+explains the other ways to export. A run exported without time series, with
+``export_final_kpis()`` only, opens in the **KPIs** view only.
 
 Import and explore
 ==================
 
-1. Open the UI and click **Choose folders**.
-2. Choose the printed run directory, or a parent directory containing several
-   run folders. Use **Add folders** to import more results later.
-3. Select a simulation in the left-hand list.
+1. Open the UI, choose **Visualize results**, then click **Choose folders**.
+2. Choose the printed folder, or a parent folder that holds several runs. Use
+   **Add folders** to import more results later.
+3. Select a simulation in the list on the left.
 4. Switch between **Timeseries** and **KPIs** above the results.
 
 Timeseries
 ----------
 
-Choose an episode and then **Community**, a building, or an available component
-in the result tree. The chart shows the columns exported for that selection.
-Use the date range and granularity controls to inspect a period, and the series
-buttons to show or hide individual signals. Ctrl/Cmd- or Shift-click buildings
-to compare them side by side.
+Choose an episode, then **Community**, a building or one of its devices in the
+result tree. The chart shows the columns exported for that selection. Use the
+date range and granularity controls to look at a period, and the series buttons
+to show or hide each signal. Ctrl/Cmd-click or Shift-click buildings to compare
+them side by side.
 
 .. figure:: _static/ui/v3-timeseries.png
-   :alt: Current CityLearn UI displaying community electricity consumption and PV generation from the public BAU example.
+   :alt: CityLearn UI displaying community electricity consumption and PV generation from the business-as-usual example.
    :align: center
 
-   Time-series exploration of the exported public example.
+   The time series of the exported example.
 
 KPIs and the decision scorecard
 -------------------------------
 
-The **KPIs** tab provides a community/building scope selector, a **Decision
-scorecard**, a larger **Selected KPIs** list and an expandable **All KPI
-drill-down**. Start with cost, EV service, electrical violations, battery
-throughput and solar use; open the full table when a result needs closer
-inspection.
+The **KPIs** tab has a selector for the community or a building, a **Decision
+scorecard**, a longer **Selected KPIs** list and an **All KPI drill-down** that
+opens on request. Start with the cost, the EV service, the electrical
+violations, the battery throughput and the use of solar energy; open the full
+table when a result needs a closer look.
 
 .. figure:: _static/ui/v3-scorecard.png
-   :alt: Current CityLearn UI showing the decision scorecard and building scope selector.
+   :alt: CityLearn UI showing the decision scorecard and the building selector.
    :align: center
 
-   Scorecard for the same business-as-usual run. Minimum EV service and target
-   accuracy are separate measures: meeting a minimum does not imply ending
-   inside the target tolerance band.
+   The scorecard of the same run. Minimum EV service and target accuracy are
+   separate measures: an EV that leaves with its minimum charge may still end
+   outside the target band.
 
-The UI presents the exported values; KPI definitions belong to the simulator's
-:doc:`kpis` catalogue. See :doc:`guides/scorecard` for interpretation and
-:doc:`guides/baselines` for the meaning of the native BAU reference.
+The UI shows the values that CityLearn exported; :doc:`kpis` defines them.
+:doc:`guides/scorecard` explains how to read the scorecard, and
+:doc:`overview/baselines` what the business-as-usual reference is.
 
 Compare runs
 ============
 
-Import at least two simulations, then click **Compare simulations**.
-Use the imported list on the left to include or exclude runs. The first
-included run in that list becomes the **Compare baseline**. This is a display
-reference, distinct from the native business-as-usual comparison already
-included in a run's exported KPIs.
+Import at least two simulations, then click **Compare simulations**. Use the
+list on the left to include or exclude runs. The first run included in that
+list becomes the **Compare baseline**. It is only a reference for the display,
+not the business-as-usual comparison that each run already holds in its KPIs.
 
-Compare runs with matching input data, episode, timestep and service requirements.
-Read the metric's units and direction together with its delta: lower cost is
-desirable, while higher departure-service coverage is desirable. Some indicators,
-such as battery throughput, need to be interpreted alongside cost and service.
+Compare runs with the same data, days, time step and service requirements;
+`Comparing two exported runs
+<https://www.citylearn.net/guides/running_simulations.html#comparing-two-exported-runs>`__
+checks this for you. Read the unit and the direction of each KPI with its
+difference: a lower cost is better, and a higher share of EVs served is better.
+Some KPIs, such as the battery throughput, only make sense next to the cost and
+the service.
 
-The interface is developed in the
-`CityLearn UI repository <https://github.com/Soft-CPS-Research-Group/citylearn-ui>`_.
-Report interface issues there; report simulation or KPI issues in the
+Report a problem
+================
+
+Report problems with the interface in the
+`CityLearn UI repository <https://github.com/Soft-CPS-Research-Group/citylearn-ui>`_,
+and problems with the simulation or the KPIs in the
 `CityLearn repository <https://github.com/citylearn-project/CityLearn/issues>`_.
+
+See also
+========
+
+* :doc:`guides/running_simulations`, to run and export simulations.
+* :doc:`read_results`, to read the KPIs in Python.

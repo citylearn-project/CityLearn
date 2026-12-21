@@ -9,11 +9,12 @@ Each line of the directive describes one card::
        :numbered:
 
        installation | Install CityLearn | One command, in a virtual environment.
-       guides/features#demand-response-requests | Demand response | Requests to follow. | calendar
+       guides/feature_demand_response | Demand response | Requests to follow. | requests
 
 The first field is a page of the site, with an optional section; the build
 fails when that page does not exist. The optional last field names an icon in
-``_static/icons``.
+``_static/icons``. With ``:numbered:``, ``:start:`` gives the first number, so
+that the numbers run on across several groups of cards.
 """
 
 import posixpath
@@ -28,13 +29,14 @@ class CityLearnCards(Directive):
     option_spec = {
         'columns': lambda value: directives.choice(value, ('1', '2', '3')),
         'numbered': directives.flag,
+        'start': directives.positive_int,
     }
 
     def run(self):
         env = self.state.document.settings.env
         here = posixpath.dirname(env.docname)
         cards = []
-        number = 0
+        number = self.options.get('start', 1) - 1
 
         for line in self.content:
             if not line.strip():

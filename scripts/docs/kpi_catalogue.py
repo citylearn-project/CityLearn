@@ -4,7 +4,7 @@
 """Generate the KPI catalogue page from citylearn/misc/kpi_catalogue.yml.
 
 The catalogue lists every KPI name that `evaluate_v2()` emits, grouped by family, with a one-line
-definition. The equations live in the KPI reference page, which the
+definition. The equations live in the KPIs reference page, which the
 catalogue links to. `tests/test_kpi_catalogue.py` checks that the catalogue covers every emitted
 name and that the committed page matches this generator.
 
@@ -28,11 +28,10 @@ TEXT = {
     "en": {
         "title": "KPI catalogue",
         "intro": [
-            "This page lists every KPI name that `evaluate_v2()` emits, grouped by family, with a short",
-            "definition. It is generated from `citylearn/misc/kpi_catalogue.yml` by `scripts/docs/kpi_catalogue.py`,",
-            "and a test checks that every name the simulator emits is listed here. The equations, the",
-            "district aggregation and the undefined-value rules of each family are in the",
-            "[KPI reference](kpis_reference.md), which each family links to.",
+            "Every KPI name that `evaluate_v2()` can return, grouped by family, with a short definition.",
+            "[KPIs](https://www.citylearn.net/kpis.html) explains what a KPI is and which ones to start with.",
+            "The formulas, how the rows of the community are added up and the rules for undefined values",
+            "of each family are in the [KPIs reference](kpis_reference.md), which each family links to.",
             "",
             "Names read `<level>_<family>_<subfamily>_<metric>[_<variant>]_<unit>`. The level is",
             "`building` or `district`; `MultiCommunityEnv` adds `portfolio` rows built from the district",

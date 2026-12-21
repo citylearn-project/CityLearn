@@ -2,22 +2,27 @@
 Contribute
 ==========
 
-CityLearn is developed in the open, and changes to the code, the datasets and
-the documentation are welcome. These pages are for the people who make them.
+Anyone can help to improve CityLearn: report a problem, correct a page, add a
+dataset or a feature. These pages explain how to propose a change, how to check
+it and how the code is organised. Start with :doc:`contributing`.
 
 .. citylearn-cards::
-   :columns: 1
+   :columns: 2
 
-   contributing | Contributing | How to report a problem, propose a change and send it.
-   guides/developer_guide | Developer guide | Set up the code, run the tests and follow the conventions.
-   guides/architecture | Architecture | How the code is organised.
-   guides/validation | Validation and performance | What is tested and how fast it runs.
+   contributing | How to contribute | How to report a problem, propose a change and send it.
+   contributing_with_agents | Contributing with an AI agent | What you are responsible for, and the file that gives the agent its context.
+   guides/developer_guide | Developer guide | Set up the code, run the checks and follow the coding rules.
+   guides/architecture | Architecture | The parts of CityLearn, its main classes and what happens in one time step.
+   guides/validation | Validation and performance | The simulation audits, the physics checks and the measured results of each release.
+   guides/publishing | Publishing a release | For the committers: how a release is prepared and published.
 
 .. toctree::
    :hidden:
    :maxdepth: 1
 
    contributing
+   contributing_with_agents
    guides/developer_guide
    guides/architecture
    guides/validation
+   guides/publishing

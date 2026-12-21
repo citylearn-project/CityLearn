@@ -23,23 +23,52 @@ or several communities.
    :alt: Four scales: one device, one building, one community and several communities, with the same loop of observing, acting and evaluating.
    :align: center
 
-Each part has its own page.
+Each idea has one page, and the pages follow each other in this order.
+
+.. rubric:: The community
 
 .. citylearn-cards::
    :columns: 2
+   :numbered:
 
-   overview/index | Core concepts | The environment, the schema, the observations, the actions and the rewards.
-   guides/interfaces_flat_entity | Flat and entity interfaces | Two ways for a controller to read and write the same simulation.
-   guides/baselines | Baselines | The references that a controller is compared with.
-   kpis | KPIs | What CityLearn measures and how to read it.
-   glossary | Glossary | The terms used in the documentation.
+   overview/environment | The community and the simulation | Members, equipment and time steps, and what happens in one step.
+   overview/schema | The schema | The file that describes the community, and how to change it.
+
+.. rubric:: The controller
+
+.. citylearn-cards::
+   :columns: 2
+   :numbered:
+   :start: 3
+
+   overview/observations | Observations | What a controller can read at each time step.
+   overview/actions | Actions | What a controller can ask each device to do.
+   overview/agents | Controllers | The part that decides: rules, learning or your own code.
+   overview/reward_function | Rewards | The signal that a learning controller tries to raise.
+
+.. rubric:: The results
+
+.. citylearn-cards::
+   :columns: 2
+   :numbered:
+   :start: 7
+
+   overview/baselines | Baselines | The references that a controller is compared with.
+   kpis | KPIs | What CityLearn measures, family by family, and how to read it.
+
+Pages 1 to 6 share one example, ``examples/core_concepts.py`` in the
+repository, on the dataset of the :doc:`get_started` guide. Each page shows
+its part of it and what it prints.
 
 .. toctree::
    :hidden:
    :maxdepth: 2
 
-   overview/index
-   guides/interfaces_flat_entity
-   guides/baselines
+   overview/environment
+   overview/schema
+   overview/observations
+   overview/actions
+   overview/agents
+   overview/reward_function
+   overview/baselines
    kpis
-   glossary

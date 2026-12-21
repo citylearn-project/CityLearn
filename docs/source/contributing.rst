@@ -1,9 +1,10 @@
-============
-Contributing
-============
+=================
+How to contribute
+=================
 
 CityLearn is an open-source project hosted by `LF Energy <https://lfenergy.org/projects/citylearn/>`_.
 Contributions of every size are welcome, from a corrected typo to a new feature.
+This page tells you where to start.
 
 .. list-table::
    :header-rows: 1
@@ -15,11 +16,13 @@ Contributions of every size are welcome, from a corrected typo to a new feature.
      - :doc:`getting_help`
    * - Report a security vulnerability
      - `Security policy <https://github.com/citylearn-project/CityLearn/security/policy>`_. Report it privately, never in a public issue.
+   * - Find a first issue to work on
+     - The issues labelled `good first issue <https://github.com/citylearn-project/CityLearn/labels/good%20first%20issue>`_
    * - Change the code, the documentation or a dataset
      - `Contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_
    * - Find every check, the coding rules and the documentation build
      - :doc:`guides/developer_guide`
-   * - Choose simulation audits and find measured results
+   * - Run the larger simulation checks and find the measured results
      - :doc:`guides/validation`
 
 The `contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_
@@ -33,8 +36,8 @@ Everyone who takes part in the project follows the
 Contributors
 ************
 
-CityLearn exists thanks to the people below, in alphabetical order, who wrote code, advised the project or tested it
-since 2019.
+CityLearn exists thanks to the people below, who wrote code, advised the project
+or tested it since 2019. They are listed in alphabetical order.
 
 .. hlist::
    :columns: 3
@@ -51,6 +54,7 @@ since 2019.
    * `Han Li <https://eta.lbl.gov/people/han-li>`_
    * Hyun Park
    * `Jan Drgona <https://www.pnnl.gov/people/jan-drgona>`_
+   * `Jorge Montalvo <https://github.com/jmontalvo94>`_
    * `Jose Vazquez-Canteli <https://www.linkedin.com/in/josé-ramón-vázquez-canteli-44392917>`_
    * `June Young Park <https://www.uta.edu/academics/faculty/profile?username=parkjy>`_
    * `Kaitlyn Ng <https://www.linkedin.com/in/kaitlynng9>`_
@@ -69,7 +73,14 @@ since 2019.
    * `Yara Almilaify <https://www.linkedin.com/in/yara-almilaify>`_
    * `Zoltan Nagy <https://www.ie-lab.org>`_
 
-The `committers file <https://github.com/citylearn-project/CityLearn/blob/master/COMMITTERS.csv>`_ lists who maintains
-the project today, and the `governance <https://github.com/citylearn-project/CityLearn/blob/master/GOVERNANCE.md>`_
-describes the roles. GitHub keeps the `list of everyone who has committed
-<https://github.com/citylearn-project/CityLearn/graphs/contributors>`_.
+The `committers file <https://github.com/citylearn-project/CityLearn/blob/master/COMMITTERS.csv>`_
+lists who maintains the project today and the emeritus committers, and the
+`governance <https://github.com/citylearn-project/CityLearn/blob/master/GOVERNANCE.md>`_
+describes the roles. GitHub keeps the
+`list of everyone who has committed <https://github.com/citylearn-project/CityLearn/graphs/contributors>`_.
+
+Next
+****
+
+:doc:`contributing_with_agents`, if an AI agent helps you. Otherwise, go on to
+the :doc:`guides/developer_guide`.

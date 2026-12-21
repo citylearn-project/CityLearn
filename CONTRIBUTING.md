@@ -71,7 +71,8 @@ Two terms appear in this guide:
 ## Make a small change
 
 **A text fix.** On the website, select **Edit on GitHub** at the top of the
-page. In the repository, open the file and select the pencil icon. GitHub
+page, then the pencil icon. In the repository, open the file and select the
+pencil icon. GitHub
 creates the fork and the branch, and it signs off the commit for you. Then open
 the pull request. The automatic checks verify the change, so you run nothing on
 your machine. One page is generated and cannot be edited this way:
@@ -108,9 +109,10 @@ your machine. One page is generated and cannot be edited this way:
    dependent pull requests only when the issue agreed on it.
 4. **Keep earlier results reproducible.** If your change alters a result or an
    existing KPI on a bundled dataset, keep the earlier behaviour available
-   through a versioned setting, and add a note under `## Unreleased` in
-   [docs/migration.md](docs/migration.md). Create that heading above the newest
-   `## Upgrade from ...` section when it does not exist. A new KPI also needs
+   through a versioned setting, and write an upgrade note in the pull request
+   description, under "Does it change simulation results?": what changes and
+   which setting keeps the earlier behaviour. The maintainers add it to the
+   [migration guide](docs/migration.md) when they prepare the release. A new KPI also needs
    a version: raise the KPI definition version (`KPI_DEFINITION_VERSION` in
    `citylearn/internal/provenance.py`), which every KPI table and export
    manifest records. A new optional feature that is off by default and leaves
@@ -210,7 +212,7 @@ request in each issue, and name the part of the project that it concerns, with
 the words of the labels below.
 
 **Labels** are added by the maintainers. The template sets the type: `bug`,
-`enhancement`, `documentation` or `question`. Two groups of labels say what the
+`enhancement` or `question`. Two groups of labels say what the
 issue concerns:
 
 | Group | Labels |
@@ -249,8 +251,10 @@ The label `good first issue` marks an issue that suits a first contribution, and
   every page that describes what you changed, in the same pull request, and
   document each new option where a user looks for it: what it does, its default,
   its unit and an example. The documentation is written in English.
-- **No edit to `docs/releases.md`.** Maintainers compile the release notes when
-  they prepare a release, which prevents conflicts between open pull requests.
+- **No edit to `docs/releases.md` or `docs/migration.md`.** Maintainers compile
+  the release notes and the upgrade notes when they prepare a release, from the
+  descriptions of the pull requests, which prevents conflicts between open pull
+  requests.
 
 ## After you open a pull request
 

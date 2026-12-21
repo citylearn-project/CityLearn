@@ -1,58 +1,101 @@
-===========
-Environment
-===========
+================================
+The community and the simulation
+================================
 
-A CityLearn environment combines buildings, devices, input time series and a
-controller interface. The schema selects the equipment and services present in
-each scenario. At every timestep, controllers receive observations and return
-actions; the environment applies those actions, advances device and service
-states, and returns observations, rewards and episode status.
+CityLearn simulates a community of buildings, one time step after another. At
+each step a controller decides what the equipment does, and CityLearn works out
+what happens: how much energy each building uses, what it costs and what it
+leaves for the next step.
 
-Buildings and devices
-=====================
+.. list-table::
+   :header-rows: 0
+   :widths: 24 76
 
-Buildings have non-shiftable electricity demand and may include PV, batteries,
-EV chargers, flexible appliances and cooling, heating or domestic-hot-water
-systems. Heat pumps and electric heaters supply thermal demand; thermal storage
-shifts part of that supply in time. The diagram below describes the building's
-thermal and electrical energy paths.
+   * - **Community**
+     - The buildings that are simulated together. CityLearn calls it the
+       *district* in the code and in the names of the KPIs.
+   * - **Member**
+     - One building of the community, with its loads and its equipment.
+   * - **Equipment**
+     - What a building has: solar panels, a battery, chargers for electric
+       vehicles, flexible appliances, heat pumps and heaters with their storage
+       tanks, and escalators. Each has a page in :doc:`../features`.
+   * - **Time step**
+     - The length of one decision, one hour in most public datasets.
+   * - **Episode**
+     - One run from the first time step to the last.
 
-.. image:: ../../../assets/images/environment.jpg
-   :alt: Building thermal and electrical devices, energy flows and the controller interface.
+What happens in one time step
+*****************************
+
+1. The controller reads the observations: the weather, the price, the state of
+   each piece of equipment.
+2. It sends an action to each device that it controls.
+3. CityLearn applies each action as far as the equipment and the electrical
+   limits allow.
+4. Each building adds up its loads, its generation and its storage. Members
+   share energy if the community does, and the rest is bought from or sold to
+   the grid.
+5. CityLearn records the results, gives the reward (the score that a learning
+   controller learns from) and moves to the next time step.
+
+.. figure:: ../../../assets/images/citylearn-operation.png
+   :width: 560px
+   :class: citylearn-overview
+   :alt: Time series, requests and events enter a renewable energy community. Each site has a controller that receives observations and requests actions. The sites share energy locally, exchange the rest with the grid and produce evaluation records.
    :align: center
+   :target: ../_images/citylearn-operation.png
 
-Thermal demand can come from precomputed or measured profiles. Dynamic-temperature
-building models instead use a learned temperature model to relate supplied
-heating or cooling to indoor conditions :cite:p:`PINTO2021117642`. This permits
-partial-load control and evaluation of its comfort consequences. Device
-autosizing is available through the building API, including
-:meth:`citylearn.building.Building.autosize_electrical_storage` and
-:meth:`citylearn.building.Building.autosize_pv`.
+   One time step of a community with N members (the sites of the figure), from
+   the decisions of each member to the results of the community.
 
-Communities and services
-========================
+Inside a building
+*****************
 
-In v3, scenarios can also configure total and per-phase electrical-service
-limits, local energy sharing and settlement, demand-response requests, changing
-members or assets, and observation or equipment failures. These features are
-enabled explicitly; they are not automatically present in every dataset.
-The :doc:`../guides/features` guide links each feature to its configuration,
-actions and performance indicators.
+The figure shows the main equipment that a building can have, the energy that
+flows between the pieces, and the actions and observations that connect the
+building to its controller.
 
-Power outages constrain available grid supply. Outside an outage, a scenario
-without configured electrical-service limits has an unconstrained grid
-connection. Configured limits model active-power service constraints, not
-distribution-network voltage or AC power flow.
+.. figure:: ../../../assets/images/environment.jpg
+   :width: 100%
+   :alt: Inside one building: cooling, heating and hot-water devices with their storage tanks, PV, a battery, an EV charger, the non-shiftable load and a net meter connected to the grid. Actions go from the controller to the devices, and observations go back.
+   :align: center
+   :target: ../_images/environment.jpg
 
-Controller interface
-====================
+In code
+*******
 
-Use flat mode for fixed observation/action vectors and standard RL wrappers.
-Entity mode exposes identified tables, masks and relationships and supports
-dynamic topology. Central-agent mode combines the buildings' control into one
-agent interface; decentralized mode provides an interface per building.
-See :doc:`../guides/interfaces_flat_entity` for the exact contracts.
+The class ``CityLearnEnv`` is the simulation. It is created from a schema, the
+file that describes the community. Here the schema is the one of the Get
+started dataset with a larger battery in ``Building_1``; the next page,
+:doc:`schema`, shows how it was changed. The episode is limited to one day:
 
-:doc:`../quickstart` provides a complete reset--step--evaluate loop.
-:doc:`../guides/multi_community_reference` extends it to synchronized independent
-communities with local and portfolio-level results.
+.. literalinclude:: ../../../examples/core_concepts.py
+   :language: python
+   :start-after: # [environment]
+   :end-before: # [/environment]
+
+It prints:
+
+.. literalinclude:: ../../../examples/core_concepts.out
+   :language: text
+   :start-at: Battery of Building_1
+   :end-at: Episode:
+
+What it is not
+**************
+
+* **Not a building physics engine.** What a building needs for heating,
+  cooling and appliances comes from its data. Only in buildings with a trained
+  model of the indoor temperature does that temperature answer to the
+  controller; see :doc:`../guides/feature_heating_cooling`.
+* **Not a model of the electrical network.** CityLearn adds up energy at the
+  connection of each building. It does not compute voltages or the flows in
+  the lines.
+* **Not real time.** The simulation runs as fast as the computer allows: a year
+  of hourly steps takes seconds to minutes.
+
+Next
+****
+
+:doc:`schema`
