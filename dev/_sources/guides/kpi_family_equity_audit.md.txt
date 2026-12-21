@@ -1,0 +1,92 @@
+# KPIs: Equity audit
+
+Equity rows of the community, with the members that they count, always present. `district_equity_audit_positive_benefit_gini_ratio` is the Gini KPI to use.
+
+| | |
+|---|---|
+| KPIs in this family | 8 |
+| Levels | district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`equity_audit_{population_members,eligible_members,excluded_nonpositive_reference,excluded_unknown_cost}_count`
+
+> count; district rows. KPI buildings; buildings with finite costs and a positive baseline cost (eligible); buildings excluded for a baseline cost ≤ 0; buildings excluded for a non-finite cost total, which the current cost sums never produce, so this count is always 0.
+
+`equity_audit_coverage_ratio`
+
+> ratio; district rows. Eligible buildings over KPI buildings; undefined when there is no building.
+
+`equity_audit_losers_percent`
+
+> percent; district rows. Percentage of eligible buildings with a negative benefit; same value as `equity_distribution_losers_percent`.
+
+`equity_audit_positive_benefit_gini_ratio`
+
+> ratio; district rows. Canonical Gini KPI: Gini coefficient of the eligible buildings' benefits clipped at 0; undefined when the clipped benefits sum to 0. Report it with the losers percentage and the coverage ratio.
+
+`equity_audit_positive_benefit_top20_ratio`
+
+> ratio; district rows. Share of the summed clipped benefit held by the ceil(20 %) most-benefiting eligible buildings (at least one); same value as `equity_distribution_top20_benefit_ratio`.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Equity audit" of the
+[KPIs reference](kpis_reference.md#equity-audit), which also has the rules shared by all the families.
+
+The `equity_audit` rows repeat the district equity distribution together with the population it was computed
+on. They are always emitted, at district level. The relative benefit, the eligibility rule and the clipping are
+those of [Equity](kpis_reference.md#equity). Units and undefined values follow the [shared rules](kpis_reference.md#shared-rules).
+
+```text
+population_members_count            = number of KPI buildings
+eligible_members_count              = n = buildings with finite costs and B_b > 0
+excluded_nonpositive_reference_count = buildings with B_b <= 0
+excluded_unknown_cost_count         = buildings with a non-finite cost total
+coverage_ratio                      = n / population_members_count     (undefined without buildings)
+losers_percent                      = 100 * count(eligible b with benefit_b < 0) / n   (undefined if n = 0)
+positive_benefit_gini_ratio         = sum_{i=1..n} (2i - n - 1) * x_(i) / (n * sum x)
+positive_benefit_top20_ratio        = (sum of the k largest x) / sum x,  k = max(1, ceil(0.2 * n))
+```
+
+In the Gini formula, `x_(1) <= ... <= x_(n)` are the clipped benefits in ascending order. This form equals the
+pairwise formula of [Equity](kpis_reference.md#equity). The Gini coefficient and the top-20 % share are undefined when the
+sum of x is 0. The evaluation conditions used for each building are stored in the `kpi_family_audit`
+metadata of the returned table.
+
+**Portfolio.** The `_count` rows are summed over communities. The coverage ratio is pooled over
+`population_members_count` and the losers percentage over `eligible_members_count`, so both are those of the
+summed counts (#428). The Gini and top-20 % share are distributions over the members and stay means weighted by
+the community `weight`.
+
+**Canonical choice.** `district_equity_audit_positive_benefit_gini_ratio` is the canonical Gini KPI for
+comparing controllers. It has the same value as `equity_distribution_gini_benefit_ratio`. Its name states
+that losses are clipped at 0, and its eligibility counts are published with it, so a Gini computed on few
+buildings can be recognised. Report it with `losers_percent`, `eligible_members_count` and
+`coverage_ratio`.
+
+Known limits:
+- Step costs that are not finite are summed as 0, so `excluded_unknown_cost_count` is always 0.
+- The portfolio Gini and top-20 % share are weight-means of community values, not the distribution of all members of the portfolio.
+
+## Every name
+
+```text
+district_equity_audit_coverage_ratio
+district_equity_audit_eligible_members_count
+district_equity_audit_excluded_nonpositive_reference_count
+district_equity_audit_excluded_unknown_cost_count
+district_equity_audit_losers_percent
+district_equity_audit_population_members_count
+district_equity_audit_positive_benefit_gini_ratio
+district_equity_audit_positive_benefit_top20_ratio
+```
+
+## Next
+
+[KPIs: Demand response](kpi_family_demand_response.md)

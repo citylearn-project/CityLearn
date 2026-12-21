@@ -1,0 +1,116 @@
+# KPIs: Equity
+
+How the cost benefit of each building, compared with the baseline run, is spread across the community, always present. For the Gini coefficient, use `district_equity_audit_positive_benefit_gini_ratio`.
+
+| | |
+|---|---|
+| KPIs in this family | 5 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`equity_benefit_relative_percent`
+
+> percent; building rows. 100 · (B − C) / B, with C and B the building's unclipped cost totals under control and under the conventional baseline condition (not BAU), market-settled when the community market is enabled; positive is a saving, undefined when B ≤ 0. Building level only.
+
+`equity_distribution_bpr_asset_poor_over_rich_ratio`
+
+> ratio; district rows. Mean clipped benefit of `asset_poor` buildings over that of `asset_rich` buildings; undefined unless every building has `equity_group` set to one of these two tags, both groups have a defined benefit and the `asset_rich` mean is positive.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Equity" of the
+[KPIs reference](kpis_reference.md#equity), which also has the rules shared by all the families.
+
+The `equity` rows measure how the cost benefit of the controller is shared among the buildings. They are
+always emitted. The per-building benefit is at building level. Its distribution (Gini, top-20 % share,
+losers, benefit parity ratio) is at district level. Units and undefined values follow the
+[shared rules](kpis_reference.md#shared-rules).
+
+**Relative benefit.** For building b:
+
+```text
+C_b = sum over executed steps of the building's cost under control             [EUR]
+B_b = the same under the conventional baseline evaluation condition            [EUR]
+      (default: without storage, PV kept; for buildings with thermal dynamics, also without
+       partial-load control). This is the counterfactual baseline, not the BAU rollout.
+
+benefit_b = 100 * (B_b - C_b) / B_b        [percent]; undefined when B_b <= 0
+```
+
+Without the community market, each step cost is `price_t * max(net_t, 0)`: imports are paid, and exports
+earn nothing. With the market enabled, C_b and B_b are both settled with the market rules: grid and local
+imports are paid, and local and grid exports earn revenue. Local-trading savings are therefore not credited
+to the controller, and a cost total can be negative. Totals are never clipped. Steps with a non-finite cost
+add 0. The baseline series exchanges no energy with the grid at power-outage steps, so its cost is 0 there.
+
+**Distribution.** Let E be the buildings with a defined benefit, n = |E|, and `x_b = max(benefit_b, 0)`.
+Buildings that lose money enter the Gini and the top-20 % share with 0.
+
+```text
+losers_percent = 100 * count(b in E with benefit_b < 0) / n                 (undefined if n = 0)
+gini_benefit   = sum_{b in E} sum_{c in E} |x_b - x_c| / (2 * n * sum_{b in E} x_b)
+top20_benefit  = (sum of the k largest x_b) / sum_{b in E} x_b,  k = max(1, ceil(0.2 * n))
+```
+
+The Gini coefficient and the top-20 % share are undefined when n = 0 or when the sum of x is 0. The losers
+percentage stays defined in the second case.
+
+**Benefit parity ratio.**
+
+```text
+bpr_asset_poor_over_rich = mean_{b in E, asset_poor} x_b / mean_{b in E, asset_rich} x_b
+```
+
+Every building must carry the schema field `equity_group` with the value `asset_rich` or `asset_poor`.
+Otherwise the ratio is undefined. It is also undefined when either group has no building in E, or when the
+`asset_rich` mean is 0.
+
+**District and portfolio.** The distribution rows are computed from the building benefits of the district.
+In the portfolio, they are means of the community values weighted by the community `weight`. A portfolio
+Gini is therefore not the Gini of all buildings of the portfolio.
+
+**Canonical choice.** `equity_distribution_gini_benefit_ratio` equals
+`district_equity_audit_positive_benefit_gini_ratio`: they use the same costs, the same eligible buildings and
+the same clipping. The canonical Gini KPI is the [equity audit](kpis_reference.md#equity-audit) row. The `equity` rows remain
+useful for the per-building relative benefit and for the benefit parity ratio, which the audit does not provide.
+
+Known limits:
+- Clipping at 0 hides losses in the Gini; read it with the losers percentage.
+- The benefit is relative to the conventional baseline, not to the BAU rollout.
+
+## Older names
+
+These rows are kept so that existing studies still run. A new study uses the name given as
+the replacement.
+
+`equity_distribution_gini_benefit_ratio`
+
+> Use `equity_audit_positive_benefit_gini_ratio` instead.
+
+`equity_distribution_top20_benefit_ratio`
+
+> Use `equity_audit_positive_benefit_top20_ratio` instead.
+
+`equity_distribution_losers_percent`
+
+> Use `equity_audit_losers_percent` instead.
+
+## Every name
+
+```text
+building_equity_benefit_relative_percent
+district_equity_distribution_bpr_asset_poor_over_rich_ratio
+district_equity_distribution_gini_benefit_ratio
+district_equity_distribution_losers_percent
+district_equity_distribution_top20_benefit_ratio
+```
+
+## Next
+
+[KPIs: Equity audit](kpi_family_equity_audit.md)

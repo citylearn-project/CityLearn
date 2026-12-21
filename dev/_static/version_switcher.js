@@ -4,7 +4,8 @@
  * development branch under /dev/. Switching versions opens the equivalent page in the chosen version when it exists
  * there, or falls back to that version's start page when the page is missing. The sidebar lists stable, dev and the
  * newest releases; older releases are collapsed behind an "Other versions" toggle. Without versions.json (for example
- * in a local single-version build) both controls stay hidden.
+ * in a local single-version build) both controls stay hidden. The notice at the top of the page is hidden on the
+ * latest stable release and shown on the development build and on every other release.
  */
 (function (root) {
   'use strict';
@@ -152,6 +153,14 @@
     containerEl.hidden = false;
   }
 
+  /** Whether the notice at the top of the page is shown: always on a development build, and on a release build only
+   *  when the release is not the latest stable one. The stable site opens on its content; its versions are in the
+   *  sidebar. */
+  function showsVersionNote(isReleaseBuild, current) {
+    if (!isReleaseBuild) { return true; }
+    return Boolean(current) && current.version !== 'stable';
+  }
+
   function init() {
     var select = document.getElementById('citylearn-version-select');
     var sidebarBox = document.getElementById('citylearn-sidebar-versions');
@@ -184,6 +193,8 @@
         }
       });
       select.parentNode.hidden = false;
+      var note = document.getElementById('citylearn-version-note');
+      if (note) { note.hidden = !showsVersionNote(select.getAttribute('data-release') === 'true', current); }
       populateSidebar(sidebarList, sidebarBox, entries, current, siteRoot, page, fetchImpl, assignUrl);
     }).catch(function () { /* no versions.json: keep the switcher and sidebar section hidden */ });
   }
@@ -198,6 +209,7 @@
       probeUrl: probeUrl,
       navigateToEntry: navigateToEntry,
       splitSidebarEntries: splitSidebarEntries,
+      showsVersionNote: showsVersionNote,
       populateSidebar: populateSidebar
     };
   } else {

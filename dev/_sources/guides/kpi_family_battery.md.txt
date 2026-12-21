@@ -1,0 +1,114 @@
+# KPIs: Batteries
+
+Use and wear of the stationary batteries. These rows appear in every run, with zero energy and undefined cycles and fade for members without a battery.
+
+| | |
+|---|---|
+| KPIs in this family | 40 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`battery_total_{charge,discharge,throughput}{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Energy charged into and discharged from the batteries at their terminals, and throughput = charge + discharge; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`battery_health_equivalent_full_cycles{,_business_as_usual,_delta_to_business_as_usual}_count`
+
+> count; building and district rows. Equivalent full cycles, throughput / (2 · nominal capacity), pooled over capacity at district and portfolio levels. `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`battery_health_capacity_fade{,_business_as_usual,_delta_to_business_as_usual}_ratio`
+
+> ratio; building and district rows. Fraction of nominal capacity lost to degradation, (capacity − degraded capacity) / capacity, clipped to [0, 1]; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`battery_ratio_to_business_as_usual_{charge,discharge,throughput,equivalent_full_cycles,capacity_fade}_ratio`
+
+> ratio; building and district rows. Control value over BAU value of charge, discharge, throughput, equivalent full cycles or capacity fade.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Batteries" of the
+[KPIs reference](kpis_reference.md#batteries), which also has the rules shared by all the families.
+
+The activity and wear of the stationary batteries; electric-vehicle batteries are not included. The rows appear in every run. Members without a battery have zero energy and undefined cycles and fade.
+
+```text
+charge     = Σ_t charge_t        energy entering the battery terminals, in kWh
+discharge  = Σ_t discharge_t     energy leaving the battery terminals, in kWh
+T          = charge + discharge  (throughput)
+EFC        = T / (2 · capacity)              undefined when capacity ≤ 0 or t = 0
+fade       = clip((capacity_start − capacity_end) / capacity, 0, 1)    undefined when capacity ≤ 0 or t = 0
+capacity        = nominal capacity, summed over the member's batteries with capacity > 0
+capacity_start  = capacity before the first step of the evaluated window (`capacity_before_step`, equal to nominal `capacity` at step 0)
+capacity_end    = degraded capacity at the end of the evaluated window
+```
+
+**District.** The energies are sums over members. Cycles and fade are pooled over capacity:
+
+```text
+EFC_district  = Σ_b T_b / (2 · Σ_b capacity_b)
+fade_district = Σ_b max(capacity_start,b − capacity_end,b, 0) / Σ_b capacity_b
+```
+
+**Portfolio.** Charge, discharge and throughput are summed, and their ratios to the BAU are ratios of the summed totals. Equivalent full cycles are total throughput divided by twice the total nominal battery capacity, independently for the control and BAU runs. The result is undefined when the total nominal capacity is zero. The BAU delta and ratio compare these two portfolio values. Capacity fade, control and BAU, is pooled the same way: the mean of the community values weighted by their nominal capacity, which is the capacity lost over the total nominal capacity; its BAU delta and ratio compare the two pooled values.
+
+**Shared rules.** The BAU ratios for charge, discharge, throughput, equivalent full cycles and capacity fade follow the `#403` negligible-reference rule in [Safe division and undefined values](kpis_reference.md#safe-division-and-undefined-values). Before any step executes (`t = 0`), `EFC` and `fade` are undefined (`NaN`), while `charge`, `discharge` and `throughput` are `0.0`.
+
+**Which KPI.** Use throughput for energy moved and equivalent full cycles for battery activity relative to nominal capacity. Report battery activity alongside cost and service.
+
+**Known limits.**
+- Window-sliced evaluations compute `fade` from `capacity_before_step` across the evaluated window `[t_start, t_final]`; for full-episode evaluations starting at step `0`, `capacity_start` equals nominal `capacity`.
+
+## Every name
+
+```text
+building_battery_health_capacity_fade_business_as_usual_ratio
+building_battery_health_capacity_fade_delta_to_business_as_usual_ratio
+building_battery_health_capacity_fade_ratio
+building_battery_health_equivalent_full_cycles_business_as_usual_count
+building_battery_health_equivalent_full_cycles_count
+building_battery_health_equivalent_full_cycles_delta_to_business_as_usual_count
+building_battery_ratio_to_business_as_usual_capacity_fade_ratio
+building_battery_ratio_to_business_as_usual_charge_ratio
+building_battery_ratio_to_business_as_usual_discharge_ratio
+building_battery_ratio_to_business_as_usual_equivalent_full_cycles_ratio
+building_battery_ratio_to_business_as_usual_throughput_ratio
+building_battery_total_charge_business_as_usual_kwh
+building_battery_total_charge_delta_to_business_as_usual_kwh
+building_battery_total_charge_kwh
+building_battery_total_discharge_business_as_usual_kwh
+building_battery_total_discharge_delta_to_business_as_usual_kwh
+building_battery_total_discharge_kwh
+building_battery_total_throughput_business_as_usual_kwh
+building_battery_total_throughput_delta_to_business_as_usual_kwh
+building_battery_total_throughput_kwh
+district_battery_health_capacity_fade_business_as_usual_ratio
+district_battery_health_capacity_fade_delta_to_business_as_usual_ratio
+district_battery_health_capacity_fade_ratio
+district_battery_health_equivalent_full_cycles_business_as_usual_count
+district_battery_health_equivalent_full_cycles_count
+district_battery_health_equivalent_full_cycles_delta_to_business_as_usual_count
+district_battery_ratio_to_business_as_usual_capacity_fade_ratio
+district_battery_ratio_to_business_as_usual_charge_ratio
+district_battery_ratio_to_business_as_usual_discharge_ratio
+district_battery_ratio_to_business_as_usual_equivalent_full_cycles_ratio
+district_battery_ratio_to_business_as_usual_throughput_ratio
+district_battery_total_charge_business_as_usual_kwh
+district_battery_total_charge_delta_to_business_as_usual_kwh
+district_battery_total_charge_kwh
+district_battery_total_discharge_business_as_usual_kwh
+district_battery_total_discharge_delta_to_business_as_usual_kwh
+district_battery_total_discharge_kwh
+district_battery_total_throughput_business_as_usual_kwh
+district_battery_total_throughput_delta_to_business_as_usual_kwh
+district_battery_total_throughput_kwh
+```
+
+## Next
+
+[KPIs: Electrical service and phases](kpi_family_electrical_service_phase.md)

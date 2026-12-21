@@ -1,0 +1,622 @@
+# KPIs: Energy provenance
+
+Follows every kWh of electricity from its origin (own or neighbour PV, grid import, or storage whose origin is unknown) to its use (load, storage, mobility, export, losses and others), with the grid carbon it carries. The rows appear whenever the environment keeps this record (`energy_provenance=True`, the default).
+
+| | |
+|---|---|
+| KPIs in this family | 342 |
+| Levels | building, district |
+| Formulas | [How it is calculated](#how-it-is-calculated), below |
+
+## The KPIs
+
+A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each
+alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what
+the community contains.
+
+`energy_provenance_pv_generated{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. PV energy produced by the member, including the part later curtailed; `_business_as_usual` and `_delta_to_business_as_usual` as in the shared rules.
+
+`energy_provenance_{pv,grid,unknown}_{load,mobility,grid_export,loss,asset_exit,external_reset,curtailment,stored}{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Energy of origin PV, grid (including grid import of unknown carbon) or unknown that reached the named destination in this member, counted by the receiving member; `stored` is the inventory still in the member's storage at evaluation, and only PV can be curtailed, so the grid and unknown curtailment rows are always 0. BAU variants as in the shared rules.
+
+`energy_provenance_pv_load_{direct,after_storage}{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Split of PV reaching the member's load: `direct` did not pass through storage in that interval, and `after_storage` is `max(pv_load - pv_load_direct, 0)`. BAU variants as in the shared rules.
+
+`energy_provenance_unknown_input{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Energy that entered the ledger with unknown origin: the opening inventory of each storage when the ledger first sees it (including the full stored energy of every EV at connection) and every externally imposed state of charge. BAU variants as in the shared rules.
+
+`energy_provenance_{,pv_,grid_}{local_import,local_export}{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Energy received from (`local_import`) or sent to (`local_export`) other members in the same interval, in total and by origin; these are internal transfers, already counted in the receiving member's destinations. BAU variants as in the shared rules.
+
+`energy_provenance_external_import{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Grid import of the member after local sharing, `max(net, 0) - local_import` summed over intervals, including intervals of unknown carbon intensity. BAU variants as in the shared rules.
+
+`energy_provenance_external_purchase_emissions{,_business_as_usual,_delta_to_business_as_usual}_kgco2`
+
+> kgCO2; building and district rows. Emissions of the member's grid import after local sharing, at the member's carbon intensity; intervals with a non-finite intensity add nothing, and exports earn no credit. BAU variants as in the shared rules.
+
+`energy_provenance_external_purchase_unknown_carbon{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Part of `external_import` imported in intervals whose carbon intensity is not finite, and therefore missing from the emissions. BAU variants as in the shared rules.
+
+`energy_provenance_carbon_{load,mobility,grid_export,loss,asset_exit,external_reset,curtailment,stored}{,_business_as_usual,_delta_to_business_as_usual}_kgco2`
+
+> kgCO2; building and district rows. Grid carbon carried by the energy that reached the named destination in this member; only grid energy carries carbon, so `carbon_curtailment` is always 0. BAU variants as in the shared rules.
+
+`energy_provenance_carbon_unknown_{load,mobility,grid_export,loss,asset_exit,external_reset,curtailment,stored}{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; building and district rows. Energy (not carbon) in the named destination whose carbon is unknown: unknown-origin energy plus grid import of non-finite intensity; it shows how much energy the matching `carbon_*_kgco2` row leaves uncounted. BAU variants as in the shared rules.
+
+`energy_provenance_{pv,grid,unknown}_balance_residual{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; district rows. Closure check per origin: input (`pv_generated`, `external_import` or `unknown_input`) minus the sum of its eight destinations; expected close to 0. District only, because members exchange energy. BAU variants as in the shared rules.
+
+`energy_provenance_carbon_balance_residual{,_business_as_usual,_delta_to_business_as_usual}_kgco2`
+
+> kgCO2; district rows. Carbon closure check: `external_purchase_emissions` minus the sum of the eight `carbon_*` destinations; expected close to 0. BAU variants as in the shared rules.
+
+`energy_provenance_pv_useful_{building,with_mobility}{,_business_as_usual,_delta_to_business_as_usual}_ratio`
+
+> ratio; district rows. Share of district PV generation that reached a building load (`building`), or a building load or a departing EV (`with_mobility`); undefined when district PV generation is zero. BAU variants as in the shared rules.
+
+`energy_provenance_{bus,storage}_max_residual{,_business_as_usual,_delta_to_business_as_usual}_kwh`
+
+> kWh; district rows. Diagnostics, not measurements of performance: the largest per-interval bus imbalance (`bus`) or gap between the ledger's and the physical stored energy (`storage`) over all members and intervals; expected close to 0. BAU variants as in the shared rules.
+
+## How it is calculated
+
+The formulas and the rules of this family. The same text is the section "Energy provenance" of the
+[KPIs reference](kpis_reference.md#energy-provenance), which also has the rules shared by all the families.
+
+The energy provenance ledger follows electricity from where it came from (its **origin**) to where it ended (its **destination**), together with the grid carbon it carries. It answers questions that net import and export cannot answer on their own. How much of the PV reached a load? How much passed through a battery first? How much left in an EV? Where did the purchased grid carbon go?
+
+The rows `*_energy_provenance_*` appear in `evaluate_v2()` whenever the environment keeps the ledger. That is the default: `CityLearnEnv(energy_provenance=True)`. With `energy_provenance=False` no rows are emitted; the simulated physics is the same either way. The ledger is passive: it reads the executed simulation and never changes it. Its totals cover every interval simulated since `reset()`. They do not depend on the `control_condition` or `baseline_condition` arguments of `evaluate_v2()`. The BAU rows come from the native BAU rollout, which keeps the same ledger. The rules for `_business_as_usual` and `_delta_to_business_as_usual` are in the [shared rules](kpis_reference.md#shared-rules). The family has no `ratio_to_business_as_usual` rows.
+
+### Boundary and mixing
+
+The ledger has two kinds of nodes:
+
+- **Member buses.** The electricity bus of each active member (building) in each interval.
+- **Storage stocks.** Each stationary battery with a positive capacity, and each EV battery while it is connected to a charger.
+
+Thermal storage is not a stock: electricity used for heating or cooling, including electricity that charges thermal tanks, is part of the member's load.
+
+Each node holds a record of how many kWh of each origin it contains and how much carbon they carry. Two rules move energy through the ledger:
+
+- **Bus mixing.** Within one interval, each member bus is perfectly mixed. Every kWh that leaves the bus has the same origin composition as the bus as a whole.
+- **Proportional storage.** When energy leaves a stock, it takes a proportional share of every origin present, rather than first-in first-out. Storage operations are applied in the order they happened in the interval.
+
+### Origins
+
+| Origin | Meaning | Carbon |
+|---|---|---|
+| `pv` | PV generated by a member. | 0 |
+| `grid` | Grid import of a member after local sharing. The `grid_*` rows also include grid import of unknown carbon. | Import × the member's carbon intensity in that interval |
+| `unknown` | Stored energy whose history the ledger did not see (below). | 0 |
+
+Grid import in an interval with a non-finite carbon intensity is kept as a separate origin with zero carbon. It is counted in the `grid_*` energy rows, in `external_purchase_unknown_carbon_kwh` and in the `carbon_unknown_*` rows.
+
+**Unknown energy.** Energy is unknown when the ledger first finds it inside a storage stock rather than seeing it enter. This happens in two cases:
+
+- **New stocks.** When the ledger first meets a stock, its stored energy enters as `unknown`. That covers every battery at reset, a battery that appears mid-episode, and **every EV at connection**: the whole arrival state of charge is unknown energy.
+- **Imposed states of charge.** Sometimes the state of charge is set from outside the simulation: an EV arrival state of charge from the data, the drift of a connected but suspended EV, or a battery activated by a topology change. The energy then in the stock leaves as `external_reset`, and the new content enters as `unknown`.
+
+Unknown energy carries no carbon and is never counted as PV, even if it was historically renewable. `unknown_input_kwh` is the total that entered this way.
+
+### Destinations
+
+Destination rows are counted by the **member that receives** the energy, whoever produced it.
+
+| Destination | Meaning |
+|---|---|
+| `load` | The member's electricity consumption other than charging of stationary and EV batteries. |
+| `stored` | Energy still in the member's stocks when `evaluate_v2()` runs. |
+| `mobility` | Content of an EV battery that disconnected from a charger that is still in an active building. This is energy that left with the vehicle, not an estimate of energy used for driving. |
+| `grid_export` | Export to the grid after local sharing. |
+| `loss` | Battery and charger conversion losses on charge and discharge, and standby losses. |
+| `asset_exit` | Content of a stock that left the boundary in any other way: battery removed or set to zero capacity, charger or member removed, or EV moved to another member. |
+| `external_reset` | Content replaced by an imposed state of charge. |
+| `curtailment` | PV that could not be used during an outage. Only PV is curtailed, so the `grid_curtailment`, `unknown_curtailment` and `carbon_curtailment` rows are always 0. |
+
+Local transfers between members are not destinations. `local_import_kwh` and `local_export_kwh`, with their `pv_` and `grid_` shares, show what each member received from or sent to the others in the same interval. That energy is counted again in the receiving member's destinations. There is no `unknown_` share of the local transfers.
+
+### One interval
+
+For member `m` in interval `t`:
+
+```text
+pv_generated(m,t) = max(-solar_generation(m,t), 0)
+pv_bus(m,t)       = max(pv_generated(m,t) - curtailment(m,t), 0)
+grid_in(m,t)      = max(net(m,t), 0) - local_in(m,t)
+supply(m,t)       = pv_bus + discharge + max(net, 0)
+load(m,t)         = max(net + pv_bus + discharge - charge, 0)
+mix(m,t)          = known(m,t) / (supply - recycle)
+```
+
+- `net` is the member's net electricity consumption.
+- `pv_generated` includes the curtailed part.
+- `charge` and `discharge` are the AC energies into and out of the member's stocks. For EVs they are measured at the charger, so charger losses are included.
+- `known` is the energy that entered the bus with a known composition: PV, grid import, energy discharged from storage (with the origins it had in storage), and local imports.
+- `recycle` is energy charged into a stock and discharged again in the same interval. Its composition is the bus mix itself, so dividing by `supply - recycle` resolves same-interval storage cycles without creating PV.
+- `mix` has one entry per origin and producer, in kWh per kWh of supply.
+
+Each flow out of the bus takes `mix` times its energy:
+
+```text
+load destination  = mix × load
+grid_export       = mix × (max(-net, 0) - local_out)
+local_export      = mix × local_out
+storage charge    = mix × energy stored this interval
+charging loss     = mix × (AC charge - energy stored)
+```
+
+`grid_in` is recorded as `external_import_kwh`. `grid_in × carbon intensity`, summed over intervals with a finite intensity, is recorded as `external_purchase_emissions_kgco2`.
+
+**Local sharing.** `local_in` and `local_out` are the local import and export of the member in interval `t`.
+
+- **Community market on.** They are the market settlement quantities. They are zero when local trading is disabled.
+- **No community market.** The ledger nets the members:
+
+```text
+traded       = min(Σ_m max(net(m), 0), Σ_m max(-net(m), 0))
+local_out(m) = max(-net(m), 0) × traded / Σ_m max(-net(m), 0)
+```
+
+Without a market, `local_in` divides `traded` among the importers in proportion to `community_market_import_member_weights` (default 1 each). No member receives more than its own import: a share that exceeds it is capped, and the excess is shared again among the remaining importers.
+
+The exporters' mixes are solved first, and their combined local export is passed to the importers in proportion to `local_in`.
+
+**Direct PV.**
+
+```text
+direct(m,t)           = (pv_bus + PV received directly from exporters) / supply
+pv_load_direct        = Σ_t direct × load
+pv_load_after_storage = max(pv_load - pv_load_direct, 0)
+```
+
+`PV received directly from exporters` is the share of each exporter's local export that came straight from its PV in that interval.
+
+### Stored energy that later leaves storage
+
+Storage operations are applied to a stock in order:
+
+- **Charge.** The stored energy joins the stock with the bus mix of that interval. The charging loss is booked as `loss` with the same mix.
+- **Discharge.** Removing `removed` kWh takes the fraction `removed / stock` of every origin in the stock. Of that slice, the share `delivered AC / removed` enters the member bus, keeping its origin, producer and carbon. The rest is `loss`.
+- **Standby.** The fraction of stored energy lost takes the same proportional share of every origin and is `loss`.
+
+Energy that re-enters the bus is shared out with the bus mix like any other supply. For example, PV that was stored and later discharged to the load counts in `pv_load` and in `pv_load_after_storage`, not in `pv_load_direct`. Grid energy stored and later used counts in `grid_load` and in `carbon_load`.
+
+Energy that is still stored at evaluation counts as `stored`. Energy in an EV that leaves counts as `mobility`, with the origins it had at departure.
+
+### Carbon rows
+
+- `carbon_<destination>_kgco2` is the grid carbon carried by the energy that reached the destination. Only grid energy carries carbon.
+- `carbon_unknown_<destination>_kwh` is an energy, not a carbon mass. It is the kWh in that destination whose carbon is unknown: unknown-origin energy plus grid import of non-finite intensity. A large value means the matching `carbon_*` row is a lower bound.
+- `external_purchase_unknown_carbon_kwh` is the grid import of unknown carbon at the point of purchase.
+- Exports earn no carbon credit.
+
+### District and portfolio
+
+The district value of every row that also exists at building level is the **sum of the member rows**.
+
+The rows below exist **only at district level**. They check or summarise the whole ledger, which balances only for the district as a whole: a building's destination rows count energy it received from neighbours, while its `pv_generated` counts only its own production.
+
+- **Balance residuals.** One per origin, and one for carbon. They are expected to be close to 0:
+
+  ```text
+  pv_balance_residual      = pv_generated                - Σ_d pv_d
+  grid_balance_residual    = external_import             - Σ_d grid_d
+  unknown_balance_residual = unknown_input               - Σ_d unknown_d
+  carbon_balance_residual  = external_purchase_emissions - Σ_d carbon_d
+  ```
+
+  `d` runs over the eight destinations: load, mobility, grid_export, loss, asset_exit, external_reset, curtailment and stored.
+
+- **Useful PV ratios.** Computed on district totals:
+
+  ```text
+  pv_useful_building      = pv_load / pv_generated
+  pv_useful_with_mobility = (pv_load + pv_mobility) / pv_generated
+  ```
+
+  Both are undefined when district `pv_generated` ≤ 1e-10 kWh. PV still in storage at evaluation (`pv_stored`) is not counted as useful.
+
+- **Diagnostics.** Running maxima over all members and intervals since reset. They are expected to be close to 0:
+
+  ```text
+  bus_max_residual     = max over m,t of max(-(net + pv_bus + discharge - charge), 0)
+  storage_max_residual = max over stocks and intervals of |stock in the ledger - stored energy of the battery|
+  ```
+
+  `bus_max_residual` is nonzero only when the bus data imply a negative load, which the ledger clips to 0.
+
+**Portfolio.**
+
+- The `_kwh` and `_kgco2` rows, including their BAU and delta rows, are summed over communities.
+- The `pv_useful_*` ratios, control and BAU, are pooled over `pv_generated_kwh` (#428), so they equal the summed `pv_load` (plus `pv_mobility`) over the summed `pv_generated`; the delta is the difference of the two pooled values.
+- `bus_max_residual_kwh` and `storage_max_residual_kwh`, control and BAU, are the **largest** community value, and their delta is the difference of the two portfolio maxima.
+
+### Reading the default scorecard rows
+
+The default scorecard includes six provenance rows:
+
+| Row | How to read it |
+|---|---|
+| `district_energy_provenance_pv_useful_building_ratio` | Share of the community's PV that reached a building load. Higher means more PV was used in buildings. |
+| `district_energy_provenance_pv_useful_with_mobility_ratio` | As above, plus PV that left in departing EVs. Higher means more PV reached a final use. |
+| `district_energy_provenance_pv_stored_kwh` | PV still held in batteries and connected EVs when the evaluation ran. It is neither lost nor yet useful; read it with the two ratios above. |
+| `district_energy_provenance_pv_grid_export_kwh` | PV that left the community through grid export after local sharing. |
+| `district_energy_provenance_external_purchase_emissions_kgco2` | Grid carbon purchased by the community after local sharing. Lower is better. |
+| `district_energy_provenance_external_purchase_emissions_business_as_usual_kgco2` | The same quantity in the BAU rollout. Compare the two directly. |
+
+### Which row to use
+
+- **District emissions.** For the emissions total, use the [Emissions](kpis_reference.md#emissions) family. The district control total of that family equals `district_energy_provenance_external_purchase_emissions_kgco2`, also when a community market is configured with local trading disabled. Use the provenance row when you need to know where that carbon went.
+- **Building emissions.** At building level, `external_purchase_emissions` counts import after local sharing, while building emissions count each member's own import. The two differ whenever members share energy.
+- **Solar self-consumption or useful PV.** Solar self-consumption counts all PV that was neither exported nor curtailed, including PV lost in storage or still stored. `pv_useful_building_ratio` counts only PV that reached a load. Use the latter when the question is how much PV served demand.
+- **PV in the load.** `pv_load` is the total PV in a member's load. `pv_load_direct` and `pv_load_after_storage` split it into PV used without storage and PV used after storage. Use the split only to assess how much storage contributed.
+
+### Known limits
+
+- Storage is mixed proportionally, not first-in first-out. This is an accounting convention, not a measurement.
+- The energy of an EV at connection, and any imposed state of charge, is unknown and carbon-free in the ledger. The `carbon_*` rows therefore undercount; the `carbon_unknown_*` rows show by how much energy.
+- Building rows are counted by the receiving member and do not balance per member. Only the district balances.
+- The ledger has no evaluation window: it covers every interval simulated since reset.
+
+## Every name
+
+```text
+building_energy_provenance_carbon_asset_exit_business_as_usual_kgco2
+building_energy_provenance_carbon_asset_exit_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_asset_exit_kgco2
+building_energy_provenance_carbon_curtailment_business_as_usual_kgco2
+building_energy_provenance_carbon_curtailment_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_curtailment_kgco2
+building_energy_provenance_carbon_external_reset_business_as_usual_kgco2
+building_energy_provenance_carbon_external_reset_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_external_reset_kgco2
+building_energy_provenance_carbon_grid_export_business_as_usual_kgco2
+building_energy_provenance_carbon_grid_export_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_grid_export_kgco2
+building_energy_provenance_carbon_load_business_as_usual_kgco2
+building_energy_provenance_carbon_load_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_load_kgco2
+building_energy_provenance_carbon_loss_business_as_usual_kgco2
+building_energy_provenance_carbon_loss_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_loss_kgco2
+building_energy_provenance_carbon_mobility_business_as_usual_kgco2
+building_energy_provenance_carbon_mobility_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_mobility_kgco2
+building_energy_provenance_carbon_stored_business_as_usual_kgco2
+building_energy_provenance_carbon_stored_delta_to_business_as_usual_kgco2
+building_energy_provenance_carbon_stored_kgco2
+building_energy_provenance_carbon_unknown_asset_exit_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_asset_exit_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_asset_exit_kwh
+building_energy_provenance_carbon_unknown_curtailment_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_curtailment_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_curtailment_kwh
+building_energy_provenance_carbon_unknown_external_reset_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_external_reset_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_external_reset_kwh
+building_energy_provenance_carbon_unknown_grid_export_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_grid_export_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_grid_export_kwh
+building_energy_provenance_carbon_unknown_load_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_load_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_load_kwh
+building_energy_provenance_carbon_unknown_loss_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_loss_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_loss_kwh
+building_energy_provenance_carbon_unknown_mobility_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_mobility_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_mobility_kwh
+building_energy_provenance_carbon_unknown_stored_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_stored_delta_to_business_as_usual_kwh
+building_energy_provenance_carbon_unknown_stored_kwh
+building_energy_provenance_external_import_business_as_usual_kwh
+building_energy_provenance_external_import_delta_to_business_as_usual_kwh
+building_energy_provenance_external_import_kwh
+building_energy_provenance_external_purchase_emissions_business_as_usual_kgco2
+building_energy_provenance_external_purchase_emissions_delta_to_business_as_usual_kgco2
+building_energy_provenance_external_purchase_emissions_kgco2
+building_energy_provenance_external_purchase_unknown_carbon_business_as_usual_kwh
+building_energy_provenance_external_purchase_unknown_carbon_delta_to_business_as_usual_kwh
+building_energy_provenance_external_purchase_unknown_carbon_kwh
+building_energy_provenance_grid_asset_exit_business_as_usual_kwh
+building_energy_provenance_grid_asset_exit_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_asset_exit_kwh
+building_energy_provenance_grid_curtailment_business_as_usual_kwh
+building_energy_provenance_grid_curtailment_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_curtailment_kwh
+building_energy_provenance_grid_external_reset_business_as_usual_kwh
+building_energy_provenance_grid_external_reset_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_external_reset_kwh
+building_energy_provenance_grid_grid_export_business_as_usual_kwh
+building_energy_provenance_grid_grid_export_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_grid_export_kwh
+building_energy_provenance_grid_load_business_as_usual_kwh
+building_energy_provenance_grid_load_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_load_kwh
+building_energy_provenance_grid_local_export_business_as_usual_kwh
+building_energy_provenance_grid_local_export_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_local_export_kwh
+building_energy_provenance_grid_local_import_business_as_usual_kwh
+building_energy_provenance_grid_local_import_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_local_import_kwh
+building_energy_provenance_grid_loss_business_as_usual_kwh
+building_energy_provenance_grid_loss_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_loss_kwh
+building_energy_provenance_grid_mobility_business_as_usual_kwh
+building_energy_provenance_grid_mobility_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_mobility_kwh
+building_energy_provenance_grid_stored_business_as_usual_kwh
+building_energy_provenance_grid_stored_delta_to_business_as_usual_kwh
+building_energy_provenance_grid_stored_kwh
+building_energy_provenance_local_export_business_as_usual_kwh
+building_energy_provenance_local_export_delta_to_business_as_usual_kwh
+building_energy_provenance_local_export_kwh
+building_energy_provenance_local_import_business_as_usual_kwh
+building_energy_provenance_local_import_delta_to_business_as_usual_kwh
+building_energy_provenance_local_import_kwh
+building_energy_provenance_pv_asset_exit_business_as_usual_kwh
+building_energy_provenance_pv_asset_exit_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_asset_exit_kwh
+building_energy_provenance_pv_curtailment_business_as_usual_kwh
+building_energy_provenance_pv_curtailment_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_curtailment_kwh
+building_energy_provenance_pv_external_reset_business_as_usual_kwh
+building_energy_provenance_pv_external_reset_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_external_reset_kwh
+building_energy_provenance_pv_generated_business_as_usual_kwh
+building_energy_provenance_pv_generated_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_generated_kwh
+building_energy_provenance_pv_grid_export_business_as_usual_kwh
+building_energy_provenance_pv_grid_export_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_grid_export_kwh
+building_energy_provenance_pv_load_after_storage_business_as_usual_kwh
+building_energy_provenance_pv_load_after_storage_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_load_after_storage_kwh
+building_energy_provenance_pv_load_business_as_usual_kwh
+building_energy_provenance_pv_load_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_load_direct_business_as_usual_kwh
+building_energy_provenance_pv_load_direct_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_load_direct_kwh
+building_energy_provenance_pv_load_kwh
+building_energy_provenance_pv_local_export_business_as_usual_kwh
+building_energy_provenance_pv_local_export_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_local_export_kwh
+building_energy_provenance_pv_local_import_business_as_usual_kwh
+building_energy_provenance_pv_local_import_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_local_import_kwh
+building_energy_provenance_pv_loss_business_as_usual_kwh
+building_energy_provenance_pv_loss_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_loss_kwh
+building_energy_provenance_pv_mobility_business_as_usual_kwh
+building_energy_provenance_pv_mobility_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_mobility_kwh
+building_energy_provenance_pv_stored_business_as_usual_kwh
+building_energy_provenance_pv_stored_delta_to_business_as_usual_kwh
+building_energy_provenance_pv_stored_kwh
+building_energy_provenance_unknown_asset_exit_business_as_usual_kwh
+building_energy_provenance_unknown_asset_exit_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_asset_exit_kwh
+building_energy_provenance_unknown_curtailment_business_as_usual_kwh
+building_energy_provenance_unknown_curtailment_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_curtailment_kwh
+building_energy_provenance_unknown_external_reset_business_as_usual_kwh
+building_energy_provenance_unknown_external_reset_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_external_reset_kwh
+building_energy_provenance_unknown_grid_export_business_as_usual_kwh
+building_energy_provenance_unknown_grid_export_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_grid_export_kwh
+building_energy_provenance_unknown_input_business_as_usual_kwh
+building_energy_provenance_unknown_input_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_input_kwh
+building_energy_provenance_unknown_load_business_as_usual_kwh
+building_energy_provenance_unknown_load_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_load_kwh
+building_energy_provenance_unknown_loss_business_as_usual_kwh
+building_energy_provenance_unknown_loss_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_loss_kwh
+building_energy_provenance_unknown_mobility_business_as_usual_kwh
+building_energy_provenance_unknown_mobility_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_mobility_kwh
+building_energy_provenance_unknown_stored_business_as_usual_kwh
+building_energy_provenance_unknown_stored_delta_to_business_as_usual_kwh
+building_energy_provenance_unknown_stored_kwh
+district_energy_provenance_bus_max_residual_business_as_usual_kwh
+district_energy_provenance_bus_max_residual_delta_to_business_as_usual_kwh
+district_energy_provenance_bus_max_residual_kwh
+district_energy_provenance_carbon_asset_exit_business_as_usual_kgco2
+district_energy_provenance_carbon_asset_exit_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_asset_exit_kgco2
+district_energy_provenance_carbon_balance_residual_business_as_usual_kgco2
+district_energy_provenance_carbon_balance_residual_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_balance_residual_kgco2
+district_energy_provenance_carbon_curtailment_business_as_usual_kgco2
+district_energy_provenance_carbon_curtailment_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_curtailment_kgco2
+district_energy_provenance_carbon_external_reset_business_as_usual_kgco2
+district_energy_provenance_carbon_external_reset_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_external_reset_kgco2
+district_energy_provenance_carbon_grid_export_business_as_usual_kgco2
+district_energy_provenance_carbon_grid_export_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_grid_export_kgco2
+district_energy_provenance_carbon_load_business_as_usual_kgco2
+district_energy_provenance_carbon_load_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_load_kgco2
+district_energy_provenance_carbon_loss_business_as_usual_kgco2
+district_energy_provenance_carbon_loss_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_loss_kgco2
+district_energy_provenance_carbon_mobility_business_as_usual_kgco2
+district_energy_provenance_carbon_mobility_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_mobility_kgco2
+district_energy_provenance_carbon_stored_business_as_usual_kgco2
+district_energy_provenance_carbon_stored_delta_to_business_as_usual_kgco2
+district_energy_provenance_carbon_stored_kgco2
+district_energy_provenance_carbon_unknown_asset_exit_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_asset_exit_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_asset_exit_kwh
+district_energy_provenance_carbon_unknown_curtailment_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_curtailment_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_curtailment_kwh
+district_energy_provenance_carbon_unknown_external_reset_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_external_reset_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_external_reset_kwh
+district_energy_provenance_carbon_unknown_grid_export_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_grid_export_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_grid_export_kwh
+district_energy_provenance_carbon_unknown_load_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_load_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_load_kwh
+district_energy_provenance_carbon_unknown_loss_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_loss_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_loss_kwh
+district_energy_provenance_carbon_unknown_mobility_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_mobility_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_mobility_kwh
+district_energy_provenance_carbon_unknown_stored_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_stored_delta_to_business_as_usual_kwh
+district_energy_provenance_carbon_unknown_stored_kwh
+district_energy_provenance_external_import_business_as_usual_kwh
+district_energy_provenance_external_import_delta_to_business_as_usual_kwh
+district_energy_provenance_external_import_kwh
+district_energy_provenance_external_purchase_emissions_business_as_usual_kgco2
+district_energy_provenance_external_purchase_emissions_delta_to_business_as_usual_kgco2
+district_energy_provenance_external_purchase_emissions_kgco2
+district_energy_provenance_external_purchase_unknown_carbon_business_as_usual_kwh
+district_energy_provenance_external_purchase_unknown_carbon_delta_to_business_as_usual_kwh
+district_energy_provenance_external_purchase_unknown_carbon_kwh
+district_energy_provenance_grid_asset_exit_business_as_usual_kwh
+district_energy_provenance_grid_asset_exit_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_asset_exit_kwh
+district_energy_provenance_grid_balance_residual_business_as_usual_kwh
+district_energy_provenance_grid_balance_residual_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_balance_residual_kwh
+district_energy_provenance_grid_curtailment_business_as_usual_kwh
+district_energy_provenance_grid_curtailment_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_curtailment_kwh
+district_energy_provenance_grid_external_reset_business_as_usual_kwh
+district_energy_provenance_grid_external_reset_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_external_reset_kwh
+district_energy_provenance_grid_grid_export_business_as_usual_kwh
+district_energy_provenance_grid_grid_export_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_grid_export_kwh
+district_energy_provenance_grid_load_business_as_usual_kwh
+district_energy_provenance_grid_load_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_load_kwh
+district_energy_provenance_grid_local_export_business_as_usual_kwh
+district_energy_provenance_grid_local_export_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_local_export_kwh
+district_energy_provenance_grid_local_import_business_as_usual_kwh
+district_energy_provenance_grid_local_import_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_local_import_kwh
+district_energy_provenance_grid_loss_business_as_usual_kwh
+district_energy_provenance_grid_loss_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_loss_kwh
+district_energy_provenance_grid_mobility_business_as_usual_kwh
+district_energy_provenance_grid_mobility_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_mobility_kwh
+district_energy_provenance_grid_stored_business_as_usual_kwh
+district_energy_provenance_grid_stored_delta_to_business_as_usual_kwh
+district_energy_provenance_grid_stored_kwh
+district_energy_provenance_local_export_business_as_usual_kwh
+district_energy_provenance_local_export_delta_to_business_as_usual_kwh
+district_energy_provenance_local_export_kwh
+district_energy_provenance_local_import_business_as_usual_kwh
+district_energy_provenance_local_import_delta_to_business_as_usual_kwh
+district_energy_provenance_local_import_kwh
+district_energy_provenance_pv_asset_exit_business_as_usual_kwh
+district_energy_provenance_pv_asset_exit_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_asset_exit_kwh
+district_energy_provenance_pv_balance_residual_business_as_usual_kwh
+district_energy_provenance_pv_balance_residual_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_balance_residual_kwh
+district_energy_provenance_pv_curtailment_business_as_usual_kwh
+district_energy_provenance_pv_curtailment_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_curtailment_kwh
+district_energy_provenance_pv_external_reset_business_as_usual_kwh
+district_energy_provenance_pv_external_reset_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_external_reset_kwh
+district_energy_provenance_pv_generated_business_as_usual_kwh
+district_energy_provenance_pv_generated_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_generated_kwh
+district_energy_provenance_pv_grid_export_business_as_usual_kwh
+district_energy_provenance_pv_grid_export_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_grid_export_kwh
+district_energy_provenance_pv_load_after_storage_business_as_usual_kwh
+district_energy_provenance_pv_load_after_storage_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_load_after_storage_kwh
+district_energy_provenance_pv_load_business_as_usual_kwh
+district_energy_provenance_pv_load_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_load_direct_business_as_usual_kwh
+district_energy_provenance_pv_load_direct_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_load_direct_kwh
+district_energy_provenance_pv_load_kwh
+district_energy_provenance_pv_local_export_business_as_usual_kwh
+district_energy_provenance_pv_local_export_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_local_export_kwh
+district_energy_provenance_pv_local_import_business_as_usual_kwh
+district_energy_provenance_pv_local_import_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_local_import_kwh
+district_energy_provenance_pv_loss_business_as_usual_kwh
+district_energy_provenance_pv_loss_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_loss_kwh
+district_energy_provenance_pv_mobility_business_as_usual_kwh
+district_energy_provenance_pv_mobility_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_mobility_kwh
+district_energy_provenance_pv_stored_business_as_usual_kwh
+district_energy_provenance_pv_stored_delta_to_business_as_usual_kwh
+district_energy_provenance_pv_stored_kwh
+district_energy_provenance_pv_useful_building_business_as_usual_ratio
+district_energy_provenance_pv_useful_building_delta_to_business_as_usual_ratio
+district_energy_provenance_pv_useful_building_ratio
+district_energy_provenance_pv_useful_with_mobility_business_as_usual_ratio
+district_energy_provenance_pv_useful_with_mobility_delta_to_business_as_usual_ratio
+district_energy_provenance_pv_useful_with_mobility_ratio
+district_energy_provenance_storage_max_residual_business_as_usual_kwh
+district_energy_provenance_storage_max_residual_delta_to_business_as_usual_kwh
+district_energy_provenance_storage_max_residual_kwh
+district_energy_provenance_unknown_asset_exit_business_as_usual_kwh
+district_energy_provenance_unknown_asset_exit_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_asset_exit_kwh
+district_energy_provenance_unknown_balance_residual_business_as_usual_kwh
+district_energy_provenance_unknown_balance_residual_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_balance_residual_kwh
+district_energy_provenance_unknown_curtailment_business_as_usual_kwh
+district_energy_provenance_unknown_curtailment_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_curtailment_kwh
+district_energy_provenance_unknown_external_reset_business_as_usual_kwh
+district_energy_provenance_unknown_external_reset_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_external_reset_kwh
+district_energy_provenance_unknown_grid_export_business_as_usual_kwh
+district_energy_provenance_unknown_grid_export_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_grid_export_kwh
+district_energy_provenance_unknown_input_business_as_usual_kwh
+district_energy_provenance_unknown_input_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_input_kwh
+district_energy_provenance_unknown_load_business_as_usual_kwh
+district_energy_provenance_unknown_load_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_load_kwh
+district_energy_provenance_unknown_loss_business_as_usual_kwh
+district_energy_provenance_unknown_loss_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_loss_kwh
+district_energy_provenance_unknown_mobility_business_as_usual_kwh
+district_energy_provenance_unknown_mobility_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_mobility_kwh
+district_energy_provenance_unknown_stored_business_as_usual_kwh
+district_energy_provenance_unknown_stored_delta_to_business_as_usual_kwh
+district_energy_provenance_unknown_stored_kwh
+```
+
+## Next
+
+[KPIs: Dynamic topology](kpi_family_topology.md)

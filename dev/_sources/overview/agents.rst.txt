@@ -1,41 +1,69 @@
-======
-Agents
-======
+===========
+Controllers
+===========
 
-An agent maps observations to actions. In flat mode with ``central_agent=True``,
-one action vector covers the community. In decentralized flat mode, the environment uses
-one vector per building. Whether those decisions share information depends on
-the controller, not just the number of vectors.
+The controller is the part that decides. At each time step it reads the
+observations and returns the actions. In the code of CityLearn a controller is
+called an *agent*. CityLearn simulates the community; the controller is what a
+study compares.
 
-Controller choices
-******************
+How it works
+************
 
-* :py:class:`citylearn.agents.baseline.BusinessAsUsualAgent`: the operational
-  reference described in :doc:`../guides/baselines`.
-* :py:class:`citylearn.agents.baseline.RBCBasicPolicy`,
-  :py:class:`~citylearn.agents.baseline.RBCSmartPolicy`,
-  :py:class:`~citylearn.agents.baseline.RBCCommunityPolicy` and
-  :py:class:`~citylearn.agents.baseline.RBCMarketPolicy`: reference
-  rule-based policies with price, forecast, community and step-ahead P2P
-  market bidding logic.
-* :py:mod:`citylearn.agents.rbc`: classic hour-based rule-based controllers.
-* :py:mod:`citylearn.agents.q_learning`: tabular Q-learning.
-* :py:mod:`citylearn.agents.sac`: Soft Actor-Critic.
-* :py:mod:`citylearn.agents.marlisa`: coordinated multi-agent learning.
-* A custom agent or an external learning library using a compatible wrapper.
+**One or many.** A single controller can decide for the whole community, or
+each building can have its own. The schema key ``central_agent`` chooses
+between the two. With one controller for each building, whether they share
+information is up to the controllers.
 
-The classic RL agents/wrappers use flat spaces. Entity-mode controllers consume
-tables, masks and edges and must handle the active population and action
-contract. The native BAU and the reference baselines accept both interfaces
-through their flat action path.
+**The controllers that come with CityLearn** are references and examples, not
+the goal of a study:
 
-Create your own
-***************
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
 
-Start with :doc:`../usage/custom_controller`: a complete agent/reward example
-with the correct reset/step loop. For the base lifecycle, see
-:py:class:`citylearn.agents.base.Agent`.
+   * - Controller
+     - What it is for
+   * - ``BusinessAsUsualAgent``
+     - The realistic reference: the equipment works the way it does without a
+       smart controller. :doc:`baselines` describes it.
+   * - ``RBCBasicPolicy``, ``RBCSmartPolicy``, ``RBCCommunityPolicy``,
+       ``RBCMarketPolicy``
+     - Rules that use more and more information: the price, forecasts, the
+       community and the market.
+   * - ``SAC``, ``MARLISA``
+     - Reinforcement learning, for one building at a time or for buildings that
+       coordinate. They need the flat interface; the rule controllers above
+       work with both.
+   * - Your own
+     - Any class with a ``predict`` method. Controllers from Stable Baselines3
+       or RLlib connect through the wrappers of CityLearn.
 
-Use :doc:`../usage/agents` for learning-agent notebooks. Select the reward
-separately from the controller and evaluate final results using
-:doc:`../kpis`.
+In code
+*******
+
+A controller is created for a simulation, and its ``predict`` method returns
+the actions for the observations it receives:
+
+.. literalinclude:: ../../../examples/core_concepts.py
+   :language: python
+   :start-after: # [controller]
+   :end-before: # [/controller]
+
+:doc:`../usage/custom_controller` writes a controller from a rule, and
+:doc:`../usage/index` has examples that train learning controllers.
+
+What it is not
+**************
+
+* **Not part of the simulation.** The same community can be run with any
+  controller, and the KPIs compare them on equal terms.
+* **Not able to see the future.** A controller knows only its observations,
+  forecasts included.
+* **Not the one that scores itself.** The reward is chosen separately from the
+  controller, and the KPIs judge the finished episode.
+
+Next
+****
+
+:doc:`reward_function`

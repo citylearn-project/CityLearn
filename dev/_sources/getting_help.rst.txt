@@ -16,20 +16,21 @@ Look in the documentation first
    * - If you want to
      - Read
    * - Install CityLearn, add an optional dependency or fix an installation error
-     - :doc:`installation` and its
-       `troubleshooting section <https://www.citylearn.net/installation.html#troubleshooting-installation>`_
-   * - Run a first simulation
-     - :doc:`quickstart`
+     - :doc:`installation`, and :doc:`compatibility` for older releases
+   * - Run a first simulation and read its results
+     - :doc:`quickstart` and :doc:`read_results`
    * - Check what a term means
      - :doc:`glossary`
    * - Run CityLearn from Python or the command line and export the results
      - :doc:`guides/running_simulations`
-   * - Configure a community or build a dataset
-     - :doc:`guides/schema_reference` and :doc:`guides/dataset_reference`
+   * - Describe a community
+     - :doc:`overview/schema` and :doc:`guides/schema_reference`
+   * - Use a public dataset or build your own
+     - :doc:`datasets` and :doc:`guides/dataset_reference`
    * - Understand a KPI or the scorecard
-     - :doc:`guides/kpis_reference` and :doc:`guides/scorecard`
-   * - Update a project after upgrading CityLearn
-     - :doc:`guides/migration` and :doc:`guides/releases`
+     - :doc:`kpis` and :doc:`guides/scorecard`
+   * - Update a project to a new release of CityLearn
+     - :doc:`Releases <guides/releases>` and :doc:`compatibility`
 
 Ask a question
 **************
@@ -41,7 +42,7 @@ and choose **Question**. State:
 
 - what you want to do, and the code, schema or command that you ran;
 - the documentation pages that you read;
-- the CityLearn version (``python -c "import citylearn; print(citylearn.__version__)"``),
+- the CityLearn version (``python -c "from citylearn import __version__; print(__version__)"``),
   the Python version and the operating system.
 
 Report a bug
@@ -72,10 +73,16 @@ the behaviour that you expect and any alternative that you considered.
 What happens next
 *****************
 
-The maintainers reply in the issue. A fix reaches installed copies of CityLearn
-with a new release, and the :doc:`release notes <guides/releases>` describe what
+A maintainer replies in the issue within seven days. If no one has replied by
+then, add a comment to remind us. A fix reaches installed copies of CityLearn
+with a new release, and the :doc:`Releases <guides/releases>` page describes what
 each release fixes. To propose the fix yourself, follow the
 `contributing guide <https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md>`_.
 
-Everyone who takes part in the issue tracker follows the
+Everyone who takes part in the project follows the
 `Code of Conduct <https://github.com/citylearn-project/CityLearn/blob/master/CODE_OF_CONDUCT.md>`_.
+
+Next step
+*********
+
+:doc:`how_it_works` explains the ideas behind the simulation, one page at a time.

@@ -13,7 +13,7 @@
       <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
       <link rel="stylesheet" type="text/css" href="../_static/sphinx-dropdown.css?v=995e94df" />
       <link rel="stylesheet" type="text/css" href="../_static/panels-bootstrap.min.css?v=21c0b90a" />
-      <link rel="stylesheet" type="text/css" href="../_static/citylearn.css?v=cc618840" />
+      <link rel="stylesheet" type="text/css" href="../_static/citylearn.css?v=eacd34fa" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -38,6 +38,7 @@
   .citylearn-version-toggle::before { content: "\25B8\00A0"; }
   .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
   .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-version-note[hidden] { display: none; }
   .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
 </style>
 
@@ -47,12 +48,13 @@
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
-        <div class="wy-side-nav-search" >
+        <div class="wy-side-nav-search"  style="background: #ffffff" >
 
           
           
-          <a href="../index.html" class="icon icon-home">
-            CityLearn
+          <a href="../index.html">
+            
+              <img src="../_static/citylearn-logo.svg" class="logo" alt="Logo"/>
           </a>
 <div role="search">
   <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
@@ -63,73 +65,1310 @@
 </div>
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
 
-              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Your first simulation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../glossary.html">Glossary</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../overview/index.html">Core concepts</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/features.html">Features and configuration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../getting_help.html">Getting help</a></li>
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../index.html">Home</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../get_started.html">Get started</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../installation.html">Install CityLearn</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../installation.html#before-you-start">Before you start</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../installation.html#install-with-pip">Install with pip</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../installation.html#optional-dependencies">Optional dependencies</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../installation.html#pytorch-without-a-gpu">PyTorch without a GPU</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../installation.html#stable-baselines3-and-rllib">Stable Baselines3 and RLlib</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">Configure and run</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../guides/running_simulations.html">Running Simulations</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/dataset_catalogue.html">Dataset catalogue</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/schema_reference.html">Schema Reference</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/schema_full_reference.html">Full Reference Schema</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/dataset_reference.html">Dataset Reference</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/community_market_modes.html">Community market and settlement modes</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/mobility_modes.html">EV mobility modes</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/portugal_rec_datasets.html">Portugal REC Datasets</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/data_unit_contract.html">Data Unit Contract</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/interfaces_flat_entity.html">Flat and Entity Interfaces</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/observations_reference.html">Observations Reference</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/actions_reference.html">Actions Reference</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/multi_community_reference.html">Multi-Community Reference</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/robustness_reference.html">Robustness Reference</a></li>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../installation.html#if-the-installation-fails">If the installation fails</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../installation.html#for-an-existing-project">For an existing project</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../installation.html#next-step">Next step</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">Evaluate</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../guides/baselines.html">Baselines</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../kpis.html">KPIs</a></li>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../quickstart.html">Run your first simulation</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../quickstart.html#run-one-day">Run one day</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../quickstart.html#what-the-script-does">What the script does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../quickstart.html#next-step">Next step</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">Visualize</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../ui.html">CityLearn UI</a></li>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../read_results.html">Read the results</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../read_results.html#compare-with-a-reference">Compare with a reference</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../read_results.html#run-a-second-controller">Run a second controller</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../read_results.html#read-a-kpi-name">Read a KPI name</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../read_results.html#read-the-four-results">Read the four results</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../read_results.html#get-every-kpi">Get every KPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../read_results.html#next-step">Next step</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">Tutorials and reference</span></p>
-<ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="../usage/index.html">Examples and tutorials</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command Line Interface</a></li>
-<li class="toctree-l1 current"><a class="reference internal" href="../python_api.html">Python API</a><ul class="current">
-<li class="toctree-l2 current"><a class="reference internal" href="modules.html">All modules</a><ul class="current">
-<li class="toctree-l3 current"><a class="reference internal" href="citylearn.html">citylearn package</a><ul class="current">
-<li class="toctree-l4"><a class="reference internal" href="citylearn.html#subpackages">Subpackages</a></li>
-<li class="toctree-l4 current"><a class="reference internal" href="citylearn.html#submodules">Submodules</a></li>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../usage/custom_controller.html">Write your own controller</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../usage/custom_controller.html#the-rule">The rule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/custom_controller.html#the-complete-example">The complete example</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/custom_controller.html#how-the-controller-reads-the-observations">How the controller reads the observations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/custom_controller.html#how-it-sends-the-actions">How it sends the actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/custom_controller.html#change-the-rule">Change the rule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/custom_controller.html#add-a-reward-for-a-learning-controller">Add a reward for a learning controller</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/custom_controller.html#next-step">Next step</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../getting_help.html">Getting help</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../getting_help.html#look-in-the-documentation-first">Look in the documentation first</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../getting_help.html#ask-a-question">Ask a question</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../getting_help.html#report-a-bug">Report a bug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../getting_help.html#report-a-security-vulnerability">Report a security vulnerability</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../getting_help.html#suggest-a-feature">Suggest a feature</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../getting_help.html#what-happens-next">What happens next</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../getting_help.html#next-step">Next step</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../how_it_works.html">How CityLearn works</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../overview/environment.html">The community and the simulation</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/environment.html#what-happens-in-one-time-step">What happens in one time step</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/environment.html#inside-a-building">Inside a building</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/environment.html#in-code">In code</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/environment.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/environment.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/schema.html">The schema</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/schema.html#the-sections-of-a-schema">The sections of a schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/schema.html#a-real-schema-shortened">A real schema, shortened</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/schema.html#change-a-schema">Change a schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/schema.html#where-each-part-is-explained">Where each part is explained</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/schema.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/schema.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/observations.html">Observations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/observations.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/observations.html#in-code">In code</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/observations.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/observations.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/observations.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/observations.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/actions.html">Actions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/actions.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/actions.html#in-code">In code</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/actions.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/actions.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/actions.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/actions.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/agents.html">Controllers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/agents.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/agents.html#in-code">In code</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/agents.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/agents.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/reward_function.html">Rewards</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/reward_function.html#the-rewards-that-come-with-citylearn">The rewards that come with CityLearn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/reward_function.html#in-code">In code</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/reward_function.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/reward_function.html#write-your-own">Write your own</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/reward_function.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/reward_function.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/reward_function.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/baselines.html">Baselines</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/baselines.html#from-the-simplest-reference-to-the-best-informed">From the simplest reference to the best informed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/baselines.html#in-the-kpis">In the KPIs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/baselines.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/baselines.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/baselines.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../kpis.html">KPIs</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../kpis.html#a-scorecard-to-start-from">A scorecard to start from</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kpis.html#how-a-kpi-is-named">How a KPI is named</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kpis.html#the-families">The families</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kpis.html#which-kpi-to-use">Which KPI to use</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kpis.html#list-the-kpis-of-your-run">List the KPIs of your run</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kpis.html#reference-pages">Reference pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kpis.html#next">Next</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/scorecard.html">How to read the scorecard</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/scorecard_kpi_names.html">Names in the default scorecard</a></li>
 </ul>
 </li>
 </ul>
 </li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/architecture.html">Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../features.html">What you can simulate</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_heating_cooling.html">Heating, cooling and hot water</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_heating_cooling.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_heating_cooling.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_heating_cooling.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_heating_cooling.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_heating_cooling.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_heating_cooling.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_heating_cooling.html#next">Next</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">Project</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../publications.html">Publications and applications</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../contributing.html">Contributing</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/migration.html">Moving an existing project to CityLearn v3</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/validation.html">Validation and performance</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/developer_guide.html">Developer Guide</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/publishing.html">Publishing CityLearn</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/releases.html">Releases</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../guides/releases_archive.html">Earlier releases</a></li>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_photovoltaics.html">Photovoltaics (PV)</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_photovoltaics.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_photovoltaics.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_photovoltaics.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_photovoltaics.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_photovoltaics.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_photovoltaics.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_photovoltaics.html#next">Next</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">History</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../citylearn_challenge/index.html">The CityLearn Challenge</a></li>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_batteries.html">Batteries</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_batteries.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_batteries.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_batteries.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_batteries.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_batteries.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_batteries.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_batteries.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_electric_vehicles.html">Electric vehicles and chargers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electric_vehicles.html#how-it-works">How it works</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/feature_electric_vehicles.html#trips-from-a-traffic-simulator">Trips from a traffic simulator</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electric_vehicles.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electric_vehicles.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electric_vehicles.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electric_vehicles.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electric_vehicles.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electric_vehicles.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_flexible_appliances.html">Flexible appliances</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_flexible_appliances.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_flexible_appliances.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_flexible_appliances.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_flexible_appliances.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_flexible_appliances.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_flexible_appliances.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_flexible_appliances.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_escalators.html">Escalators</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_escalators.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_escalators.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_escalators.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_escalators.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_escalators.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_escalators.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_escalators.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_prices_weather.html">Prices, carbon and weather</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_prices_weather.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_prices_weather.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_prices_weather.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_prices_weather.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_prices_weather.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_prices_weather.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_prices_weather.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_electrical_limits.html">Electrical limits</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electrical_limits.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electrical_limits.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electrical_limits.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electrical_limits.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electrical_limits.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electrical_limits.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_electrical_limits.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_energy_sharing.html">Energy sharing</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_energy_sharing.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_energy_sharing.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_energy_sharing.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_energy_sharing.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_energy_sharing.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_energy_sharing.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_energy_sharing.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/community_market_modes.html">Peer-to-peer market</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/community_market_modes.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/community_market_modes.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/community_market_modes.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/community_market_modes.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/community_market_modes.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/community_market_modes.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/community_market_modes.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_demand_response.html">Demand response</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_demand_response.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_demand_response.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_demand_response.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_demand_response.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_demand_response.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_demand_response.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_demand_response.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_several_communities.html">Several communities</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_several_communities.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_several_communities.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_several_communities.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_several_communities.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_several_communities.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_several_communities.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_several_communities.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_changing_members.html">Members and equipment that change</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_changing_members.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_changing_members.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_changing_members.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_changing_members.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_changing_members.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_changing_members.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_changing_members.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_faults.html">Faults and missing data</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_faults.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_faults.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_faults.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_faults.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_faults.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_faults.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_faults.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_power_outages.html">Power outages</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_power_outages.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_power_outages.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_power_outages.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_power_outages.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_power_outages.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_power_outages.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_power_outages.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/feature_time_resolution.html">Time steps from one hour to one second</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_time_resolution.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_time_resolution.html#in-the-schema">In the schema</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_time_resolution.html#what-the-controller-sees-and-does">What the controller sees and does</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_time_resolution.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_time_resolution.html#how-it-is-measured">How it is measured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_time_resolution.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/feature_time_resolution.html#next">Next</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../datasets.html">Datasets and benchmarks</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guides/dataset_catalogue.html">Dataset catalogue</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_catalogue.html#all-public-datasets">All public datasets</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/portugal_rec_datasets.html">Portugal REC datasets</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#datasets">Datasets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#scenarios">Scenarios</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#load-a-scenario">Load a scenario</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#conventions">Conventions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#schema-settings">Schema settings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#folder-contents">Folder contents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#report-results">Report results</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#licence-and-attribution">Licence and attribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/portugal_rec_datasets.html#citation">Citation</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../dataset_cache.html">Download, cache and offline use</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../dataset_cache.html#list-the-public-datasets">List the public datasets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dataset_cache.html#where-citylearn-looks-for-a-dataset">Where CityLearn looks for a dataset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dataset_cache.html#where-the-cache-is">Where the cache is</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dataset_cache.html#environment-variables">Environment variables</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dataset_cache.html#work-offline">Work offline</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dataset_cache.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/dataset.html">How a dataset is organised</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/dataset.html#how-it-works">How it works</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/dataset.html#in-a-real-dataset">In a real dataset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/dataset.html#what-it-is-not">What it is not</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/dataset.html#all-the-options">All the options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/dataset.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/dataset_reference.html">Dataset reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#file-formats">File formats</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#energy-simulation-columns"><code class="docutils literal notranslate"><span class="pre">energy_simulation</span></code> columns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#weather-pricing-and-carbon-files">Weather, pricing and carbon files</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/dataset_reference.html#quebec-episode-3-irradiance-caveat">Quebec episode 3 irradiance caveat</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#charger-simulation-columns">Charger simulation columns</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/dataset_reference.html#arrival-soc">Arrival SOC</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/dataset_reference.html#trip-energy">Trip energy</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/dataset_reference.html#soc-unit">SOC unit</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#demand-response-request-files">Demand response request files</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#robustness-event-files">Robustness event files</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#deferrable-appliances">Deferrable appliances</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/dataset_reference.html#cycle-profiles-file"><code class="docutils literal notranslate"><span class="pre">cycle_profiles_file</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/dataset_reference.html#flexibility-schedule-file"><code class="docutils literal notranslate"><span class="pre">flexibility_schedule_file</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#pv-datasets">PV datasets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#observation-bundles-of-the-public-datasets">Observation bundles of the public datasets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#datasets-to-copy">Datasets to copy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#second-datasets">15-second datasets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#how-the-files-are-loaded">How the files are loaded</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#new-dataset-checklist">New dataset checklist</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/dataset_reference.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/data_unit_contract.html">Data and unit contract</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#base-rule">Base rule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#main-time-series">Main time series</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#equipment">Equipment</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#real-data-conversion">Real data conversion</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#what-the-controller-reads">What the controller reads</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#robustness-noise">Robustness noise</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#flexible-appliances">Flexible appliances</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#ev-flexibility-features">EV flexibility features</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#pv">PV</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/data_unit_contract.html#next">Next</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../how_to.html">How-to guides</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../usage/simulate.html">Plan a study</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../usage/simulate.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/running_simulations.html">Run simulations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/running_simulations.html#run-from-python">Run from Python</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#when-an-episode-ends">When an episode ends</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/running_simulations.html#choose-the-episode-window">Choose the episode window</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#smoke-test-a-large-dataset">Smoke-test a large dataset</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/running_simulations.html#save-the-results-to-files">Save the results to files</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#choose-when-the-files-are-written">Choose when the files are written</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#export-only-the-last-episode">Export only the last episode</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#export-the-kpis-only">Export the KPIs only</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#exported-timestamps">Exported timestamps</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/running_simulations.html#run-from-the-command-line">Run from the command line</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#train-and-evaluate">Train and evaluate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#choose-the-days-to-evaluate">Choose the days to evaluate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#stable-baselines3-agent">Stable Baselines3 agent</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#run-many-simulations-in-parallel">Run many simulations in parallel</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/running_simulations.html#repeat-a-run">Repeat a run</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#comparing-two-exported-runs">Comparing two exported runs</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/running_simulations.html#speed-up-long-runs">Speed up long runs</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/running_simulations.html#repeat-one-action-over-several-time-steps">Repeat one action over several time steps</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/running_simulations.html#see-also">See also</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../usage/index.html">Examples and tutorials</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../usage/load_environment.html">Load a community</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../usage/load_environment.html#By-the-name-of-a-public-dataset">By the name of a public dataset</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/load_environment.html#From-a-schema-file">From a schema file</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/load_environment.html#From-a-schema-in-memory">From a schema in memory</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/agents.html">Controller examples</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../usage/agents.html#The-controllers-of-CityLearn">The controllers of CityLearn</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/agents.html#Other-reinforcement-learning-libraries">Other reinforcement learning libraries</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/agents.html#Build-a-new-dataset">Build a new dataset</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/p2p_market.html">Run a peer-to-peer market</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../usage/p2p_market.html#run-the-auction">Run the auction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/p2p_market.html#read-the-results">Read the results</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/p2p_market.html#write-your-own-clearing-rule">Write your own clearing rule</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/p2p_market.html#what-it-does-not-do">What it does not do</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/p2p_market.html#see-also">See also</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/rl_training.html">Train and evaluate a reinforcement learning controller</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rl_training.html#1.-Dataset,-reward-and-windows">1. Dataset, reward and windows</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rl_training.html#2.-Wrappers">2. Wrappers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rl_training.html#3.-Training">3. Training</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rl_training.html#4.-Evaluation-and-comparison-with-the-BAU">4. Evaluation and comparison with the BAU</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rl_training.html#Next-steps">Next steps</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/rllib_training.html">Train a controller with RLlib</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rllib_training.html#Environment-configuration">Environment configuration</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rllib_training.html#Single-agent">Single agent</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rllib_training.html#Multiple-agents">Multiple agents</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../usage/rllib_training.html#Next-steps">Next steps</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/cli.html">The command line</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../usage/cli.html#Run-a-simulation">Run a simulation</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../usage/tutorials.html">Longer tutorial</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../usage/tutorials.html#see-also">See also</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../ui.html">CityLearn UI</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../ui.html#export-a-run">Export a run</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ui.html#import-and-explore">Import and explore</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../ui.html#timeseries">Timeseries</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../ui.html#kpis-and-the-decision-scorecard">KPIs and the decision scorecard</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../ui.html#compare-runs">Compare runs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ui.html#report-a-problem">Report a problem</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ui.html#see-also">See also</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../other_simulators.html">Connect with other simulators</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../other_simulators.html#traffic-sumo">Traffic: SUMO</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/mobility_modes.html">EV trips from a traffic simulator</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1 current"><a class="reference internal" href="../reference.html">Technical reference</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../guides/schema_reference.html">Schema reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#find-what-you-need">Find what you need</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#how-a-schema-is-organised">How a schema is organised</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#levels">Levels</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#where-a-setting-belongs">Where a setting belongs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#loading-a-schema">Loading a schema</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#schema-keys-and-constructor-arguments">Schema keys and constructor arguments</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#how-keys-are-validated">How keys are validated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#general-rules">General rules</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#root-level">Root level</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#required-keys">Required keys</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#time-window-and-control-step">Time window and control step</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#episodes">Episodes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#calendar-and-dataset-clock">Calendar and dataset clock</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#versions">Versions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#seeds-and-random-streams">Seeds and random streams</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#reward-function">Reward function</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#agent">Agent</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#interface-and-topology-mode">Interface and topology mode</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#output-rendering-and-exports">Output, rendering and exports</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#diagnostics-and-accounting">Diagnostics and accounting</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#ev-evaluation-settings">EV evaluation settings</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#metadata-keys">Metadata keys</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#constructor-arguments-that-override-schema-keys">Constructor arguments that override schema keys</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#observations-and-actions">Observations and actions</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#observations">Observations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#actions">Actions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#choosing-observations-and-actions-per-building">Choosing observations and actions per building</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#buildings">Buildings</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#building-types">Building types</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#time-series-files">Time-series files</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#thermal-dynamics">Thermal dynamics</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#occupant-model">Occupant model</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#devices">Devices</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#hvac-devices">HVAC devices</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#thermal-storage">Thermal storage</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#battery">Battery</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#pv">PV</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#autosizing">Autosizing</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#electrical-service">Electrical service</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#available-grid-power">Available grid power</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#legacy-charging-constraints">Legacy charging constraints</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#district-electrical-service">District electrical service</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#electric-vehicles-and-chargers">Electric vehicles and chargers</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#chargers">Chargers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#ev-definitions">EV definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#charger-file-in-brief">Charger file in brief</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#deferrable-appliances">Deferrable appliances</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#escalators">Escalators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#power-outages">Power outages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#community-market-and-settlement">Community market and settlement</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#top-level-community-market-keys">Top-level <code class="docutils literal notranslate"><span class="pre">community_market</span></code> keys</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#settlement-attributes-settlementmechanism"><code class="docutils literal notranslate"><span class="pre">&quot;settlement&quot;</span></code> attributes (<code class="docutils literal notranslate"><span class="pre">SettlementMechanism</span></code>)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#uniform-double-auction-attributes-uniformdoubleauction"><code class="docutils literal notranslate"><span class="pre">&quot;uniform_double_auction&quot;</span></code> attributes (<code class="docutils literal notranslate"><span class="pre">UniformDoubleAuction</span></code>)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#ex-post-settlement-vs-step-ahead-auction-clearing">Ex-post settlement vs. step-ahead auction clearing</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#validation">Validation</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#evaluation-window">Evaluation window</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#demand-response">Demand response</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#robustness">Robustness</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#entity-interface-observation-bundles-and-derived-forecasts">Entity interface: observation bundles and derived forecasts</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#observation-bundles"><code class="docutils literal notranslate"><span class="pre">observation_bundles</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#derived-forecasts"><code class="docutils literal notranslate"><span class="pre">derived_forecasts</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#dynamic-topology">Dynamic topology</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#multiple-communities">Multiple communities</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#what-each-version-changes">What each version changes</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#physics-version"><code class="docutils literal notranslate"><span class="pre">physics_version</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#baseline-version"><code class="docutils literal notranslate"><span class="pre">baseline_version</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#random-stream-version"><code class="docutils literal notranslate"><span class="pre">random_stream_version</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/schema_reference.html#settlement-version"><code class="docutils literal notranslate"><span class="pre">settlement_version</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#common-mistakes-and-what-to-avoid">Common mistakes and what to avoid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_reference.html#full-reference-schema">Full reference schema</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/schema_full_reference.html">Full reference schema</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#data-location-seeds-and-versions">Data location, seeds and versions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#agent-layout-time-window-and-episodes">Agent layout, time window and episodes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#calendar-and-dataset-clock">Calendar and dataset clock</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#reward-and-agent">Reward and agent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#observations">Observations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#actions">Actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#entity-bundles-and-derived-forecasts">Entity bundles and derived forecasts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#topology">Topology</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-data-and-selection">Building_1: data and selection</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-hvac-devices">Building_1: HVAC devices</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-thermal-storage">Building_1: thermal storage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-battery-and-pv">Building_1: battery and PV</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-charger">Building_1: charger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-deferrable-appliance-and-escalators">Building_1: deferrable appliance and escalators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-electrical-service">Building_1: electrical service</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-1-outages-dynamics-and-occupants">Building_1: outages, dynamics and occupants</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#building-4-the-short-form">Building_4: the short form</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#electric-vehicles-and-ev-evaluation">Electric vehicles and EV evaluation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#community-market">Community market</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#demand-response">Demand response</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#robustness">Robustness</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#outputs-and-diagnostics">Outputs and diagnostics</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/schema_full_reference.html#turning-features-on">Turning features on</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/observations_reference.html">Observations reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/observations_reference.html#units">Units</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/observations_reference.html#sentinel-values">Sentinel values</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/observations_reference.html#entity-tables">Entity tables</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#district"><code class="docutils literal notranslate"><span class="pre">district</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#building"><code class="docutils literal notranslate"><span class="pre">building</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#charger"><code class="docutils literal notranslate"><span class="pre">charger</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#ev"><code class="docutils literal notranslate"><span class="pre">ev</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#storage"><code class="docutils literal notranslate"><span class="pre">storage</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#energy-to-full">Energy to full</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#pv"><code class="docutils literal notranslate"><span class="pre">pv</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#deferrable-appliance"><code class="docutils literal notranslate"><span class="pre">deferrable_appliance</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/observations_reference.html#entity-edges">Entity edges</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/observations_reference.html#flat-observations">Flat observations</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#calendar">Calendar</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#weather">Weather</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#pricing-and-carbon">Pricing and carbon</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#loads-comfort-and-hvac">Loads, comfort and HVAC</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#storage-pv-and-net-energy">Storage, PV and net energy</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#electrical-service-flat-observations">Electrical service flat observations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#ev-and-charger-flat-observations">EV and charger flat observations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#deferrable-flat-observations">Deferrable flat observations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/observations_reference.html#escalator-flat-observations">Escalator flat observations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/actions_reference.html">Actions reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#general-rules">General rules</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#action-names">Action names</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#out-of-range-actions">Out-of-range actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#physical-conversion">Physical conversion</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#deferrable-appliance-start-logic">Deferrable appliance start logic</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#escalator-control">Escalator control</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#entity-actions">Entity actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/actions_reference.html#step-ordering">Step ordering</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/interfaces_flat_entity.html">Flat and entity interfaces</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#quick-comparison">Quick comparison</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#entity-interface">Entity interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#flat-interface">Flat interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#causal-observation-timing-flat-and-entity">Causal observation timing (<code class="docutils literal notranslate"><span class="pre">flat</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code>)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#observation-bounds">Observation bounds</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#entity-specs"><code class="docutils literal notranslate"><span class="pre">entity_specs</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#entity-bundles">Entity bundles</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#entity-actions">Entity actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/interfaces_flat_entity.html#dynamic-topology-guidance">Dynamic topology guidance</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../overview/entity_v1_contract.html">Entity interface contract</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../overview/entity_v1_contract.html#observation">Observation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/entity_v1_contract.html#entity-specs"><code class="docutils literal notranslate"><span class="pre">entity_specs</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/entity_v1_contract.html#runtime-status">Runtime status</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../overview/entity_v1_contract.html#action-execution-record">Action execution record</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../rewards_reference.html">Rewards reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../rewards_reference.html#the-rewards-and-their-settings">The rewards and their settings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../rewards_reference.html#a-reward-of-your-own">A reward of your own</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../rewards_reference.html#a-different-reward-for-each-building">A different reward for each building</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../rewards_reference.html#penalise-unserved-energy-during-power-outages">Penalise unserved energy during power outages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../rewards_reference.html#earlier-versions-of-the-rewards">Earlier versions of the rewards</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/baselines.html">Baselines reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/baselines.html#business-as-usual-the-operational-reference">Business as usual: the operational reference</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/baselines.html#choosing-the-bau-charging-target">Choosing the BAU charging target</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/baselines.html#hvac-and-the-baseline-version">HVAC and the baseline version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/baselines.html#known-limits">Known limits</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/baselines.html#default-parameters">Default parameters</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/baselines.html#rule-based-baselines">Rule-based baselines</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/baselines.html#hvac-of-the-rule-based-baselines">HVAC of the rule-based baselines</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/baselines.html#automatic-bau-evaluation">Automatic BAU evaluation</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/baselines.html#conventional-evaluation-counterfactual">Conventional evaluation counterfactual</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/baselines.html#demand-response-baseline">Demand-response baseline</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/baselines.html#a-reference-run-selected-in-the-ui">A reference run selected in the UI</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/kpis_reference.html">KPIs reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_cost.html">Cost</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_cost.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_cost.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_cost.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_cost.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_energy_grid.html">Grid energy and load shape</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_grid.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_grid.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_grid.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_grid.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_emissions.html">Emissions</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_emissions.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_emissions.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_emissions.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_emissions.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_solar_self_consumption.html">Solar self-consumption</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_solar_self_consumption.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_solar_self_consumption.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_solar_self_consumption.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_solar_self_consumption.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_community_market.html">Community market</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_community_market.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_community_market.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_community_market.html#older-names">Older names</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_community_market.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_community_market.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_battery.html">Batteries</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_battery.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_battery.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_battery.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_battery.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_electrical_service_phase.html">Electrical service and phases</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_electrical_service_phase.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_electrical_service_phase.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_electrical_service_phase.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_electrical_service_phase.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_ev.html">Electric vehicles</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev.html#older-names">Older names</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_ev_departure_audit.html">EV departure audit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev_departure_audit.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev_departure_audit.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev_departure_audit.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_ev_departure_audit.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance.html">Flexible appliances</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance.html#older-names">Older names</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance_audit.html">Flexible-appliance audit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance_audit.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance_audit.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance_audit.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_deferrable_appliance_audit.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_escalator.html">Escalators</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_escalator.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_escalator.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_escalator.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_escalator.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_comfort_resilience.html">Comfort and resilience</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_comfort_resilience.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_comfort_resilience.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_comfort_resilience.html#older-names">Older names</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_comfort_resilience.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_comfort_resilience.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_thermal_service_audit.html">Thermal-service audit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_thermal_service_audit.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_thermal_service_audit.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_thermal_service_audit.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_thermal_service_audit.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_equity.html">Equity</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity.html#older-names">Older names</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_equity_audit.html">Equity audit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity_audit.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity_audit.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity_audit.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_equity_audit.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_demand_response.html">Demand response</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_demand_response_audit.html">Demand-response audit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response_audit.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response_audit.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response_audit.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_demand_response_audit.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_robustness.html">Robustness</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_robustness.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_robustness.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_robustness.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_robustness.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_energy_provenance.html">Energy provenance</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_provenance.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_provenance.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_provenance.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_energy_provenance.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpi_family_topology.html">Dynamic topology</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_topology.html#the-kpis">The KPIs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_topology.html#how-it-is-calculated">How it is calculated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_topology.html#every-name">Every name</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpi_family_topology.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#units">Units</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#levels">Levels</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#naming-contract">Naming contract</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#shared-rules">Shared rules</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#energy-series">Energy series</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#control-baseline-and-business-as-usual">Control, baseline and business as usual</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#safe-division-and-undefined-values">Safe division and undefined values</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#daily-averages">Daily averages</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#cost">Cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#grid-energy-and-load-shape">Grid energy and load shape</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#energy-totals">Energy totals</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#load-shape">Load shape</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#district-feeder-limit-exceedances">District feeder limit exceedances</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#recurring-evaluation-window">Recurring evaluation window</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#emissions">Emissions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#solar-self-consumption">Solar self-consumption</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#community-market">Community market</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#batteries">Batteries</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#electrical-service-and-phases">Electrical service and phases</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#electric-vehicles">Electric vehicles</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#departures">Departures</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#legacy-feasibility">Legacy feasibility</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#tolerance-row">Tolerance row</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#charge-and-v2g-totals">Charge and V2G totals</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#window-net-exchange">Window net exchange</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#energy-accounting">Energy accounting</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#battery-health-and-wear">Battery health and wear</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#district-and-portfolio">District and portfolio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#which-kpi-to-use">Which KPI to use</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#known-limits">Known limits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#ev-departure-audit">EV departure audit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#population">Population</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#feasibility">Feasibility</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#ratios">Ratios</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#differences-from-the-legacy-rows">Differences from the legacy rows</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id1">District and portfolio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id2">Which KPI to use</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id3">Known limits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#flexible-appliances">Flexible appliances</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#cycle-states">Cycle states</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#equations">Equations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id4">District and portfolio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id5">Which KPI to use</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id6">Known limits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#flexible-appliance-audit">Flexible-appliance audit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#energy-attribution">Energy attribution</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id7">Population</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#states">States</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id8">Equations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id9">District and portfolio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id10">Which KPI to use</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id11">Known limits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#escalators">Escalators</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id12">Equations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id13">District and portfolio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id14">Known limits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#comfort-and-resilience">Comfort and resilience</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#thermal-service-audit">Thermal-service audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#equity">Equity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#equity-audit">Equity audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#demand-response">Demand response</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#demand-response-audit">Demand-response audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#robustness">Robustness</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#energy-provenance">Energy provenance</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#boundary-and-mixing">Boundary and mixing</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#origins">Origins</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#destinations">Destinations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#one-interval">One interval</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#stored-energy-that-later-leaves-storage">Stored energy that later leaves storage</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#carbon-rows">Carbon rows</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id15">District and portfolio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#reading-the-default-scorecard-rows">Reading the default scorecard rows</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#which-row-to-use">Which row to use</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/kpis_reference.html#id16">Known limits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#dynamic-topology">Dynamic topology</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#outage-event-resilience-audit">Outage event resilience audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#export">Export</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/kpis_reference.html#definitions-changed-after-3-6-0">Definitions changed after 3.6.0</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/KPI_V2_TREE.html">KPI catalogue</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#cost">Cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#grid-energy-and-load-shape">Grid energy and load shape</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#emissions">Emissions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#solar-self-consumption">Solar self-consumption</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#community-market">Community market</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#batteries">Batteries</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#electrical-service-and-phases">Electrical service and phases</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#electric-vehicles">Electric vehicles</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#ev-departure-audit">EV departure audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#flexible-appliances">Flexible appliances</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#flexible-appliance-audit">Flexible-appliance audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#escalators">Escalators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#comfort-and-resilience">Comfort and resilience</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#thermal-service-audit">Thermal-service audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#equity">Equity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#equity-audit">Equity audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#demand-response">Demand response</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#demand-response-audit">Demand-response audit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#robustness">Robustness</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#energy-provenance">Energy provenance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/KPI_V2_TREE.html#dynamic-topology">Dynamic topology</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/multi_community_reference.html">Multi-community reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#example">Example</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#constructor">Constructor</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#reset-and-step">Reset and step</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#synchronization-contract">Synchronization contract</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#demand-response">Demand response</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#kpi-aggregation">KPI aggregation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#scorecard">Scorecard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/multi_community_reference.html#export">Export</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/robustness_reference.html">Robustness reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/robustness_reference.html#observation-contract">Observation contract</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/robustness_reference.html#events-file">Events file</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/robustness_reference.html#modes">Modes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/robustness_reference.html#entity-diagnostics">Entity diagnostics</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/robustness_reference.html#kpis">KPIs</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../glossary.html">Glossary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../compatibility.html">Versions and compatibility</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../compatibility.html#requirements-of-each-release">Requirements of each release</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../compatibility.html#reproducibility-between-numpy-versions">Reproducibility between NumPy versions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../compatibility.html#errors-with-older-releases">Errors with older releases</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../cli.html">Command line interface</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../cli.html#citylearn-named-arguments">Named Arguments</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../cli.html#citylearn-subcommands">subcommands</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../cli.html#Sub-commands">Sub-commands</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../cli.html#citylearn-convert_sumo_trace">convert_sumo_trace</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../cli.html#citylearn-run_work_order">run_work_order</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../cli.html#citylearn-list_datasets">list_datasets</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../cli.html#citylearn-list_default_time_series_variables">list_default_time_series_variables</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../cli.html#citylearn-simulate">simulate</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2 current"><a class="reference internal" href="../python_api.html">Python API</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="modules.html">All modules</a><ul class="current">
+<li class="toctree-l4 current"><a class="reference internal" href="citylearn.html">citylearn package</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../contribute.html">Contribute</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../contributing.html">How to contribute</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../contributing.html#contributors">Contributors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../contributing.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../contributing_with_agents.html">Contributing with an AI agent</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../contributing_with_agents.html#what-you-are-responsible-for">What you are responsible for</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../contributing_with_agents.html#give-the-agent-the-context-of-the-project">Give the agent the context of the project</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../contributing_with_agents.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/developer_guide.html">Developer guide</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#set-up">Set up</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#run-the-checks">Run the checks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#checks-by-type-of-change">Checks by type of change</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#what-the-automatic-checks-run">What the automatic checks run</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#build-and-check-the-documentation">Build and check the documentation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#code-style">Code style</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#development-rules">Development rules</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#measure-performance">Measure performance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#portable-experiment-evidence">Portable experiment evidence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/developer_guide.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/architecture.html">Architecture</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/architecture.html#what-citylearn-simulates">What CityLearn simulates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/architecture.html#use-case-view">Use-case view</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/architecture.html#logical-view">Logical view</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/architecture.html#main-parts">Main parts</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/architecture.html#main-classes">Main classes</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/architecture.html#process-view">Process view</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/architecture.html#one-time-step">One time step</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/architecture.html#one-run-from-the-schema-to-the-kpis">One run, from the schema to the KPIs</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/architecture.html#development-view">Development view</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/architecture.html#physical-view">Physical view</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/architecture.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/validation.html">Validation and performance</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/validation.html#run-the-simulation-audits">Run the simulation audits</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/validation.html#investigate-a-problem">Investigate a problem</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/validation.html#check-the-physics-of-your-own-run">Check the physics of your own run</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/validation.html#measured-results">Measured results</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/validation.html#next">Next</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/publishing.html">Publishing a release</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/publishing.html#version-policy">Version policy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/publishing.html#prepare-the-release">Prepare the release</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/publishing.html#publish">Publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/publishing.html#pypi-credentials">PyPI credentials</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/publishing.html#documentation-site">Documentation site</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/publishing.html#handle-a-vulnerability-report">Handle a vulnerability report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/publishing.html#next">Next</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../project.html">Project</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../citing.html">Cite CityLearn</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../citing.html#current-version">Current version</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../citing.html#citylearn-v2">CityLearn v2</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../citing.html#the-original-citylearn">The original CityLearn</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../guides/releases.html">Releases</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-10-1-2026-12-18">v3.10.1 - 2026-12-18</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#what-s-new">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#fixed">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#validation">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#contributors">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-10-0-2026-12-14">v3.10.0 - 2026-12-14</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id1">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#changed">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id2">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id3">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id4">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-9-3-2026-12-03">v3.9.3 - 2026-12-03</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id5">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id6">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id7">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id8">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id9">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-9-2-2026-12-01">v3.9.2 - 2026-12-01</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id10">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id11">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id12">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id13">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id14">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-9-1-2026-11-30">v3.9.1 - 2026-11-30</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id15">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id16">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id17">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id18">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id19">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-9-0-2026-11-30">v3.9.0 - 2026-11-30</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id20">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id21">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id22">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id23">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id24">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-8-5-2026-11-30">v3.8.5 - 2026-11-30</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id25">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id26">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id27">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id28">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id29">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-8-4-2026-11-30">v3.8.4 - 2026-11-30</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id30">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id31">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id32">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id33">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-8-3-2026-11-29">v3.8.3 - 2026-11-29</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id34">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id35">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id36">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id37">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-8-2-2026-11-28">v3.8.2 - 2026-11-28</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id38">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id39">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id40">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id41">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id42">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-8-1-2026-11-28">v3.8.1 - 2026-11-28</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id43">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id44">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id45">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#build-and-ci">Build and CI</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id46">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id47">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-8-0-2026-11-27">v3.8.0 - 2026-11-27</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id48">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id49">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id50">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id51">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id52">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-7-0-2026-11-26">v3.7.0 - 2026-11-26</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id53">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#added">Added</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id54">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id55">Changed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#dynamic-topology-and-data-alignment">Dynamic topology and data alignment</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#kpi-definitions">KPI definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#physics">Physics</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#random-streams-and-seeds">Random streams and seeds</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#engineering">Engineering</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#documentation-and-api-reference">Documentation and API reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#installation-documentation-and-cli">Installation, documentation and CLI</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id56">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id57">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-6-0-2026-11-19">v3.6.0 - 2026-11-19</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id58">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#fixes">Fixes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#performance">Performance</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#new-opt-in-features">New opt-in features</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id59">Build and CI</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id60">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id61">Contributors</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-5-0-2026-11-17">v3.5.0 - 2026-11-17</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id62">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id63">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#credits">Credits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-4-0-2026-11-16">v3.4.0 - 2026-11-16</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id64">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id65">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id66">Credits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-3-1-2026-11-16">v3.3.1 - 2026-11-16</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id67">Fixed</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id68">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id69">Credits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-3-0-2026-11-13">v3.3.0 - 2026-11-13</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id70">What’s new</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id71">Validation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#id72">Credits</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-2-0-2026-11-06">v3.2.0 - 2026-11-06</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#validation-and-performance">Validation and performance</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-1-1-2026-11-04">v3.1.1 - 2026-11-04</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../guides/releases.html#v3-1-0-2026-11-02">v3.1.0 - 2026-11-02</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#summary">Summary</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#fixed-and-added">Fixed and added</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#performance-evidence">Performance evidence</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#dataset-and-compatibility-impact">Dataset and compatibility impact</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/releases.html#validation-and-limits">Validation and limits</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../publications.html">Publications and applications</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../publications.html#papers-of-the-project">Papers of the project</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../publications.html#studies-using-citylearn">Studies using CityLearn</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#the-citylearn-challenge">The CityLearn Challenge</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#benchmarks-and-comparisons-of-control-algorithms">Benchmarks and comparisons of control algorithms</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#multi-agent-coordination">Multi-agent coordination</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#other-reinforcement-learning-controllers">Other reinforcement learning controllers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#model-predictive-control-and-forecasting">Model predictive control and forecasting</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#demand-response-prices-and-grid-services">Demand response, prices and grid services</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#thermal-comfort-and-occupants">Thermal comfort and occupants</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#electric-vehicles">Electric vehicles</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#offline-transfer-meta-and-federated-learning">Offline, transfer, meta- and federated learning</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#safety-robustness-and-resilience">Safety, robustness and resilience</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#language-models-and-transformers">Language models and transformers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#extensions-and-tools-built-on-citylearn">Extensions and tools built on CityLearn</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../publications.html#machine-learning-research-that-uses-citylearn-as-a-test-task">Machine learning research that uses CityLearn as a test task</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../publications.html#datasets-and-other-references">Datasets and other references</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../citylearn_challenge/index.html">The CityLearn Challenge</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../citylearn_challenge/2023.html">The CityLearn Challenge 2023</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2023.html#tasks">Tasks</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2023.html#data">Data</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2023.html#scoring">Scoring</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2023.html#organisation">Organisation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2023.html#results">Results</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2023.html#papers">Papers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2023.html#reproduce">Reproduce</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../citylearn_challenge/2022.html">The CityLearn Challenge 2022</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2022.html#task">Task</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2022.html#data">Data</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2022.html#scoring">Scoring</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2022.html#organisation">Organisation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2022.html#results">Results</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2022.html#papers">Papers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2022.html#reproduce">Reproduce</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../citylearn_challenge/2021.html">The CityLearn Challenge 2021</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2021.html#task">Task</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2021.html#data">Data</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2021.html#scoring">Scoring</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2021.html#organisation">Organisation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2021.html#results">Results</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2021.html#papers">Papers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2021.html#reproduce">Reproduce</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../citylearn_challenge/2020.html">The CityLearn Challenge 2020</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2020.html#task">Task</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2020.html#data">Data</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2020.html#scoring">Scoring</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2020.html#organisation">Organisation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2020.html#results">Results</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2020.html#papers">Papers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../citylearn_challenge/2020.html#reproduce">Reproduce</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
 </ul>
 
 <div id="citylearn-sidebar-versions" class="citylearn-sidebar-versions" hidden>
@@ -141,7 +1380,7 @@
       </div>
     </nav>
 
-    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu"  style="background: #ffffff" >
           <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
           <a href="../index.html">CityLearn</a>
       </nav>
@@ -151,6 +1390,7 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../reference.html">Technical reference</a></li>
           <li class="breadcrumb-item"><a href="../python_api.html">Python API</a></li>
           <li class="breadcrumb-item"><a href="modules.html">citylearn</a></li>
           <li class="breadcrumb-item"><a href="citylearn.html">citylearn package</a></li>
@@ -161,8 +1401,7 @@
   </ul>
   <hr/>
 </div>
-          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
-<div class="admonition note citylearn-version-note" role="note">
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article"><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="false"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
@@ -194,7 +1433,7 @@
 <dd><p>Associates incoming electric_vehicle to the charger.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>electric_vehicle</strong> (<em>object</em>) – electric_vehicle instance to be connected to the charger.</p>
+<dd class="field-odd"><p><strong>electric_vehicle</strong> (<em>object</em>) -- electric_vehicle instance to be connected to the charger.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -255,8 +1494,8 @@ If a curve is set, interpolates efficiency from the appropriate curve.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>power</strong> (<em>float</em>) – The charging or discharging power level (normalized between 0 and 1).</p></li>
-<li><p><strong>charging</strong> (<em>bool</em>) – Whether the power level corresponds to charging (True) or discharging (False).</p></li>
+<li><p><strong>power</strong> (<em>float</em>) -- The charging or discharging power level (normalized between 0 and 1).</p></li>
+<li><p><strong>charging</strong> (<em>bool</em>) -- Whether the power level corresponds to charging (True) or discharging (False).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -351,7 +1590,7 @@ If a curve is set, interpolates efficiency from the appropriate curve.</p>
 <dd><p>Connects a electric_vehicle to the charger.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>electric_vehicle</strong> (<em>object</em>) – electric_vehicle instance to be connected to the charger.</p>
+<dd class="field-odd"><p><strong>electric_vehicle</strong> (<em>object</em>) -- electric_vehicle instance to be connected to the charger.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -372,7 +1611,7 @@ The returned dictionary is structured with a general charger name and, for each 
 a dictionary with the charger data, EV data (if connected), and electricity consumption.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>result</strong> – A JSON-like dictionary with the charger name and per-time-step data.</p>
+<dd class="field-odd"><p><strong>result</strong> -- A JSON-like dictionary with the charger name and per-time-step data.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>dict</p>
@@ -398,7 +1637,7 @@ a dictionary with the charger data, EV data (if connected), and electricity cons
 <dd><p>Updates the SOC of the connected electric vehicle based on the charging/discharging action.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>action_value</strong> (<em>float</em>) – The normalized charging or discharging action (range [-1, 1]).</p>
+<dd class="field-odd"><p><strong>action_value</strong> (<em>float</em>) -- The normalized charging or discharging action (range [-1, 1]).</p>
 </dd>
 </dl>
 </dd></dl>
@@ -419,7 +1658,7 @@ a dictionary with the charger data, EV data (if connected), and electricity cons
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy.</p>
+    <p>&#169; Copyright Contributors to the CityLearn Project.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
