@@ -2,7 +2,8 @@
 
 This roadmap states what the CityLearn project intends to do in 2027, and what is
 out of its scope. The Technical Steering Committee reviews it twice a year.
-Each item is tracked in a GitHub issue, where anyone can comment or offer to help.
+Each item has a GitHub issue, or will have one before the work starts, where anyone
+can comment or offer to help.
 
 CityLearn is an open-source Gymnasium environment for the control of buildings,
 electric vehicles and energy communities. Researchers use it to train and compare

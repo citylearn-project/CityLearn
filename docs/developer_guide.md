@@ -54,11 +54,11 @@ files in the second column and run the command before you push.
 
 | If the change touches | Update | Run |
 |---|---|---|
-| A schema key or attribute | `docs/schema_reference.md` and `tests/test_schema_reference.py` | `python -m pytest -q tests/test_schema_reference.py` |
+| A schema key or attribute | `INVENTORY` in `tests/test_schema_reference.py`, `docs/schema_reference.md`, `examples/schema_full_reference.json` and `docs/schema_full_reference.md` | `python -m pytest -q tests/test_schema_reference.py` |
 | A versioned setting | Parse it with `citylearn.internal.versions.parse_version()` and register it in `tests/test_versioned_settings.py` | `python -m pytest -q tests/test_versioned_settings.py` |
 | Simulated results or KPIs on a bundled dataset | Keep the earlier behaviour available through a versioned setting, and write the upgrade note in the pull request description; maintainers add it to `docs/migration.md` | `python scripts/audit/run_full_audit.py --strict --output-dir audit-output` |
 | The physics, the KPIs, a bundled dataset or the entity interface | The tests of that area | `python scripts/audit/run_full_audit.py --strict --output-dir audit-output` |
-| A new or renamed KPI | `citylearn/misc/kpi_catalogue.yml`, then run `python scripts/docs/kpi_catalogue.py`, which writes the generated page `docs/KPI_V2_TREE.md`. Raise `KPI_DEFINITION_VERSION` in `citylearn/internal/provenance.py`, update `tests/test_provenance_runtime.py` and `docs/kpis_reference.md`, and add a migration note | `python -m pytest -q tests/test_kpi_catalogue.py tests/test_provenance_runtime.py` |
+| A new or renamed KPI | `citylearn/misc/kpi_catalogue.yml`, then run `python scripts/docs/kpi_catalogue.py`, which writes the generated page `docs/KPI_V2_TREE.md`. Raise `KPI_DEFINITION_VERSION` in `citylearn/internal/provenance.py`, update `tests/test_provenance_runtime.py` and `docs/kpis_reference.md`, and write the upgrade note in the pull request description | `python -m pytest -q tests/test_kpi_catalogue.py tests/test_provenance_runtime.py` |
 | A public top-level export | `tests/test_public_api_exports.py` | `python -m pytest -q tests/test_public_api_exports.py` |
 | Numeric code in the physics or the runtime | Nothing more | `python -m pytest -q tests/test_numpy_version_independence.py tests/test_numeric_config_hygiene.py` |
 | A guide in `docs/*.md` or an example in the documentation | Nothing more | `python -m pytest -q tests/test_documentation_examples.py` |

@@ -24,7 +24,8 @@ gives that rule.
 
 ## Prepare the release
 
-Prepare the release in a pull request, like any other change.
+Prepare the release in a pull request, like any other change. Its title is
+`Release CityLearn X.Y.Z`.
 
 1. **Set the version** in `citylearn/__init__.py`. `pyproject.toml` reads the
    version from that file and the runtime dependencies from `requirements.txt`.
