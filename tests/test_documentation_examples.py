@@ -938,6 +938,23 @@ def test_getting_help_page_is_linked_where_users_look_for_support():
     assert GETTING_HELP_URL in support
 
 
+def test_questions_go_to_discussions():
+    url = "https://github.com/citylearn-project/CityLearn/discussions/new?category=q-a"
+    for path in ("docs/source/getting_help.rst", "SUPPORT.md", ".github/ISSUE_TEMPLATE/config.yml"):
+        assert url in (ROOT / path).read_text(encoding="utf-8"), path
+    assert not (ROOT / ".github/ISSUE_TEMPLATE/question.md").exists()
+
+
+def test_home_page_and_readme_open_with_the_same_description():
+    description = (
+        "CityLearn is an open-source Gymnasium environment for energy coordination and demand response in buildings "
+        "and energy communities, with PV, batteries, electric vehicles, thermostats, and flexible loads"
+    )
+    for path in ("README.md", "docs/source/index.rst"):
+        text = " ".join((ROOT / path).read_text(encoding="utf-8").split())
+        assert description in text, path
+
+
 def test_getting_help_page_names_the_issue_templates():
     templates = sorted((ROOT / ".github/ISSUE_TEMPLATE").glob("*.md"))
     names = [yaml.safe_load(path.read_text(encoding="utf-8").split("---")[1])["name"] for path in templates]

@@ -14,9 +14,9 @@
 [![GitHub stars](https://img.shields.io/github/stars/citylearn-project/CityLearn?label=stars&style=flat)](https://github.com/citylearn-project/CityLearn/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/citylearn-project/CityLearn?label=forks&style=flat)](https://github.com/citylearn-project/CityLearn/forks)
 
-CityLearn is an open-source Gymnasium environment for building energy coordination, demand response and reinforcement learning. Use it to configure renewable energy communities, run controllers and compare energy, cost and service outcomes.
+CityLearn is an open-source Gymnasium environment for energy coordination and demand response in buildings and energy communities, with PV, batteries, electric vehicles, thermostats, and flexible loads. Compare controllers, from simple rules to reinforcement learning, on the same scenarios and KPIs.
 
-It brings together buildings and thermal systems, PV, batteries, EVs and flexible loads with electrical limits, local energy sharing, changing members and assets, and data or equipment failures. CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) Sandbox project, developed in the open by its community.
+A simulation can also include electrical limits, local energy sharing, changing members and assets, and data or equipment failures. CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) Sandbox project, developed in the open by its community.
 
 <p align="center">
   <a href="https://www.citylearn.net/">

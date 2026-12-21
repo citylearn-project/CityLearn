@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question
+    url: https://github.com/citylearn-project/CityLearn/discussions/new?category=q-a
+    about: Ask how to install, configure or use CityLearn. Questions are answered in Discussions.
   - name: Getting help
     url: https://www.citylearn.net/getting_help.html
     about: Where to look first and what to include in a question or a bug report.
