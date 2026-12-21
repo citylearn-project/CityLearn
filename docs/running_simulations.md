@@ -376,9 +376,9 @@ citylearn simulate citylearn_challenge_2022_phase_all_plus_evs -fa outputs/sac/s
 
 `evaluate` runs one episode: the first episode of the environment, or the
 window that `-te start end` gives. The command above evaluates on day 8, time
-steps 168 to 191, which the controller did not see in training. With several
-`-te` windows, it runs only the first one, so run the command once for each
-window. `train --evaluate` evaluates on the first training
+steps 168 to 191, which the controller did not see in training. `-te` takes one
+window: a second `-te` stops the command with an error before it runs, so run the
+command once for each window. `train --evaluate` evaluates on the first training
 episode unless `-te` is given: with `"episode_time_steps": 24` that is one day,
 not the whole dataset.
 
