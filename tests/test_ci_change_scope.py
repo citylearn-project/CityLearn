@@ -15,7 +15,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/ci/change_scope.py"
-SIMULATOR_JOBS = ("test", "test-windows", "install-smoke", "runtime-audit")
+SIMULATOR_JOBS = ("test", "test-lowest-deps", "test-windows", "install-smoke", "runtime-audit")
 
 
 @pytest.fixture(scope="module")
