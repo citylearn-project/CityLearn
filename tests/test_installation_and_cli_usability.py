@@ -48,15 +48,12 @@ def test_missing_dependency_names_the_extra_and_the_cpu_only_pytorch():
 
 
 @pytest.mark.parametrize('render_mode', ['none', 'during'], ids=['kpis', 'time_series'])
-def test_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path, monkeypatch, render_mode):
+def test_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path, no_parquet_engine, render_mode):
     env = CityLearnEnv(
         str(_minute_ev_demo_schema(tmp_path)), central_agent=True, episode_time_steps=3, random_seed=0,
         render_mode=render_mode, render_file_format='parquet', render_directory=tmp_path / 'renders',
         render_chunk_size=1,
     )
-
-    for engine in ('pyarrow', 'fastparquet'):
-        monkeypatch.setitem(sys.modules, engine, None)
 
     with pytest.raises(ImportError, match=re.escape('pip install "citylearn[parquet]"')):
         env.reset(seed=0)

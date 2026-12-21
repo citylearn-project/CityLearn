@@ -5,7 +5,6 @@ import copy
 import json
 import shutil
 from pathlib import Path
-import sys
 from typing import Mapping, Optional
 import warnings
 
@@ -1059,13 +1058,11 @@ def test_portfolio_export_follows_the_parquet_render_format(tmp_path: Path):
     assert manifest["communities"]["community_a"]["manifest"] == "community_a/exported_kpis.manifest.json"
 
 
-def test_portfolio_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path: Path, monkeypatch):
+def test_portfolio_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path: Path, no_parquet_engine):
     env = MultiCommunityEnv(
         communities=[_community("community_a", episode_time_steps=2, render_file_format="parquet")],
         render_directory=tmp_path / "renders",
     )
-    for engine in ("pyarrow", "fastparquet"):
-        monkeypatch.setitem(sys.modules, engine, None)
 
     try:
         env.reset(seed=0)
