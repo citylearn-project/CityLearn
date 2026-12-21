@@ -44,13 +44,15 @@ Export comparison evidence records the provider class and the identifiers of the
 
 ## Sampling connections
 
-The provider supplies one connection state for each CityLearn control interval. Use a step that matches the building input data. CityLearn supports datasets at 15-second intervals. With fixed power, sampling an isolated parking stop at the start of each 15-second interval can shift its total energy by less than one interval of energy. At 11 kW that is 0.046 kWh. A stop can fall entirely between two samples.
+The provider supplies one connection state for each CityLearn control interval. Use a step that matches the building input data. CityLearn supports datasets at 15-second intervals. With fixed power, sampling an isolated parking stop at the start of each 15-second interval can shift its total energy by less than one interval of energy. At 11 kW, that is about 0.046 kWh for 15-second intervals and up to 11 kWh for hourly intervals. A stop can fall entirely between two samples.
+
+Recorded mobility counts intervals that lie entirely within a parking stop. The live example samples the start of each interval. The two methods can give different charging times for the same stop.
 
 ## Optional TraCI example
 
-Install SUMO, put its executable on `PATH` and install the Python package `traci`. Configure CityLearn with an external charger named `charger_1_1` and a vehicle named `EV_1`. Give the SUMO scenario a parking area named `home` and a vehicle with the same ID and a planned stop there. Use a SUMO step that divides the CityLearn interval.
+Install SUMO, put its executable on `PATH` and install the Python package `traci`. Configure CityLearn with an external charger named `charger_1_1`. In `electric_vehicles_def`, declare `EV_1` with `"external": true`. Give the SUMO scenario a parking area named `home` and a vehicle named `EV_1` with a battery device and a planned stop there. Use the same battery capacity and initial state of charge (SOC) in both simulators. Disable native SUMO charging at that stop. Use a SUMO step that divides the CityLearn interval.
 
-The provider reports the energy and SOC from each completed CityLearn interval, advances SUMO to the next boundary, and samples the parking area. A study can replace `report` with a callback that updates a SUMO vehicle’s routing or parking plan using those settled values.
+CityLearn models charging at `home`. SUMO supplies the SOC while the vehicle is away. At each boundary, the provider copies the settled CityLearn SOC to SUMO, reports the interval energy, and advances SUMO. It reads the new SUMO SOC while the vehicle is away or when it first parks. See the [SUMO battery device parameters](https://eclipse.dev/sumo/docs/Models/Electric.html#traci). A study can replace `report` with a callback that updates a SUMO vehicle’s routing or parking plan using those settled values. A trip during the final interval can change SUMO’s SOC after the last CityLearn observation. Compare terminal SOC after an interval in which the vehicle stays parked.
 
 ```python
 import traci
@@ -69,6 +71,7 @@ class SumoParking:
         traci.start(["sumo", "-c", self.sumocfg], label="citylearn")
         self.connection = traci.getConnection("citylearn")
         self.start_s = self.connection.simulation.getTime()
+        self.parked = False
         self._publish(env)
 
     def update(self, env, time_step):
@@ -79,18 +82,31 @@ class SumoParking:
         self._settle_and_advance(env, env.time_step)
 
     def _settle_and_advance(self, env, time_step):
-        self.on_settled(
-            self.connection,
-            env.mobility.vehicle_soc("EV_1"),
-            env.mobility.charger_energy_kwh("charger_1_1"),
-        )
+        vehicle = self.connection.vehicle
+        soc = env.mobility.vehicle_soc("EV_1")
+        if "EV_1" in vehicle.getIDList():
+            capacity_wh = float(vehicle.getParameter("EV_1", "device.battery.capacity"))
+            vehicle.setParameter("EV_1", "device.battery.chargeLevel", str(soc * capacity_wh))
+
+        self.on_settled(self.connection, soc, env.mobility.charger_energy_kwh("charger_1_1"))
         self.connection.simulationStep(self.start_s + time_step * env.seconds_per_time_step)
 
     def _publish(self, env):
-        if "EV_1" in self.connection.parkingarea.getVehicleIDs("home"):
-            env.mobility.connect("charger_1_1", "EV_1")
+        vehicle = self.connection.vehicle
+        parked = "EV_1" in self.connection.parkingarea.getVehicleIDs("home")
+        soc = None
+        if (not self.parked or not parked) and "EV_1" in vehicle.getIDList():
+            capacity_wh = float(vehicle.getParameter("EV_1", "device.battery.capacity"))
+            charge_wh = float(vehicle.getParameter("EV_1", "device.battery.chargeLevel"))
+            soc = charge_wh / capacity_wh
+
+        if parked:
+            env.mobility.connect("charger_1_1", "EV_1", soc=soc)
         else:
             env.mobility.away("charger_1_1")
+            if soc is not None:
+                env.mobility.set_vehicle_soc("EV_1", soc)
+        self.parked = parked
 
     def close(self):
         if self.connection is not None:
