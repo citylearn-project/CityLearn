@@ -54,6 +54,30 @@ Cooling and heating demand cannot both be positive in the same time step.
 | `pricing` | `electricity_pricing`, `electricity_pricing_predicted_1`, `electricity_pricing_predicted_2`, `electricity_pricing_predicted_3` | currency/kWh |
 | `carbon_intensity` | `carbon_intensity` | kgCO2/kWh |
 
+### Quebec episode 3 irradiance caveat
+
+Both bundled Quebec datasets (`quebec_neighborhood_with_demand_response_set_points`
+and `quebec_neighborhood_without_demand_response_set_points`) have a 24-hour
+missing-irradiance block in the third episode. The episode covers 0-based time
+steps 4320 to 6479 of `episode_time_steps`.
+
+The measured `direct_solar_irradiance` and `diffuse_solar_irradiance` columns
+contain `-999.0` on time steps 4459 to 4482. Each forecast column has 24 negative
+entries between `-1095.17` and `-901.63` W/m2. The time steps are 4453 to 4476
+for `*_predicted_1`, 4447 to 4470 for `*_predicted_2`, and 4435 to 4458 for
+`*_predicted_3`.
+
+All eight irradiance observations are inactive by default. Both Quebec schemas
+use `dynamics.attributes.input_preprocessing_version: 2` to map `-999.0` to
+`0.0` before the indoor temperature model reads them. If enabled, the
+observations still pass negative values to the controller during the third
+episode, including when noise is enabled.
+
+When the loaded simulation window includes these steps, `observation_space`
+uses the minimum for each enabled column. These minima range from `-1095.17`
+to `-999.0` W/m2, so scaling changes in every episode. For example, a diffuse
+reading of 0 W/m2 scales to about 0.70 instead of 0.
+
 ## Charger simulation columns
 
 One file for each charger, with one row for each time step.
