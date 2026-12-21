@@ -246,9 +246,10 @@ These are the entries that agents miss most often:
 - **Issues.** When the contributor asks you to write an issue, use the sections
   of the matching template in `.github/ISSUE_TEMPLATE/`, put one problem or one
   request in it, and give it a title that is one plain sentence without a prefix
-  in brackets. Propose one type label (`bug`, `enhancement`, `documentation` or
-  `question`) and the label of the part that it concerns: `sim: buildings`,
-  `sim: heat-pumps`, `sim: batteries`, `sim: evs`, `sim: electrical`,
+  in brackets. A question goes to GitHub Discussions, not to an issue. Propose
+  one type label (`bug`, `enhancement` or `documentation`) and the label of the
+  part that it concerns: `sim: buildings`, `sim: heat-pumps`, `sim: batteries`,
+  `sim: evs`, `sim: electrical`,
   `sim: market`, `sim: robustness` or `sim: schema` for the simulation;
   `area: kpi`, `area: datasets`, `area: agents`, `area: performance`,
   `area: reproducibility`, `area: docs`, `area: ci` or `area: hygiene` for the

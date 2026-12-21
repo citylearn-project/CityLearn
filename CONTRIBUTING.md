@@ -211,9 +211,8 @@ The template also gives the sections of the issue. Put one problem or one
 request in each issue, and name the part of the project that it concerns, with
 the words of the labels below.
 
-**Labels** are added by the maintainers. The template sets the type: `bug`,
-`enhancement` or `question`. Two groups of labels say what the
-issue concerns:
+**Labels** are added by the maintainers. The template sets the type: `bug` or
+`enhancement`. Two groups of labels say what the issue concerns:
 
 | Group | Labels |
 |---|---|
