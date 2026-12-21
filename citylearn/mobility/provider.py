@@ -173,7 +173,9 @@ class MobilityInterface:
         A schedule row holds one state per time step. If ``ev_id`` itself is connected to this
         charger, the call means it has left at this time step and will return: its session ends as
         with :meth:`away`. A charger connected to another vehicle must be freed with :meth:`away`
-        first.
+        first. If the vehicle is connected to another external charger, call :meth:`away` on that
+        charger before announcing it. For a file-based connection, wait until its schedule releases
+        the vehicle.
         """
 
         self._service.incoming(charger_id, ev_id, arrival_steps=arrival_steps, soc_on_arrival=soc_on_arrival)

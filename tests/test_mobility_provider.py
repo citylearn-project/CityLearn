@@ -565,6 +565,32 @@ def test_invalid_writes_raise_clear_errors(action, message):
         env.reset()
 
 
+@pytest.mark.parametrize("file_charger", [False, True], ids=["live", "file"])
+def test_incoming_rejects_a_vehicle_connected_to_another_charger(file_charger):
+    def announce(env):
+        if not file_charger:
+            env.mobility.connect("charger_1_1", EV)
+        env.mobility.incoming("charger_2_1", EV, arrival_steps=1)
+
+    env = _error_env(announce, file_charger=file_charger)
+    with pytest.raises(ValueError, match="connected to charger 'charger_1_1'"):
+        env.reset()
+
+
+def test_incoming_allows_a_vehicle_released_by_another_charger():
+    def announce(env):
+        env.mobility.away("charger_1_1")
+        env.mobility.incoming("charger_2_1", EV, arrival_steps=2)
+
+    provider = Scripted({0: lambda env: env.mobility.connect("charger_1_1", EV), 1: announce})
+    env = CityLearnEnv(_schema(), central_agent=True, mobility_provider=provider, random_seed=0)
+    env.reset()
+    env.step(_flat_actions(env))
+
+    assert _charger(env, "charger_1_1").connected_electric_vehicle is None
+    assert _charger(env, "charger_2_1").incoming_electric_vehicle is _vehicle(env)
+
+
 def test_writes_to_running_sessions_and_file_chargers_are_rejected():
     env = _error_env(lambda env: env.mobility.connect("charger_1_1", EV), file_charger=True)
     with pytest.raises(ValueError, match="reads its schedule from a file"):

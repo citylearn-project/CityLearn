@@ -30,6 +30,8 @@ The first two callbacks can write through `env.mobility`. The terminal callback 
 | `charger_energy_kwh(charger_id)` | Reads signed AC energy settled in the last finished interval. Positive values are charging. |
 | `charger_power_kw(charger_id)` | Reads the average AC power over the last finished CityLearn interval. |
 
+Call `away()` on an external charger that already holds the vehicle before announcing it at a different charger. If a schedule file shows the vehicle connected, wait until that schedule releases it.
+
 Every reset clears the provider-owned schedules. A connection then persists until a provider write releases or replaces it. Arrival and departure countdowns decrease to zero. The provider controls when a vehicle disconnects. The provider writes no row at the terminal transition, so the KPIs count a session that is still connected at the last control step as a departure when its departure countdown is 1 or less, for every episode split and with or without `ev_soc_carryover`. The `external_charger_ids`, `external_vehicle_ids` and `vehicle_ids` properties list the known identifiers.
 
 At the start of a session, `connect(..., soc=...)` can supply arrival SOC. Otherwise, CityLearn uses the vehicle’s current SOC. `departure_steps` and `required_soc` set the departure forecast and target. The vehicle’s `Battery` sets its physical SOC bounds. A `session_id` distinguishes consecutive sessions for the same EV and charger. When the provider omits it, CityLearn generates an episode-specific ID. Reconnecting a vehicle and charger with the previous interval’s session ID continues that session, even after clearing the current row. Unknown SOC forecasts and targets use `-1.0`.

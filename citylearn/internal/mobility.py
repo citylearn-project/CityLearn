@@ -401,7 +401,7 @@ class CityLearnMobilityService:
 
     def incoming(self, charger_id, ev_id, *, arrival_steps=None, soc_on_arrival=None):
         self._require_writes('incoming')
-        _, charger = self._resolve_charger(charger_id, external=True)
+        key, charger = self._resolve_charger(charger_id, external=True)
         ev = self._resolve_vehicle(ev_id)
         self._require_provider_vehicle(ev)
         t = int(self.env.time_step)
@@ -414,6 +414,14 @@ class CityLearnMobilityService:
             raise ValueError(
                 f"Charger '{charger_id}' is connected to '{current_ev}' at time step {t}; "
                 f"call away('{charger_id}') before announcing '{ev.name}'."
+            )
+
+        holder = self._holder(ev.name, t, exclude=key)
+        if holder is not None:
+            raise ValueError(
+                f"'{ev.name}' is connected to charger '{holder}' at time step {t}; "
+                f"call away('{holder}') for an external charger or wait for its file schedule to release the vehicle "
+                f"before announcing it at '{charger_id}'."
             )
 
         # A row holds one state: announcing the vehicle connected here means it has left at this
