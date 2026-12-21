@@ -131,6 +131,36 @@ jobs:
             --schema "$GITHUB_WORKSPACE/tests/data/minute_ev_demo/schema.json" \
             --output "${{ runner.temp }}/citylearn-installed-export"
 
+  test-lowest-deps:
+    # Exercises the lower bound of every direct runtime dependency in requirements.txt on Python 3.10.
+    needs: [lint, scope]
+    if: needs.scope.outputs.documentation_only != 'true'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.10"
+
+      - name: Install lowest supported runtime dependencies
+        run: |
+          python -m pip install --upgrade pip uv
+          uv pip compile --python-version 3.10 --resolution lowest-direct requirements.txt -o "${{ runner.temp }}/lowest-constraints.txt"
+          # Keep gymnasium at its declared lower bound (0.28.1); stable-baselines3>=2.4 requires gymnasium>=0.29.1.
+          grep -v '^stable-baselines3' test_requirements.txt > "${{ runner.temp }}/lowest-test-deps.txt"
+          uv pip install --system -c "${{ runner.temp }}/lowest-constraints.txt" -r requirements.txt -r "${{ runner.temp }}/lowest-test-deps.txt"
+          uv pip install --system --no-deps -e .
+          python -c "import filelock, gymnasium, numpy, pandas, platformdirs, requests, simplejson, yaml; print('filelock', filelock.__version__, 'gymnasium', gymnasium.__version__, 'numpy', numpy.__version__, 'pandas', pandas.__version__, 'platformdirs', platformdirs.__version__, 'pyyaml', yaml.__version__, 'requests', requests.__version__, 'simplejson', simplejson.__version__)"
+
+      - name: Run tests
+        env:
+          OMP_NUM_THREADS: "1"
+        run: python -m pytest -q -n 4 --dist loadfile --ignore=scripts/manual
+
   documentation-tests:
     needs: [lint, scope]
     if: needs.scope.outputs.documentation_only == 'true'

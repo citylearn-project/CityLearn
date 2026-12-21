@@ -24,6 +24,7 @@ withdrawn from PyPI.
 .. csv-table::
    :header: "CityLearn", "Tag date", "Python", "NumPy", "Gym / Gymnasium", "scikit-learn", "PyTorch", "Other pins", "Installable Python (derived)"
 
+   "Unreleased", "not released", ">=3.10", ">=1.26,<3.0.0", "gymnasium>=0.28.1,<2.0.0", "any", "any", "filelock>=3.12, pandas>=2.2, platformdirs>=3.0, pyyaml>=6.0, requests>=2.28, simplejson>=3.17", "3.10 - 3.14 in CI (lowest runtime bounds on 3.10)"
    "3.8.0 - 3.10.3", "2026-11-27 - 2026-12-21", ">=3.10", "<3.0.0", "gymnasium>=0.28.1,<2.0.0", "any", "any", "pandas>=2.2", "3.10 - 3.14 in CI"
    "3.7.0", "2026-11-26", ">=3.10", "<3.0.0", "gymnasium>=0.28.1,<2.0.0", "any", "any", "none; PyTorch and scikit-learn moved to the dynamics and rl extras", "3.10 - 3.14 in CI"
    "3.6.0", "2026-11-19", ">=3.10", "<3.0.0", "gymnasium>=0.28.1,<2.0.0", "any", "any", "none", "3.10 - 3.14 in CI"
@@ -36,7 +37,9 @@ withdrawn from PyPI.
    "1.5.0 - 1.8.0", "2023-01-28 - 2023-04-06", ">=3.7", "==1.21.6", "gym==0.25.1 (1.8.0: gym>=0.21.0)", "==1.0.2", "==1.12.0 (with torchvision==0.13.0)", "pandas==1.3.5", "3.7 - 3.10 (NumPy 1.21.6, PyTorch 1.12.0)"
 
 Continuous integration runs the test suite on Linux with Python 3.10, 3.11,
-3.12, 3.13 and 3.14 (NumPy 2, and NumPy 1 on Python 3.10). It also installs the
+3.12, 3.13 and 3.14 (NumPy 2, and NumPy 1 on Python 3.10). A separate job on
+Python 3.10 exercises the lowest declared version of each direct runtime
+dependency in ``requirements.txt``. It also installs the
 built package with ``pip`` and runs a simulation on macOS (Apple Silicon) and
 Windows with Python 3.10 and 3.14, and runs a subset of the tests on Windows with
 Python 3.12. Python 3.10 reached its upstream end of life
