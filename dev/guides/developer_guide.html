@@ -1405,8 +1405,8 @@
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="false"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
-  This documentation is built from the development branch, <code>master</code> (<code>/dev/</code>). It includes
-  changes listed under <a href="releases.html">Unreleased</a> that are not yet in a PyPI release.
+  This documentation is built from the development branch, <code>master</code> (<code>/dev/</code>). It can
+  include changes that are not yet in a PyPI release.
   Use the version selector to switch to the latest stable release or an earlier release
   (<code>pip show citylearn</code>), or open the <code>docs</code> folder of a tag on GitHub, for example <a href="https://github.com/citylearn-project/CityLearn/tree/v3.10.3/docs">v3.10.3</a>.</p>
 </div>
@@ -1506,7 +1506,7 @@ files in the second column and run the command before you push.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>A schema key or attribute</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">docs/schema_reference.md</span></code> and <code class="docutils literal notranslate"><span class="pre">tests/test_schema_reference.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">INVENTORY</span></code> in <code class="docutils literal notranslate"><span class="pre">tests/test_schema_reference.py</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/schema_reference.md</span></code>, <code class="docutils literal notranslate"><span class="pre">examples/schema_full_reference.json</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/schema_full_reference.md</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_schema_reference.py</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>A versioned setting</p></td>
@@ -1522,7 +1522,7 @@ files in the second column and run the command before you push.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/audit/run_full_audit.py</span> <span class="pre">--strict</span> <span class="pre">--output-dir</span> <span class="pre">audit-output</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>A new or renamed KPI</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">citylearn/misc/kpi_catalogue.yml</span></code>, then run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/docs/kpi_catalogue.py</span></code>, which writes the generated page <code class="docutils literal notranslate"><span class="pre">docs/KPI_V2_TREE.md</span></code>. Raise <code class="docutils literal notranslate"><span class="pre">KPI_DEFINITION_VERSION</span></code> in <code class="docutils literal notranslate"><span class="pre">citylearn/internal/provenance.py</span></code>, update <code class="docutils literal notranslate"><span class="pre">tests/test_provenance_runtime.py</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/kpis_reference.md</span></code>, and add a migration note</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">citylearn/misc/kpi_catalogue.yml</span></code>, then run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/docs/kpi_catalogue.py</span></code>, which writes the generated page <code class="docutils literal notranslate"><span class="pre">docs/KPI_V2_TREE.md</span></code>. Raise <code class="docutils literal notranslate"><span class="pre">KPI_DEFINITION_VERSION</span></code> in <code class="docutils literal notranslate"><span class="pre">citylearn/internal/provenance.py</span></code>, update <code class="docutils literal notranslate"><span class="pre">tests/test_provenance_runtime.py</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/kpis_reference.md</span></code>, and write the upgrade note in the pull request description</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_kpi_catalogue.py</span> <span class="pre">tests/test_provenance_runtime.py</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>A public top-level export</p></td>
