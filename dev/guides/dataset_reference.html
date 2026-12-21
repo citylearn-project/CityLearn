@@ -83,7 +83,10 @@
 <li class="toctree-l2"><a class="reference internal" href="#public-datasets-and-local-data">Public datasets and local data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#unit-contract">Unit Contract</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#energy-simulation-columns"><code class="docutils literal notranslate"><span class="pre">energy_simulation</span></code> Columns</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#weather-pricing-and-carbon-files">Weather, Pricing and Carbon Files</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#weather-pricing-and-carbon-files">Weather, Pricing and Carbon Files</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#quebec-episode-3-irradiance-caveat">Quebec episode 3 irradiance caveat</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#charger-simulation-columns">Charger Simulation Columns</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#fixed-mobility-trace-replay">Fixed mobility trace replay</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#soc-unit">SOC unit</a></li>
@@ -429,6 +432,27 @@ kW = kWh_per_step * 3600 / seconds_per_time_step
 </tr>
 </tbody>
 </table>
+<section id="quebec-episode-3-irradiance-caveat">
+<h3>Quebec episode 3 irradiance caveat<a class="headerlink" href="#quebec-episode-3-irradiance-caveat" title="Link to this heading"></a></h3>
+<p>Both bundled Quebec datasets (<code class="docutils literal notranslate"><span class="pre">quebec_neighborhood_with_demand_response_set_points</span></code>
+and <code class="docutils literal notranslate"><span class="pre">quebec_neighborhood_without_demand_response_set_points</span></code>) have a 24-hour
+missing-irradiance block in the third episode. The episode covers 0-based time
+steps 4320 to 6479 of <code class="docutils literal notranslate"><span class="pre">episode_time_steps</span></code>.</p>
+<p>The measured <code class="docutils literal notranslate"><span class="pre">direct_solar_irradiance</span></code> and <code class="docutils literal notranslate"><span class="pre">diffuse_solar_irradiance</span></code> columns
+contain <code class="docutils literal notranslate"><span class="pre">-999.0</span></code> on time steps 4459 to 4482. Each forecast column has 24 negative
+entries between <code class="docutils literal notranslate"><span class="pre">-1095.17</span></code> and <code class="docutils literal notranslate"><span class="pre">-901.63</span></code> W/m2. The time steps are 4453 to 4476
+for <code class="docutils literal notranslate"><span class="pre">*_predicted_1</span></code>, 4447 to 4470 for <code class="docutils literal notranslate"><span class="pre">*_predicted_2</span></code>, and 4435 to 4458 for
+<code class="docutils literal notranslate"><span class="pre">*_predicted_3</span></code>.</p>
+<p>All eight irradiance observations are inactive by default. Both Quebec schemas
+use <code class="docutils literal notranslate"><span class="pre">dynamics.attributes.input_preprocessing_version:</span> <span class="pre">2</span></code> to map <code class="docutils literal notranslate"><span class="pre">-999.0</span></code> to
+<code class="docutils literal notranslate"><span class="pre">0.0</span></code> before the indoor temperature model reads them. If enabled, the
+observations still pass negative values to the controller during the third
+episode, including when noise is enabled.</p>
+<p>When the loaded simulation window includes these steps, <code class="docutils literal notranslate"><span class="pre">observation_space</span></code>
+uses the minimum for each enabled column. These minima range from <code class="docutils literal notranslate"><span class="pre">-1095.17</span></code>
+to <code class="docutils literal notranslate"><span class="pre">-999.0</span></code> W/m2, so scaling changes in every episode. For example, a diffuse
+reading of 0 W/m2 scales to about 0.70 instead of 0.</p>
+</section>
 </section>
 <section id="charger-simulation-columns">
 <h2>Charger Simulation Columns<a class="headerlink" href="#charger-simulation-columns" title="Link to this heading"></a></h2>
