@@ -4,6 +4,12 @@ CityLearn is an [LF Energy](https://lfenergy.org/projects/citylearn/) Sandbox pr
 governed in the open: anyone can take part, whatever their employer, and everyone
 who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+The [Technical Charter](https://github.com/lf-energy/foundation/blob/main/project_charters/citylearn_charter.pdf)
+is the founding document of the project at the Linux Foundation. It sets the
+mission of the project, the responsibilities of its Technical Steering Committee
+and its rules on intellectual property. This document describes how the project
+works within the charter.
+
 ## Roles
 
 ### Contributor
@@ -18,6 +24,7 @@ A committer has write access to the repository. Committers review and merge pull
 requests, triage issues, publish releases as the
 [publishing guide](docs/publishing.md) describes, and handle vulnerability reports.
 [COMMITTERS.csv](COMMITTERS.csv) lists the current and the emeritus committers.
+The other documents of the project also call the current committers maintainers.
 
 To become a committer:
 
@@ -37,6 +44,10 @@ without activity. An emeritus committer returns through the same process.
 The committers form the Technical Steering Committee (TSC). The TSC decides the
 roadmap, the release schedule, the rules of the repository and who becomes a
 committer.
+
+The meetings of the TSC are open to everyone. The
+[project calendar](https://zoom-lfx.platform.linuxfoundation.org/meetings/citylearn)
+shows the scheduled meetings and how to join them.
 
 ### Lead
 
