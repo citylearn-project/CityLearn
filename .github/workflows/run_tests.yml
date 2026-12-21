@@ -12,6 +12,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    # A pull request that changes only the documentation runs documentation-tests instead of the jobs that test the
+    # simulator (scripts/ci/change_scope.py). Everything else, and every push to master, runs all the other jobs.
+    runs-on: ubuntu-24.04
+    outputs:
+      documentation_only: ${{ steps.scope.outputs.documentation_only }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          # On a pull request HEAD is the merge commit, so its first parent is the base branch.
+          fetch-depth: 2
+
+      - name: Compare the change with the base branch
+        id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD | python3 scripts/ci/change_scope.py | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "documentation_only=false" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   lint:
     runs-on: ubuntu-24.04
 
@@ -33,7 +56,8 @@ jobs:
         run: ruff check citylearn tests scripts/manual scripts/ci
 
   test:
-    needs: lint
+    needs: [lint, scope]
+    if: needs.scope.outputs.documentation_only != 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -75,7 +99,11 @@ jobs:
           python -c "import numpy; print('NumPy', numpy.__version__)"
 
       - name: Run tests
-        run: python -m pytest -q --ignore=scripts/manual
+        # Four processes, one for each core of the runner. Each takes whole test files and one thread, so that the
+        # processes neither repeat the shared fixtures of a file nor compete for the cores.
+        env:
+          OMP_NUM_THREADS: "1"
+        run: python -m pytest -q -n 4 --dist loadfile --ignore=scripts/manual
 
       - name: Performance smoke check
         # The thresholds are the script's defaults. The ratios to scripts/ci/perf_baseline.json go to the job summary.
@@ -103,10 +131,38 @@ jobs:
             --schema "$GITHUB_WORKSPACE/tests/data/minute_ev_demo/schema.json" \
             --output "${{ runner.temp }}/citylearn-installed-export"
 
+  documentation-tests:
+    needs: [lint, scope]
+    if: needs.scope.outputs.documentation_only == 'true'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r test_requirements.txt -e .
+
+      - name: Run the tests that read the documentation
+        env:
+          OMP_NUM_THREADS: "1"
+        run: |
+          python scripts/ci/change_scope.py --documentation-tests > documentation_tests.txt
+          cat documentation_tests.txt
+          python -m pytest -q -n 4 --dist loadfile $(cat documentation_tests.txt)
+
   test-windows:
     # Windows-only path handling (test_windows_spellings_of_one_data_file_pair), the checkout attributes and a few
     # core tests on one Python version (#471). The full suite runs on Linux in the test job.
-    needs: lint
+    needs: [lint, scope]
+    if: needs.scope.outputs.documentation_only != 'true'
     runs-on: windows-2025
     timeout-minutes: 20
 
@@ -169,7 +225,8 @@ jobs:
   install-smoke:
     # A plain `pip install` must resolve and run on every platform users report, including
     # Apple Silicon (issue #138). The test job above covers Linux, including the installed wheel.
-    needs: lint
+    needs: [lint, scope]
+    if: needs.scope.outputs.documentation_only != 'true'
     name: install (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -209,7 +266,8 @@ jobs:
   runtime-audit:
     # One job per audit, in parallel. Each job runs run_full_audit.py in strict mode on its own
     # selection and uploads its own JSON evidence; the runtime-audits job below requires all of them.
-    needs: lint
+    needs: [lint, scope]
+    if: needs.scope.outputs.documentation_only != 'true'
     name: audit (${{ matrix.name }})
     runs-on: ubuntu-24.04
     strategy:
@@ -244,8 +302,8 @@ jobs:
   runtime-audits:
     # Single gate for every runtime audit: physics, entity contract, official datasets and
     # refactor parity. It fails unless each audit job above succeeded.
-    needs: runtime-audit
-    if: always()
+    needs: [scope, runtime-audit]
+    if: always() && needs.scope.outputs.documentation_only != 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Require every runtime audit

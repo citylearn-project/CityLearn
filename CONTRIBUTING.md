@@ -258,11 +258,12 @@ The label `good first issue` marks an issue that suits a first contribution, and
 
 ## After you open a pull request
 
-1. **The automatic checks run.** They take about 30 minutes. They run the
+1. **The automatic checks run.** They take up to 30 minutes. They run the
    linter, the tests on Python 3.10 to 3.14, the installation on Windows and
    macOS, the example notebooks, the simulation audits and the documentation
-   build, and they verify the sign-off of every commit. For your first pull
-   request, a maintainer approves the run before it starts.
+   build, and they verify the sign-off of every commit. A pull request that
+   changes only the documentation runs fewer checks and takes less time. For
+   your first pull request, a maintainer approves the run before it starts.
 2. **A maintainer replies within seven days.**
 3. **A maintainer reviews the change.** The review confirms that the pull
    request meets [what every pull request needs](#what-every-pull-request-needs),
