@@ -1496,7 +1496,8 @@ change.</p>
 <p>The controller reads the names of the rows of each table from
 <code class="docutils literal notranslate"><span class="pre">env.entity_specs</span></code>, which CityLearn updates after each event. A controller that
 keeps a fixed list of devices stops working when the community changes; one
-that reads the names at each time step keeps working.</p>
+that reads the names at each time step keeps working. The action tables change
+too, so build them from <code class="docutils literal notranslate"><span class="pre">env.action_space</span></code> at each time step.</p>
 </section>
 <section id="what-it-is-not">
 <h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading"></a></h2>
@@ -1525,6 +1526,8 @@ reference gives the rules.</p>
 reference, with every field of an event and the rules that are checked.</p></li>
 <li><p><a class="reference internal" href="interfaces_flat_entity.html#dynamic-topology-guidance"><span class="std std-ref">Flat and entity interfaces</span></a>,
 for a controller that follows the changes.</p></li>
+<li><p><a class="reference external" href="https://github.com/citylearn-project/CityLearn/blob/master/examples/changing_members.py"><code class="docutils literal notranslate"><span class="pre">examples/changing_members.py</span></code></a>,
+a complete script in which a building joins the community during an episode.</p></li>
 </ul>
 </section>
 <section id="next">

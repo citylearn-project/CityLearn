@@ -1443,6 +1443,11 @@ the twelfth step and <code class="docutils literal notranslate"><span class="pre
 appears in the building table, and the charger, ev, storage, pv and
 deferrable_appliance tables each gain a row. The one-row table for the whole
 community keeps its shape.</p>
+<p>The action tables grow at the same step: <code class="docutils literal notranslate"><span class="pre">building</span></code> from 17 rows to 18,
+<code class="docutils literal notranslate"><span class="pre">charger</span></code> from 8 to 9 and <code class="docutils literal notranslate"><span class="pre">deferrable_appliance</span></code> from 1 to 2. This is why
+<code class="docutils literal notranslate"><span class="pre">zero_actions</span></code> reads <code class="docutils literal notranslate"><span class="pre">env.action_space</span></code> before every step. A controller that
+keeps the tables that it built at the start sends 17 rows where 18 are expected,
+and <code class="docutils literal notranslate"><span class="pre">step</span></code> stops with the error <code class="docutils literal notranslate"><span class="pre">Entity</span> <span class="pre">action</span> <span class="pre">table</span> <span class="pre">shape</span> <span class="pre">mismatch</span></code>.</p>
 <p>It prints:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>After reset (t=0): tables={'district': [1, 50], 'building': [17, 32], 'charger': [8, 40], 'ev': [8, 7], 'storage': [16, 22], 'pv': [16, 3], 'deferrable_appliance': [1, 21]}
   buildings (17): Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13, Building_14, Building_15, Building_16, Building_17
@@ -1513,7 +1518,7 @@ topology_version: 1
 </pre></div>
 </div>
 <p>To learn how these changes work and which events you can configure, read
-<a class="reference internal" href="../guides/feature_changing_members.html"><span class="doc">Members and equipment that change</span></a> (“Members and equipment that change”).</p>
+<a class="reference internal" href="../guides/feature_changing_members.html"><span class="doc">Members and equipment that change</span></a>.</p>
 </section>
 </section>
 
