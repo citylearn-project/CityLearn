@@ -401,6 +401,54 @@ def test_evaluate_v2_includes_portfolio_sum_and_weighted_ratio_rows():
         env.close()
 
 
+THREE_PHASE_SCHEMA = (
+    Path(__file__).resolve().parents[1] / "data/datasets/citylearn_three_phase_electrical_service_demo/schema.json"
+)
+
+
+def test_portfolio_phase_rows_weight_the_imbalance_and_drop_the_peaks():
+    env = MultiCommunityEnv(
+        communities=[
+            {**_community("community_a", schema=THREE_PHASE_SCHEMA, simulation_start_time_step=0), "weight": 1.0},
+            {**_community("community_b", schema=THREE_PHASE_SCHEMA, simulation_start_time_step=40), "weight": 3.0},
+        ]
+    )
+
+    try:
+        env.reset(seed=0)
+        while not env.terminated:
+            env.step(_multi_zero_actions(env))
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+    finally:
+        env.close()
+
+    portfolio = kpis[kpis["level"] == "portfolio"]
+    phase = portfolio[portfolio["cost_function"].str.startswith("portfolio_electrical_service_phase_")]
+    assert not phase["cost_function"].str.contains("_phase_peaks_").any()
+    for name in (
+        "electrical_service_phase_violations_energy_total_kwh",
+        "electrical_service_phase_violations_event_count",
+        "electrical_service_phase_requested_pressure_energy_total_kwh",
+        "electrical_service_phase_requested_pressure_event_count",
+    ):
+        expected = sum(
+            _kpi_value(kpis, f"district_{name}", community_id=community_id, level="district")
+            for community_id in ("community_a", "community_b")
+        )
+        assert _kpi_value(
+            kpis, f"portfolio_{name}", community_id=MultiCommunityEnv.PORTFOLIO_COMMUNITY_ID, level="portfolio",
+        ) == pytest.approx(expected)
+
+    imbalance = "district_electrical_service_phase_imbalance_phase_average_ratio"
+    local = kpis[kpis["level"] != "portfolio"].copy()
+    for community_id, value in (("community_a", 0.2), ("community_b", 0.6)):
+        local.loc[(local["cost_function"] == imbalance) & (local["community_id"] == community_id), "value"] = value
+
+    rows = env._portfolio_kpis(local, {})
+    weighted = rows.loc[rows["cost_function"] == "portfolio_electrical_service_phase_imbalance_phase_average_ratio", "value"]
+    assert weighted.tolist() == [pytest.approx((0.2 * 1.0 + 0.6 * 3.0) / 4.0)]
+
+
 @pytest.mark.parametrize("capacities", [(5.0, 15.0, 0.0), (0.0, 0.0, 0.0)])
 def test_portfolio_battery_cycles_use_total_nominal_capacity(capacities):
     communities = []
