@@ -663,7 +663,7 @@ The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)
 
 **District.** Energies and counts are sums over buildings; a count is a number of building-steps.
 
-**Portfolio.** Energies and counts are summed. The imbalance is a mean weighted by community `weight`. The phase peaks in kW are not carried over. Known issue: CityLearn 3.10.2 still sums the imbalance and the phase peaks over the communities ([#614](https://github.com/citylearn-project/CityLearn/issues/614)).
+**Portfolio.** Energies and counts are summed. The imbalance is a mean weighted by community `weight`. The phase peaks in kW are not carried over. Known issue: CityLearn 3.10.3 still sums the imbalance and the phase peaks over the communities ([#614](https://github.com/citylearn-project/CityLearn/issues/614)).
 
 **Which KPI.** Use the violation energy to judge whether applied power respected the limits. Requested pressure measures how often and how far the controller asked for more than the limits allow; it is not a violation.
 
