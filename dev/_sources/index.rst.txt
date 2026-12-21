@@ -4,14 +4,15 @@ CityLearn
 
 .. include:: _status_badges.inc
 
-CityLearn is an open-source Gymnasium environment for building energy coordination,
-demand response and reinforcement learning :cite:p:`https://doi.org/10.48550/arxiv.2012.10504, 10.1145/3360322.3360998, doi:10.1080/19401493.2024.2418813`.
-It provides a common environment in which controllers can be tested using the
-same scenarios, interfaces and performance indicators.
+CityLearn is an open-source Gymnasium environment for energy coordination and
+demand response in buildings and energy communities, with PV, batteries, electric
+vehicles, thermostats, and flexible loads :cite:p:`https://doi.org/10.48550/arxiv.2012.10504, 10.1145/3360322.3360998, doi:10.1080/19401493.2024.2418813`.
+Compare controllers, from simple rules to reinforcement learning, on the same
+scenarios and KPIs.
 
 It began with multi-agent reinforcement learning and now serves every kind of
-controller, from simple rules to model predictive control and learning agents,
-at every scale: one device, one building, a community or several communities.
+controller, model predictive control included, at every scale: one device, one
+building, a community or several communities.
 
 .. code-block:: console
 
