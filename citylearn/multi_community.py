@@ -442,6 +442,7 @@ class MultiCommunityEnv(Env):
         path = path.with_suffix(".parquet") if parquet else path
         path.parent.mkdir(parents=True, exist_ok=True)
         if parquet:
+            next(iter(self.envs.values()))._episode_exporter._require_parquet_engine()
             kpis.to_parquet(path, index=False)
         else:
             kpis.to_csv(path, index=False, encoding="utf-8", na_rep="")

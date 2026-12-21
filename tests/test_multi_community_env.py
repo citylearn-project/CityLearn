@@ -3,7 +3,9 @@
 
 import copy
 import json
+import re
 import shutil
+import sys
 from pathlib import Path
 from typing import Mapping, Optional
 import warnings
@@ -1008,6 +1010,30 @@ def test_portfolio_export_follows_the_parquet_render_format(tmp_path: Path):
     manifest = json.loads((root / "exported_kpis_multi_community.manifest.json").read_text(encoding="utf-8"))
     assert manifest["kpi_export"]["file_format"] == "parquet"
     assert manifest["communities"]["community_a"]["manifest"] == "community_a/exported_kpis.manifest.json"
+
+
+def test_portfolio_parquet_export_without_pyarrow_names_the_extra(tmp_path: Path, monkeypatch):
+    env = MultiCommunityEnv(
+        communities=[
+            _community("community_a", episode_time_steps=2, render_file_format="parquet"),
+            _community("community_b", episode_time_steps=2, render_file_format="parquet"),
+        ],
+        render_directory=tmp_path / "renders",
+        render_session_name="parquet_missing_dependency",
+    )
+    try:
+        env.reset(seed=0)
+        env.step(_multi_zero_actions(env))
+        monkeypatch.setitem(sys.modules, "pyarrow", None)
+
+        with pytest.raises(ImportError, match=re.escape('pip install "citylearn[parquet]"')):
+            env.export_final_kpis(
+                include_business_as_usual=False,
+                export_business_as_usual_timeseries=False,
+                export_community_kpis=False,
+            )
+    finally:
+        env.close()
 
 
 def test_portfolio_scorecard_lists_the_default_kpis_of_every_level():
