@@ -118,8 +118,9 @@ publishes the website to GitHub Pages:
 | `/dev/` | The documentation of `master`, with the changes that are not released yet. | Every push to `master`. |
 | `/versions.json` | The list of published versions. | Every deployment. |
 
-Every page has a version selector, at the top and in the sidebar, which reads
-`/versions.json`.
+The latest release shows no list of versions. The pages of `/dev/` and of the
+other releases open with a notice that says which version they describe, with a
+selector to change version, which reads `/versions.json`.
 
 **To publish a version again, or an older one:** open **Actions → Sphinx build
 → Run workflow** on `master` and enter the tag, for example `v3.6.0`. The run
