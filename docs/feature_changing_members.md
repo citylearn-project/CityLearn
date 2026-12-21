@@ -65,7 +65,8 @@ change.
 The controller reads the names of the rows of each table from
 `env.entity_specs`, which CityLearn updates after each event. A controller that
 keeps a fixed list of devices stops working when the community changes; one
-that reads the names at each time step keeps working.
+that reads the names at each time step keeps working. The action tables change
+too, so build them from `env.action_space` at each time step.
 
 ## What it is not
 
@@ -91,6 +92,8 @@ reference gives the rules.
   reference, with every field of an event and the rules that are checked.
 - [Flat and entity interfaces](interfaces_flat_entity.md#dynamic-topology-guidance),
   for a controller that follows the changes.
+- [`examples/changing_members.py`](https://github.com/citylearn-project/CityLearn/blob/master/examples/changing_members.py),
+  a complete script in which a building joins the community during an episode.
 
 ## Next
 
