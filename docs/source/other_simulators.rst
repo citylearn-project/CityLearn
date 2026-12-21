@@ -26,7 +26,7 @@ produce.
      - New datasets: the loads of sampled buildings, and a trained model of
        their indoor temperature.
      - EnergyPlus and the ``end_use_load_profiles`` extra.
-   * - `PVWatts <https://pvwatts.nrel.gov/>`_, through NREL PySAM
+   * - `PVWatts <https://pvwatts.nlr.gov/>`_, through NREL PySAM
      - The output of a PV system from a weather file.
      - The size of a PV system, when the schema asks CityLearn to size it.
      - The ``pysam`` extra.

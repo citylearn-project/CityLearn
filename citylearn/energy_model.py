@@ -878,7 +878,7 @@ class PV(ElectricDevice):
 
         Notes
         -----
-        Data source: https://github.com/intelligent-environments-lab/CityLearn/tree/master/citylearn/data/misc/lbl-tracking_the_sun_res-pv.csv.
+        Data source: https://github.com/citylearn-project/CityLearn/blob/master/data/misc/lbl-tracking_the_sun-res-pv.csv.
         """
 
         zero_net_energy_proportion = self._get_property_value(zero_net_energy_proportion, (0.7, 1.0))
@@ -2205,7 +2205,7 @@ class Battery(StorageDevice, ElectricDevice):
 
         Notes
         -----
-        Data source: https://github.com/intelligent-environments-lab/CityLearn/tree/master/citylearn/data/misc/battery_choices.yaml.
+        Data source: https://github.com/citylearn-project/CityLearn/blob/master/data/misc/battery_choices.yaml.
         """
 
         demand = float(demand) * self.time_step_ratio / seconds_to_hours(self.seconds_per_time_step)

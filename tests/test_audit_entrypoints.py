@@ -20,7 +20,7 @@ def test_capability_report_does_not_hide_runtime_failures():
     from citylearn.internal.capabilities import unsupported_reason
     assert unsupported_reason({'demand_response': {'enabled': True}}, 'flat')
     assert unsupported_reason({'demand_response': {'enabled': True}}, 'entity') is None
-    assert unsupported_reason({'buildings': {'a': {'escalators': {'e': {}}}}}, 'entity')
+    assert unsupported_reason({'buildings': {'a': {'escalators': {'e': {}}}}}, 'entity') is None
     assert unsupported_reason({'buildings': {'a': {'chargers': {'c': {}}}}}, 'entity') is None
 
 

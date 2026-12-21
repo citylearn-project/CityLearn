@@ -302,7 +302,7 @@ The public datasets start at:
 To read the local time of day, keep the first 19 characters, which are the same with and without an offset:
 `pd.to_datetime(frame["timestamp"].str[:19])`.
 
-Known issue ([#616](https://github.com/citylearn-project/CityLearn/issues/616)): in CityLearn 3.10.2 and earlier, without
+Known issue ([#616](https://github.com/citylearn-project/CityLearn/issues/616)): in CityLearn 3.10.3 and earlier, without
 `start_date`, the timestamps are wrong when an episode does not start at the first row of the data. For example, the episode `[[168, 191]]` of `citylearn_challenge_2022_phase_all_plus_evs`
 starts at `2021-08-08T23:00:00` instead of `2022-08-07T23:00:00`. Until it is fixed, pass `start_date` with the date
 of the first timestamp in the table above, here `start_date="2022-07-31"`, which gives the right timestamps.

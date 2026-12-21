@@ -45,7 +45,7 @@ or tested it since 2019. They are listed in alphabetical order.
    * `Alfonso Capozzoli <https://www.polito.it/en/staff?p=alfonso.capozzoli>`_
    * `Allen Wu <https://www.linkedin.com/in/allen-wu-a34a41152/>`_
    * Ava Mohammadi
-   * `Aysegul Demir <https://www.uwyo.edu/civil/faculty_staff/faculty/aysegul-demir/>`_
+   * Aysegul Demir
    * `Calvin Lin <https://www.linkedin.com/in/calvinjlin>`_
    * `Dipam Chakraborty <https://dipam.in>`_
    * `Giacomo Buscemi <https://www.linkedin.com/in/giacomo-buscemi/>`_

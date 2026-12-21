@@ -13,6 +13,4 @@ def unsupported_reason(schema, interface=None, topology_mode=None):
     if (interface == 'flat' and schema.get('interface') == 'entity'
             and (schema.get('robustness') or {}).get('enabled', False)):
         return "Robustness targets declared for entity are not translated automatically into flat observations."
-    if interface == 'entity' and any(b.get('escalators') for b in schema.get('buildings', {}).values()):
-        return "Escalator actions are currently supported only by the flat interface."
     return None
