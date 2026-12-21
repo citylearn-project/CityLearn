@@ -14,7 +14,7 @@ needs no extra.
 |---|---|---|
 | Charger files of a dataset | You use a public dataset, or compare with results that used its trips. | Charger CSV → CityLearn |
 | Recorded SUMO trips | You want realistic routes and parking times, the same for every controller. | SUMO run → `citylearn convert_sumo_trace` → charger CSV → CityLearn |
-| SUMO running beside CityLearn | A charging decision can change a route, a parking time or the choice of a charger. | SUMO ⇄ your code ⇄ CityLearn |
+| SUMO running beside CityLearn | A charging decision can change a route, a parking time or the choice of a charger. | SUMO ⇄ `MobilityProvider` ⇄ CityLearn |
 
 **Charger files of a dataset.** Each charger of the schema names its file
 under `charger_simulation`. The file gives, for each time step, the state of
@@ -173,14 +173,12 @@ state of charge at arrival. So report
 
 ## Live SUMO coupling
 
-CityLearn has no built-in live link to SUMO. When charging decisions change the
-traffic, for example a route, a parking time or the choice of a station, you
-write the loop that runs the two side by side. At `reset()`, start SUMO and
-read the EVs that are parked. At each CityLearn `step()`, read the charging
-energy and the state of charge of each EV, advance SUMO over the same interval
-with its [TraCI Python interface](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html),
-and update the next arrivals and departures before the controller sees the next
-observations.
+A [`MobilityProvider`](mobility_provider.md) couples the two simulators when
+charging decisions affect routes, parking times or charger choices. On reset,
+the provider starts SUMO and reports the parked vehicles. At each CityLearn
+step, the provider reads the previous interval's charging energy and state of
+charge, advances SUMO through [TraCI](https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html)
+and publishes the current connections before the next observation.
 
 1. Map each SUMO vehicle and charging station to one CityLearn EV and charger,
    and set the power of the SUMO stations to zero, so that only CityLearn

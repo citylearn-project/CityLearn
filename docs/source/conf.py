@@ -122,6 +122,7 @@ linkcheck_anchors_ignore_for_url = [r'https://github\.com/.*']
 _REEXPORT_PACKAGE_DOCS = {
     'api/citylearn': 'citylearn',
     'api/citylearn.agents': 'citylearn.agents',
+    'api/citylearn.mobility': 'citylearn.mobility',
 }
 
 

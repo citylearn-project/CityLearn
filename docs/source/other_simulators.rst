@@ -72,3 +72,4 @@ schema reference lists the settings.
    :maxdepth: 1
 
    guides/mobility_modes
+   guides/mobility_provider

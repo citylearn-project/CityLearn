@@ -1772,8 +1772,12 @@ class BuildingOpsService:
 
     @staticmethod
     def _classify_charger_ev_departure_zero_based(sim) -> Optional[bool]:
+        from citylearn.internal.mobility import is_external_schedule
+
         if sim is None:
             return None
+        if is_external_schedule(sim):
+            return False
         states = getattr(sim, '_electric_vehicle_charger_state', None)
         departures = getattr(sim, '_electric_vehicle_departure_time', None)
         if states is None or departures is None:

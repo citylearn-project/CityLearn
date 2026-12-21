@@ -52,6 +52,10 @@ in the release notes, with the steps to follow in the
    * - :py:mod:`citylearn.mobility.sumo_trace`
      - ``convert``: charger schedules with fixed trip energy from a zero-power
        SUMO run, also available as ``citylearn convert_sumo_trace``.
+   * - :py:mod:`citylearn.mobility`
+     - ``MobilityProvider`` and ``MobilityInterface``: a running mobility
+       simulator writes the schedules of external chargers during an episode
+       and reads the settled charger energy and vehicle SOC.
    * - :py:mod:`citylearn.building`, :py:mod:`citylearn.energy_model`,
        :py:mod:`citylearn.electric_vehicle`, :py:mod:`citylearn.electric_vehicle_charger`
      - The simulated buildings and devices, for reading their state and series
