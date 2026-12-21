@@ -6,3 +6,4 @@ platformdirs
 pyyaml
 requests
 simplejson
+urllib3

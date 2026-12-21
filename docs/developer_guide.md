@@ -21,8 +21,8 @@ A few tools are installed only when you need them:
 
 | To | Install |
 |---|---|
-| Run the example notebooks | `python -m pip install nbclient nbformat ipykernel`, and `"ray[rllib]"` for the RLlib tutorial |
-| Run the tests of the RLlib wrappers | `python -m pip install "ray[rllib]"` (`tests/test_rllib_wrappers.py` skips without it) |
+| Run the example notebooks | `python -m pip install nbclient nbformat ipykernel`, and `python -m pip install -e ".[rllib]"` for the RLlib tutorial |
+| Run the tests of the RLlib wrappers | `python -m pip install -e ".[rllib]"` (`tests/test_rllib_wrappers.py` skips without it) |
 | Build the package | `python -m pip install build twine` |
 | Build the documentation | `python -m pip install -r docs/requirements.txt` |
 

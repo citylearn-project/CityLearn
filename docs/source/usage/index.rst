@@ -35,7 +35,7 @@ explains how.
      - The controllers that come with CityLearn, from no control to
        multi-agent reinforcement learning, how to use other libraries and how
        to build a new dataset.
-     - The ``rl`` extra; Stable Baselines3 for one section; EnergyPlus and
+     - The ``rl`` extra; the ``sb3`` extra for one section; EnergyPlus and
        the ``end_use_load_profiles`` extra for the last one
    * - :doc:`p2p_market`
      - The peer-to-peer market: run the built-in auction and write your own
@@ -52,11 +52,11 @@ explains how.
    * - :doc:`rl_training`
      - Train a reinforcement learning controller with Stable Baselines3, test
        it on days it has not seen and compare it with business as usual.
-     - The ``rl`` extra and Stable Baselines3
+     - The ``rl`` and ``sb3`` extras
    * - :doc:`rllib_training`
      - Train controllers with Ray RLlib, one for the whole community or one
        for each building.
-     - The ``rl`` extra and ``ray[rllib]``
+     - The ``rl`` and ``rllib`` extras
    * - :doc:`cli`
      - The ``citylearn`` command and its help.
      - Nothing more
