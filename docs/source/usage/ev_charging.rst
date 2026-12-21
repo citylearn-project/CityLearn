@@ -61,4 +61,5 @@ their minimum acceptable state of charge.
 
 Next, read :doc:`../guides/mobility_modes` for how vehicles arrive and leave,
 :doc:`custom_controller` to write a controller from scratch, and
-:doc:`../guides/kpis_reference` for every EV KPI.
+:doc:`../guides/kpis_reference` for every EV KPI. For how electric vehicles and
+chargers work in CityLearn, read :doc:`../guides/feature_electric_vehicles`.

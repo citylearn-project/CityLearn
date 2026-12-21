@@ -4,7 +4,7 @@ from citylearn.citylearn import CityLearnEnv
 env = CityLearnEnv(
     "citylearn_challenge_2022_phase_all_plus_evs",
     episode_time_steps=24,
-    interface="flat",
+    interface="entity",
     render_mode="none",
 )
 agent = BusinessAsUsualAgent(env)

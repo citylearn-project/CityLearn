@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright Contributors to the CityLearn Project
 
-"""The installation guide's version compatibility table must describe the current release (#150)."""
+"""The version compatibility table of the documentation must describe the current release (#150)."""
 
 import csv
 from pathlib import Path
@@ -14,7 +14,7 @@ from packaging.version import Version
 from citylearn import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDE = ROOT/'docs'/'source'/'installation.rst'
+GUIDE = ROOT/'docs'/'source'/'compatibility.rst'
 # requirements.txt package -> table column holding its version specifier ("any" when unpinned).
 UNRELEASED = 'Unreleased'
 COLUMNS = {'numpy': 'NumPy', 'scikit-learn': 'scikit-learn', 'torch': 'PyTorch'}
@@ -87,7 +87,7 @@ def test_table_rows_are_complete_and_ordered():
 
 
 def test_current_release_row_matches_the_package_requirements():
-    # Update the table in docs/source/installation.rst whenever a release changes its requirements.
+    # Update the table in docs/source/compatibility.rst whenever a release changes its requirements.
     row = current_row()
     assert row['Python'] == python_requires()
     pinned = {requirement.name.lower(): requirement for requirement in requirements()}

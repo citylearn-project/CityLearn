@@ -1,9 +1,13 @@
-# Baselines
+# Baselines reference
 
-A baseline makes the reference behind a result explicit. CityLearn uses an
-operational business-as-usual controller for controller comparisons, a
-conventional counterfactual for legacy normalized KPIs, and a pre-event power
-reference for demand-response settlement. They answer different questions.
+What each baseline does with each piece of equipment, its settings, and how
+the KPIs compute it. [Baselines](https://www.citylearn.net/overview/baselines.html)
+explains the idea and the ladder from the simplest reference to the best
+informed.
+
+CityLearn has three kinds of reference, for three questions: business as usual
+for comparing controllers, the counterfactual without storage behind the
+`baseline` KPIs, and a reference power for demand-response settlement.
 
 ## Business as usual: the operational reference
 
@@ -20,7 +24,7 @@ It is not a scenario with all equipment switched off.
 | Electrical connection | The simulator applies the configured total and per-phase import/export limits; equipment and simulator constraints determine the applied energy. |
 | Local sharing | The scenario's settlement rules value the resulting trajectory. BAU does not optimize the allocation or local-market price. |
 | Demand response | Runs under the scenario, but has no policy that optimizes an activation target, payment or penalty. |
-| HVAC (`heating_device`, `cooling_device`, `cooling_or_heating_device`) | Requests the action that delivers the dataset's own heating or cooling demand at each step (see [HVAC and the baseline version](#hvac-and-the-baseline-version)). CityLearn 3.6.0 requested zero, so in buildings with temperature dynamics its BAU neither heated nor cooled. |
+| HVAC (`heating_device`, `cooling_device`, `cooling_or_heating_device`) | Requests the action that delivers the dataset's own heating or cooling demand at each step (see [HVAC and the baseline version](baselines.md#hvac-and-the-baseline-version)). CityLearn 3.6.0 requested zero, so in buildings with temperature dynamics its BAU neither heated nor cooled. |
 | Other active actions | Requests zero, clipped to the action bounds. This is not a dedicated thermal-storage or escalator policy; the effect of zero follows each device's action contract. |
 
 ### Choosing the BAU charging target
@@ -30,7 +34,7 @@ It is not a scenario with all equipment switched off.
 | `ev_charge_target` | Definition | EV behaviour |
 |---|---|---|
 | `'full'` (default) | `immediate-full-charge-v4` | Charges to 100%, as the BAU of CityLearn 3.1–3.3. |
-| `'requested'` | `immediate-user-target-v3` | Charges up to the user's requested departure SOC. The last command is limited to the remaining energy gap; if that command would fall below the charger's minimum power, the last step charges at the minimum power and crosses the target slightly, as the rule-based baselines do, so the EV does not leave below it. Its difference from the default excludes the extra energy delivered above the requested SOC. |
+| `'requested'` | `immediate-user-target-v3` | Charges up to the user's requested departure SOC. The last command is limited to the remaining energy gap; if that command would fall below the charger's minimum power, the last step charges at the minimum power and crosses the target slightly, as the rule-based baselines do, so the EV does not leave below it. Unlike the default, it does not charge above the requested SOC, apart from that small crossing. |
 
 Everything else is the same. Select the BAU used as the KPI reference by
 `evaluate_v2()` with the environment setting
@@ -49,8 +53,8 @@ entity observations (current state, schedules and the simulator's published
 forecasts). They work with the flat and the entity interface and return flat
 action vectors in `env.action_names` order.
 
-With [robustness](robustness_reference.md) observation events, a baseline run as
-a controller reads the corrupted observations under both interfaces and takes the
+With robustness observation events (see the
+[Robustness reference](robustness_reference.md)), a baseline run as a controller reads the corrupted observations under both interfaces and takes the
 same actions. Under the flat interface the env corrupts only the flat vectors, so
 `predict(observations)` applies the step's events to the entity observations the
 baseline reads, as the entity interface does. The native BAU sidecar of
@@ -122,10 +126,10 @@ On Quebec (`quebec_neighborhood_without_demand_response_set_points`, steps
 | Quebec, steps 0–335 | Before (BAU HVAC at zero) | Now (default) |
 |---|---|---|
 | BAU mean / minimum indoor temperature (°C) | 3.4 / −12.8 | 20.6 / 17.2 |
-| BAU `comfort_resilience_discomfort_overall_ratio` | 0.183 | 0.026 |
+| BAU `district_comfort_resilience_discomfort_overall_ratio` | 0.183 | 0.026 |
 | `district_cost_total_business_as_usual_eur` | 631.8 | 4,403.8 |
-| `RBCSmartPolicy` `cost_ratio_to_business_as_usual_total_ratio` | 6.970 | 1.000 |
-| `ZeroActionAgent` `cost_ratio_to_business_as_usual_total_ratio` | 1.000 | 0.143 |
+| `RBCSmartPolicy` `district_cost_ratio_to_business_as_usual_total_ratio` | 6.970 | 1.000 |
+| `ZeroActionAgent` `district_cost_ratio_to_business_as_usual_total_ratio` | 1.000 | 0.143 |
 
 ```python
 env = CityLearnEnv('quebec_neighborhood_without_demand_response_set_points')
@@ -139,9 +143,9 @@ BAU of `evaluate_v2()` always delivers the dataset demand on datasets with HVAC
 actions.
 
 **The rule-based baselines run the HVAC the same way.** `RBCBasicPolicy`,
-`RBCSmartPolicy` and `RBCCommunityPolicy` deliver the dataset heating and
-cooling demand with the same rule as the BAU
-(see [HVAC of the rule-based baselines](#hvac-of-the-rule-based-baselines)).
+`RBCSmartPolicy`, `RBCCommunityPolicy` and `RBCMarketPolicy` deliver the dataset
+heating and cooling demand with the same rule as the BAU
+(see [HVAC of the rule-based baselines](baselines.md#hvac-of-the-rule-based-baselines)).
 Their ratios to the BAU therefore compare houses
 that are heated and cooled alike. `ZeroActionAgent` still sends zero, and so
 does any controller of your own that does not drive the HVAC: its
@@ -154,7 +158,7 @@ KPIs.
 
 ### Known limits
 
-Since CityLearn 3.9.0 ([#523](https://github.com/citylearn-project/CityLearn/issues/523)), `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` (as well as the `evaluate_v2()` BAU sidecar) all operate strictly on the same causal `t - 1` settled observations as learned controllers (`_use_current_step_load = False`). At `t = 0`, settled load and PV observations are `0.0`, so dispatch relies on decision-time inputs (SOC, prices, forecasts, connected EV requests and announced deferrables) until the first interval settles. Because settled `t - 1` load and PV can differ from step `t` realizations (especially on hourly datasets or steps with sudden thermal/PV ramps), actual PV surplus can be smaller than the causal estimate and a charge request can increase grid import; the simulator still enforces all configured electrical limits. (Between CityLearn 3.7.0 and 3.8.5, [#400](https://github.com/citylearn-project/CityLearn/issues/400) temporarily used step `t` non-shiftable load and PV before [#523](https://github.com/citylearn-project/CityLearn/issues/523) enforced strict `t - 1` causality.)
+Since CityLearn 3.9.0 ([#523](https://github.com/citylearn-project/CityLearn/issues/523)), `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy`, `RBCCommunityPolicy` and `RBCMarketPolicy` (as well as the `evaluate_v2()` BAU sidecar) all operate strictly on the same causal `t - 1` settled observations as learned controllers (`_use_current_step_load = False`). At `t = 0`, settled load and PV observations are `0.0`, so dispatch relies on decision-time inputs (SOC, prices, forecasts, connected EV requests and announced deferrables) until the first interval settles. Because settled `t - 1` load and PV can differ from step `t` realizations (especially on hourly datasets or steps with sudden thermal/PV ramps), actual PV surplus can be smaller than the causal estimate and a charge request can increase grid import; the simulator still enforces all configured electrical limits. (Between CityLearn 3.7.0 and 3.8.5, [#400](https://github.com/citylearn-project/CityLearn/issues/400) temporarily used step `t` non-shiftable load and PV before [#523](https://github.com/citylearn-project/CityLearn/issues/523) enforced strict `t - 1` causality.)
 
 The BAU battery serves only the EV power the
 EV can still accept: the `available_charge_power_kw` observation of the
@@ -197,7 +201,7 @@ Keyword arguments override the policy hyperparameters. Unknown names raise a
 The storage thresholds decide whether to request charge or discharge; they are
 not hard SOC constraints. Physical battery limits are applied by the simulator.
 
-See the [first simulation](https://www.citylearn.net/quickstart.html) for a
+See [Run your first simulation](https://www.citylearn.net/quickstart.html) for a
 complete run using these defaults. A customized BAU is created explicitly:
 
 ```python
@@ -233,7 +237,7 @@ follow `hvac`:
 
 | `hvac` | HVAC actions |
 |---|---|
-| `'dataset_demand'` (default) | Deliver the dataset's own heating and cooling demand at each step, with the rule of the default BAU (see [HVAC and the baseline version](#hvac-and-the-baseline-version)): a thermostat that meets the load, without optimisation. |
+| `'dataset_demand'` (default) | Deliver the dataset's own heating and cooling demand at each step, with the rule of the default BAU (see [HVAC and the baseline version](baselines.md#hvac-and-the-baseline-version)): a thermostat that meets the load, without optimisation. |
 | `'off'` | Zero, as before. On datasets with temperature dynamics the houses are neither heated nor cooled. |
 
 On datasets without HVAC actions both give the same results, bit for bit, and
@@ -243,8 +247,8 @@ records `hvac='dataset_demand'` and the definition version gets the suffix
 releases. Thermal storage still receives zero.
 
 On Quebec (`quebec_neighborhood_without_demand_response_set_points`, steps
-0–335), the three rule-based baselines heat the houses as the default BAU
-does. The mean indoor temperature is 20.6 °C instead of 3.4 °C, the minimum
+0–335), `RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` heat the
+houses as the default BAU does. The mean indoor temperature is 20.6 °C instead of 3.4 °C, the minimum
 17.2 °C instead of −12.8 °C, and
 `district_comfort_resilience_discomfort_overall_ratio` goes from 0.183 to
 0.026. Quebec has no batteries or EVs, so they then run exactly as the BAU:
@@ -276,7 +280,7 @@ no local PV surplus is forecast. With `entity_forecasts_derived` that forecast i
 PV does not charge from the grid at a cheap price while its PV forecast, or an
 irradiance forecast (`*_solar_irradiance_predicted_*`) above 100 W/m², says that
 PV is coming. Without any solar forecast the cheap-price grid charge works as
-before. Until `smart-local-v3` and `community-v3` the missing surplus forecast
+before. Up to `smart-local-v3` and `community-v3`, the missing surplus forecast
 read as zero, so on datasets such as `citylearn_challenge_2022_phase_all` the
 batteries filled from the grid before sunrise and then exported the PV they could
 not store ([#400](https://github.com/citylearn-project/CityLearn/issues/400)).
@@ -326,9 +330,10 @@ agent = SACRBC(env, rbc=RBCBasicPolicy(env, basic_price_policy='forecast_relativ
 
 The reinforcement learning controllers (`SAC`, `SACRBC`, `MARLISA`,
 `MARLISARBC`, `TabularQLearning`) read flat observation vectors and require
-`interface='flat'`; on the entity interface they raise a `ValueError`. The rule
-baselines, `ZeroActionAgent` and the random `Agent` work with both
-interfaces.
+`interface='flat'`; on the entity interface they raise a `ValueError`, and so do
+the hour-based controllers of `citylearn.agents.rbc` (`BasicRBC`,
+`OptimizedRBC`, `BasicBatteryRBC`). The baselines of `citylearn.agents.baseline`,
+`ZeroActionAgent` included, and the random `Agent` work with both interfaces.
 
 ### Automatic BAU evaluation
 
@@ -409,7 +414,7 @@ with the `'full'` target whatever `business_as_usual_ev_charge_target` is. Witho
 the BAU rows the sidecar loads only the members with chargers and the EVs that
 visit them (all of them with dynamic topology, demand response, robustness
 events, EV SOC carry-over or per-member constructor arguments) and runs without the physics invariant checks, the energy
-provenance ledger and the forecast and temporal observation bundles, which do
+provenance ledger and the forecast, temporal and market observation bundles, which do
 not change its actions; only the charger series are kept, until the next
 `reset()`, and the sidecar is released. With `include_business_as_usual=True`
 the BAU rows and the EV charging come from the same sidecar run. The run reports
@@ -425,7 +430,7 @@ time steps.
 
 With the community market enabled under `type: "settlement"`, both the control and the counterfactual
 costs are settled with the scenario's ex-post sharing rules, in the legacy, v2 and
-equity-audit KPIs alike. When `community_market` uses a bid-clearing mechanism (`type: "uniform_double_auction"` or custom `MarketMechanism`), the passive `WITHOUT_STORAGE` counterfactual submits no bids (`q_i = 0`) and settles at the grid tariff, while the `BusinessAsUsualAgent` sidecar also submits zero bids (`q_i = 0`), so both `cost_ratio_to_baseline` and `cost_ratio_to_business_as_usual` credit an active controller for its equipment dispatch and its P2P market participation together.
+equity-audit KPIs alike. When `community_market` uses a bid-clearing mechanism (`type: "uniform_double_auction"` or custom `MarketMechanism`), the default counterfactual without storage submits no bids (`q_i = 0`) and settles at the grid tariff, while the `BusinessAsUsualAgent` sidecar also submits zero bids (`q_i = 0`), so both `cost_ratio_to_baseline` and `cost_ratio_to_business_as_usual` credit an active controller for its equipment dispatch and its P2P market participation together.
 
 For example, `district_cost_ratio_to_baseline_total_ratio` and
 `district_cost_ratio_to_business_as_usual_total_ratio` have different
@@ -441,7 +446,7 @@ This reference is neither the conventional counterfactual nor a BAU rollout.
 Configure `demand_response.baseline_window_seconds` and inspect baseline
 validity alongside requested, delivered and credited response. See the
 [DR schema](schema_reference.md#demand-response) and
-[DR KPIs](kpis_reference.md#demand-response).
+[demand-response KPIs](kpis_reference.md#demand-response).
 
 ## A reference run selected in the UI
 
@@ -450,12 +455,13 @@ in its imported list as **Compare baseline**. That is a user-selected run; it ne
 BAU. The `business_as_usual` columns inside each exported KPI table retain
 their simulator-defined meaning.
 
-Read [the scorecard](scorecard.md) for matched-controller comparisons and
-[the UI guide](https://www.citylearn.net/ui.html) for the visual workflow.
+Read [How to read the scorecard](scorecard.md) for matched-controller comparisons and
+[CityLearn UI](https://www.citylearn.net/ui.html) for the visual workflow.
 
 From 3.4.0, the BAU still charges EVs to 100% by default, now decided from the
 entity observations like the other baselines; `ev_charge_target='requested'`
-charges only to the requested departure SOC. The definition version, recorded
-with every native reference, changes whenever the baseline's actions change.
-References computed with another definition version are not comparable;
-rerun both the controller and its reference.
+charges only to the requested departure SOC. Every native reference records
+its definition version. References computed with another definition version
+are not comparable. A release can also change the actions of a baseline and
+keep its version, as 3.9.0 did, so compare a controller only with a reference
+computed by the same CityLearn release; when in doubt, rerun both.

@@ -1,18 +1,25 @@
-=========
-Tutorials
-=========
+===============
+Longer tutorial
+===============
 
-For current runnable examples, start with :doc:`../quickstart` and
-:doc:`custom_controller`. :doc:`rl_training` trains a Stable Baselines3
-controller with the v3 API, evaluates it on unseen data and compares it with
-the business-as-usual operation. :doc:`rllib_training` trains Ray RLlib PPO
-controllers with the RLlib wrappers. CI runs both with the other example notebooks.
-
-The following longer-form tutorial explains the building-control and
-reinforcement-learning concepts behind CityLearn:
+This tutorial introduces reinforcement learning control of buildings and
+communities with CityLearn. It was presented at the ICLR 2023 workshop on
+tackling climate change with machine learning.
 
 * `CityLearn: A Tutorial on Reinforcement Learning Control for Grid-Interactive Efficient Buildings and Communities <https://www.climatechange.ai/papers/iclr2023/2>`_ :cite:p:`nweye2023citylearn`
 
-This 2023 tutorial uses the interface and datasets of its release. For v3
-configuration fields, wrappers and evaluation, use the current
-:doc:`../guides/schema_reference`, :doc:`agents` and :doc:`../kpis`.
+Its code uses the interface and the datasets of 2023, which have changed
+since. Read it for the ideas. For code that runs
+with the current version, use the examples of this site:
+
+* :doc:`custom_controller`, to write a controller from a rule.
+* :doc:`rl_training`, to train a controller with Stable Baselines3 and compare
+  it with business as usual.
+* :doc:`rllib_training`, to train controllers with Ray RLlib.
+
+See also
+********
+
+* :doc:`../overview/agents`, for the kinds of controllers.
+* :doc:`../overview/reward_function`, for the signal that a learning
+  controller tries to raise.

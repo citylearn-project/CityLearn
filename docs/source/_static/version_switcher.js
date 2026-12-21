@@ -1,10 +1,10 @@
-/* Version switcher & left-sidebar "Versions" navigation (#296).
+/* Version selector in the notice at the top of the page (#296).
  *
  * The site root / (and /stable/) serves the latest final release; pinned releases live under /<version>/ and the
  * development branch under /dev/. Switching versions opens the equivalent page in the chosen version when it exists
- * there, or falls back to that version's start page when the page is missing. The sidebar lists stable, dev and the
- * newest releases; older releases are collapsed behind an "Other versions" toggle. Without versions.json (for example
- * in a local single-version build) both controls stay hidden.
+ * there, or falls back to that version's start page when the page is missing. Without versions.json (for example in a
+ * local single-version build) the selector stays hidden. The notice is hidden on the latest stable release, which shows
+ * no version control at all, and shown on the development build and on every other release.
  */
 (function (root) {
   'use strict';
@@ -76,86 +76,15 @@
     });
   }
 
-  /** Number of numbered releases listed in the sidebar before the collapsible "Other versions" list. */
-  var SIDEBAR_RECENT_RELEASES = 5;
-
-  /** Split entries (versions.json lists releases newest first) into those always shown in the sidebar (stable and dev
-   *  first, then the `limit` newest releases) and the older releases under the collapsible "Other versions" toggle. */
-  function splitSidebarEntries(entries, limit) {
-    var aliases = [];
-    var releases = [];
-    entries.forEach(function (entry) {
-      (entry.version === 'stable' || entry.version === 'dev' ? aliases : releases).push(entry);
-    });
-    return { recent: aliases.concat(releases.slice(0, limit)), older: releases.slice(limit) };
-  }
-
-  function populateSidebar(listEl, containerEl, entries, current, siteRoot, page, fetchImpl, assignUrl) {
-    if (!listEl || !containerEl) { return; }
-    var doc = listEl.ownerDocument;
-    var groups = splitSidebarEntries(entries, SIDEBAR_RECENT_RELEASES);
-    listEl.innerHTML = '';
-
-    function appendEntry(targetList, entry) {
-      var isCurrent = Boolean(current && entry.version === current.version);
-      var li = doc.createElement('li');
-      li.className = isCurrent ? 'toctree-l1 current' : 'toctree-l1';
-      var link = doc.createElement('a');
-      link.className = isCurrent ? 'reference internal current' : 'reference internal';
-      link.href = targetUrl(siteRoot, entry, page);
-      if (isCurrent) {
-        link.setAttribute('aria-current', 'page');
-        link.textContent = entry.name + ' (current)';
-      } else {
-        link.textContent = entry.name;
-      }
-      link.addEventListener('click', function (ev) {
-        if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
-          return;
-        }
-        ev.preventDefault();
-        navigateToEntry(siteRoot, entry, page, fetchImpl, assignUrl);
-      });
-      li.appendChild(link);
-      targetList.appendChild(li);
-    }
-
-    groups.recent.forEach(function (entry) { appendEntry(listEl, entry); });
-
-    if (groups.older.length) {
-      // Older releases sit in a sibling list (the theme hides lists nested in sidebar items), collapsed unless the
-      // reader is viewing one of them.
-      var olderList = doc.createElement('ul');
-      olderList.id = 'citylearn-older-version-list';
-      olderList.className = 'citylearn-older-versions';
-      groups.older.forEach(function (entry) { appendEntry(olderList, entry); });
-      var expanded = Boolean(current) && groups.older.some(function (entry) { return entry.version === current.version; });
-      olderList.hidden = !expanded;
-
-      var toggleItem = doc.createElement('li');
-      toggleItem.className = 'toctree-l1';
-      var toggle = doc.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'citylearn-version-toggle';
-      toggle.setAttribute('aria-controls', olderList.id);
-      toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      toggle.textContent = 'Other versions (' + groups.older.length + ')';
-      toggle.addEventListener('click', function () {
-        olderList.hidden = !olderList.hidden;
-        toggle.setAttribute('aria-expanded', olderList.hidden ? 'false' : 'true');
-      });
-      toggleItem.appendChild(toggle);
-      listEl.appendChild(toggleItem);
-      containerEl.appendChild(olderList);
-    }
-
-    containerEl.hidden = false;
+  /** Whether the notice at the top of the page is shown: always on a development build, and on a release build only
+   *  when the release is not the latest stable one. The stable site opens on its content. */
+  function showsVersionNote(isReleaseBuild, current) {
+    if (!isReleaseBuild) { return true; }
+    return Boolean(current) && current.version !== 'stable';
   }
 
   function init() {
     var select = document.getElementById('citylearn-version-select');
-    var sidebarBox = document.getElementById('citylearn-sidebar-versions');
-    var sidebarList = document.getElementById('citylearn-version-list');
     var script = document.currentScript || document.querySelector('script[src*="version_switcher.js"]');
     if (!select || !script || !root.fetch) { return; }
 
@@ -184,8 +113,9 @@
         }
       });
       select.parentNode.hidden = false;
-      populateSidebar(sidebarList, sidebarBox, entries, current, siteRoot, page, fetchImpl, assignUrl);
-    }).catch(function () { /* no versions.json: keep the switcher and sidebar section hidden */ });
+      var note = document.getElementById('citylearn-version-note');
+      if (note) { note.hidden = !showsVersionNote(select.getAttribute('data-release') === 'true', current); }
+    }).catch(function () { /* no versions.json: keep the selector hidden */ });
   }
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -197,8 +127,7 @@
       targetUrl: targetUrl,
       probeUrl: probeUrl,
       navigateToEntry: navigateToEntry,
-      splitSidebarEntries: splitSidebarEntries,
-      populateSidebar: populateSidebar
+      showsVersionNote: showsVersionNote
     };
   } else {
     init();

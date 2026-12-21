@@ -599,7 +599,7 @@ def main():
         prog='citylearn', 
         formatter_class=argparse.ArgumentDefaultsHelpFormatter, description=(
             'An open source Farama Foundation Gymnasium environment for benchmarking distributed energy resource '
-            'control algorithms to provide energy flexibility in a district of buildings. '
+            'control algorithms to provide energy flexibility in a community of buildings. '
             'Compatible with training and evaluating internally defined CityLearn agents in `citylearn.agents`, '
             'user-defined agents that inherit from `citylearn.agents.base.Agent` and use the same interface as it, and agents '
             'provided by stable-baselines3.'))
@@ -625,7 +625,7 @@ def main():
         'Line index of first command to execute. Commands above this index are not executed. '
         'The default is to execute from the first line.'))
     subparser_run_work_order.add_argument('-ie', '--end_index', dest='end_index', type=int, help=(
-        'Line index of last command to execute. Commands below this index are not exectued. '
+        'Line index of last command to execute. Commands below this index are not executed. '
         'The default is to execute till the last line.'))
     subparser_run_work_order.set_defaults(func=run_work_order)
 
@@ -656,19 +656,19 @@ def main():
     subparser_simulate.add_argument('-a', '--agent_name', dest='agent_name', default='citylearn.agents.baseline.BusinessAsUsualAgent', type=str, help=(
         'Name path to agent. Currently only compatible with internally defined CityLearn agents in `citylearn.agents`, '
         'user-defined agents that inherit from `citylearn.agents.base.Agent` and use the same interface as it, and agents '
-        'provided by stable-baselines3. To use stable-baselines3 agents, make sure to run `pip install stable-baselines3` '
-        'before using the `simulate command.`'))
+        'provided by stable-baselines3. To use stable-baselines3 agents, make sure to run `pip install "stable-baselines3>=2.4"` '
+        'before using the `simulate` command.'))
     subparser_simulate.add_argument('-ke', '--env_kwargs', dest='env_kwargs', type=json.loads, help=(
-        'Initialization parameters for`citylearn.citylearn.CityLearnEnv`.'))
+        'Initialization parameters for `citylearn.citylearn.CityLearnEnv`.'))
     subparser_simulate.add_argument('-ka', '--agent_kwargs', dest='agent_kwargs', type=json.loads, help=(
         'Initialization parameters for agent class.'))
     subparser_simulate.add_argument('-w', '--wrappers', dest='wrappers', type=str, nargs='+', help=(
         'Name path to environment wrappers e.g., \'citylearn.wrappers.ClippedObservationWrapper\'.'))
     subparser_simulate.add_argument('-tv', '--time_series_variables', dest='time_series_variables', type=str, nargs='+', help=(
         'Names of building-level time series properties to be stored in the evaluation `JSON` post-evaluation. '
-        'Call `citylearn list_default_time_series_variables` to see the default variable in use.'))
+        'Call `citylearn list_default_time_series_variables` to see the default variables in use.'))
     subparser_simulate.add_argument('-sid', '--simulation_id', dest='simulation_id', type=str, help=(
-        'SImulation reference ID used in directory and file names.' ))
+        'Simulation reference ID used in directory and file names.' ))
     subparser_simulate.add_argument('-fa', '--agent_filepath', dest='agent_filepath', type=str, help=(
         'Filepath to previously saved agent to use for training or evaluation.'))
     subparser_simulate.add_argument('-d', '--output_directory', dest='output_directory', type=str, help=(

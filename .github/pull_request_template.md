@@ -22,7 +22,7 @@ For every pull request:
 
 - [ ] The description says what changes and why.
 - [ ] Every commit is signed off (`git commit -s`, or automatically when you edit on GitHub).
-- [ ] The pull request covers one topic and leaves `docs/releases.md` untouched.
+- [ ] The pull request covers one topic and leaves `docs/releases.md` and `docs/migration.md` untouched.
 - [ ] If AI tools helped, I reviewed and verified every change myself.
 
 If you changed code:

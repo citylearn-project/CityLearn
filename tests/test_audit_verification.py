@@ -159,5 +159,7 @@ def test_ci_runs_every_default_audit_in_its_own_strict_job():
     assert len({entry["name"] for entry in entries}) == len(entries)
 
     gate = jobs["runtime-audits"]
-    assert gate["needs"] == "runtime-audit" and gate["if"] == "always()"
+    not_documentation_only = "needs.scope.outputs.documentation_only != 'true'"
+    assert audit_job["if"] == not_documentation_only
+    assert gate["needs"] == ["scope", "runtime-audit"] and gate["if"] == f"always() && {not_documentation_only}"
     assert 'test "${{ needs.runtime-audit.result }}" = "success"' in gate["steps"][0]["run"]

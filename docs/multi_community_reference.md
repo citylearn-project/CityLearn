@@ -1,8 +1,14 @@
-# Multi-Community Reference
+# Multi-community reference
 
-`MultiCommunityEnv` orchestrates several independent `CityLearnEnv` instances with one child environment per community. V1 is synchronization and portfolio reporting only: there is no global physics layer, inter-community market, global DSO/TSO coordination or building mixing across communities.
+This page lists every setting and rule of `MultiCommunityEnv`, which runs several communities in step, each
+in its own `CityLearnEnv`, and reports their KPIs together as a portfolio: the constructor, `reset()` and
+`step()`, the settings the communities must share, the portfolio KPIs and the exports.
+[Several communities](feature_several_communities.md) explains the idea.
 
-## Quickstart
+The communities only run in step and report together. There is no shared physics, no market between
+communities, no coordination of grid-operator requests across them and no exchange of buildings.
+
+## Example
 
 ```python
 import numpy as np
@@ -61,14 +67,17 @@ MultiCommunityEnv(
     ],
     render_directory=None,
     render_session_name=None,
+    evaluation_window=None,
 )
 ```
 
-`community_id` must be unique, non-empty and safe as a relative path component. It may contain only letters, numbers, `_`, `-` and `.`. `weight` defaults to `1.0`, must be finite and non-negative, and at least one community must have a positive weight. Only `community_id`, `schema`, `env_kwargs` and `weight` are accepted in an entry: any other key raises a `ValueError` that names it, and `weight` must be a number: a boolean or a string such as `'2'` raises a `ValueError`.
+The arguments are keyword-only. Without `render_directory`, exports go to `render_logs` in the working directory; without `render_session_name`, the session folder is named `multi_community_<date>_<time>`. `evaluation_window`, when given, is passed to every community whose `env_kwargs` do not set their own.
 
-`env_kwargs` are passed to the child `CityLearnEnv`. The wrapper sets each child export session to `<render_session_name>/<community_id>` so render and KPI files are separated by community.
+`community_id` must be unique, non-empty and safe as a relative path component. It may contain only letters, numbers, `_`, `-` and `.`. `weight` defaults to `1.0`, must be finite and non-negative, and at least one community must have a positive weight. `community_id` and `schema` are required. Only `community_id`, `schema`, `env_kwargs` and `weight` are accepted in an entry: any other key raises a `ValueError` that names it, and `weight` must be a number: a boolean or a string such as `'2'` raises a `ValueError`.
 
-## Reset And Step
+`env_kwargs` are passed to the child `CityLearnEnv`. The wrapper sets each child's `render_directory` to its own and the child's export session to `<render_session_name>/<community_id>`, so render and KPI files are separated by community.
+
+## Reset and step
 
 `reset()` returns child observations by community plus wrapper info:
 
@@ -118,7 +127,7 @@ info
 
 If any child terminates or truncates, the wrapper terminates or truncates too. This prevents the communities from drifting into different episode positions.
 
-## Synchronization Contract
+## Synchronization contract
 
 All child environments must use:
 
@@ -128,14 +137,15 @@ All child environments must use:
 | Same effective episode length | Keeps training batches rectangular. |
 | Same `interface` | Keeps observation/action payload contracts stable. |
 | Same `central_agent` mode | Avoids mixing centralized and decentralized reward/action semantics. |
-| Same `physics_version` | Portfolio totals add up district values, so every community must simulate the same physics. |
+| Same `physics_version` | Portfolio totals add up the `district` rows of the communities, so every community must simulate the same physics. |
 | Same `random_stream_version` | Randomly drawn defaults (battery curves, efficiencies, noise) must come from the same stream definition for the totals to be comparable. |
-| Same `baseline_version` | Portfolio baseline KPIs add up district baselines, so the baseline definition must match. |
-| Same `business_as_usual_ev_charge_target` | Portfolio BAU totals and ratios to the BAU add up the district BAU runs, so every community must charge its EVs in the BAU to the same target (`full` or `requested`). |
+| Same `baseline_version` | Portfolio baseline KPIs add up the baselines of the communities, so the baseline definition must match. |
+| Same `business_as_usual_ev_charge_target` | Portfolio BAU totals and ratios to the BAU add up the BAU runs of the communities, so every community must charge its EVs in the BAU to the same target (`full` or `requested`). |
 | Same `ev_soc_carryover` | It changes the EV state at the start of each episode in the controlled and BAU runs, so portfolio totals would otherwise mix two EV definitions. |
 | Same `ev_departure_service_tolerance` and `ev_departure_within_tolerance` | They set the min-acceptable and within-tolerance thresholds of the EV departure counts that the portfolio adds up. |
 | Same `energy_provenance` | A community with the provenance ledger off has no provenance rows, so the portfolio provenance totals would cover only the other communities. |
 | Same `evaluation_window` when enabled | Keeps recurring window KPIs aligned across communities. |
+| Same `community_market.kpis` switches, among the communities with a community market | The switches decide whether the `local_traded` and `import_share` rows exist, so the portfolio would otherwise add up only some of the communities. |
 
 The wrapper validates these conditions at construction and again after reset, and
 raises a `ValueError` that names the setting, for example:
@@ -160,11 +170,11 @@ split from its own simulation window, `random_episode_split` setting and
 To share windows, give the children the same window settings and the same
 `random_seed`, or pass a seed to `reset(seed=...)`, which reaches every child.
 
-## Demand Response
+## Demand response
 
-Demand response remains local to each community. If a child schema has `demand_response.enabled=true`, that child loads its own `requests_file`, exposes its own request metadata in entity observations, and computes local settlement/KPIs. `MultiCommunityEnv` does not coordinate DSO/TSO requests across communities in v1.
+Demand response remains local to each community. If a community's schema has `demand_response.enabled=true`, that community loads its own `requests_file`, exposes its own request metadata in entity observations, and computes its own settlement and KPIs. `MultiCommunityEnv` does not coordinate grid-operator (DSO or TSO) requests across communities.
 
-## KPI Aggregation
+## KPI aggregation
 
 `evaluate_v2()` concatenates the child KPI tables and adds a `community_id` column. It also adds portfolio rows:
 
@@ -174,93 +184,11 @@ name = "Portfolio"
 community_id = "__portfolio__"
 ```
 
-Only district-level child KPIs are aggregated:
-
-| KPI suffix | Portfolio rule |
-|---|---|
-| `_kwh`, `_eur`, `_kgco2`, other `_count` | Sum across communities. |
-| `_ratio` of a control total to a reference total | Ratio of the summed totals, e.g. `portfolio_cost_total_control_eur / portfolio_cost_total_baseline_eur`. |
-| Rates and means with additive denominators | Pooled: mean weighted by the denominator, e.g. `portfolio_ev_events_departure_met_count / portfolio_ev_events_departure_count`. |
-| `energy_provenance_{storage,bus}_max_residual_kwh` and their BAU values | Largest community value; the delta to the BAU is the difference of the two portfolio maxima. |
-| Other `_ratio`, `_percent` | Weighted mean using community `weight`. |
-| `energy_grid_window_average_power_*_kw` | Signed sum across communities sharing `evaluation_window` (`NaN` if any community value is undefined). |
-| Other `_kw`, `_c`, other `_hours` and other point metrics | Not aggregated in v1. |
-
-Ratios rebuilt from summed totals are the `ratio_to_baseline` and
-`ratio_to_business_as_usual` ratios of cost, emissions, grid import, export and
-net exchange, and the `ratio_to_business_as_usual` ratios of solar generation
-and export, EV charge and V2G export, battery charge, discharge and throughput,
-and deferrable-appliance cycle and energy counts. They use only communities that
-report both totals, ignore `weight` like the summed totals, and keep the
-lower-is-better rule of the [KPI reference](kpis_reference.md#shared-rules)
-for negative net-exchange and cost totals. A one-community portfolio ratio
-equals the district ratio.
-
-Pooled rates and means are weighted by their additive denominators, so they
-equal the ratio of the pooled numerator and denominator and ignore `weight`:
-
-| Rate or mean | Weight |
-|---|---|
-| EV departure success, minimum-acceptable and within-tolerance rates; SOC deficit, shortfall, surplus and absolute-error means | `ev_events_departure_count` |
-| EV `*_feasible` departure rates | The matching `ev_events_departure_*_feasible_count` |
-| Deferrable-appliance service level (control and BAU) | Completed plus missed cycles |
-| Deferrable-appliance average start delay (control and BAU) | Completed cycles |
-| Escalator service level | Requested passengers |
-| Solar self-consumption (control and BAU) | Solar generation |
-| Community-market local share of demand (`*_local_share_of_demand_ratio`, `*_import_share_ratio`) | Local import plus grid import after local trading |
-| Community-market local share of export | Local export plus grid export after local trading |
-| Demand-response compliance | `demand_response_valid_requested_total_kwh` |
-| Demand-response audit compliance, requested-energy coverage and baseline coverage, per purpose | The audit's valid requested energy, requested energy and active intervals |
-| Stationary-battery equivalent full cycles and capacity fade (control and BAU) | Nominal stationary-battery capacity |
-| EV departure audit: service coverage and threshold coverage (`ev_departure_audit_*coverage_ratio`) | `ev_departure_audit_departures_count` |
-| EV departure audit: `*_service_observed_ratio` | `ev_departure_audit_service_observed_count` |
-| EV departure audit: `*_service_feasible_ratio` | The matching `ev_departure_audit_*_feasible_service_observed_count` |
-| Thermal-service audit: discomfort, thermal coverage and their outage variants | Evaluated occupied, occupied, evaluated outage occupied and outage occupied intervals |
-| Thermal-service audit: occupancy and energy coverage | Executed intervals |
-| Thermal-service audit: unserved service ratio and its outage variant | Expected service energy, over all intervals or outage intervals |
-| Flexible-appliance audit: observed completion and resolved coverage; resolved completion | Offered requests; resolved requests |
-| Equity audit: coverage ratio; losers percentage | Population members; eligible members |
-| Useful PV (`energy_provenance_pv_useful_{building,with_mobility}_ratio`, control and BAU) | `energy_provenance_pv_generated_kwh` (control or BAU) |
-
-The BAU deltas and ratios of the pooled deferrable service level, start delay,
-self-consumption, equivalent full cycles, capacity fade and useful PV compare the
-pooled control and BAU values. Communities whose value is undefined carry no weight.
-Communities with weight 0 still count in these rows, as in the summed totals: a
-pooled rate is the rate of the portfolio's own counts
-([#428](https://github.com/citylearn-project/CityLearn/issues/428)).
-
-For stationary batteries, the portfolio cycle count is total throughput divided
-by twice the total nominal capacity, and the capacity fade is the capacity lost
-over the total nominal capacity. Installed batteries contribute their capacity
-even if they are idle. The result is undefined when the total capacity is zero.
-
-Ratios without additive totals stay means weighted by the community `weight`:
-
-| Rows | Why they are not pooled |
-|---|---|
-| Grid-shape ratios (peaks, ramping and load-factor penalties) | A portfolio peak or load factor needs the summed time series, which the district rows do not hold. |
-| Equity Gini, top-20 % share and asset-poor over asset-rich ratio | Distributions over the members; they cannot be rebuilt from district counts. |
-| Legacy comfort and resilience rows (`comfort_resilience_*`) and the legacy equity losers percentage | Their district values are plain means of the buildings; the pooled canonical rows are the thermal-service and equity audits. |
-| `*_building_mean_ratio` rows | Means of member ratios by definition. |
-| Phase imbalance and the EV departure tolerance | A time average of imbalance, and a setting that every community shares. |
-
-Each portfolio row has its own `description`, which states its rule and then the
-district definition, for example `Portfolio: pooled over the communities: their
-values weighted by portfolio_ev_departure_audit_departures_count, ...`. The export
-manifest lists the rule of every row under `portfolio_aggregation`.
-
-Communities without a community market report zeros in their market rows. In a
-portfolio where some communities have a market and others do not, a community
-without a market enters the portfolio market rows
-(`portfolio_energy_grid_community_market_*`, `portfolio_cost_community_market_*`
-and `portfolio_solar_self_consumption_community_market_*`) with its plain grid
-settlement: no local trade, its members' grid import and export as grid import
-and export after local trading, its `cost_total_control_eur` as settled and
-counterfactual cost, and zero savings and operator balance. The portfolio
-market rows then cover every community, and the shares are those of the whole
-portfolio. The community's own district rows do not change, and neither do
-portfolios where every community has a market or none has
-([#373](https://github.com/citylearn-project/CityLearn/issues/373)).
+Only the `district` rows of the communities are aggregated. The [Levels](kpis_reference.md#levels) section of
+the KPIs reference gives the aggregation rules, and the section of each KPI family gives the portfolio rule of
+its rows, including the weight of every pooled rate. Each portfolio row has its own `description`, which states
+its rule and then the definition of the `district` row, and the export manifest lists the rule of every row under
+`portfolio_aggregation`.
 
 Portfolio KPI names replace a leading `district_` prefix with `portfolio_`, for example `district_demand_response_revenue_total_eur` becomes `portfolio_demand_response_revenue_total_eur`.
 
@@ -298,9 +226,9 @@ The portfolio manifest records:
 
 | Key | Content |
 |---|---|
-| `kind`, `definition_version` | `"multi_community"` and the manifest version. |
+| `kind`, `definition_version`, `simulator_version` | `"multi_community"`, the manifest version (`"multi-community-export-v1"`) and the CityLearn version. |
 | `community_ids`, `weights` | The communities in order and their weights. |
-| `shared_settings` | The settings every community shares (interface, step, episode length, evaluation window, physics, random-stream and baseline versions, BAU EV target, EV tolerances, SOC carry-over, energy provenance). |
+| `shared_settings` | The settings every community shares (interface, central-agent mode, step, episode length, evaluation window, physics, random-stream and baseline versions, BAU EV target, EV tolerances, SOC carry-over, energy provenance). |
 | `kpi_export` | `include_business_as_usual`, `include_battery_health_audit`, `kpi_round_decimals`, whether the community tables were written, and the file format. |
 | `controller_identity` | The identity set with `set_experiment_identity()`. |
 | `portfolio_aggregation` | The rule of each portfolio row and the rows it is built from. |

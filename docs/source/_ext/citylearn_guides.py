@@ -19,9 +19,9 @@ def scorecard_names(root):
 
 DATASET_ORIGINS = (
     # (name prefix, description); the first matching prefix wins.
-    ("citylearn_challenge_2022_phase_all_plus_evs", "CityLearn Challenge 2022 buildings with EVs; the quickstart dataset"),
+    ("citylearn_challenge_2022_phase_all_plus_evs", "CityLearn Challenge 2022 buildings with EVs; the dataset of Get started"),
     ("citylearn_challenge_2022_phase_all_demand_response", "CityLearn Challenge 2022 buildings with demand-response requests"),
-    ("citylearn_challenge_2022_phase_all_robustness", "CityLearn Challenge 2022 buildings with robustness events"),
+    ("citylearn_challenge_2022_phase_all_robustness", "CityLearn Challenge 2022 buildings with faults"),
     ("citylearn_challenge_2020", "CityLearn Challenge 2020"),
     ("citylearn_challenge_2021", "CityLearn Challenge 2021"),
     ("citylearn_challenge_2022", "CityLearn Challenge 2022"),
@@ -89,19 +89,25 @@ def dataset_catalogue_rows(root):
         if any(value is True for key in ("simulate_power_outage", "stochastic_power_outage")
                for value in _schema_values(buildings, key)):
             features.append("power outages")
-        if _enabled(schema.get("community_market")):
-            features.append("community market")
-        if schema.get("topology_mode") == "dynamic" or schema.get("topology_events"):
-            features.append("dynamic topology")
+        market = schema.get("community_market")
+        if _enabled(market):
+            kind = market.get("type", "settlement") if isinstance(market, dict) else "settlement"
+            features.append({"settlement": "energy sharing", "uniform_double_auction": "peer-to-peer market"}.get(kind, "community market"))
+        operations = {event.get("operation") for event in schema.get("topology_events") or [] if isinstance(event, dict)}
+        if operations & {"add_member", "remove_member"}:
+            features.append("members that change")
+        elif schema.get("topology_mode") == "dynamic" or operations:
+            features.append("equipment that changes")
         if _enabled(schema.get("robustness")):
-            features.append("robustness events")
+            features.append("faults")
         if any("Dynamics" in name for name in building_types) or any(file.suffix == ".pth" for file in files):
-            features.append("LSTM thermal dynamics (PyTorch)")
+            features.append("learned temperature model (PyTorch)")
         origin = next(text for prefix, text in DATASET_ORIGINS if directory.name.startswith(prefix))
         rows.append({
             "name": directory.name,
             "origin": origin,
-            "buildings": len(buildings),
+            # A building with `include: false` is not a member at the start: it joins later or only lends equipment.
+            "buildings": sum(1 for b in buildings.values() if not isinstance(b, dict) or b.get("include", True) is not False),
             "evs": len(schema.get("electric_vehicles_def") or {}),
             "step": _duration(step),
             "days": rows_in_window*step/86400,
@@ -115,21 +121,15 @@ def dataset_catalogue_rows(root):
 def dataset_catalogue(root):
     lines = [
         "# Dataset catalogue", "",
-        "This table is generated from the bundled schemas when the documentation is built.",
-        "Pass a name to `CityLearnEnv` to download and cache the dataset on first use; the size",
-        "is the download. *Default window* is the schema's simulation window, which",
-        "`simulation_start_time_step`, `simulation_end_time_step` and `episode_time_steps` can shorten.",
-        "Parquet datasets need `pip install \"citylearn[parquet]\"`, and datasets with LSTM thermal",
-        "dynamics need PyTorch; see the [installation guide](../installation.rst).", "",
-        "## Where to start", "",
-        "- **First runs and controller comparisons:** `citylearn_challenge_2022_phase_all_plus_evs`,",
-        "  used by the [quickstart](../quickstart.rst).",
-        "- **Electrical limits, dynamic topology and sub-minute data:** the `citylearn_three_phase_*`",
-        "  demonstrations; see the [features guide](features.md).",
-        "- **Renewable energy communities with a local market:** `pt_rec_4` first, then `pt_rec_15`,",
-        "  `pt_rec_30` and `pt_rec_100`.",
-        "- **Demand response and robustness:** `citylearn_challenge_2022_phase_all_demand_response` and",
-        "  `citylearn_challenge_2022_phase_all_robustness`.", "",
+        "Every public dataset, with its size and what it contains. To choose one, start with the",
+        "families on [Datasets and benchmarks](../datasets.rst).", "",
+        "Pass a name to `CityLearnEnv` to download and keep the dataset on first use; the size",
+        "is the download. *Default window* is the period that the schema simulates, which",
+        "`simulation_start_time_step` and `simulation_end_time_step` can shorten; `episode_time_steps`",
+        "splits it into episodes. *Buildings* counts the members at the start; a building that joins",
+        "later or only lends equipment is not counted.",
+        "Parquet datasets need `pip install \"citylearn[parquet]\"`, and datasets with a learned",
+        "temperature model need PyTorch; see [Install CityLearn](../installation.rst).", "",
         "## All public datasets", "",
         "| Dataset | Origin | Buildings | EVs | Step | Default window | Format | Size | Features |",
         "|---|---|---:|---:|---:|---:|---|---:|---|",
@@ -142,8 +142,110 @@ def dataset_catalogue(root):
             f"| `{row['name']}` | {row['origin']} | {row['buildings']} | {row['evs']} | {row['step']} | {window} "
             f"| {row['format']} | {size} | {', '.join(row['features']) or '-'} |"
         )
-    lines += ["", "See the [dataset reference](dataset_reference.md) to build your own dataset.", ""]
+    lines += ["", "To build your own dataset, see the [Dataset reference](dataset_reference.md).", ""]
     return "\n".join(lines)
+
+
+def _slug(title):
+    """Heading anchor of a Markdown title, as MyST and GitHub write it."""
+    return "".join(c for c in title.lower() if c.isalnum() or c in "- _").strip().replace(" ", "-")
+
+
+def kpi_reference_sections(root):
+    """The section of ``docs/kpis_reference.md`` under each second-level heading: {title: Markdown text}."""
+    sections, title, fenced = {}, None, False
+    for line in (root / "docs/kpis_reference.md").read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        if not fenced and line.startswith("## "):
+            title = line[3:].strip()
+            sections[title] = []
+        elif title is not None:
+            sections[title].append(line)
+    return {title: "\n".join(lines).strip() for title, lines in sections.items()}
+
+
+def _calculation(section):
+    """A section of the KPI reference as it reads inside a family page."""
+    import re
+
+    local = {_slug(line.lstrip("#").strip()) for line in section.splitlines() if line.startswith("###")}
+
+    def link(match):
+        return match.group(0) if match.group(1) in local else f"](kpis_reference.md#{match.group(1)})"
+
+    return re.sub(r"\]\(#([^)]+)\)", link, section)
+
+
+def kpi_family_pages():
+    """One page for each KPI family of the catalogue: {page name: Markdown text}."""
+    from citylearn.internal.kpi_catalogue import kpi_entries, load
+
+    reference = kpi_reference_sections(Path(__file__).resolve().parents[3])
+
+    families = load()
+    names = {name: family for name, (family, _) in kpi_entries(families).items()}
+    # The pages follow the sections of the KPIs reference, their parent in the menu, so that "Next" walks the menu.
+    order = list(reference)
+    families = sorted(families, key=lambda family: order.index(family["title"]["en"]))
+    pages = {}
+    for index, family in enumerate(families):
+        title = family["title"]["en"]
+        full = sorted(name for name, family_id in names.items() if family_id == family["id"])
+        levels = sorted({level for kpi in family["kpis"] for level in kpi["levels"]})
+        lines = [
+            f"# KPIs: {title}", "",
+            " ".join(family["intro"]["en"].split()), "",
+            "| | |", "|---|---|",
+            f"| KPIs in this family | {len(full)} |",
+            f"| Levels | {', '.join(levels)} |",
+            "| Formulas | [How it is calculated](#how-it-is-calculated), below |", "",
+            "## The KPIs", "",
+            "A name starts with its level, `building_` or `district_`. In a name, `{a,b}` stands for each",
+            "alternative and `{,_x}` for a part that can be absent. Which rows appear in a run depends on what",
+            "the community contains.", "",
+        ]
+
+        def entry(kpi):
+            meaning = " ".join(str(kpi["en"]).split())
+            return [f"`{kpi['names']}`", "", f"> {kpi['unit']}; {' and '.join(kpi['levels'])} rows. {meaning}", ""]
+
+        current = [kpi for kpi in family["kpis"] if kpi.get("status") is None]
+        older = [kpi for kpi in family["kpis"] if kpi.get("status") is not None]
+        for kpi in current:
+            lines += entry(kpi)
+        lines += [
+            "## How it is calculated", "",
+            f"The formulas and the rules of this family. The same text is the section \"{title}\" of the",
+            f"[KPIs reference](kpis_reference.md#{_slug(title)}), which also has the rules shared by all the families.", "",
+            _calculation(reference[title]), "",
+        ]
+        if older:
+            lines += [
+                "## Older names", "",
+                "These rows are kept so that existing studies still run. A new study uses the name given as",
+                "the replacement.", "",
+            ]
+            for kpi in older:
+                lines += [f"`{kpi['names']}`", "", f"> Use `{kpi['replacement']}` instead.", ""]
+        lines += ["## Every name", "", "```text", *full, "```", "", "## Next", ""]
+        following = families[(index + 1) % len(families)]
+        if index + 1 < len(families):
+            lines.append(f"[KPIs: {following['title']['en']}](kpi_family_{following['id']}.md)")
+        else:
+            lines.append("This is the last family. The [KPI catalogue](KPI_V2_TREE.md) lists every name with its meaning.")
+        pages[f"kpi_family_{family['id']}"] = "\n".join(lines) + "\n"
+    return pages
+
+
+def kpi_family_toctree():
+    """The hidden menu of the KPI family pages, in the order of the sections of the KPIs reference."""
+    menu = (Path(__file__).resolve().parents[1] / "kpis.rst").read_text(encoding="utf-8")
+    cards = [line.split("|") for line in menu.splitlines() if line.startswith("   guides/kpi_family_")]
+    order = list(kpi_reference_sections(Path(__file__).resolve().parents[3]))
+    cards = sorted(cards, key=lambda card: order.index(card[1].strip()))
+    entries = [f"{title.strip()} <{page.strip().removeprefix('guides/')}>" for page, title, *_ in cards]
+    return "\n".join(["```{toctree}", ":hidden:", ":maxdepth: 1", "", *entries, "```"])
 
 
 def website_guide_content(content):
@@ -164,18 +266,25 @@ def prepare_guides(app):
         (destination / path.name).write_text(content, encoding="utf-8")
     names = scorecard_names(root)
     lines = [
-        "# Default scorecard KPI names", "",
-        "This list is generated from the simulator's `SCORECARD_DEFAULT_KPIS`",
-        "selection at documentation build time. See [How to read the scorecard](scorecard.md)",
-        "for interpretation and [KPI reference](kpis_reference.md) for definitions.",
-        "The full evaluation table contains additional KPIs.", "",
+        "# Names in the default scorecard", "",
+        "The rows that `env.scorecard()` returns, listed here by level: the whole community (`district`)",
+        "and each building. [How to read the scorecard](scorecard.md) explains them, and the",
+        "[KPIs reference](kpis_reference.md) defines each one. `env.evaluate_v2()` returns every KPI.", "",
     ]
     for level in ("district", "building"):
         lines += ["## " + level.capitalize(), ""]
         lines += ["- `" + name + "`" for name in names if name.startswith(level + "_")]
         lines += [""]
+    lines += ["## Next", "", "[What you can simulate](../features.rst), the parts that a community can have.", ""]
     (destination / "scorecard_kpi_names.md").write_text("\n".join(lines), encoding="utf-8")
+    # The family pages are reference pages: in the menu they sit under the KPIs reference. The menu goes
+    # before the first section, so that the pages hang from the page itself and not from its last section.
+    reference = destination / "kpis_reference.md"
+    head, first_section, rest = reference.read_text(encoding="utf-8").partition("\n## ")
+    reference.write_text(head + "\n" + kpi_family_toctree() + "\n" + first_section + rest, encoding="utf-8")
     (destination / "dataset_catalogue.md").write_text(dataset_catalogue(root), encoding="utf-8")
+    for name, content in kpi_family_pages().items():
+        (destination / f"{name}.md").write_text(content, encoding="utf-8")
 
 
 def setup(app):
@@ -189,7 +298,7 @@ def guide_source_link(app, pagename, templatename, context, doctree):
     """Point edit links at maintained sources, not generated guide copies."""
     if not pagename.startswith("guides/"):
         return
-    if pagename in ("guides/scorecard_kpi_names", "guides/dataset_catalogue"):
+    if pagename in ("guides/scorecard_kpi_names", "guides/dataset_catalogue") or pagename.startswith("guides/kpi_family_"):
         context["display_github"] = False
     else:
         context["meta"] = dict(context.get("meta") or {})

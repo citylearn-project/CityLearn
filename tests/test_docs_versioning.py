@@ -446,7 +446,7 @@ def test_stable_tag_before_first_dev_deploy_preserves_legacy_root_until_dev_exis
 
 
 @pytest.mark.skipif(shutil.which('node') is None, reason='Node.js is not installed')
-def test_switcher_routing_equivalent_page_fallback_root_redirects_and_sidebar():
+def test_switcher_routing_equivalent_page_fallback_and_root_redirects():
     entries, _ = update_versions.build_entries(['3.5.0', '3.6.0'])
     script = f"""
         const s = require({json.dumps(SWITCHER.as_posix())});
@@ -494,23 +494,6 @@ def test_switcher_routing_equivalent_page_fallback_root_redirects_and_sidebar():
           // Page missing in 3.5.0 -> falls back to 3.5.0 home page
           await s.navigateToEntry('https://www.citylearn.net/', e350, 'guides/KPI_V2_TREE.html', fakeFetch, u => {{ navTarget = u; }});
           out.missingPageTarget = navTarget;
-
-          // Sidebar DOM population & current marker
-          const makeEl = (tag) => ({{
-            tag, className: '', textContent: '', href: '', hidden: true, attrs: {{}}, children: [], listeners: {{}},
-            ownerDocument: null,
-            setAttribute(k, v) {{ this.attrs[k] = v; }},
-            appendChild(c) {{ this.children.push(c); }},
-            addEventListener(k, fn) {{ this.listeners[k] = fn; }},
-          }});
-          const doc = {{ createElement: (t) => {{ const el = makeEl(t); el.ownerDocument = doc; return el; }} }};
-          const listEl = doc.createElement('ul');
-          const boxEl = doc.createElement('div');
-          const cur = s.currentEntry(entries, 'guides/features.html');
-          s.populateSidebar(listEl, boxEl, entries, cur, 'https://www.citylearn.net/', 'guides/features.html', fakeFetch, u => {{ navTarget = u; }});
-          out.sidebarHidden = boxEl.hidden;
-          out.sidebarLabels = listEl.children.map(li => li.children[0].textContent);
-          out.sidebarCurrentHref = listEl.children[0].children[0].attrs['aria-current'];
           console.log(JSON.stringify(out));
         }})();
     """
@@ -533,67 +516,38 @@ def test_switcher_routing_equivalent_page_fallback_root_redirects_and_sidebar():
         'sharedStableTarget': 'https://www.citylearn.net/guides/features.html',
         'devOnlyToStableTarget': 'https://www.citylearn.net/',
         'missingPageTarget': 'https://www.citylearn.net/3.5.0/',
-        'sidebarHidden': False,
-        'sidebarLabels': ['stable (3.6.0) (current)', 'dev (master)', '3.6.0', '3.5.0'],
-        'sidebarCurrentHref': 'page',
     }
 
 
 @pytest.mark.skipif(shutil.which('node') is None, reason='Node.js is not installed')
-def test_switcher_sidebar_collapses_releases_older_than_the_five_newest():
-    versions = ['3.4.0', '3.5.0', '3.6.0', '3.7.0', '3.8.0', '3.8.1', '3.9.0', '3.9.1']
-    entries, _ = update_versions.build_entries(versions)
+def test_version_notice_is_hidden_on_the_latest_stable_release_only():
+    entries, _ = update_versions.build_entries(['3.5.0', '3.6.0'])
     script = f"""
         const s = require({json.dumps(SWITCHER.as_posix())});
         const entries = {json.dumps(entries)};
-        const makeEl = (tag) => ({{
-          tag, id: '', className: '', textContent: '', href: '', hidden: tag !== 'ul', attrs: {{}}, children: [],
-          listeners: {{}}, ownerDocument: null,
-          setAttribute(k, v) {{ this.attrs[k] = v; }},
-          appendChild(c) {{ this.children.push(c); }},
-          addEventListener(k, fn) {{ this.listeners[k] = fn; }},
-        }});
-        const doc = {{ createElement: (t) => {{ const el = makeEl(t); el.ownerDocument = doc; return el; }} }};
-        const label = (li) => li.children[0].textContent;
-        const render = (path) => {{
-          const listEl = doc.createElement('ul');
-          const boxEl = doc.createElement('div');
-          const cur = s.currentEntry(entries, path);
-          s.populateSidebar(listEl, boxEl, entries, cur, 'https://www.citylearn.net/', '', async () => ({{ ok: true }}),
-                            () => {{}});
-          const older = boxEl.children[0];
-          const toggle = listEl.children[listEl.children.length - 1].children[0];
-          return {{ listEl, older, toggle }};
-        }};
-        const out = {{}};
-        const onStable = render('guides/features.html');
-        out.recent = onStable.listEl.children.map(label);
-        out.older = onStable.older.children.map(label);
-        out.olderHidden = onStable.older.hidden;
-        out.toggleExpanded = onStable.toggle.attrs['aria-expanded'];
-        out.toggleControls = onStable.toggle.attrs['aria-controls'] === onStable.older.id;
-        onStable.toggle.listeners.click();
-        out.olderHiddenAfterClick = onStable.older.hidden;
-        out.toggleExpandedAfterClick = onStable.toggle.attrs['aria-expanded'];
-        const onOld = render('3.5.0/guides/features.html');
-        out.oldReleaseOlderHidden = onOld.older.hidden;
-        out.oldReleaseExpanded = onOld.toggle.attrs['aria-expanded'];
-        out.oldReleaseOlder = onOld.older.children.map(label);
-        console.log(JSON.stringify(out));
+        const shown = (isRelease, path) => s.showsVersionNote(isRelease, s.currentEntry(entries, path));
+        console.log(JSON.stringify({{
+          stableRoot: shown(true, 'guides/features.html'),
+          stableAlias: shown(true, 'stable/guides/features.html'),
+          olderRelease: shown(true, '3.5.0/guides/features.html'),
+          development: shown(false, 'dev/guides/features.html'),
+          noVersionList: s.showsVersionNote(true, null),
+        }}));
     """
     result = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
     assert json.loads(result.stdout) == {
-        'recent': [
-            'stable (3.9.1) (current)', 'dev (master)', '3.9.1', '3.9.0', '3.8.1', '3.8.0', '3.7.0',
-            'Other versions (3)',
-        ],
-        'older': ['3.6.0', '3.5.0', '3.4.0'],
-        'olderHidden': True,
-        'toggleExpanded': 'false',
-        'toggleControls': True,
-        'olderHiddenAfterClick': False,
-        'toggleExpandedAfterClick': 'true',
-        'oldReleaseOlderHidden': False,
-        'oldReleaseExpanded': 'true',
-        'oldReleaseOlder': ['3.6.0', '3.5.0 (current)', '3.4.0'],
+        'stableRoot': False,
+        'stableAlias': False,
+        'olderRelease': True,
+        'development': True,
+        'noVersionList': False,
     }
+    layout = (ROOT / 'docs/source/_templates/layout.html').read_text(encoding='utf-8')
+    assert 'id="citylearn-version-note" role="note"{% if docs_is_release %} hidden{% endif %}' in layout
+
+
+def test_menu_does_not_list_the_versions():
+    layout = (ROOT / 'docs/source/_templates/layout.html').read_text(encoding='utf-8')
+    assert '{% block menu %}' not in layout
+    assert layout.count('id="citylearn-version-select"') == 1
+    assert layout.index('id="citylearn-version-note"') < layout.index('id="citylearn-version-select"')

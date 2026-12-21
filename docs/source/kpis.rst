@@ -2,120 +2,154 @@
 KPIs
 ====
 
-KPIs measure the completed simulation: energy, cost, emissions, service,
-comfort and electrical performance. They are available from Python and CSV
-exports; using the UI is optional. This page is the entry point to every KPI
-page.
+A KPI (key performance indicator) is a number that describes a finished
+simulation: what it cost, how much energy came from the grid, whether the cars
+left with the charge they needed. CityLearn computes all of them with one call,
+``env.evaluate_v2()``, which returns a table with one row for each KPI of each
+building and of the community.
 
-Choose what to read
-*******************
+CityLearn has more than 1,200 KPI names, in 21 families. The rows of a run
+depend on its community: a community without a peer-to-peer market has no
+market rows, and the service rows of equipment that it does not have, such as
+EVs, are empty. Nobody reads them all. Start with the scorecard below, then
+open the family that answers your question. Each family page lists its KPIs
+and gives the formulas.
 
-* :doc:`guides/scorecard`: start here: how to read a compact set of KPIs and
-  compare controllers.
-* :doc:`guides/scorecard_kpi_names`: the default selection, returned by
-  ``env.scorecard()``.
-* :doc:`guides/kpis_reference`: what each family measures, its equations,
-  district and portfolio aggregation, and undefined values.
-* :doc:`guides/KPI_V2_TREE`: the KPI catalogue: every name the simulator emits,
-  with its meaning, grouped by family. A test fails when an emitted name is
-  missing from it.
-* :doc:`guides/baselines`: the references behind ``baseline`` and
-  ``business_as_usual`` values.
-* :doc:`overview/cost_function`: the legacy cost functions of ``evaluate()``.
-
-.. toctree::
-   :hidden:
-   :maxdepth: 1
-
-   guides/scorecard
-   guides/scorecard_kpi_names
-   guides/kpis_reference
-   guides/KPI_V2_TREE
-
-List the KPIs in your run
+A scorecard to start from
 *************************
 
-After completing an episode:
-
-.. code-block:: python
-
-   kpis = env.evaluate_v2()
-   names = kpis[["cost_function", "level", "unit", "description"]].drop_duplicates()
-   print(names.sort_values("cost_function").to_string(index=False))
-   kpis.to_csv("kpis.csv", index=False)
-
-The table starts with ``cost_function``, ``value``, ``name`` and ``level``,
-followed by ``unit`` and a short English ``description`` from the catalogue.
-``level`` is ``building`` (one row per member, ``name`` is the building) or
-``district`` (one row for the community, ``name`` is ``District``).
-``MultiCommunityEnv.evaluate_v2()`` adds a ``community_id`` column and
-``portfolio`` rows that aggregate the communities' district rows; the
-:doc:`guides/kpis_reference` gives the aggregation rules.
-Most KPI names end in a unit token such as ``kwh``, ``kw`` or ``ratio``.
-Use the ``unit`` column for the display unit. Feature-specific rows follow the scenario configuration, and a
-KPI that is undefined for the run, such as a service ratio without any event to
-serve, is missing (NaN) rather than 0 or 1.
-
-To keep only the default scorecard rows:
-
-.. code-block:: python
-
-   scorecard = env.scorecard(kpis)
-
-Families
-********
-
-Every KPI belongs to one of these families. The :doc:`guides/KPI_V2_TREE` lists
-their names and the :doc:`guides/kpis_reference` explains each one.
+This is the selection that the project uses to compare controllers. It is a
+suggestion, not a rule: a study reports the KPIs that answer its own question.
+All of these rows are for the whole community. ``env.scorecard()`` returns
+them with more rows: the values of the reference controller, the differences
+from it, and rows for each building.
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 30 50 20
 
-   * - Family
-     - Measures
-   * - Cost
-     - Operating cost, against the conventional baseline and the BAU.
-   * - Grid energy and load shape
-     - Imports, exports, net exchange, peaks, load factor and ramping.
-   * - Emissions
-     - Carbon emissions of the grid import.
-   * - Solar self-consumption
-     - PV generation, export, curtailment and the share used locally.
-   * - Community market
-     - Local trading, settled and counterfactual costs, savings and local shares.
-   * - Batteries
-     - Charge, discharge, throughput, equivalent full cycles and capacity fade.
-   * - Electrical service and phases
-     - Limit violations, requested pressure, phase imbalance and phase peaks.
-   * - Electric vehicles
-     - Departure service, target accuracy, charging and V2G.
-   * - EV departure audit
-     - Departure service by feasibility class, with population and coverage counts.
-   * - Flexible appliances
-     - Completed and missed cycles, start delay and served energy.
-   * - Flexible-appliance audit
-     - Cycle service from metered energy, with admissibility and coverage counts.
-   * - Escalators
-     - Passenger service, operating-state changes and electricity use.
-   * - Comfort and resilience
-     - Thermal discomfort and service during outages, per building.
-   * - Thermal-service audit
-     - Discomfort and unserved thermal energy pooled over occupied steps.
-   * - Equity
-     - The distribution of cost benefits between members.
-   * - Equity audit
-     - The same distribution, with population and coverage counts.
-   * - Demand response
-     - Requested, delivered and credited response, shortfall and settlement.
-   * - Demand-response audit
-     - Request service and baseline coverage by request purpose.
-   * - Robustness
-     - Observation, forecast, action and asset perturbation counters.
-   * - Energy provenance
-     - Where PV, grid and stored energy went, and the carbon it carried.
-   * - Dynamic topology
-     - A placeholder row for members that never joined.
+   * - Question
+     - KPI
+     - Better when
+   * - What did it cost?
+     - ``district_cost_total_control_eur``
+     - Lower
+   * - How much less than without smart control?
+     - ``district_cost_total_delta_to_business_as_usual_eur``
+     - Negative
+   * - How much energy came from the grid?
+     - ``district_energy_grid_total_import_control_kwh``
+     - Lower
+   * - How high was the daily peak, against the reference?
+     - ``district_energy_grid_shape_quality_peak_daily_average_to_business_as_usual_ratio``
+     - Below 1
+   * - How much carbon did the purchased energy carry?
+     - ``district_energy_provenance_external_purchase_emissions_kgco2``
+     - Lower
+   * - How much of the solar energy was used locally?
+     - ``district_solar_self_consumption_ratio_self_consumption_ratio``
+     - Higher
+   * - Did the cars leave with the charge they needed?
+     - ``district_ev_departure_audit_min_acceptable_service_feasible_ratio``
+     - 1.0
+   * - Were the homes comfortable?
+     - ``district_thermal_service_audit_discomfort_ratio``
+     - Lower
+   * - Were the electrical limits kept?
+     - ``district_electrical_service_phase_violations_energy_total_kwh``
+     - 0
+   * - How much were the batteries used?
+     - ``district_battery_total_throughput_kwh``
+     - Read it beside the cost
+
+Read the first two rows together with the service rows. A controller that
+lowers the bill by leaving the cars without charge has not done better. A
+service row is empty when the community has no such equipment.
+
+.. citylearn-cards::
+   :columns: 2
+
+   guides/scorecard | How to read the scorecard | Each row explained, and how to compare two controllers with it.
+   guides/scorecard_kpi_names | Names in the default scorecard | The full list of KPIs that the scorecard shows.
+
+How a KPI is named
+******************
+
+The name of a KPI says what it measures. ``district_cost_total_control_eur``
+reads:
+
+* ``district``: the whole community. ``building`` is one member.
+* ``cost``: the family.
+* ``total``: the whole episode. ``daily_average`` is the mean of the days.
+* ``control``: the controller that you ran. ``business_as_usual`` is the
+  reference controller on the same community, ``baseline`` is the community
+  without storage, and ``delta`` is the difference between your run and a
+  reference.
+* ``eur``: the unit.
+
+:doc:`read_results` explains these parts with an example, and
+:doc:`guides/baselines` describes the two references.
+
+The families
+************
+
+Each family has its own page, with every KPI of the family, its unit, its
+meaning and the formulas that compute it.
+
+.. rubric:: Cost, energy and carbon
+
+.. citylearn-cards::
+   :columns: 3
+
+   guides/kpi_family_cost | Cost | The electricity bill of each member and of the community.
+   guides/kpi_family_energy_grid | Grid energy and load shape | Imports, exports, peaks, ramping and load factor.
+   guides/kpi_family_emissions | Emissions | The carbon emissions of the energy imported from the grid.
+
+.. rubric:: Local energy
+
+.. citylearn-cards::
+   :columns: 3
+
+   guides/kpi_family_solar_self_consumption | Solar self-consumption | PV generation and the share that is used locally.
+   guides/kpi_family_community_market | Community market | Energy traded between members, the bill with and without it, and the saving.
+   guides/kpi_family_energy_provenance | Energy provenance | Where PV, grid and stored energy went, and the carbon it carried.
+
+.. rubric:: Equipment and comfort
+
+.. citylearn-cards::
+   :columns: 3
+
+   guides/kpi_family_battery | Batteries | Charge, discharge, full cycles and loss of capacity.
+   guides/kpi_family_ev | Electric vehicles | Departure service, energy charged and energy given back.
+   guides/kpi_family_deferrable_appliance | Flexible appliances | Cycles completed and missed, delay and energy served.
+   guides/kpi_family_escalator | Escalators | Passengers served, changes of state and energy used.
+   guides/kpi_family_electrical_service_phase | Electrical service and phases | Energy above the limits, and the load and the peak of each phase.
+   guides/kpi_family_comfort_resilience | Comfort and resilience | Time outside the comfort band, and service during outages.
+
+.. rubric:: Grid services, fairness and faults
+
+.. citylearn-cards::
+   :columns: 3
+
+   guides/kpi_family_demand_response | Demand response | Response asked, delivered and paid, and the penalties.
+   guides/kpi_family_equity | Equity | How the benefits are divided between the members.
+   guides/kpi_family_robustness | Robustness | How many faults of each kind were applied.
+
+.. rubric:: Audits and checks
+
+An audit family answers the same question as the family it is named after, and
+it also counts every case: how many cars left, how many could be served at all,
+how many could not be judged. Use the audit rows when you compare controllers.
+
+.. citylearn-cards::
+   :columns: 3
+
+   guides/kpi_family_ev_departure_audit | EV departure audit | Every departure, by whether the car could be served.
+   guides/kpi_family_deferrable_appliance_audit | Flexible-appliance audit | Every cycle, from the metered energy.
+   guides/kpi_family_thermal_service_audit | Thermal-service audit | Discomfort and unserved heat, over the occupied time of all members.
+   guides/kpi_family_equity_audit | Equity audit | The division of benefits, with the members that were counted.
+   guides/kpi_family_demand_response_audit | Demand-response audit | Every request, by its purpose and by whether its reference was valid.
+   guides/kpi_family_topology | Dynamic topology | A row for the members that never joined.
 
 Which KPI to use
 ****************
@@ -137,8 +171,38 @@ Some quantities have more than one row. Use these for comparisons:
   cycle and classify its feasibility; the :doc:`guides/kpis_reference` explains
   when to read the service rows instead.
 
-``evaluate()`` retains historical cost-function names. ``evaluate_v2()`` is the
-structured KPI API used by CityLearn v3; its method name is not a software
-version number.
+List the KPIs of your run
+*************************
 
-To explore the same exported results graphically, continue to :doc:`ui`.
+After an episode ends:
+
+.. code-block:: python
+
+   kpis = env.evaluate_v2()
+   print(kpis[["cost_function", "value", "unit", "description"]].to_string(index=False))
+   kpis.to_csv("kpis.csv", index=False)
+
+The column ``cost_function`` holds the name of the KPI. ``level`` is
+``building`` or ``district``, and ``name`` is the building, or ``District`` for
+the community. A KPI that has no meaning in a run, such as a service ratio when
+no car left, is empty (NaN), not 0 or 1.
+
+``env.scorecard()`` returns the short selection instead of the whole table.
+
+Reference pages
+***************
+
+* :doc:`guides/kpis_reference`: the formulas of every family on one page, with the rules that all the families share.
+* :doc:`guides/KPI_V2_TREE`: every KPI name on one page, to search.
+
+Next
+****
+
+:doc:`guides/scorecard`, the table that sums up a run.
+
+.. toctree::
+   :hidden:
+   :maxdepth: 1
+
+   guides/scorecard
+   guides/scorecard_kpi_names

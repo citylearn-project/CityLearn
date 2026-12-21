@@ -6,6 +6,30 @@ CityLearn release. Older notes are retained in the [release archive](releases_ar
 For package publication, version policy and the release checklist, see the
 [publishing guide](publishing.md).
 
+## v3.10.2 - 2026-12-21
+
+### What's new
+
+3.10.2 is a patch release that publishes the new documentation site. Simulation results do not change.
+
+### Changed
+
+- **A new documentation site.** The site has eight sections that a reader follows in order: Get started, How CityLearn works, What you can simulate, Datasets and benchmarks, How-to guides, Technical reference, Contribute and Project. Every example that a page shows is run by a test, and the page shows what it prints. New pages describe each part of a community, the baselines, the rewards and each KPI family ([#618](https://github.com/citylearn-project/CityLearn/pull/618)).
+- **Project documents.** A security policy, a governance document with the list of committers, a roadmap for 2027, a citation file, a Getting help page and an architecture page. The contributing guide gives two contribution paths and a guide for contributing with an agent. The README states the LF Energy affiliation and shows status badges. Every Python source file has the license header, and the documentation is in English only ([#578](https://github.com/citylearn-project/CityLearn/pull/578), [#579](https://github.com/citylearn-project/CityLearn/pull/579), [#585](https://github.com/citylearn-project/CityLearn/pull/585), [#587](https://github.com/citylearn-project/CityLearn/pull/587), [#588](https://github.com/citylearn-project/CityLearn/pull/588), [#589](https://github.com/citylearn-project/CityLearn/pull/589), [#603](https://github.com/citylearn-project/CityLearn/pull/603), [#604](https://github.com/citylearn-project/CityLearn/pull/604), [#606](https://github.com/citylearn-project/CityLearn/pull/606), [#607](https://github.com/citylearn-project/CityLearn/pull/607), [#608](https://github.com/citylearn-project/CityLearn/pull/608), [#609](https://github.com/citylearn-project/CityLearn/pull/609)).
+- **Quebec irradiance caveat.** The dataset reference describes the negative irradiance values in the third episode of the two Quebec datasets ([#611](https://github.com/citylearn-project/CityLearn/pull/611)).
+- **Dependencies.** The `end_use_load_profiles` extra accepts OpenStudio up to 3.11.0 ([#580](https://github.com/citylearn-project/CityLearn/pull/580)). The documentation build uses nbsphinx-link 1.4.1 and docutils below 0.24 ([#581](https://github.com/citylearn-project/CityLearn/pull/581), [#582](https://github.com/citylearn-project/CityLearn/pull/582)).
+
+### Validation
+
+On [#618](https://github.com/citylearn-project/CityLearn/pull/618) and the release pull request, every automatic check passed, including the test suite on Python 3.10 to 3.14 and the documentation build. Since 3.10.1 the only changes in `citylearn/` are license headers, the wording of the command-line help and texts of the KPI catalogue, which no KPI value depends on. The built package passed `twine check`.
+
+### Contributors
+
+- **Tiago Fonseca** ([@calofonseca](https://github.com/calofonseca)): [#571](https://github.com/citylearn-project/CityLearn/pull/571), [#574](https://github.com/citylearn-project/CityLearn/pull/574), [#578](https://github.com/citylearn-project/CityLearn/pull/578), [#579](https://github.com/citylearn-project/CityLearn/pull/579), [#585](https://github.com/citylearn-project/CityLearn/pull/585) to [#589](https://github.com/citylearn-project/CityLearn/pull/589), [#603](https://github.com/citylearn-project/CityLearn/pull/603), [#604](https://github.com/citylearn-project/CityLearn/pull/604), [#606](https://github.com/citylearn-project/CityLearn/pull/606) to [#609](https://github.com/citylearn-project/CityLearn/pull/609), [#618](https://github.com/citylearn-project/CityLearn/pull/618).
+- **Enoch** ([@bferanmi806-sketch](https://github.com/bferanmi806-sketch)): [#611](https://github.com/citylearn-project/CityLearn/pull/611).
+
+[Full changelog](https://github.com/citylearn-project/CityLearn/compare/v3.10.1...v3.10.2)
+
 ## v3.10.1 - 2026-12-18
 
 ### What's new

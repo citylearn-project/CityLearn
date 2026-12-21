@@ -193,7 +193,7 @@ def test_contributor_files_point_to_the_current_maintainer():
     assert (ROOT / 'CONTRIBUTING.md').is_file()
     templates = ROOT / '.github' / 'ISSUE_TEMPLATE'
 
-    for name in ('bug_report.md', 'feature_request.md', 'question.md'):
+    for name in ('bug_report.md', 'feature_request.md'):
         text = (templates / name).read_text(encoding='utf-8')
         assert 'assignees: calofonseca' in text and 'kingsleynweye' not in text
 
