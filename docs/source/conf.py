@@ -23,8 +23,8 @@ from citylearn.__init__ import __version__
 # -- Project information -----------------------------------------------------
 
 project = 'CityLearn'
-copyright = '2023-2026, Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
-author = 'Jose Ramon Vazquez-Canteli, Kingsley Nweye, Zoltan Nagy'
+copyright = 'Contributors to the CityLearn Project'
+author = 'Contributors to the CityLearn Project'
 
 # The full version, including alpha/beta/rc tags
 release = __version__
@@ -37,6 +37,7 @@ release = __version__
 # ones.
 extensions = [
     'citylearn_guides',
+    'citylearn_cards',
     'sphinx.ext.napoleon',
     'sphinx.ext.viewcode',
     'sphinx.ext.autodoc',
@@ -70,6 +71,9 @@ nb_execution_mode = 'off'
 nbsphinx_execute = 'never'
 
 
+# Keep "--" as typed: command options such as --stop-output must not turn into dashes.
+smartquotes_action = 'qe'
+
 # -- Options for HTML output -------------------------------------------------
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
@@ -82,6 +86,17 @@ html_theme = 'sphinx_rtd_theme'
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ['_static']
 html_css_files = ['citylearn.css']
+
+# The official CityLearn logo, from the LF Energy artwork repository
+# (https://github.com/lf-energy/artwork/tree/main/projects/citylearn).
+html_logo = '../../assets/images/citylearn-logo.svg'
+# The menu shows the eight sections; each one opens to show its pages.
+html_theme_options = {
+    'logo_only': True,
+    'style_nav_header_background': '#ffffff',
+    'collapse_navigation': False,
+    'navigation_depth': 4,
+}
 
 #html context
 html_context = {

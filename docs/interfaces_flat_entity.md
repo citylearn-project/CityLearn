@@ -1,19 +1,57 @@
-# Flat and Entity Interfaces
+# Flat and entity interfaces
 
-CityLearn supports two I/O contracts: `flat` for classic Gymnasium-style RL workflows and `entity` for ORL, GraphRL, Transformers and dynamic topology.
+CityLearn exchanges observations and actions with a controller in one of two forms. The entity interface uses
+tables of buildings, chargers, EVs and other devices, linked by edges; the flat interface uses one vector per
+building, or one for the whole community. This page sets the two side by side and gives the rules they share.
+[Observations](https://www.citylearn.net/overview/observations.html) explains the idea. The
+[observations reference](observations_reference.md) and the [actions reference](actions_reference.md) list
+every name, and the [entity interface contract](https://www.citylearn.net/overview/entity_v1_contract.html)
+gives the exact form of the entity payload.
 
-## Quick Comparison
+## Quick comparison
 
-| Topic | Flat | Entity |
+| Topic | Entity | Flat |
 |---|---|---|
-| Observation | List of vectors per building or one central vector. | Dict with entity tables and relational edges. |
-| Action | List/array ordered by `env.action_names`. | Dict with action tables or an ID-keyed map. |
-| Best for | RBC, MARL, wrappers, SB3-style workflows. | GNNs, transformers, dynamic input/output networks. |
-| Dynamic topology | Not supported. | Supported. |
-| Stable IDs | Implicit through vector order. | Explicit in `env.entity_specs`. |
-| EV/charger relation | Expanded flat names. | Separate tables plus `charger_to_ev_*` edges. |
+| Observation | Dict with entity tables and relational edges. | List of vectors per building or one central vector. |
+| Action | Dict with action tables or an ID-keyed map. | List/array ordered by `env.action_names`. |
+| Best for | Graph neural networks, transformers and other networks whose input size can change. | Rule-based controllers, multi-agent reinforcement learning, wrappers and Stable Baselines3. |
+| Stable IDs | Explicit in `env.entity_specs`. | Implicit through vector order. |
+| EV/charger relation | Separate tables plus `charger_to_ev_*` edges. | Expanded flat names. |
+| Dynamic topology, demand response, `hidden_faults` | Supported. | Not supported. |
+| `citylearn.wrappers` | Not supported. | Supported. |
 
-## Flat Mode
+## Entity interface
+
+```python
+env = CityLearnEnv(schema, interface="entity")
+```
+
+Dynamic topology requires the entity interface:
+
+```python
+env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic")
+```
+
+An entity observation has three parts:
+
+```python
+{
+    "tables": {"district": ..., "building": ..., "charger": ..., "ev": ..., "storage": ..., "pv": ..., "deferrable_appliance": ...},
+    "edges": {"district_to_building": ..., "building_to_charger": ..., "charger_to_ev_connected": ..., ...},
+    "meta": {"time_step": int, "endogenous_time_step": int, "seconds_per_time_step": float, "spec_version": "entity_v1", ...},
+}
+```
+
+Each table is an array with one row per entity and one column per feature; each edge is an array of row-index
+pairs. The [entity interface contract](https://www.citylearn.net/overview/entity_v1_contract.html) gives the shape
+of every array and every key of `meta`.
+
+`env.observation_space` declares all three keys. `meta` is an `EntityMetaSpace`: it accepts any
+mapping with `time_step`, `endogenous_time_step`, `seconds_per_time_step` and `spec_version`, so
+`observation_space.contains(observations)` holds. It carries context, not features, and is not
+flattenable; feed only `tables` and `edges` to a network.
+
+## Flat interface
 
 ```python
 env = CityLearnEnv(schema, interface="flat")
@@ -66,7 +104,7 @@ its EV chargers, deferrable appliances and escalators, grouped by device
 (`Building.flat_observation_order`). Normalise by position with `observation_space.low` and `high`,
 or by name with `observation_names`; both give the same bounds.
 
-## Causal Observation Timing (`flat` and `entity`)
+## Causal observation timing (`flat` and `entity`)
 
 Both `flat` and `entity` enforce the same strict `t - 1` causality boundary at every decision step `t`:
 
@@ -74,91 +112,11 @@ Both `flat` and `entity` enforce the same strict `t - 1` causality boundary at e
 - **Known at decision time `t`:** calendar and clock (with holiday `day_type == 8` mapped to Sunday's cyclic angle and `is_weekend = 1.0`, matching `flat` and `entity` cyclic phases without a 1-hour shift; in `entity_temporal_derived`, `hour_sin`/`hour_cos` use fractional time of day `hour + minutes / 60 + seconds / 3600`, whereas the flat periodic normalization wrapper encodes integer `hour`), current battery and EV SOC, currently connected EV and declared session request, published electricity prices (`electricity_pricing` and `electricity_pricing_predicted_*`), published weather forecasts (`*_predicted_*`), `indoor_dry_bulb_temperature` and set-points, `comfort_band`, `occupant_count`, active `power_outage`, active demand-response request, active robustness faults (without future `end_time_step`) and announced deferrable cycles (`t >= announced_time_step`, defaulting to `earliest_start_time_step`).
 - **`deferrable_appliance.can_start`:** checks the scheduling window, active outage (during an outage, checking causal local PV plus prospective BESS/V2B backup supply) and settled `t - 1` headroom (or declared limits at `t = 0`) without reading step `t` load or PV.
 - **Native BAU and RBC policies:** `BusinessAsUsualAgent`, `RBCBasicPolicy`, `RBCSmartPolicy` and `RBCCommunityPolicy` (as well as the `evaluate_v2()` BAU sidecar) operate on the same causal `t - 1` observations.
+- **Terminal observation:** the same rule at the final `t`: decision-time and calendar features from the last data row, realized and endogenous ones from the last executed interval. Building series still hold only executed intervals. `DeferrableAppliance` and `Escalator` evaluate read-only lifecycle/exogenous terminal views at `obs_T` (`include_all=False`) without mutating episode state or KPIs, while charger states stay at the last executed interval.
+- **Topology events:** events at `k` are applied after interval `k-1` and before EV association and observation at `k`.
 - **Grid-connected PV export and curtailment:** automatic inverter PV curtailment (`pv_curtailment > 0`) occurs only during islanded power outages (`power_outage == 1`), whereas grid-connected PV export above `export_kw` is recorded as an electrical-service export exceedance without automatic inverter curtailment.
 
-## Entity Mode
-
-```python
-env = CityLearnEnv(schema, interface="entity")
-```
-
-Dynamic topology requires entity mode:
-
-```python
-env = CityLearnEnv(schema, interface="entity", topology_mode="dynamic")
-```
-
-Entity observations have this structure:
-
-```python
-{
-  "tables": {
-    "district": np.ndarray,
-    "building": np.ndarray,
-    "charger": np.ndarray,
-    "ev": np.ndarray,
-    "storage": np.ndarray,
-    "pv": np.ndarray,
-    "deferrable_appliance": np.ndarray
-  },
-  "edges": {
-    "district_to_building": np.ndarray,
-    "building_to_charger": np.ndarray,
-    "building_to_storage": np.ndarray,
-    "building_to_pv": np.ndarray,
-    "building_to_deferrable_appliance": np.ndarray,
-    "charger_to_ev_connected": np.ndarray,
-    "charger_to_ev_connected_mask": np.ndarray,
-    "charger_to_ev_incoming": np.ndarray,          # only when dataset has state == 2 and incoming EV obs are enabled
-    "charger_to_ev_incoming_mask": np.ndarray      # only when dataset has state == 2 and incoming EV obs are enabled
-  },
-  "meta": {
-    "time_step": int,
-    "endogenous_time_step": int,
-    "seconds_per_time_step": float,
-    "spec_version": "entity_v1",
-    "temporal_semantics": {
-      "decision_time_inputs": "t",
-      "realized_measurements": "t_minus_1_settled",
-      "initial_realized_value": 0.0,
-      "exogenous": "t_decision_inputs_and_t_minus_1_realized",
-      "endogenous": "t_minus_1_settled",
-      "event_boundary": "events_at_k_apply_after_transition_k_minus_1_to_k_before_observation_k"
-    },
-    "forecast_config": { ... },                    # active derived-forecast method, cold start and price source
-    "topology_version": int,
-    "demand_response": { ... },                    # only when demand_response is enabled
-    "robustness": { ... },                         # only when robustness or entity_robustness is enabled (omitted under hidden_faults)
-    "runtime_status": {                            # only when robustness or entity_robustness is enabled (omitted under hidden_faults)
-      "version": "runtime_status_v1",
-      "emits_health_state": false,
-      "active_events": [],
-      "asset_connections": [],
-      "asset_availability": [],
-      "sensor_channels": [],
-      "actuator_channels": [],
-      "communication_links": [],
-      "value_quality": []
-    }
-  }
-}
-```
-
-`env.observation_space` declares all three keys. `meta` is an `EntityMetaSpace`: it accepts any
-mapping with `time_step`, `endogenous_time_step`, `seconds_per_time_step` and `spec_version`, so
-`observation_space.contains(observations)` holds. It carries context, not features, and is not
-flattenable; feed only `tables` and `edges` to a network.
-
-`runtime_status_v1` reports simulator facts, not an RL-policy health
-classification. `fault_mode` is preserved as the original cause. In
-particular, a `stuck` event is not automatically labelled stale: a consumer
-must derive that state from freshness, duration, semantic type and criticality.
-
-Asset connection, asset availability, sensor-channel state,
-actuator-channel state and community/cloud communication state are independent
-parts of the contract. A normally disconnected EV is not a failed charger.
-
-## Observation Bounds
+## Observation bounds
 
 `observation_space` declares a `low` and a `high` for every observation, in both
 interfaces. The environment does not clip observations to these bounds, so an
@@ -184,35 +142,35 @@ the simulation window. For the thermal observations:
 | Observation | Bound |
 |---|---|
 | `indoor_dry_bulb_temperature` | Range of the dataset's `indoor_dry_bulb_temperature` column, widened by `maximum_temperature_delta` (20 °C by default) on each side. |
-| `indoor_dry_bulb_temperature_heating_delta`, `indoor_dry_bulb_temperature_cooling_delta` | Fixed at ±`maximum_temperature_delta`, [−20, 20] by default. |
+| `indoor_dry_bulb_temperature_heating_delta`, `indoor_dry_bulb_temperature_cooling_delta` | The indoor temperature bounds above minus the bounds of the matching set point: from the lower of −`maximum_temperature_delta` and (lowest indoor temperature bound − highest set point) to the higher of `maximum_temperature_delta` and (highest indoor temperature bound − lowest set point). Never narrower than [−20, 20] by default. |
 | Heating and cooling set points | Range of the dataset schedule. For occupant-interaction buildings under physics version 2, widened to `set_point_limits` (15–30 °C by default); the occupants never move the set point past those limits, so these bounds are exact. |
 
 The deferrable appliance energies are bounded by the appliances' cycle
 definitions: `cycle_energy_kwh` and `remaining_energy_kwh` by [0, the largest
 cycle energy of the building's appliances], and `current_step_energy_kwh` by
 [0, the largest step energy of their cycle profiles]. No cycle can report more,
-so these bounds hold under any controller (CityLearn 3.6.0 used the
-placeholder [-1, 1e6]). The entity `deferrable_appliance`
-table bounds the three by [0, the largest cycle energy in the district, at least
-1 kWh].
+so these bounds hold under any controller. The entity `deferrable_appliance`
+table has no step energy column; it bounds `cycle_energy_kwh` and
+`remaining_energy_kwh` by [0, the largest cycle energy in the community, at
+least 1 kWh].
 
 Every bound is then widened by `observation_space_limit_delta` (0 by default).
 
 The indoor temperature of the LSTM buildings depends on how the HVAC is run, so
 whether it stays inside these estimates depends on the controller. On the two
-Quebec neighbourhoods (20 buildings, steps 0–2159):
+Quebec neighbourhoods:
 
-| Controller | Indoor temperature | Heating delta | Set point |
-|---|---|---|---|
-| HVAC at the dataset demand: `BusinessAsUsualAgent` (the default), `RBCBasicPolicy`, `RBCSmartPolicy`, `RBCCommunityPolicy` | inside, 17.0–26.5 °C against [−1.1, 42.4] | inside | inside |
-| HVAC not run: the BAU and the rule-based baselines with `hvac='off'`, `ZeroActionAgent` | below `low` in 38% of building-steps, by up to 22.6 °C | below `low` in 89% of building-steps, by up to 31.6 °C | inside |
-| Random actions | above `high` in 7% of building-steps, by up to 20.7 °C | above `high` in 19% of building-steps, by up to 27.3 °C | inside |
+| Controller | Indoor temperature and heating delta | Set point |
+|---|---|---|
+| HVAC at the dataset demand: `BusinessAsUsualAgent` (the default), `RBCBasicPolicy`, `RBCSmartPolicy`, `RBCCommunityPolicy` | inside | inside |
+| HVAC not run: the BAU and the rule-based baselines with `hvac='off'`, `ZeroActionAgent` | below `low` | inside |
+| Random actions | above `high` | inside |
 
 Without heating the indoor temperature falls towards the outdoor temperature,
-which in this period goes down to −32.5 °C, so the excess is on the cold side.
+which in a Quebec winter is far below zero, so the excess is on the cold side.
 Random actions can heat a building well beyond any dataset value, so their
-excess is on the hot side. After normalisation, the indoor temperature of an
-unheated Quebec building reaches about −0.47, and its heating delta about −0.79.
+excess is on the hot side. After normalisation these values fall below 0 or
+above 1.
 
 The KPIs, the rewards, `evaluate()` and `evaluate_v2()` read the building state,
 not the observation vector, so they do not depend on these bounds. Datasets
@@ -223,7 +181,10 @@ float32 rounding.
 
 ## `entity_specs`
 
-`env.entity_specs` is the machine-readable schema for tables, columns, IDs, units, bundles and edges:
+`env.entity_specs` describes the entity payload for tools and model builders: the ids, features and units
+of every table, the action tables, the edges, the bundles, the topology and the sentinel values. The
+[entity interface contract](https://www.citylearn.net/overview/entity_v1_contract.html#entity-specs) lists
+its keys.
 
 ```python
 specs = env.entity_specs
@@ -232,59 +193,30 @@ charger_ids = specs["tables"]["charger"]["ids"]
 charger_units = specs["tables"]["charger"]["units"]
 ```
 
-| Field | Contents |
+## Entity bundles
+
+Bundles add columns to the entity tables. `entity_base` is always on; the others are off by default and are
+turned on with [`observation_bundles`](schema_reference.md#observation_bundles), which also says what each adds.
+The [observations reference](observations_reference.md#entity-tables) gives the bundle of every column.
+
+| Bundle | Adds columns to |
 |---|---|
-| `ids` | Stable canonical row IDs. |
-| `features` | Column names. |
-| `units` | Explicit physical units from the canonical unit map. |
-| `feature_metadata` | Unit, bundle and legacy flag per feature. |
-| `sentinels` | Explicit sentinel conventions (`unavailable: -1.0`, `unlimited_headroom_kw: 1e6`, `masked_contract_value: -9999.0`, `zero_physical: 0.0`). |
-| `actions` | Action table IDs, columns and units. |
-| `edges` | Source/target table metadata. |
-| `topology` | Active IDs, lifecycle and topology version. |
-| `temporal_semantics` | Decision-time (`t`), settled (`t - 1`), and `event_boundary` contract. |
-| `runtime_status_contract` | Status vocabulary, sparse defaults and explicit no-health-state boundary. |
-| `action_execution_contract` | Requested/post-channel/limited/applied action stages. |
+| `entity_base` | `charger`, `storage`, `pv`, `deferrable_appliance` |
+| `entity_core_electrical` | `building`, `charger`, `ev`, `storage` |
+| `entity_community_operational` | `district` |
+| `entity_forecasts_existing` | `district` |
+| `entity_forecasts_derived` | `district`, `building` |
+| `entity_temporal_derived` | `district`, `building` |
+| `entity_action_feedback` | `charger`, `storage`, `deferrable_appliance` |
+| `entity_demand_response` | `district` |
+| `entity_robustness` | `district` |
+| `entity_market` | `district`, `building`; on by default when the community market clears bids |
 
-## Temporal Semantics
+## Entity actions
 
-| Field | Meaning |
-|---|---|
-| Decision-time inputs | Read at timestep `t`. Examples: calendar, current SOC, published prices, weather forecasts, active outages and announced deferrable cycles. |
-| Realized and endogenous observations | Read at settled `t - 1` (`0.0` at `t = 0`, with `meta["endogenous_time_step"] == -1` at `t = 0`). Examples: previous load, PV, weather, carbon, consumption and action feedback. |
-| Terminal observation | Same rule at the final `t`: decision-time and calendar features from the last data row, realized and endogenous ones from the last executed interval. Building series still hold only executed intervals. `DeferrableAppliance` and `Escalator` evaluate read-only lifecycle/exogenous terminal views at `obs_T` (`include_all=False`) without mutating episode state or KPIs, while charger states stay at the last executed interval. |
-| Topology events | Events at `k` are applied after interval `k-1` and before EV association and observation at `k`. |
-
-## Entity Bundles
-
-| Bundle | Default | Tables | Purpose |
-|---|---:|---|---|
-| `entity_base` | always on | charger, storage, pv, deferrable_appliance | Essential static, PV and service features. |
-| `entity_core_electrical` | off | building, charger, ev, storage | Canonical kW powers, efficiency, headroom and flexibility descriptors. |
-| `entity_community_operational` | off | district | Community kW aggregates, headroom, counts and topology version. |
-| `entity_forecasts_existing` | off | district | Forecasts already present in the dataset. |
-| `entity_forecasts_derived` | off | district, building | Compact point forecasts for price, load, PV and net demand at horizons `>= seconds_per_time_step` (configured by `derived_forecasts`: `load_pv_method` defaults to causal `"daily_persistence"`, while `price_source` defaults to `"known_future_market_input"` unless set to `publication_aware_day_ahead_market_input` or `daily_persistence`). |
-| `entity_temporal_derived` | off | district, building | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar features (`district` only; `hour_sin`/`hour_cos` use fractional time of day `hour + minutes / 60 + seconds / 3600`, and `day_type == 8` maps to Sunday with `is_weekend = 1.0`). |
-| `entity_action_feedback` | off | charger, storage, deferrable_appliance | Requested, limited and applied action feedback with clipping-reason flags. |
-| `entity_demand_response` | off | district | Active demand-response request fields, frozen baseline (`dr_baseline_power_kw`, `0.0` when inactive or invalid) with explicit `dr_baseline_valid` flag, and previous-step delivery/shortfall. |
-| `entity_robustness` | off | district | Active robustness state and previous-step corruption counters. |
-| `entity_market` | off (`on` when `uses_bids: true`) | district, building | Step-ahead cleared P2P contract (`market_cleared_price`, `market_cleared_quantity_kwh` / `market_cleared_volume_kwh`), settled `t - 1` market summary (`market_last_clearing_*`) and `meta["community_market"]`. |
-
-## Entity Actions
-
-Recommended table payload:
-
-```python
-actions = {
-    "tables": {
-        "building": building_action_array,
-        "charger": charger_action_array,
-        "deferrable_appliance": deferrable_action_array
-    }
-}
-```
-
-ID-keyed overrides are also supported:
+The entity interface takes action tables, an ID-keyed map, or both. The
+[actions reference](actions_reference.md#entity-actions) gives the columns of each table and the form of
+the keys. A map that sets three devices of `Building_1` in `citylearn_challenge_2022_phase_all_plus_evs`:
 
 ```python
 actions = {
@@ -296,22 +228,14 @@ actions = {
 }
 ```
 
-Each key is `<kind>:<id>`. `<kind>` is `building`, `charger` or `deferrable_appliance`, and
-`<id>` is one of the ids listed in `env.entity_specs["actions"][<kind>]["ids"]`: the building name
-for buildings, and `<building>/<device>` for chargers and deferrable appliances (note the `/`). The
-example uses the ids of `Building_1` in `citylearn_challenge_2022_phase_all_plus_evs`. Use these
-prefixed ids for robust GraphRL and Transformer integrations.
+Use these prefixed ids for GraphRL and Transformer controllers: they stay the same when the topology
+changes.
 
-After an entity-mode step, `info["entity_action_execution"]` contains stable-ID
-entries for building, charger, deferrable-appliance and escalator actions
-(`escalator_actions`), recording the requested command, the value after channel
-perturbations, the equipment-limited value, the physically applied power where
-observable, and device-layer `limitation_reasons` (including
-`actuator_channel_modified` when robustness channel faults alter the command).
-Unavailable quantities are `None`. `info["topology_events_applied"]` identifies
-events applied before the returned observation.
+## Dynamic topology guidance
 
-## Dynamic Topology Guidance
+With `topology_mode="dynamic"`, members and devices join and leave during the episode, so the tables grow
+and shrink. The ids of the entities that stay active do not change, and the simulator returns raw values:
+normalise them outside, with running statistics per feature.
 
 For every dynamic-topology `reset()`, the environment first restores the member pool and structural
 asset composition loaded from the schema, then applies any events scheduled at time step `0`.

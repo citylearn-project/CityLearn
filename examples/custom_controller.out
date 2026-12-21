@@ -1,0 +1,6 @@
+                                                    cost_function      value
+                                  district_cost_total_control_eur  90.401101
+                        district_cost_total_business_as_usual_eur 127.655568
+district_ev_departure_audit_min_acceptable_service_feasible_ratio   1.000000
+                    district_energy_grid_total_import_control_kwh 512.761271
+          district_energy_grid_total_import_business_as_usual_kwh 733.916540

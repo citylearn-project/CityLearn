@@ -1,100 +1,57 @@
-# Dataset Reference
+# Dataset reference
 
-This page explains how to build simulator-compatible datasets, including CSV, Parquet, real power data in kW, EVs, absolute PV, normalized deferrable appliances and demand-response requests.
+This page lists the files of a dataset, the columns of each file and their
+units. [How a dataset is organised](https://www.citylearn.net/overview/dataset.html)
+explains how the files fit together, and the
+[data and unit contract](data_unit_contract.md) explains the units and how to
+convert measured data. Where and how a dataset is downloaded is on
+[Download, cache and offline use](https://www.citylearn.net/dataset_cache.html).
 
-## Supported File Formats
+## File formats
 
-| Format | Extensions | Loader | When to use |
-|---|---|---|---|
-| CSV | `.csv` | `pandas.read_csv` with `skiprows/nrows` for windows | Small/medium datasets and easy inspection. |
-| Parquet | `.parquet`, `.pq`, `.parq` | `pyarrow.parquet` batches for windows | Large datasets, 15s data, many assets or full-year runs. |
+| Format | Extensions | Use it for |
+|---|---|---|
+| CSV | `.csv` | Small and medium datasets, and files you want to read by eye. |
+| Parquet | `.parquet`, `.pq`, `.parq` | Large datasets: a year or more, steps shorter than an hour, many buildings. Needs the `parquet` extra (pyarrow). |
 
-CSV and Parquet are interchangeable when the schema path is updated and columns, units and types remain equivalent.
+The two formats hold the same columns in the same units. The schema names each
+file, so a dataset can switch format by changing the file names in its schema.
 
-## Public datasets and local data
+## `energy_simulation` columns
 
-Resolve all 36 packaged public dataset names with `DataSet().get_dataset_names()` (the authoritative catalogue of bundled challenge, neighbourhood, three-phase, DR, robustness and Portugal REC datasets) or use the CLI after
-installing its dependencies. Pass a dataset name to `CityLearnEnv` for automatic
-download and caching, or pass your own local `schema.json` path. Use
-`offline=True` with locally available files to disable network fallbacks.
-`CITYLEARN_OFFLINE=1` makes offline mode the default of `DataSet` and
-`CityLearnEnv`, and `CITYLEARN_DATASET_GITHUB_ACCOUNT`, `CITYLEARN_DATASET_REPOSITORY`
-and `CITYLEARN_DATASET_TAG` choose where `DataSet` downloads from. Each object reads
-them when it is created; explicit arguments take precedence.
-Each first download uses two GitHub API requests; anonymous clients get 60 per
-hour. Set `CITYLEARN_GITHUB_TOKEN` or `GITHUB_TOKEN` to raise that limit.
-A cached dataset is used only when its `schema.json` and every input file the
-schema loads exist: the files of the buildings that load and the event, tariff
-and calendar files. A complete local copy is cached under the digest of its files, so a
-copy made from other files is never read, and a copy in use is never replaced. Without a
-local copy, an incomplete cached download is replaced in one step by a new download;
-offline without a complete copy, `OfflineDataError` names the missing files.
-
-The [Portugal REC datasets](portugal_rec_datasets.md) provide four 15-minute
-communities of 4 to 100 members, each with evaluation scenarios.
-
-## Unit Contract
-
-| Data | Expected unit |
-|---|---:|
-| Load and consumption series | kWh/step |
-| PV with `generation_mode="absolute"` | kWh/step |
-| PV with `generation_mode="per_kw"` | W/kW |
-| BESS and charger power limits | kW |
-| EV required/estimated SOC in charger files | percent or ratio, one unit per column (see [SOC unit](#soc-unit)), converted to ratio internally |
-| Prices | currency/kWh |
-| DR request target power | kW |
-| DR request prices and penalties | currency/kWh |
-| Carbon intensity | kgCO2/kWh |
-| Weather temperature | C |
-| Irradiance | W/m2 |
-
-Real power data must be converted before writing energy columns:
-
-```text
-kWh_per_step = kW * seconds_per_time_step / 3600
-kW = kWh_per_step * 3600 / seconds_per_time_step
-```
-
-For 15 seconds:
-
-```text
-1 kW during 15s = 1 * 15 / 3600 = 0.0041666667 kWh
-```
-
-## `energy_simulation` Columns
+One file for each building, with one row for each time step.
 
 | Column | Required | Unit | Meaning |
 |---|---:|---:|---|
 | `month` | yes | 1-12 | Month. |
 | `hour` | yes | 1-24 | Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window and the calendar observations read it this way ([Exported timestamps](running_simulations.md#exported-timestamps)). |
-| `day_type` | yes | 1-8 | Day of week, 1 Monday to 7 Sunday, or 8 for a holiday or special day. |
-| `minutes` | recommended sub-hour | 0-59 | Minute. |
-| `seconds` | recommended sub-minute | 0-59 | Second. |
+| `day_type` | yes | 1-8 | Day of the week, 1 Monday to 7 Sunday, or 8 for a holiday or special day. |
+| `minutes` | for steps shorter than an hour | 0-59 | Minute. |
+| `seconds` | for steps shorter than a minute | 0-59 | Second. |
 | `indoor_dry_bulb_temperature` | yes | C | Indoor temperature. |
-| `non_shiftable_load` | yes | kWh/step | Non-flexible load. |
+| `non_shiftable_load` | yes | kWh/step | Load that the controller cannot move. |
 | `dhw_demand` | yes | kWh/step | Domestic hot water demand. |
 | `cooling_demand` | yes | kWh/step | Cooling demand. |
 | `heating_demand` | yes | kWh/step | Heating demand. |
-| `solar_generation` | yes | depends on PV mode | PV input. |
-| `daylight_savings_status` | no | 0/1 | DST. |
+| `solar_generation` | yes | depends on the PV mode | PV input; see [PV datasets](#pv-datasets). |
+| `daylight_savings_status` | no | 0/1 | Daylight saving time. |
 | `average_unmet_cooling_setpoint_difference` | no | C | Cooling discomfort. |
 | `indoor_relative_humidity` | no | percent | Indoor humidity. |
 | `occupant_count` | no | people | Occupancy. |
-| `indoor_dry_bulb_temperature_cooling_set_point` | no | C | Cooling setpoint. |
-| `indoor_dry_bulb_temperature_heating_set_point` | no | C | Heating setpoint. |
-| `hvac_mode` | no | enum | 0 off, 1 cooling, 2 heating, 3 auto. |
-| `power_outage` | no | 0/1 | Outage flag. |
-| `comfort_band` | no | C | Comfort band. |
+| `indoor_dry_bulb_temperature_cooling_set_point` | no | C | Cooling set point. |
+| `indoor_dry_bulb_temperature_heating_set_point` | no | C | Heating set point. |
+| `hvac_mode` | no | 0-3 | 0 off, 1 cooling, 2 heating, 3 auto. |
+| `power_outage` | no | 0/1 | 1 when the building is cut from the grid. |
+| `comfort_band` | no | C | Comfort band around the set point. |
 
-Cooling and heating demand cannot both be positive in the same timestep.
+Cooling and heating demand cannot both be positive in the same time step.
 
-## Weather, Pricing and Carbon Files
+## Weather, pricing and carbon files
 
 | File | Required columns | Units |
 |---|---|---|
-| `weather` | `outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`, plus `*_predicted_1/2/3` | C, percent, W/m2 |
-| `pricing` | `electricity_pricing`, `electricity_pricing_predicted_1/2/3` | currency/kWh |
+| `weather` | `outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`, and the forecasts `*_predicted_1`, `*_predicted_2`, `*_predicted_3` of each | C, percent, W/m2 |
+| `pricing` | `electricity_pricing`, `electricity_pricing_predicted_1`, `electricity_pricing_predicted_2`, `electricity_pricing_predicted_3` | currency/kWh |
 | `carbon_intensity` | `carbon_intensity` | kgCO2/kWh |
 
 ### Quebec episode 3 irradiance caveat
@@ -121,178 +78,242 @@ uses the minimum for each enabled column. These minima range from `-1095.17`
 to `-999.0` W/m2, so scaling changes in every episode. For example, a diffuse
 reading of 0 W/m2 scales to about 0.70 instead of 0.
 
-## Charger Simulation Columns
+## Charger simulation columns
 
-| Column | Unit/format | Meaning |
+One file for each charger, with one row for each time step.
+
+| Column | Unit or format | Meaning |
 |---|---:|---|
-| `electric_vehicle_charger_state` | enum | 1 connected, 2 incoming, 3 away/commuting. |
-| `electric_vehicle_id` | string | EV ID. |
-| `electric_vehicle_session_id` | string | Optional charging-session ID. A change separates two sessions of the same EV, including back-to-back ones. Missing or empty values are not a change. |
-| `electric_vehicle_departure_time` | steps | Steps until departure. Internal default `-1`. |
-| `electric_vehicle_required_soc_departure` | percent or ratio | Required departure SOC. Converted to ratio. |
-| `electric_vehicle_estimated_arrival_time` | steps | Steps until arrival. Internal default `-1`. |
-| `electric_vehicle_estimated_soc_arrival` | percent or ratio | Estimated arrival SOC on the incoming (state 2) rows. Converted to ratio. At connection the EV starts from the latest estimate on the row just before it and the contiguous incoming rows of the same EV and session before that row, usually the last incoming row. The lookup does not pass an away (state 3) row, another EV or a change of `electric_vehicle_session_id`. Without such an estimate the EV starts from the estimate on its connection row, if any, and otherwise keeps its simulated SOC. The KPI and departure-audit arrival references use the same value. The SOC is a fraction of the nominal capacity; after degradation the EV stores at most its degraded capacity. |
-| `electric_vehicle_current_soc` | percent or ratio | Optional current-SOC telemetry. In the annual REC suite this is a neutral constant-rate boundary-initialization reference, used only when an episode starts inside an occupied session; it does not override SOC during an uninterrupted rollout. |
-| `electric_vehicle_trip_energy_kwh` | signed kWh | Optional net battery energy used before a session. Enter it on the first connected row of the session. Positive values consume battery energy and negative values add it. Blank cells use the ordinary arrival SOC fields. |
+| `electric_vehicle_charger_state` | 1, 2 or 3 | 1 an EV is connected, 2 an EV is on its way, 3 no EV. |
+| `electric_vehicle_id` | text | The EV, as named in `electric_vehicles_def`. |
+| `electric_vehicle_session_id` | text | Optional. The charging session. A change separates two sessions of the same EV, including back-to-back ones. Missing or empty values are not a change. |
+| `electric_vehicle_departure_time` | steps | Steps until the EV leaves. Missing values become `-1`. |
+| `electric_vehicle_required_soc_departure` | percent or fraction | The SOC that the EV needs when it leaves. |
+| `electric_vehicle_estimated_arrival_time` | steps | Steps until the EV arrives. Missing values become `-1`. |
+| `electric_vehicle_estimated_soc_arrival` | percent or fraction | The SOC with which the EV is expected to arrive, on the rows with state 2. See [Arrival SOC](#arrival-soc). |
+| `electric_vehicle_current_soc` | percent or fraction | Optional. The SOC of the connected EV. See [Arrival SOC](#arrival-soc). |
+| `electric_vehicle_trip_energy_kwh` | kWh, signed | Optional. The energy that the trip before a session took from the battery, on the first connected row of the session. A negative value adds energy. Blank cells use the arrival SOC columns. See [Trip energy](#trip-energy). |
 
-For sub-hourly datasets, countdown fields must be expressed in timesteps at the dataset resolution. Example: 1 hour at 15s is 240 steps.
+The countdowns, `electric_vehicle_departure_time` and
+`electric_vehicle_estimated_arrival_time`, count time steps of the dataset, not
+hours. At 15 seconds, one hour is 240 steps.
 
-### Fixed mobility trace replay
+### Arrival SOC
 
-Fixed mobility trace replay loads a pre-generated vehicle and charger schedule through the standard `charger_simulation` file on whole CityLearn steps, placing each finite `electric_vehicle_trip_energy_kwh` value on the first connected row of its session. At connection, CityLearn deducts that signed trip energy from the EV's simulated battery stock within `[0, min(max_soc, degraded_capacity / capacity)]`, clamping arrival SOC at `0.0` on depleted arrivals and reporting `district_ev_energy_accounting_unserved_trip_energy_kwh` and `district_ev_energy_accounting_depleted_trips_count`. An independent episode starting after dataset step zero initializes each traced EV's first visit from `electric_vehicle_current_soc` or `electric_vehicle_estimated_soc_arrival`, including contiguous incoming (state `2`) rows within the loaded simulation before the episode slice. When neither arrival reference is recorded for that first visit, CityLearn deducts the trip energy from the configured initial SOC, and subsequent visits use the simulated stock. Traced EVs skip random away-state SOC drift while still incurring standby loss, and consecutive episodes with `ev_soc_carryover=True` carry the simulated battery stock forward while counting each recorded trip once.
+When an EV connects, or when an episode starts while it is connected, CityLearn
+sets its SOC from the first of these that has a value:
 
-Fixed mobility trace replay holds routes and parking visits constant across charging policies so departure SOC changes propagate into subsequent visits. Incoming (state `2`) observations report the CSV arrival estimate when present, whereas the realized arrival SOC is computed at connection. `citylearn convert_sumo_trace` generates these schedules from a SUMO run ([EV mobility modes](mobility_modes.md#pre-generated-sumo-trace)).
+1. `electric_vehicle_current_soc` on the connection row.
+2. The latest `electric_vehicle_estimated_soc_arrival` before the connection:
+   on the row just before it and on the rows with state 2 of the same EV and
+   session before that row. The search stops at a row with state 3, another EV
+   or another session.
+3. `electric_vehicle_estimated_soc_arrival` on the connection row.
+
+Without any of them, the EV keeps its simulated SOC. While the EV stays
+connected, CityLearn simulates its SOC and does not read these columns. The
+EV KPIs and the departure audit use the same arrival value. The SOC is a
+fraction of the nominal capacity; after the battery has aged, the EV stores at
+most its reduced capacity.
+
+### Trip energy
+
+`electric_vehicle_trip_energy_kwh` replays recorded trips, so that every
+controller faces the same routes and parking times.
+[EV trips from a traffic simulator](mobility_modes.md#pre-generated-sumo-trace)
+explains how to produce it with `citylearn convert_sumo_trace`.
+
+- When the EV connects, CityLearn takes the trip energy from the energy stored
+  in the battery. The SOC stops at 0 and at the usable capacity.
+  `district_ev_energy_accounting_unserved_trip_energy_kwh` reports the energy
+  that the battery did not have, and
+  `district_ev_energy_accounting_depleted_trips_count` the trips that emptied
+  it.
+- An episode that starts after the first row of the dataset takes the first
+  SOC of each EV from `electric_vehicle_current_soc` or
+  `electric_vehicle_estimated_soc_arrival`, including the rows with state 2
+  before the episode. Without either, it takes the trip energy from the initial
+  SOC of the EV.
+- An EV with trip energy does not get the random SOC change of an EV that is
+  away, but it still loses its standby energy.
+- With `ev_soc_carryover=True`, consecutive episodes carry the stored energy
+  forward and count each trip once.
+- The rows with state 2 show the arrival estimate of the file; the real arrival
+  SOC is computed when the EV connects.
 
 ### SOC unit
 
-Each SOC column of a charger file has one unit. Under physics version 2 it is decided once from the
-whole column of the file, not only the simulation window: the column is in percent if any of its
-values is above 1 (a rounding margin of 1e-6 is allowed, so `1.0000000000000013` in a ratio column
-stays a ratio), and in ratio otherwise. In a percent column a value of 1 is therefore 1 %. Negative
-values and blanks are missing. The columns are decided separately, so `electric_vehicle_current_soc`
-may be in ratio while the targets are in percent. A column whose values are all between 0 and 1 is
-read as ratio; declare `"soc_unit": "percent"` on the charger in the schema if such a file is in
-percent (the declared unit applies to all its SOC columns). A column read as percent that also
-holds values between 0 and 1 gives a warning, since one stray value above 1 in a ratio column would
-turn 0.3 into 0.3 %. CityLearn 3.6.0 decided the unit value by value: a value in [0, 1] was a ratio and
-a value above 1 a percentage, so 1 (1 %) in a percent file was read as 100 %
-([#368](https://github.com/citylearn-project/CityLearn/issues/368)).
+Each SOC column of a charger file has one unit, decided once from the whole
+column of the file, not only from the simulation window:
 
-## Entity Observation Bundles in Packaged Datasets
+- The column is in percent if any of its values is above 1, and in fraction
+  otherwise. A margin of 1e-6 is allowed, so `1.0000000000000013` in a fraction
+  column stays a fraction.
+- In a percent column, a value of 1 is therefore 1 %.
+- Negative values and blanks are missing.
+- The columns are decided one by one, so `electric_vehicle_current_soc` may be
+  a fraction while the targets are in percent.
 
-The packaged 15-second entity demos and `citylearn_challenge_2022_phase_all_plus_evs` enable the six core operational, forecast, temporal and action-feedback bundles (`entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived` and `entity_action_feedback`). Optional service bundles are enabled only in matching scenarios (`entity_demand_response` in `*_demand_response` and `pt_rec_{30,100}`; `entity_robustness` in `*_robustness`; `citylearn_three_phase_electrical_service_demo` declares no `observation_bundles`):
+A column whose values are all between 0 and 1 is read as a fraction. If such a
+file is in percent, declare `"soc_unit": "percent"` on the charger in the
+schema; the declared unit applies to all its SOC columns. A column read as
+percent that also holds values between 0 and 1 gives a warning, because one
+stray value above 1 in a fraction column would turn 0.3 into 0.3 %.
 
-| Bundle | Purpose |
-|---|---|
-| `entity_core_electrical` | Physical power, energy, SOC and asset capability descriptors. |
-| `entity_community_operational` | Community power, headroom and flexible capacity aggregates. |
-| `entity_forecasts_existing` | Existing dataset `*_predicted_*` observations. |
-| `entity_forecasts_derived` | Compact point forecasts; the annual REC suite uses causal daily persistence for load/PV and publication-aware OMIE prices. |
-| `entity_temporal_derived` | 3-step rolling net-energy means (`district` and `building`) and cyclical calendar features (`district` only). |
-| `entity_action_feedback` | Requested, limited and applied action feedback with clipping reasons. |
-| `entity_demand_response` | Current district demand-response request, baseline (`dr_baseline_power_kw` with `dr_baseline_valid`) and previous delivery/shortfall. |
-| `entity_robustness` | Active robustness state and previous-step corruption counters. |
+## Demand response request files
 
-Other schemas keep the default-compatible behavior unless they declare `observation_bundles`.
+A demand-response dataset sets `demand_response.enabled` to `true` and names a
+requests file, CSV or Parquet, in `demand_response.requests_file`. The
+controller sees the requests in the entity interface, with the
+`entity_demand_response` bundle. Each row is one request:
 
-## Demand Response Request Files
-
-Demand-response datasets set `schema["demand_response"]["enabled"] = true`, point `requests_file` to a CSV or Parquet file, use `interface="entity"` and normally enable `observation_bundles.entity_demand_response`.
-
-| Column | Unit/domain | Meaning |
+| Column | Unit or values | Meaning |
 |---|---:|---|
-| `request_id` | string | Unique request ID. |
-| `issuer` | `dso`/`tso` | Request issuer. |
-| `direction` | `up`/`down` | Load perspective: `up` increases net load, `down` reduces net load. |
-| `start_time_step`, `end_time_step` | global timestep | Inclusive activation window. |
-| `target_power_kw` | kW | Positive community/district power target. |
-| `activation_price_eur_per_kwh` | currency/kWh | Payment for credited delivered energy. |
-| `shortfall_penalty_eur_per_kwh` | currency/kWh | Penalty for shortfall energy. |
-| `tolerance_power_kw` | kW | Optional tolerance; defaults to `0`. |
+| `request_id` | text | Unique name of the request. |
+| `issuer` | `dso` or `tso` | Who asks: the distribution or the transmission system operator. |
+| `direction` | `up` or `down` | `up` asks the community to use more power, `down` to use less. |
+| `start_time_step`, `end_time_step` | time step of the dataset | First and last step of the request, both included. |
+| `target_power_kw` | kW | The power asked of the community, positive. |
+| `activation_price_eur_per_kwh` | currency/kWh | Payment for the energy delivered. |
+| `shortfall_penalty_eur_per_kwh` | currency/kWh | Penalty for the energy not delivered. |
+| `tolerance_power_kw` | kW | Optional column; `0` when the column is absent. An empty cell raises an error. |
+| `purpose` | `service`, `stress` or `unspecified` | Optional column; it splits the demand-response audit KPIs. The schema key `request_purposes` overrides it. |
 
-The v1 simulator computes a frozen baseline at event start from the previous `baseline_window_seconds`, settles only active request steps, and keeps history sparse instead of writing dense per-timestep arrays.
+CityLearn computes the baseline of each request when the request starts, from
+the `baseline_window_seconds` before it, and settles only the steps when a
+request is active. [Demand response](feature_demand_response.md) explains the
+feature.
 
-## Robustness Event Files
+## Robustness event files
 
-Robustness datasets set `schema["robustness"]["enabled"] = true`, point `events_file` to a CSV or Parquet file, and enable only the modules they want to study. Flat and entity interfaces are supported; entity datasets can add `observation_bundles.entity_robustness` for diagnostics.
+A robustness dataset sets `robustness.enabled` to `true` and names an events
+file, CSV or Parquet, in `robustness.events_file`. The
+[robustness reference](robustness_reference.md#events-file) lists its columns
+and modes.
 
-| Column | Unit/domain | Meaning |
-|---|---:|---|
-| `event_id` | string | Unique event ID. |
-| `module` | enum | `observation`, `forecast`, `action` or `asset`. |
-| `target_type` | entity type | `district`, `building`, `storage`, `charger`, `ev`, `pv` or `deferrable_appliance`. |
-| `target_id` | id or `*` | Entity id/name or all compatible targets. |
-| `target_feature` | feature/action | For assets use `telemetry`, `control` or `both`. |
-| `start_time_step`, `end_time_step` | global timestep | Inclusive event window. |
-| `mode` | enum | Mode supported by the selected module. |
-| `value`, `std`, `min_value`, `max_value`, `replacement_value`, `delay_steps` | optional | Mode parameters. |
+## Deferrable appliances
 
-## Deferrable Appliances
-
-The official format is sparse: a cycle profile catalog plus a flexibility request schedule. Do not repeat the full `load_profile` at every timestep.
+A flexible appliance has two files: a catalogue of the energy of its cycles,
+and a schedule of the cycles that are wanted. Each profile is written once in
+the catalogue, and each wanted cycle points to it.
 
 ### `cycle_profiles_file`
 
 | Column | Unit | Meaning |
 |---|---:|---|
-| `profile_id` | string | Profile ID. |
-| `duration_steps` | steps | Cycle duration. |
-| `total_energy_kwh` | kWh | Sum of the profile. |
-| `load_profile` | list of kWh/step | Step energy profile. |
-
-Validation:
+| `profile_id` | text | Name of the profile. |
+| `duration_steps` | steps | Length of the cycle. |
+| `total_energy_kwh` | kWh | Energy of the whole cycle. |
+| `load_profile` | list of kWh/step | Energy of each step of the cycle. |
 
 | Check | Rule |
 |---|---|
-| `profile_id` | Non-empty and unique. |
-| `duration_steps` | Integer > 0. |
-| `load_profile` | Non-empty, finite and non-negative. |
-| Sum | `sum(load_profile) == total_energy_kwh` within tolerance. |
+| `profile_id` | Not empty, and unique. |
+| `duration_steps` | Whole number above 0. |
+| `load_profile` | Not empty, finite and not negative. |
+| Sum | `sum(load_profile)` equals `total_energy_kwh`, within a tolerance. |
 
 ### `flexibility_schedule_file`
 
 | Column | Unit | Meaning |
 |---|---:|---|
-| `cycle_id` | string | Unique request/cycle ID. |
-| `profile_id` | string | Reference to the profile catalog. |
-| `announced_time_step` | global timestep | Optional. Step at which the request becomes visible in observations (defaults to `earliest_start_time_step`; must satisfy `0 <= announced_time_step <= earliest_start_time_step`). |
-| `earliest_start_time_step` | global timestep | First allowed start. |
-| `latest_start_time_step` | global timestep | Last allowed start. |
-| `deadline_time_step` | global timestep | Completion deadline. |
-| `priority` | ratio | Priority 0-1, clipped (observational-only; not enforced by the simulator). |
-| `must_run` | bool | Mandatory request flag (observational-only; not enforced by the simulator). |
-
-Validation:
+| `cycle_id` | text | Unique name of the wanted cycle. |
+| `profile_id` | text | The profile of the catalogue. |
+| `announced_time_step` | time step of the dataset | Optional. The step from which the controller sees the cycle; `earliest_start_time_step` by default. It must be between 0 and `earliest_start_time_step`. |
+| `earliest_start_time_step` | time step of the dataset | First step at which the cycle may start. |
+| `latest_start_time_step` | time step of the dataset | Last step at which the cycle may start. |
+| `deadline_time_step` | time step of the dataset | Step by which the cycle must be complete. |
+| `priority` | 0-1 | Priority, clipped to 0-1. The controller sees it; CityLearn does not enforce it. |
+| `must_run` | true or false | Whether the cycle is mandatory. The controller sees it; CityLearn does not enforce it. |
 
 | Check | Rule |
 |---|---|
-| `cycle_id` | Unique and non-empty. |
-| `profile_id` | Must exist in the catalog. |
-| Windows | `earliest <= latest`. |
-| Deadline | `latest + duration_steps - 1 <= deadline`. |
-| Timesteps | Global integer indices >= 0. |
+| `cycle_id` | Not empty, and unique. |
+| `profile_id` | Exists in the catalogue. |
+| Window | `earliest_start_time_step <= latest_start_time_step`. |
+| Deadline | `latest_start_time_step + duration_steps - 1 <= deadline_time_step`. |
+| Time steps | Whole numbers, 0 or more, counted from the first row of the dataset. |
 
-## PV Datasets
+## PV datasets
 
-| Case | Schema | `solar_generation` column |
+| Case | In the schema | `solar_generation` column |
 |---|---|---|
-| Real/measured generation | `"generation_mode": "absolute"` | `kWh/step`. |
-| Normalized profile | `"generation_mode": "per_kw"` | `W/kW` per 1 kW installed. |
+| Measured generation | `"generation_mode": "absolute"` | kWh/step of the PV system. |
+| Profile for 1 kW | `"generation_mode": "per_kw"`, the default | W/kW, for 1 kW installed. |
 
-For real production datasets, `absolute` is the recommended mode.
+For measured production, use `absolute`. The
+[data and unit contract](data_unit_contract.md#pv) gives the formula of each
+mode.
 
-## 15-Second Datasets
+## Observation bundles of the public datasets
 
-| Topic | Recommendation |
+An observation bundle is a group of extra columns of the entity tables. The
+[flat and entity interfaces](interfaces_flat_entity.md) page says what each
+bundle holds. These public datasets turn bundles on in their schema:
+
+| Datasets | Bundles |
+|---|---|
+| `citylearn_challenge_2022_phase_all_plus_evs`, `pt_rec_4`, `pt_rec_15`, and the three `citylearn_three_phase_*_15s_parquet` demonstrations | `entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_forecasts_derived`, `entity_temporal_derived`, `entity_action_feedback` |
+| `citylearn_challenge_2022_phase_all_demand_response`, `pt_rec_30`, `pt_rec_100`, and every scenario of `pt_rec_30` and `pt_rec_100` | The six above, and `entity_demand_response` |
+| `citylearn_challenge_2022_phase_all_robustness` | The six above, and `entity_robustness` |
+| `citylearn_three_phase_dynamic_assets_only_demo`, `citylearn_three_phase_dynamic_topology_demo` | `entity_core_electrical`, `entity_community_operational`, `entity_forecasts_existing`, `entity_temporal_derived` |
+
+The other public datasets turn on no bundle.
+
+## Datasets to copy
+
+| To build | Start from |
+|---|---|
+| A community with EVs and flexible appliances | `citylearn_challenge_2022_phase_all_plus_evs` |
+| Demand-response requests | `citylearn_challenge_2022_phase_all_demand_response`: the 17 buildings of the 2022 challenge, without EVs, with requests to the community. |
+| Faults | `citylearn_challenge_2022_phase_all_robustness`: the same buildings, with a short list of fault events. |
+| Equipment that is added and removed, at 15 seconds | `citylearn_three_phase_dynamic_asset_changes_demo_15s_parquet`: 7 days with chargers, PV and batteries that come and go. |
+
+## 15-second datasets
+
+| Topic | What to do |
 |---|---|
 | `seconds_per_time_step` | `15`. |
-| Real power data | Convert kW to kWh/step before writing dataset energy columns. |
-| Real PV | Write kWh/step and use `generation_mode="absolute"`. |
-| EV countdowns | Express `*_departure_time` and `*_arrival_time` in 15s steps. |
-| Large files | Prefer Parquet. |
-| Pre-training smoke test | Run a short window and call `evaluate_v2()`. |
-| Compact dynamic-assets example | `data/datasets/citylearn_three_phase_dynamic_asset_changes_demo_15s_parquet/schema.json` contains 7 days at 15s with charger, PV and BESS add/remove events. |
-| Demand-response example | `data/datasets/citylearn_challenge_2022_phase_all_demand_response/schema.json` contains 2022 phase-all buildings without EVs plus district DR requests. |
-| Robustness example | `data/datasets/citylearn_challenge_2022_phase_all_robustness/schema.json` contains 2022 phase-all buildings without EVs plus sparse robustness events. |
+| Measured power | Convert kW to kWh/step before you write the energy columns. |
+| Measured PV | Write kWh/step and use `generation_mode="absolute"`. |
+| EV countdowns | Count `*_departure_time` and `*_arrival_time` in steps of 15 seconds. |
+| File format | Prefer Parquet. |
+| First run | A short window, then `evaluate_v2()`; see [Smoke-test a large dataset](running_simulations.md#smoke-test-a-large-dataset). |
 
-## Performance and Loader Behavior
+## How the files are loaded
 
-| Optimization | Effect |
+| Case | What CityLearn does |
 |---|---|
-| Windowed CSV | Uses `skiprows/nrows` to load only the requested window. |
-| Windowed Parquet | Reads batches and slices rows. |
-| Shared cache | Reuses weather/pricing/carbon when several buildings point to the same file and `noise_std=0`. |
-| Parquet | Smaller files, typed reads and better large-dataset behavior. |
+| Window | It reads only the rows from `simulation_start_time_step` to `simulation_end_time_step`, and keeps their position in the file, so time steps still count from the first row. |
+| CSV | It skips the rows before the window and stops after it. |
+| Parquet | It reads the file in batches and keeps the rows of the window. |
+| Shared files | Buildings that name the same weather, pricing or carbon intensity file share one copy in memory when `noise_std` is 0. |
+| Calendar | Buildings whose calendar columns (`month`, `hour`, `minutes`, `seconds`, `day_type`, `daylight_savings_status`) are identical share one read-only copy. Writing into it raises `ValueError`; assign a new array instead. The other columns, including `hvac_mode`, `power_outage` and `comfort_band`, belong to each building and can be changed in place. |
 
-## New Dataset Checklist
+Memory grows with the simulation window, not with the episode: every episode
+of the window must be available, and the observation limits and autosizing read
+the whole window. A year at 15 seconds is about 2.1 million rows for each
+building. For a short study, set `simulation_start_time_step` and
+`simulation_end_time_step` to the period you need, not only
+`episode_time_steps`. The observation limits and the autosized equipment then
+come from that period, so the results are not comparable with runs over the
+whole window.
 
-1. Define `seconds_per_time_step`.
-2. Convert measured power to `kWh/step` where the simulator expects energy.
-3. Choose PV `absolute` or `per_kw`.
-4. Ensure EV schedules use countdowns in dataset timesteps.
-5. Write deferrables as catalog plus schedule.
-6. For demand response, write a sparse request file and enable entity mode plus `entity_demand_response`.
-7. For robustness, write sparse event files and enable only the needed modules.
-8. Prefer Parquet for annual or sub-minute datasets.
-9. Run a smoke episode and `evaluate_v2()`.
-10. Run `audit_physics.py` for new critical datasets.
+## New dataset checklist
+
+1. Set `seconds_per_time_step` to the length of a row of your data.
+2. Convert measured power to kWh/step where CityLearn expects energy.
+3. Choose the PV mode, `absolute` or `per_kw`.
+4. Count the EV countdowns in time steps of the dataset.
+5. Write each flexible appliance as a catalogue and a schedule.
+6. For demand response, write a requests file and turn on
+   `entity_demand_response`.
+7. For faults, write an events file and turn on only the modules you need.
+8. Prefer Parquet for a year or more, or for steps shorter than a minute.
+9. Run a short episode with `physics_invariant_checks=True`, which checks the
+   physical balances at each step, and read `evaluate_v2()`.
+
+## Next
+
+[Data and unit contract](data_unit_contract.md): the unit of every input, and
+how to convert measured data.

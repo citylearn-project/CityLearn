@@ -38,9 +38,9 @@ CityLearn is a simulation environment. The project does not intend to:
 
 ## Community growth
 
-The project has three active committers from three organisations. In the last
-twelve months, nine people opened pull requests, and the package had about 4,000
-downloads a month from PyPI. The project intends to:
+The project has three committers from two organisations. In the twelve
+months to December 2026, eleven people opened pull requests, and the package had
+about 4,000 downloads a month from PyPI. The project intends to:
 
 1. **Make the first contribution easier.** Keep the Getting help page, the issue
    templates and the contributing guide current, and label issues that suit a

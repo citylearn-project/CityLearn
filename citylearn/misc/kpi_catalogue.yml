@@ -9,8 +9,8 @@
   title:
     en: Cost
   intro:
-    en: Electricity cost of each member and of the district over the evaluated episode; the rows appear in every
-      run.
+    en: The electricity bill of each member and of the community over the evaluated episode. These rows appear in
+      every run.
   kpis:
   - names: cost_{total,daily_average}_{control,baseline,delta}_eur
     levels:
@@ -42,8 +42,8 @@
   title:
     en: Grid energy and load shape
   intro:
-    en: Energy exchanged with the grid by each member and by the district, and the shape of the district load (peaks,
-      ramping, load factor); the rows appear in every run, the shape rows at district level only.
+    en: 'The energy that each member and the community exchange with the grid, and the shape of the community load:
+      peaks, ramping and load factor. These rows appear in every run; the shape rows exist for the community only.'
   kpis:
   - names: energy_grid_{total,daily_average}_{import,export,net_exchange}_{control,baseline,delta}_kwh
     levels:
@@ -165,7 +165,7 @@
   title:
     en: Emissions
   intro:
-    en: Carbon emissions of the electricity imported from the grid by each member and by the district; the rows
+    en: The carbon emissions of the electricity that each member and the community import from the grid. These rows
       appear in every run.
   kpis:
   - names: emissions_{total,daily_average}_{control,baseline,delta}_kgco2
@@ -208,8 +208,8 @@
   title:
     en: Solar self-consumption
   intro:
-    en: PV generation and how much of it is used inside each member or the district rather than exported or curtailed;
-      the rows appear in every run and are zero or undefined without PV.
+    en: PV generation, and how much of it is used inside each member or the community instead of being exported or
+      curtailed. These rows appear in every run and are zero or undefined without PV.
   kpis:
   - names: solar_self_consumption_{total,daily_average}_{generation,export}{,_business_as_usual,_delta_to_business_as_usual}_kwh
     levels:
@@ -242,9 +242,9 @@
   title:
     en: Community market
   intro:
-    en: Local energy trading between the members of a community and its settlement. The rows appear in every run
-      (zero, or undefined shares, when `community_market.enabled` is false), except `local_traded` and `import_share`,
-      which need the market and their KPI switches.
+    en: Energy traded between the members of a community, through energy sharing or the peer-to-peer market, and its
+      settlement. The rows appear in every run (zero, or undefined shares, when `community_market.enabled` is false),
+      except `local_traded` and `import_share`, which need the market and their KPI switches.
   kpis:
   - names: energy_grid_community_market_local_{import,export}_{total,daily_average}_kwh
     levels:
@@ -311,8 +311,7 @@
     unit: ratio
     status: deprecated
     replacement: solar_self_consumption_community_market_import_share_ratio
-    en: 'Deprecated alias, kept for compatibility: same formula as `import_share` (emitted in every run, undefined
-      only when the denominator is 0).'
+    en: Same formula as `import_share`, emitted in every run and undefined only when the denominator is 0.
   - names: solar_self_consumption_community_market_local_share_of_export_ratio
     levels:
     - building
@@ -356,7 +355,7 @@
   title:
     en: Batteries
   intro:
-    en: Activity and wear of the stationary batteries; the rows appear in every run, with zero energy and undefined
+    en: Use and wear of the stationary batteries. These rows appear in every run, with zero energy and undefined
       cycles and fade for members without a battery.
   kpis:
   - names: battery_total_{charge,discharge,throughput}{,_business_as_usual,_delta_to_business_as_usual}_kwh
@@ -390,8 +389,8 @@
   title:
     en: Electrical service and phases
   intro:
-    en: Compliance with the declared total and per-phase power limits of the electrical service, and the balance
-      and peaks of the phases; the values are zero or undefined unless the schema configures an electrical service.
+    en: Whether the total and per-phase power limits of the electrical service are respected, and the balance and
+      peaks of the phases. The values are zero or undefined unless the schema sets an electrical service.
   kpis:
   - names: electrical_service_phase_violations_energy_total_kwh
     levels:
@@ -438,9 +437,9 @@
   title:
     en: Electric vehicles
   intro:
-    en: Departure service, charging and V2G energy of electric vehicles at the members' chargers, and opt-in EV battery
-      health and wear (`evaluate_v2(include_battery_health_audit=True)`). Every member emits the departure and energy
-      rows; without chargers, counts and energies are 0 and rates are undefined.
+    en: Departure service, charging and vehicle-to-grid (V2G) energy of the electric vehicles at the members' chargers
+      and, on request, EV battery health and wear (`evaluate_v2(include_battery_health_audit=True)`). Every member has
+      the departure and energy rows; without chargers, counts and energies are 0 and rates are undefined.
   kpis:
   - names: ev_events_departure_count
     levels:
@@ -593,8 +592,8 @@
   title:
     en: EV departure audit
   intro:
-    en: Audited EV departure service, with an explicit population, a three-way feasibility status and the reason
-      for each unknown case. Every member emits these rows.
+    en: 'A stricter count of EV departure service: it states which departures are counted, whether each one could be
+      served (yes, no or unknown) and why a case is unknown. Every member has these rows.'
   kpis:
   - names: ev_departure_audit_departures_count
     levels:
@@ -664,10 +663,10 @@
   title:
     en: Flexible appliances
   intro:
-    en: Cycle service of deferrable (flexible) appliances from their cycle states and nominal cycle energies. Every
-      member emits these rows; without appliances, counts and energies are 0 and rates are undefined. The control
-      counts, service level and energies are legacy rows; the flexible-appliance audit (`deferrable_appliance_audit_*`)
-      is canonical. These rows keep the only comparison with the BAU.
+    en: 'Cycle service of flexible appliances, from their cycle states and nominal cycle energies. Every member has
+      these rows; without appliances, counts and energies are 0 and rates are undefined. The control counts, service
+      level and energies are older rows: use the flexible-appliance audit (`deferrable_appliance_audit_*`) instead.
+      These rows keep the only comparison with business as usual.'
   kpis:
   - names: deferrable_appliance_service_completed_cycles_count
     levels:
@@ -676,8 +675,7 @@
     unit: count
     status: legacy
     replacement: deferrable_appliance_audit_completed_count
-    en: Cycles that ran their full profile. Legacy; the audited count is
-      `deferrable_appliance_audit_completed_count`.
+    en: Cycles that ran their full profile.
   - names: deferrable_appliance_service_completed_cycles{_business_as_usual,_delta_to_business_as_usual}_count
     levels:
     - building
@@ -765,8 +763,8 @@
   title:
     en: Flexible-appliance audit
   intro:
-    en: Audited cycle service of flexible appliances from metered energy in executed intervals, with an explicit
-      population and exclusive states. Every member emits these rows.
+    en: Cycle service of flexible appliances, measured from the energy metered while they ran. It states which cycles
+      are counted and puts each cycle in exactly one state. Every member has these rows.
   kpis:
   - names: deferrable_appliance_audit_{catalogue,offered,excluded}_count
     levels:
@@ -859,7 +857,7 @@
   title:
     en: Escalators
   intro:
-    en: Passenger service, operating-state changes and electricity use of escalators. Every member emits these rows;
+    en: Passengers served, changes of operating state and electricity use of escalators. Every member has these rows;
       without escalators, totals are 0 and the service level is undefined.
   kpis:
   - names: escalator_service_requested_passengers_total_count
@@ -897,8 +895,9 @@
   title:
     en: Comfort and resilience
   intro:
-    en: Legacy thermal-comfort and outage-resilience rows of each building, always emitted; the district value is
-      the plain mean of the building values, and the canonical discomfort KPI is `district_thermal_service_audit_discomfort_ratio`.
+    en: Older rows on thermal comfort and on resilience to power outages, for each building, always present. The
+      community value is the plain mean of the building values. For discomfort, use
+      `district_thermal_service_audit_discomfort_ratio`.
   kpis:
   - names: comfort_resilience_discomfort_overall_ratio
     levels:
@@ -949,9 +948,9 @@
   title:
     en: Thermal-service audit
   intro:
-    en: Interval counts, hours, energy and ratios that audit thermal comfort and service energy of each building,
-      always emitted; the district pools the counts, and `district_thermal_service_audit_discomfort_ratio` is the
-      canonical discomfort KPI.
+    en: Counts, hours, energy and ratios that check the thermal comfort and the heating and cooling service of each
+      building, always present. The community value pools the counts;
+      `district_thermal_service_audit_discomfort_ratio` is the discomfort KPI to use.
   kpis:
   - names: thermal_service_audit_{executed,known_occupancy,occupied,evaluated_occupied,excluded_occupied}_intervals_count
     levels:
@@ -1039,8 +1038,8 @@
   title:
     en: Equity
   intro:
-    en: Relative cost benefit of each building against the conventional baseline and its distribution over the district,
-      always emitted; the canonical Gini KPI is `district_equity_audit_positive_benefit_gini_ratio`.
+    en: How the cost benefit of each building, compared with the baseline run, is spread across the community, always
+      present. For the Gini coefficient, use `district_equity_audit_positive_benefit_gini_ratio`.
   kpis:
   - names: equity_benefit_relative_percent
     levels:
@@ -1083,8 +1082,8 @@
   title:
     en: Equity audit
   intro:
-    en: District equity rows with their member population, always emitted; `district_equity_audit_positive_benefit_gini_ratio`
-      is the canonical Gini KPI.
+    en: Equity rows of the community, with the members that they count, always present.
+      `district_equity_audit_positive_benefit_gini_ratio` is the Gini KPI to use.
   kpis:
   - names: equity_audit_{population_members,eligible_members,excluded_nonpositive_reference,excluded_unknown_cost}_count
     levels:
@@ -1119,8 +1118,8 @@
   title:
     en: Demand response
   intro:
-    en: Delivery against dataset demand-response requests, measured from a pre-event baseline, and its settlement;
-      the rows appear when `demand_response.enabled` is true.
+    en: How well the members deliver the demand-response requests of the dataset, measured against their net
+      consumption before each event, and its settlement. The rows appear when `demand_response.enabled` is true.
   kpis:
   - names: demand_response_events_count
     levels:
@@ -1196,8 +1195,9 @@
   title:
     en: Demand-response audit
   intro:
-    en: District demand-response totals, coverage and exclusions split by the declared request purpose (`all`, `service`,
-      `stress`, `unspecified`); the rows appear when demand response is enabled, for all four purposes.
+    en: Community totals of demand response, coverage and exclusions, split by the purpose that each request declares
+      (`all`, `service`, `stress`, `unspecified`). The rows appear when demand response is enabled, for all four
+      purposes.
   kpis:
   - names: demand_response_audit_{all,service,stress,unspecified}_{requested,valid_requested,delivered,credited,shortfall}_kwh
     levels:
@@ -1244,8 +1244,8 @@
   title:
     en: Robustness
   intro:
-    en: Counters of the observation, forecast, action and asset perturbations applied by dataset robustness events;
-      the rows appear when `robustness.enabled` is true.
+    en: Counts of the changes that the fault events of the dataset make to observations, forecasts, actions and
+      equipment. The rows appear when `robustness.enabled` is true.
   kpis:
   - names: robustness_events_count
     levels:
@@ -1287,10 +1287,9 @@
   title:
     en: Energy provenance
   intro:
-    en: Traces every kWh of electricity from its origin (own or neighbour PV, grid import, or storage inventory
-      of unknown origin) to its destination (load, storage, mobility, export, losses and others), with the grid
-      carbon it carries; rows appear whenever the environment keeps the provenance ledger (`energy_provenance=True`,
-      the default).
+    en: Follows every kWh of electricity from its origin (own or neighbour PV, grid import, or storage whose origin is
+      unknown) to its use (load, storage, mobility, export, losses and others), with the grid carbon it carries. The
+      rows appear whenever the environment keeps this record (`energy_provenance=True`, the default).
   kpis:
   - names: energy_provenance_pv_generated{,_business_as_usual,_delta_to_business_as_usual}_kwh
     levels:
@@ -1397,7 +1396,8 @@
   title:
     en: Dynamic topology
   intro:
-    en: Lifecycle bookkeeping for members of a dynamic topology; the row appears only with `topology_mode='dynamic'`.
+    en: Bookkeeping of the members that join and leave the community; the row appears only with
+      `topology_mode='dynamic'`.
   kpis:
   - names: topology_lifecycle_presence
     levels:

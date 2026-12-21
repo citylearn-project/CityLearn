@@ -20,15 +20,23 @@ def python_blocks(path):
     return re.findall(r"```python\n(.*?)\n```", path.read_text(encoding="utf-8"), re.S)
 
 
-def test_readme_matches_runnable_example():
+def test_readme_sends_readers_to_the_documentation():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert python_blocks(ROOT / "README.md") == [
-        (ROOT / "examples/first_simulation.py").read_text(encoding="utf-8").strip()
-    ]
+    # The README carries no example of its own: the tested examples are on the website.
+    assert python_blocks(ROOT / "README.md") == []
+    assert "python -m pip install citylearn" in readme
+    for page in ("installation.html", "quickstart.html", "getting_help.html"):
+        assert f"https://www.citylearn.net/{page}" in readme
+    assert "https://www.bestpractices.dev/projects/18396" in readme
+    assert "CityLearn v" not in readme
     assert "releases.md" not in readme
     assert "Current source release:" not in readme
-    assert (ROOT / "assets/images/citylearn-v3-overview.png").is_file()
-    assert "Tiago Fonseca" in (ROOT / "assets/tables/citylearn_contributors.csv").read_text(encoding="utf-8")
+    for image in re.findall(r"CityLearn/master/(assets/images/[\w.-]+)", readme):
+        assert (ROOT / image).is_file(), image
+    contributing = (ROOT / "docs/source/contributing.rst").read_text(encoding="utf-8")
+    assert "Tiago Fonseca" in contributing
+    assert "lead-developer" not in contributing
+    assert "COMMITTERS.csv" in contributing
 
 
 def test_first_simulation_and_scorecard(monkeypatch, tmp_path):
@@ -70,10 +78,212 @@ def test_multi_community_example(directory, monkeypatch, tmp_path):
     assert scope["terminated"] or scope["truncated"]
 
 
+FEATURE_PAGES = sorted((ROOT / "docs").glob("feature_*.md"))
+# Page -> (dataset, building) that its schema excerpt is taken from; None when no public dataset has the feature.
+FEATURE_EXCERPTS = {
+    "feature_heating_cooling": ("citylearn_challenge_2023_phase_1", "Building_1"),
+    "feature_photovoltaics": ("citylearn_challenge_2022_phase_all_plus_evs", "Building_1"),
+    "feature_batteries": ("citylearn_challenge_2022_phase_all_plus_evs", "Building_1"),
+    "feature_electric_vehicles": ("citylearn_challenge_2022_phase_all_plus_evs", None),
+    "feature_flexible_appliances": ("citylearn_challenge_2022_phase_all_plus_evs", "Building_1"),
+    "feature_escalators": None,
+    "feature_prices_weather": ("citylearn_challenge_2022_phase_all_plus_evs", "Building_1"),
+    "feature_electrical_limits": ("citylearn_three_phase_electrical_service_demo", "Building_15"),
+    "feature_demand_response": ("citylearn_challenge_2022_phase_all_demand_response", None),
+    "feature_several_communities": None,
+    "feature_changing_members": ("citylearn_three_phase_dynamic_topology_demo", None),
+    "feature_faults": ("citylearn_challenge_2022_phase_all_robustness", None),
+    "feature_power_outages": ("citylearn_challenge_2023_phase_1", "Building_1"),
+    "feature_time_resolution": ("citylearn_three_phase_electrical_service_demo_15s_parquet", None),
+    "feature_energy_sharing": ("pt_rec_4", None),
+}
+# Every page of "What you can simulate" has these sections, in this order.
+FEATURE_SECTIONS = ("## How it works", "## In the schema", "## What the controller sees and does", "## What it is not",
+                    "## How it is measured", "## All the options", "## Next")
+
+
+def _is_part_of(excerpt, actual, path=""):
+    """Whether every key and value of a documentation excerpt is in the real schema (numbers within 1 %)."""
+    if isinstance(excerpt, dict):
+        assert isinstance(actual, dict), path
+        for key, value in excerpt.items():
+            assert key in actual, f"{path}.{key}"
+            _is_part_of(value, actual[key], f"{path}.{key}")
+    elif isinstance(excerpt, list):
+        assert isinstance(actual, list) and len(actual) >= len(excerpt), path
+        for index, value in enumerate(excerpt):
+            _is_part_of(value, actual[index], f"{path}[{index}]")
+    elif isinstance(excerpt, bool) or not isinstance(excerpt, (int, float)):
+        assert excerpt == actual, path
+    else:
+        assert actual == pytest.approx(excerpt, rel=0.01), path
+
+
 def test_feature_examples_are_public():
-    content = (ROOT / "docs/features.md").read_text(encoding="utf-8")
-    for name in re.findall(r"`(citylearn_[a-z0-9_]+)`", content):
-        assert (ROOT / "data/datasets" / name / "schema.json").is_file(), name
+    assert {path.stem for path in FEATURE_PAGES} == set(FEATURE_EXCERPTS)
+    for path in FEATURE_PAGES:
+        for name in re.findall(r"`((?:citylearn|pt_rec)_[a-z0-9_]+)`", path.read_text(encoding="utf-8")):
+            assert (ROOT / "data/datasets" / name / "schema.json").is_file(), (path.name, name)
+
+
+@pytest.mark.parametrize("page", sorted(FEATURE_EXCERPTS))
+def test_feature_page_shows_a_real_part_of_a_public_schema(page):
+    text = (ROOT / "docs" / f"{page}.md").read_text(encoding="utf-8")
+    headings = re.findall(r"^## .+$", text, flags=re.M)
+    assert tuple(headings) == FEATURE_SECTIONS, (page, headings)
+    source = FEATURE_EXCERPTS[page]
+    blocks = re.findall(r"```json\n(.*?)```", text, flags=re.S)
+    if source is None:
+        return
+    dataset, building = source
+    assert f"`{dataset}`" in text
+    schema = json.loads((ROOT / "data/datasets" / dataset / "schema.json").read_text(encoding="utf-8"))
+    assert blocks, page
+    _is_part_of(json.loads(blocks[0]), schema["buildings"][building] if building else schema)
+    # The rows quoted from a requests or events file are rows of that file (printed results come later).
+    for block in re.findall(r"```text\n(.*?)```", text.split("## How it is measured")[0], flags=re.S):
+        lines = block.strip().splitlines()
+        files = [path.read_text(encoding="utf-8") for path in (ROOT / "data/datasets" / dataset).glob("*.csv")]
+        assert any(all(line in content for line in lines) for content in files), page
+
+
+def test_feature_pages_name_kpis_that_exist_and_follow_each_other():
+    from citylearn.internal.kpi_catalogue import kpi_entries, load
+
+    names = set(kpi_entries(load()))
+    for path in FEATURE_PAGES:
+        for name in re.findall(r"`((?:district|building)_[a-z0-9_]+)`", path.read_text(encoding="utf-8")):
+            if name.endswith(("_kwh", "_ratio", "_count", "_eur", "_kw", "_c")):
+                assert name in names, (path.name, name)
+    menu = (ROOT / "docs/source/features.rst").read_text(encoding="utf-8").split(".. toctree::")[1]
+    order = [entry.split("<")[-1].rstrip(">").removeprefix("guides/") for entry in re.findall(r"^   (\S.*)$", menu, flags=re.M) if not entry.startswith(":")]
+    assert "mobility_modes" not in order  # the traffic simulator page is under the how-to guides
+    for current, following in zip(order, order[1:]):
+        text = (ROOT / "docs" / f"{current}.md").read_text(encoding="utf-8")
+        assert text.split("## Next")[1].count(f"({following}.md)") == 1, (current, following)
+
+
+def test_kpi_family_pages_list_every_name_once_and_follow_the_menu():
+    from citylearn.internal.kpi_catalogue import kpi_entries, load
+
+    spec = importlib.util.spec_from_file_location("citylearn_guides", ROOT / "docs/source/_ext/citylearn_guides.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    pages = module.kpi_family_pages()
+    listed = [name for text in pages.values() for name in text.split("## Every name")[1].split("```text")[1].split("```")[0].split()]
+    assert sorted(listed) == sorted(kpi_entries(load()))
+    cards = (ROOT / "docs/source/kpis.rst").read_text(encoding="utf-8")
+    titles = dict(re.findall(r"^   guides/(kpi_family_\w+) \| ([^|]+?) \|", cards, flags=re.M))
+    sections = list(module.kpi_reference_sections(ROOT))
+    order = sorted(titles, key=lambda page: sections.index(titles[page]))
+    assert order == list(pages)
+    # The family pages are reference pages: their menu is under the KPIs reference, in the order of its sections.
+    toctree = module.kpi_family_toctree()
+    assert re.findall(r"<(kpi_family_\w+)>", toctree) == order and ":hidden:" in toctree
+    assert "kpi_family_" not in cards.split(".. toctree::")[1]
+    reference = module.kpi_reference_sections(ROOT)
+    for family in load():
+        page = pages[f"kpi_family_{family['id']}"]
+        # Every family page carries the formulas of its section of the KPI reference.
+        assert "## How it is calculated" in page and reference[family["title"]["en"]].splitlines()[0] in page
+    for current, following in zip(order, order[1:]):
+        assert pages[current].split("## Next")[1].count(f"({following}.md)") == 1
+        assert "## Older names" not in pages[current] or pages[current].index("## Older names") > pages[current].index("## The KPIs")
+
+
+def test_core_concepts_example_prints_what_the_pages_show(capsys):
+    """The Core concepts pages show parts of one example and of its output; both must stay true."""
+    scope = {"__name__": "__main__"}
+    exec(compile((ROOT / "examples/core_concepts.py").read_text(encoding="utf-8"), "core_concepts.py", "exec"), scope)
+    assert capsys.readouterr().out == (ROOT / "examples/core_concepts.out").read_text(encoding="utf-8")
+    source = (ROOT / "examples/core_concepts.py").read_text(encoding="utf-8")
+    pages = ROOT / "docs/source/overview"
+    # How CityLearn works reads in this order, and each page names the next one.
+    order = ["environment", "schema", "observations", "actions", "agents", "reward_function", "baselines"]
+    for page, following in zip(order, order[1:] + ["../kpis"]):
+        text = (pages / f"{page}.rst").read_text(encoding="utf-8")
+        assert text.rstrip().endswith(f":doc:`{following}`"), page
+    for page, tag in (("schema", "schema"), ("environment", "environment"), ("observations", "observations"),
+                      ("actions", "actions"), ("agents", "controller"), ("reward_function", "reward")):
+        text = (pages / f"{page}.rst").read_text(encoding="utf-8")
+        assert f":start-after: # [{tag}]" in text and f"# [{tag}]" in source and f"# [/{tag}]" in source, page
+        assert "\nNext\n****\n" in text, page
+    shown = "".join((pages / f"{p}.rst").read_text(encoding="utf-8") for p in ("schema", "environment", "observations", "actions", "reward_function"))
+    for first in re.findall(r"core_concepts\.out\n   :language: text\n   :start-at: (.+)", shown):
+        assert first in (ROOT / "examples/core_concepts.out").read_text(encoding="utf-8"), first
+
+
+def test_schema_page_shows_a_real_part_of_the_get_started_schema():
+    text = (ROOT / "docs/source/overview/schema.rst").read_text(encoding="utf-8")
+    block = text.split(".. code-block:: json\n\n")[1].split("\n\n")[0]
+    excerpt = json.loads("\n".join(line[3:] for line in block.splitlines()))
+    schema = json.loads((ROOT / "data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schema.json").read_text(encoding="utf-8"))
+    _is_part_of(excerpt, schema)
+    assert f"has {len(schema['buildings'])} buildings, {len(schema['observations'])}\nobservations" in text
+
+
+def test_publications_summary_counts_the_studies_on_the_page():
+    """The numbers at the top of the publications page are counted from its own lists."""
+    page = (ROOT / "docs/source/publications.rst").read_text(encoding="utf-8")
+    entries = {}
+    for entry in re.split(r"\n(?=@\w+\{)", (ROOT / "docs/source/references.bib").read_text(encoding="utf-8")):
+        match = re.match(r"@(\w+)\{([^,\s]+),", entry)
+        if match:
+            year = re.search(r"^\s*year\s*=\s*[{\"]?(\d{4})", entry, flags=re.M | re.I)
+            entries[match.group(2).lower()] = (match.group(1).lower(), year.group(1) if year else None)
+    studies = page.split("Studies using CityLearn\n")[1].split("Datasets and other references\n")[0]
+    groups = re.findall(r":filter: key in \{(.*?)\}", studies, flags=re.S)
+    keys = [key.strip().strip('"').lower() for group in groups for key in group.split(",") if key.strip()]
+    assert len(keys) == len(set(keys)) and set(keys) <= set(entries)
+    summary = page.split(".. usage-summary-start")[1].split(".. usage-summary-end")[0]
+    types = [entries[key][0] for key in keys]
+    for number, label in (
+        (len(keys), "studies that use CityLearn"), (len(groups), "areas of application"),
+        (types.count("article"), "journal articles"), (types.count("inproceedings"), "conference papers"),
+    ):
+        assert f"<strong>{number}</strong><span>{label}</span>" in summary
+    for year in sorted({entries[key][1] for key in keys}):
+        assert f"{year}: {sum(entries[key][1] == year for key in keys)}" in summary
+
+
+def test_suggested_scorecard_and_baseline_ladder_name_real_things():
+    from citylearn.agents import baseline
+    from citylearn.internal.kpi import CityLearnKPIService
+
+    kpis = (ROOT / "docs/source/kpis.rst").read_text(encoding="utf-8").split("A scorecard to start from")[1].split("citylearn-cards")[0]
+    names = re.findall(r"``(district_[a-z0-9_]+)``", kpis)
+    assert len(names) == 10 and set(names) <= set(CityLearnKPIService.SCORECARD_DEFAULT_KPIS)
+    ladder = (ROOT / "docs/source/overview/baselines.rst").read_text(encoding="utf-8").split("From the simplest reference")[1].split("\nIn the KPIs\n")[0]
+    agents = re.findall(r"`([A-Z]\w+)`", ladder)
+    assert agents == ["BusinessAsUsualAgent", "RBCBasicPolicy", "RBCSmartPolicy", "RBCCommunityPolicy", "RBCMarketPolicy"]
+    assert all(hasattr(baseline, agent) for agent in agents)
+
+
+def test_a_one_second_time_step_runs(tmp_path):
+    """The time-step page says that CityLearn runs down to one second."""
+    import pandas as pd
+    from citylearn.agents.baseline import BusinessAsUsualAgent
+    from citylearn.citylearn import CityLearnEnv
+
+    assert "| Shortest time step | 1 second |" in (ROOT / "docs/feature_time_resolution.md").read_text(encoding="utf-8")
+    source, rows = ROOT / "data/datasets/citylearn_challenge_2022_phase_1", 120
+    for path in source.glob("*.csv"):
+        data = pd.read_csv(path).iloc[:rows].copy()
+        if {"hour", "month"} <= set(data.columns):
+            seconds = pd.Series(range(rows))
+            data["hour"], data["minutes"], data["seconds"] = seconds // 3600 + 1, seconds // 60 % 60, seconds % 60
+        data.to_csv(tmp_path / path.name, index=False)
+    schema = json.loads((source / "schema.json").read_text(encoding="utf-8"))
+    schema.update(seconds_per_time_step=1, simulation_start_time_step=0, simulation_end_time_step=rows - 1, root_directory=None)
+    (tmp_path / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    env = CityLearnEnv(str(tmp_path / "schema.json"), interface="entity")
+    agent = BusinessAsUsualAgent(env)
+    observations, _ = env.reset()
+    steps = 0
+    while not (env.terminated or env.truncated):
+        observations, *_ = env.step(agent.predict(observations))
+        steps += 1
+    assert env.seconds_per_time_step == 1 and steps == rows - 1
 
 
 def test_generated_scorecard_uses_runtime_selection():
@@ -123,19 +333,70 @@ def test_guide_links_resolve(path):
             assert anchor in _markdown_anchors(destination), target
 
 
-@pytest.mark.parametrize("central_agent", [False, True])
-def test_custom_controller_and_reward(central_agent, monkeypatch, tmp_path):
-    from examples.custom_controller import GridImportReward, run
+def test_custom_controller_beats_the_reference_and_serves_every_ev(monkeypatch, tmp_path, capsys):
+    from examples.custom_controller import run
 
     monkeypatch.chdir(tmp_path)
-    kpis = run(central_agent=central_agent)
-    assert "district_cost_total_control_eur" in set(kpis["cost_function"])
+    scorecard = run().set_index("cost_function")["value"]
+    documented = printed_values((ROOT / "examples/custom_controller.out").read_text(encoding="utf-8"))
+    printed = printed_values(capsys.readouterr().out)
+    assert printed.keys() == documented.keys()
+    for name, value in documented.items():
+        assert printed[name] == pytest.approx(value, rel=1.0e-5, abs=1.0e-6), name
+    # The page says: 90.40 against 127.66 euros, 37.25 less, about 29%, and every EV served.
+    control = scorecard["district_cost_total_control_eur"]
+    reference = scorecard["district_cost_total_business_as_usual_eur"]
+    assert round(control, 2) == 90.40 and round(reference, 2) == 127.66
+    assert round(reference - control, 2) == 37.25 and round(100 * (1 - control / reference)) == 29
+    assert scorecard["district_ev_departure_audit_min_acceptable_service_feasible_ratio"] == 1.0
+    guide = (ROOT / "docs/source/usage/custom_controller.rst").read_text(encoding="utf-8")
+    for name in ("custom_controller.py", "custom_controller.out", "custom_reward.py", "custom_reward.out"):
+        assert f"../../../examples/{name}" in guide
+
+
+def test_get_started_examples_use_the_entity_interface():
+    for name in ("first_simulation", "compare_with_business_as_usual", "custom_controller", "custom_reward"):
+        text = (ROOT / "examples" / f"{name}.py").read_text(encoding="utf-8")
+        assert 'interface="entity"' in text and "flat" not in text, name
+
+
+@pytest.mark.parametrize("central_agent", [False, True])
+def test_custom_reward(central_agent, monkeypatch, tmp_path, capsys):
+    from examples.custom_reward import GridImportReward, run
+
+    monkeypatch.chdir(tmp_path)
+    rewards = run(central_agent=central_agent)
+    assert len(rewards) == (1 if central_agent else 17)
+    if not central_agent:
+        assert capsys.readouterr().out == (ROOT / "examples/custom_reward.out").read_text(encoding="utf-8")
     reward = GridImportReward({"central_agent": central_agent})
     observations = [
         {"net_electricity_consumption": 2.0},
         {"net_electricity_consumption": -1.0},
     ]
     assert reward.calculate(observations) == ([-2.0] if central_agent else [-2.0, 0.0])
+
+
+def test_a_week_gives_the_saving_that_read_results_states(monkeypatch, tmp_path):
+    from citylearn.agents.baseline import RBCBasicPolicy
+    from citylearn.citylearn import CityLearnEnv
+
+    monkeypatch.chdir(tmp_path)
+    env = CityLearnEnv(
+        "citylearn_challenge_2022_phase_all_plus_evs", episode_time_steps=168, interface="entity", render_mode="none",
+    )
+    try:
+        agent = RBCBasicPolicy(env)
+        observations, _ = env.reset(seed=0)
+        terminated = truncated = False
+        while not (terminated or truncated):
+            observations, _, terminated, truncated, _ = env.step(agent.predict(observations))
+        scorecard = env.scorecard(level="district").set_index("cost_function")["value"]
+    finally:
+        env.close()
+    saving = 1 - scorecard["district_cost_total_control_eur"] / scorecard["district_cost_total_business_as_usual_eur"]
+    assert round(100 * saving) == 18
+    assert "about 18% less" in (ROOT / "docs/source/read_results.rst").read_text(encoding="utf-8")
 
 
 def test_ui_export_example(monkeypatch, tmp_path):
@@ -199,20 +460,45 @@ def test_kpi_only_ui_export(tmp_path):
 
 
 def test_navigation_and_current_ui():
-    index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    evaluate = index.split(":caption: Evaluate")[1].split(".. toctree::")[0]
-    assert "guides/baselines" in evaluate
-    assert "kpis" in evaluate
-    assert "\n   ui\n" not in evaluate
-    assert ":caption: Visualize" in index
+    source = ROOT / "docs/source"
+    index = (source / "index.rst").read_text(encoding="utf-8")
+    sections = ["get_started", "how_it_works", "features", "datasets", "how_to", "reference", "contribute", "project"]
+    assert re.findall(r"^   ([a-z_]+)$", index.split(".. toctree::")[1], flags=re.MULTILINE) == sections
+    assert ":caption:" not in index
+    assert "python -m pip install citylearn" in index
+    menu = {name: (source / f"{name}.rst").read_text(encoding="utf-8").split(".. toctree::")[1] for name in sections}
+    assert "\n   Home <self>\n   get_started\n" in index
+    steps = "\n   installation\n   quickstart\n   read_results\n   usage/custom_controller\n   getting_help\n"
+    assert steps in menu["get_started"]
+    assert "overview/baselines" in menu["how_it_works"] and "guides/baselines" in menu["reference"]
+    assert "guides/interfaces_flat_entity" in menu["reference"] and "rewards_reference" in menu["reference"]
+    assert "\n   kpis\n" in menu["how_it_works"]
+    assert "guides/feature_photovoltaics" in menu["features"] and "guides/feature_batteries" in menu["features"]
+    assert "\n   other_simulators\n" in menu["how_to"]
+    assert not (ROOT / "docs/features.md").exists()
+    assert "\n   ui\n" in menu["how_to"]
+    assert "guides/dataset_catalogue" in menu["datasets"]
+    assert "guides/dataset_catalogue" not in menu["reference"]
+    assert "guides/schema_reference" in menu["reference"]
+    assert "\n   contributing\n   contributing_with_agents\n   guides/developer_guide\n" in menu["contribute"]
+    assert "contributing" not in menu["project"]
+    assert "\n   citing\n" in menu["project"]
+    assert "publications" in menu["project"]
+    assert all("guides/migration" not in text for text in menu.values())
+    conf = (source / "conf.py").read_text(encoding="utf-8")
+    assert "html_logo = '../../assets/images/citylearn-logo.svg'" in conf
+    assert "'collapse_navigation': False" in conf
+    for name in ("citylearn-logo.svg", "citylearn-operation.png"):
+        assert (ROOT / "assets/images" / name).is_file()
     assert "publications" in index
     assert "assets/images/citylearn-v3-overview.png" in index
+    assert "CityLearn v3" not in index.split(".. _cite-citylearn:")[0]
+    assert index.count("literalinclude:: references.bib") == 1
+    assert ":doc:`citing`" in index
     assert "assets/images/dr.jpg" not in index
-    overview = (ROOT / "docs/source/overview/index.rst").read_text(encoding="utf-8")
-    assert "Core concepts\n=============" in overview
-    assert ".. _overview:" in overview
-    assert ".. figure:: ../../../assets/images/dr.jpg" in overview
-    assert (ROOT / "assets/images/dr.jpg").is_file()
+    assert not (ROOT / "docs/source/overview/index.rst").exists()
+    overview = (ROOT / "docs/source/overview/environment.rst").read_text(encoding="utf-8")
+    assert ".. figure:: ../../../assets/images/citylearn-operation.png" in overview
     ui = (ROOT / "docs/source/ui.rst").read_text(encoding="utf-8")
     for text in ("Create Schema", "v2.5.0", "/admin/help", "schema-structure.png"):
         assert text not in ui
@@ -222,12 +508,54 @@ def test_navigation_and_current_ui():
         assert (ROOT / "docs/source/_static/ui" / name).is_file()
 
 
+def test_entry_page_cards_point_to_pages_and_icons_that_exist():
+    source = ROOT / "docs/source"
+    # Two guides are generated when the documentation is built.
+    from citylearn.internal.kpi_catalogue import kpi_entries, load
+
+    families = load()
+    guides = {path.stem for path in (ROOT / "docs").glob("*.md")} | {"dataset_catalogue", "scorecard_kpi_names"}
+    guides |= {f"kpi_family_{family['id']}" for family in families}
+    # The KPI page has one card for each family of the catalogue, and states how many names and families there are.
+    kpis = (source / "kpis.rst").read_text(encoding="utf-8")
+    assert {f"guides/kpi_family_{family['id']}" for family in families} == set(re.findall(r"^   (guides/kpi_family_\w+) \|", kpis, flags=re.M))
+    assert f"in {len(families)} families" in kpis and len(kpi_entries(families)) >= 1200 and "more than 1,200 KPI names" in kpis
+    cards = 0
+    for page in ("index", "get_started", "how_it_works", "kpis", "features", "datasets", "how_to", "reference", "contribute", "project"):
+        text = (source / f"{page}.rst").read_text(encoding="utf-8")
+        for block in text.split(".. citylearn-cards::")[1:]:
+            for line in block.split("\n\n", 2)[1].splitlines():
+                fields = [field.strip() for field in line.split("|")]
+                assert len(fields) in (3, 4), line
+                assert "``" not in line, f"cards show text as it is, without markup: {line}"
+                target = fields[0].split("#")[0]
+                if target.startswith("guides/"):
+                    assert target.removeprefix("guides/") in guides, line
+                else:
+                    assert (source / f"{target}.rst").is_file(), line
+                if len(fields) == 4:
+                    assert (source / "_static/icons" / f"{fields[3]}.png").is_file(), line
+                cards += 1
+        if page != "index":
+            # The cards of an entry page are its submenu: every page it lists, and no page of another section.
+            folder = page.rpartition("/")[0]
+            listed = {entry.split("<")[-1].rstrip(">").strip() for entry in re.findall(r"^   (\S.*)$", text.split(".. toctree::")[1], flags=re.MULTILINE) if not entry.startswith(":")}
+            listed = {f"{folder}/{entry}" if folder else entry for entry in listed}
+            shown = {line.split("|")[0].strip().split("#")[0] for block in text.split(".. citylearn-cards::")[1:] for line in block.split("\n\n", 2)[1].splitlines()}
+            if page == "kpis":
+                # The KPI family cards are an index into the reference: their menu is under the KPIs reference.
+                shown = {target for target in shown if not target.startswith("guides/kpi_family_")}
+            assert shown == listed, (page, shown ^ listed)
+    assert cards >= 40
+
+
 @pytest.mark.parametrize("name", ["pv-storage-flow", "ev-service-window"])
 def test_feature_diagrams(name):
     path = ROOT / "assets/images" / (name + ".svg")
     svg = ET.parse(path).getroot()
     assert svg.find("{http://www.w3.org/2000/svg}title") is not None
-    assert f"../assets/images/{name}.svg" in (ROOT / "docs/features.md").read_text(encoding="utf-8")
+    page = {"pv-storage-flow": "feature_batteries", "ev-service-window": "feature_electric_vehicles"}[name]
+    assert f"../assets/images/{name}.svg" in (ROOT / "docs" / f"{page}.md").read_text(encoding="utf-8")
 
 
 def test_load_environment_notebook(monkeypatch, tmp_path):
@@ -268,8 +596,14 @@ def test_v3_citation_added_alongside_v2():
     ]
     assert "@article{doi:10.1080/19401493.2024.2418813," in bibliography
     index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    assert "@article{doi:10.1080/19401493.2024.2418813," in index
     assert ":start-at: @misc{fonseca2026citylearnv3," in index
+    assert "@article{doi:10.1080/19401493.2024.2418813," not in index
+    citing = (ROOT / "docs/source/citing.rst").read_text(encoding="utf-8")
+    assert ":start-at: @misc{fonseca2026citylearnv3," in citing
+    assert ":start-at: @article{doi:10.1080/19401493.2024.2418813," in citing
+    assert ":start-at: @inproceedings{10.1145/3360322.3360998," in citing
+    assert not (ROOT / "docs/source/references.rst").exists()
+    assert ".. bibliography::" in (ROOT / "docs/source/publications.rst").read_text(encoding="utf-8")
     assert "fonseca2026citylearnv3" in (ROOT / "docs/source/publications.rst").read_text(encoding="utf-8")
 
 
@@ -292,8 +626,8 @@ def test_citation_file_matches_the_bibliography():
 
 def printed_values(text):
     """KPI name -> value of a printed `cost_function`/`value` table."""
-    rows = [line.split() for line in text.strip().splitlines()[1:]]
-    return {name: float(value) for name, value in rows}
+    rows = [line.split() for line in text.strip().splitlines()]
+    return {name: float(value) for name, value in rows if (name, value) != ("cost_function", "value")}
 
 
 @pytest.mark.parametrize("example", ["first_simulation", "compare_with_business_as_usual"])
@@ -305,9 +639,42 @@ def test_quickstart_examples_print_the_documented_output(example, monkeypatch, t
     assert printed.keys() == documented.keys()
     for name, value in documented.items():
         assert printed[name] == pytest.approx(value, rel=1.0e-5, abs=1.0e-6), name
-    quickstart = (ROOT / "docs/source/quickstart.rst").read_text(encoding="utf-8")
-    assert f"../../examples/{example}.py" in quickstart
-    assert f"../../examples/{example}.out" in quickstart
+    page = {"first_simulation": "quickstart", "compare_with_business_as_usual": "read_results"}[example]
+    guide = (ROOT / f"docs/source/{page}.rst").read_text(encoding="utf-8")
+    assert f"../../examples/{example}.py" in guide
+    assert f"../../examples/{example}.out" in guide
+
+
+def test_energy_sharing_page_shows_the_example_that_runs(monkeypatch, tmp_path, capsys):
+    example = ROOT / "examples/share_energy_in_the_community.py"
+    documented_output = example.with_suffix(".out").read_text(encoding="utf-8")
+    page = ROOT / "docs/feature_energy_sharing.md"
+    assert python_blocks(page) == [example.read_text(encoding="utf-8").strip()]
+    assert documented_output.rstrip() in page.read_text(encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    exec(compile(example.read_text(encoding="utf-8"), example.name, "exec"), {})
+    documented = printed_values(documented_output)
+    printed = printed_values(capsys.readouterr().out)
+    assert printed.keys() == documented.keys()
+    for name, value in documented.items():
+        assert printed[name] == pytest.approx(value, rel=1.0e-5, abs=1.0e-6), name
+    # The saving that the page states in words.
+    assert documented["district_cost_community_market_savings_total_eur"] == pytest.approx(
+        documented["district_cost_community_market_counterfactual_total_eur"]
+        - documented["district_cost_community_market_settled_total_eur"]
+    )
+
+
+def test_portugal_page_shows_the_example_that_runs(monkeypatch, tmp_path, capsys):
+    example = ROOT / "examples/load_portugal_rec.py"
+    code = example.read_text(encoding="utf-8").split('"""', 2)[2].strip()
+    page = (ROOT / "docs/portugal_rec_datasets.md").read_text(encoding="utf-8")
+    assert python_blocks(ROOT / "docs/portugal_rec_datasets.md") == [code]
+    documented = example.with_suffix(".out").read_text(encoding="utf-8")
+    assert f"```text\n{documented}```" in page
+    monkeypatch.chdir(tmp_path)
+    exec(compile(example.read_text(encoding="utf-8"), example.name, "exec"), {})
+    assert capsys.readouterr().out == documented
 
 
 def test_scorecard_selects_the_default_rows_in_order():
@@ -343,8 +710,10 @@ def test_dataset_catalogue_lists_every_public_dataset():
     plus_evs = rows["citylearn_challenge_2022_phase_all_plus_evs"]
     assert (plus_evs["buildings"], plus_evs["evs"], plus_evs["step"], plus_evs["format"]) == (17, 8, "1 h", "CSV")
     assert {"EVs", "flexible appliances", "batteries"} <= set(plus_evs["features"])
-    assert rows["pt_rec_4"]["format"] == "Parquet (pyarrow)" and "community market" in rows["pt_rec_4"]["features"]
-    assert "dynamic topology" in rows["citylearn_three_phase_dynamic_topology_demo"]["features"]
+    assert rows["pt_rec_4"]["format"] == "Parquet (pyarrow)" and "energy sharing" in rows["pt_rec_4"]["features"]
+    assert "members that change" in rows["citylearn_three_phase_dynamic_topology_demo"]["features"]
+    assert "equipment that changes" in rows["citylearn_three_phase_dynamic_assets_only_demo"]["features"]
+    assert rows["citylearn_three_phase_dynamic_assets_only_demo"]["buildings"] == 17
     assert "demand response" in rows["citylearn_challenge_2022_phase_all_demand_response"]["features"]
     assert "power outages" in rows["citylearn_challenge_2023_phase_1"]["features"]
     page = module.dataset_catalogue(ROOT)
@@ -411,7 +780,7 @@ def _synchronization_settings(path, heading):
 
 
 def test_multi_community_synchronization_table_lists_the_evaluation_window():
-    settings = _synchronization_settings(ROOT / "docs/multi_community_reference.md", "## Synchronization Contract")
+    settings = _synchronization_settings(ROOT / "docs/multi_community_reference.md", "## Synchronization contract")
     assert ["evaluation_window"] in settings
 
 
@@ -462,7 +831,7 @@ def test_experiment_identity_is_documented(page):
 def test_quickstart_examples_and_scorecard_use_canonical_kpis():
     legacy_ev = "ev_performance_departure_min_acceptable_feasible_ratio"
     canonical_ev = "district_ev_departure_audit_min_acceptable_service_feasible_ratio"
-    for rel in ("README.md", "examples/first_simulation.py", "examples/first_simulation.out", "examples/rl_training.ipynb"):
+    for rel in ("examples/first_simulation.py", "examples/first_simulation.out", "examples/rl_training.ipynb"):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert legacy_ev not in text, rel
         assert canonical_ev in text, rel
@@ -499,9 +868,9 @@ def test_entity_contract_and_bundles_docs_are_complete():
 def test_quickstart_documents_all_evaluate_v2_columns():
     from citylearn.internal.kpi_catalogue import METADATA_COLUMNS
 
-    quickstart = (ROOT / "docs/source/quickstart.rst").read_text(encoding="utf-8")
+    guide = (ROOT / "docs/source/read_results.rst").read_text(encoding="utf-8")
     for column in ("cost_function", "value", "name", "level", *METADATA_COLUMNS):
-        assert f"``{column}``" in quickstart
+        assert f"``{column}``" in guide
 
 
 @pytest.mark.parametrize("rel", ["docs/portugal_rec_datasets.md"])
@@ -512,20 +881,10 @@ def test_portugal_rec_docs_clarify_contract_version_vs_edition(rel):
     assert "v3.4" in text
 
 
-@pytest.mark.parametrize("index", [0, 1, 2])
-@pytest.mark.parametrize("directory", ["docs"])
-def test_community_market_modes_guide_examples(index, directory, monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
-    blocks = python_blocks(ROOT / directory / "community_market_modes.md")
-    assert len(blocks) == 3
-    scope = {}
-    try:
-        exec(compile(blocks[index], "community_market_modes.md", "exec"), scope)
-        assert "kpis" in scope
-        assert "district_cost_community_market_savings_total_eur" in set(scope["kpis"]["cost_function"])
-    finally:
-        if "env" in scope:
-            scope["env"].close()
+def test_peer_to_peer_market_page_has_the_shape_of_the_other_feature_pages():
+    text = (ROOT / "docs/community_market_modes.md").read_text(encoding="utf-8")
+    assert tuple(re.findall(r"^## .+$", text, flags=re.M)) == FEATURE_SECTIONS
+    assert text.startswith("# Peer-to-peer market\n")
 
 
 def test_p2p_market_auction_example(monkeypatch, tmp_path):
@@ -550,12 +909,28 @@ def test_p2p_market_auction_example(monkeypatch, tmp_path):
     assert op_balance >= 0.0
 
 
+def test_p2p_market_page_shows_what_the_example_prints(monkeypatch, tmp_path, capsys):
+    import runpy
+
+    example = ROOT / "examples/p2p_market_auction.py"
+    documented = printed_values(example.with_suffix(".out").read_text(encoding="utf-8"))
+    monkeypatch.chdir(tmp_path)
+    runpy.run_path(str(example), run_name="__main__")
+    printed = printed_values(capsys.readouterr().out)
+    assert printed.keys() == documented.keys()
+    for name, value in documented.items():
+        assert printed[name] == pytest.approx(value, rel=1.0e-5, abs=1.0e-6), name
+    page = (ROOT / "docs/source/usage/p2p_market.rst").read_text(encoding="utf-8")
+    assert page.count("literalinclude:: ../../../examples/p2p_market_auction.out") == 2
+
+
 GETTING_HELP_URL = "https://www.citylearn.net/getting_help.html"
 
 
 def test_getting_help_page_is_linked_where_users_look_for_support():
-    index = (ROOT / "docs/source/index.rst").read_text(encoding="utf-8")
-    assert re.search(r"^ +getting_help$", index, flags=re.MULTILINE)
+    start = (ROOT / "docs/source/get_started.rst").read_text(encoding="utf-8")
+    assert re.search(r"^ +getting_help$", start, flags=re.MULTILINE)
+    assert re.search(r"^   getting_help \| Getting help \|", start, flags=re.MULTILINE)
     assert GETTING_HELP_URL in (ROOT / "README.md").read_text(encoding="utf-8")
     config = yaml.safe_load((ROOT / ".github/ISSUE_TEMPLATE/config.yml").read_text(encoding="utf-8"))
     assert GETTING_HELP_URL in [link["url"] for link in config["contact_links"]]

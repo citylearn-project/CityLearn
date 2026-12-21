@@ -115,8 +115,9 @@ def run_uniform_double_auction(episode_time_steps=25):
     env = CityLearnEnv(
         schema,
         episode_time_steps=episode_time_steps,
-        interface="flat",
+        interface="entity",
         reward_function=CostReward,
+        reward_function_kwargs={},
         render_mode="none",
         random_seed=0,
     )
@@ -133,7 +134,7 @@ def run_uniform_double_auction(episode_time_steps=25):
             "district_community_market_traded_volume_total_kwh",
             "district_cost_community_market_savings_total_eur",
         ]
-        print(kpis.loc[kpis["cost_function"].isin(selected), ["cost_function", "value"]])
+        print(kpis.loc[kpis["cost_function"].isin(selected), ["cost_function", "value"]].to_string(index=False))
         return kpis, env.community_market_clearing_history
     finally:
         env.close()
@@ -152,8 +153,9 @@ def run_custom_mechanism(episode_time_steps=25, operator_fee_eur_per_kwh=0.01):
     env = CityLearnEnv(
         schema,
         episode_time_steps=episode_time_steps,
-        interface="flat",
+        interface="entity",
         reward_function=CostReward,
+        reward_function_kwargs={},
         render_mode="none",
         random_seed=0,
     )
@@ -163,10 +165,17 @@ def run_custom_mechanism(episode_time_steps=25, operator_fee_eur_per_kwh=0.01):
         terminated = truncated = False
         while not (terminated or truncated):
             observations, _, terminated, truncated, _ = env.step(agent.predict(observations))
-        return env.evaluate_v2(include_business_as_usual=False)
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+        selected = [
+            "district_community_market_traded_volume_total_kwh",
+            "district_cost_community_market_operator_balance_total_eur",
+        ]
+        print(kpis.loc[kpis["cost_function"].isin(selected), ["cost_function", "value"]].to_string(index=False))
+        return kpis
     finally:
         env.close()
 
 
 if __name__ == "__main__":
     run_uniform_double_auction()
+    run_custom_mechanism()

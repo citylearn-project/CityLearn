@@ -14,6 +14,7 @@
   .citylearn-version-toggle::before { content: "\25B8\00A0"; }
   .citylearn-version-toggle[aria-expanded="true"]::before { content: "\25BE\00A0"; }
   .citylearn-older-versions[hidden] { display: none; }
+  .citylearn-version-note[hidden] { display: none; }
   .citylearn-older-versions li.toctree-l1 > a { padding-left: 2.427em; }
 </style>
 {% endblock %}
@@ -25,14 +26,16 @@
 </div>
 {% endblock %}
 {% block document %}
-<div class="admonition note citylearn-version-note" role="note">
+{#- On a release build the notice starts hidden; version_switcher.js shows it only on a release that is not the
+    latest stable one, so the stable site opens on its content. Development builds always show it. -#}
+<div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note"{% if docs_is_release %} hidden{% endif %}>
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="{{ 'true' if docs_is_release else 'false' }}"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
 {%- if docs_is_release %}
   This is the documentation of CityLearn {{ release }}<span id="citylearn-version-badge"></span>. Use the version
-  selector or the <strong>Versions</strong> section of the left sidebar to switch to an earlier release or to the
-  development documentation (<code>dev</code>).</p>
+  selector or the <strong>Versions</strong> section of the left sidebar to switch to the latest release, to another
+  release or to the development documentation (<code>dev</code>).</p>
 {%- else %}
   This documentation is built from the development branch, <code>master</code> (<code>/dev/</code>). It includes
   changes listed under <a href="{{ pathto('guides/releases') }}">Unreleased</a> that are not yet in a PyPI release.
