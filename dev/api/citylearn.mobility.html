@@ -27,7 +27,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="citylearn.mobility.sumo_trace module" href="citylearn.mobility.sumo_trace.html" />
+    <link rel="next" title="citylearn.mobility.provider module" href="citylearn.mobility.provider.html" />
     <link rel="prev" title="citylearn.end_use_load_profiles.simulate module" href="citylearn.end_use_load_profiles.simulate.html" />
  
 <script src="../_static/version_switcher.js" defer></script>
@@ -537,6 +537,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../guides/mobility_modes.html">EV trips from a traffic simulator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../guides/mobility_provider.html">External mobility providers</a></li>
 </ul>
 </li>
 </ul>
@@ -1421,11 +1422,36 @@
              
   <section id="module-citylearn.mobility">
 <span id="citylearn-mobility-package"></span><h1>citylearn.mobility package<a class="headerlink" href="#module-citylearn.mobility" title="Link to this heading"></a></h1>
-<p>Mobility data tools for EV charger schedules.</p>
+<p>Mobility tools for EV charger schedules and live mobility providers.</p>
+<p><code class="docutils literal notranslate"><span class="pre">citylearn.mobility.sumo_trace</span></code> converts a recorded SUMO run into charger schedules.
+<a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityProvider" title="citylearn.mobility.provider.MobilityProvider"><code class="xref py py-class docutils literal notranslate"><span class="pre">MobilityProvider</span></code></a> and
+<a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface" title="citylearn.mobility.provider.MobilityInterface"><code class="xref py py-class docutils literal notranslate"><span class="pre">MobilityInterface</span></code></a> let a running mobility simulator
+write the schedules of external chargers during an episode.</p>
 <section id="submodules">
 <h2>Submodules<a class="headerlink" href="#submodules" title="Link to this heading"></a></h2>
 <div class="toctree-wrapper compound">
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="citylearn.mobility.provider.html">citylearn.mobility.provider module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface"><code class="docutils literal notranslate"><span class="pre">MobilityInterface</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.away"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.away()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.charger_energy_kwh"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.charger_energy_kwh()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.charger_power_kw"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.charger_power_kw()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.connect"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.connect()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.external_charger_ids"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.external_charger_ids</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.external_vehicle_ids"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.external_vehicle_ids</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.incoming"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.incoming()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.set_vehicle_soc"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.set_vehicle_soc()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.vehicle_ids"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.vehicle_ids</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.vehicle_soc"><code class="docutils literal notranslate"><span class="pre">MobilityInterface.vehicle_soc()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityProvider"><code class="docutils literal notranslate"><span class="pre">MobilityProvider</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityProvider.reset"><code class="docutils literal notranslate"><span class="pre">MobilityProvider.reset()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityProvider.update"><code class="docutils literal notranslate"><span class="pre">MobilityProvider.update()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="citylearn.mobility.sumo_trace.html">citylearn.mobility.sumo_trace module</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.mobility.sumo_trace.html#citylearn.mobility.sumo_trace.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
 </ul>
@@ -1441,7 +1467,7 @@
 
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="citylearn.end_use_load_profiles.simulate.html" class="btn btn-neutral float-left" title="citylearn.end_use_load_profiles.simulate module" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="citylearn.mobility.sumo_trace.html" class="btn btn-neutral float-right" title="citylearn.mobility.sumo_trace module" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="citylearn.mobility.provider.html" class="btn btn-neutral float-right" title="citylearn.mobility.provider module" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

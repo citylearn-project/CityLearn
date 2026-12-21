@@ -534,6 +534,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../guides/mobility_modes.html">EV trips from a traffic simulator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../guides/mobility_provider.html">External mobility providers</a></li>
 </ul>
 </li>
 </ul>
@@ -2097,6 +2098,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">__past_charging_action_values_kwh</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__past_connected_evs</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_topology_connection_soc</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ev_departure_zero_based_cache</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_double_booked_steps</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">action_feedback_requested_action_normalized</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">action_feedback_limited_action_normalized</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_time_steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>

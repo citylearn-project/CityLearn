@@ -534,6 +534,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../guides/mobility_modes.html">EV trips from a traffic simulator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../guides/mobility_provider.html">External mobility providers</a></li>
 </ul>
 </li>
 </ul>
@@ -1462,6 +1463,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.topology</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnTopologyService</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.demand_response</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnDemandResponseService</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.robustness</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnRobustnessService</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.mobility</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnMobilityService</span><span class="p">,</span> <span class="n">is_external_schedule</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.mobility</span><span class="w"> </span><span class="kn">import</span> <span class="n">MobilityInterface</span><span class="p">,</span> <span class="n">MobilityProvider</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_bool</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.reward_function</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">MultiBuildingRewardFunction</span> <span class="k">as</span> <span class="n">MultiBuildingRewardFunction</span><span class="p">,</span>
@@ -1631,6 +1634,8 @@
 <span class="sd">        Date of global row 0 in rendered and exported timestamps, e.g. ``'2024-01-01'``; the time of day comes</span>
 <span class="sd">        from the dataset's ``hour``, ``minutes`` and ``seconds`` columns. Defaults to the schema's ``start_date``,</span>
 <span class="sd">        else to the date that the ``month`` and ``day_type`` columns give. It does not change the simulation.</span>
+<span class="sd">    mobility_provider: citylearn.mobility.MobilityProvider, optional</span>
+<span class="sd">        Supplies the EV connection schedule of external chargers during the episode.</span>
 
 <span class="sd">    Other Parameters</span>
 <span class="sd">    ----------------</span>
@@ -1721,7 +1726,7 @@
         <span class="s1">'random_seed'</span><span class="p">,</span> <span class="s1">'offline'</span><span class="p">,</span> <span class="s1">'time_step_ratio'</span><span class="p">,</span> <span class="s1">'interface'</span><span class="p">,</span> <span class="s1">'topology_mode'</span><span class="p">,</span> <span class="s1">'start_date'</span><span class="p">,</span>
         <span class="s1">'episode_split_boundary'</span><span class="p">,</span> <span class="s1">'time_step_ratio_mode'</span><span class="p">,</span> <span class="s1">'random_stream_version'</span><span class="p">,</span> <span class="s1">'physics_version'</span><span class="p">,</span> <span class="s1">'evaluation_window'</span><span class="p">,</span>
         <span class="s1">'district_electrical_service'</span><span class="p">,</span>
-        <span class="s1">'baseline_version'</span><span class="p">,</span> <span class="s1">'ev_soc_carryover'</span><span class="p">,</span> <span class="s1">'random_stream_namespace'</span><span class="p">,</span>
+        <span class="s1">'baseline_version'</span><span class="p">,</span> <span class="s1">'ev_soc_carryover'</span><span class="p">,</span> <span class="s1">'random_stream_namespace'</span><span class="p">,</span> <span class="s1">'mobility_provider'</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
@@ -1735,7 +1740,7 @@
         <span class="n">interface</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">topology_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">start_date</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">render_session_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">render_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'none'</span><span class="p">,</span>
-        <span class="n">export_kpis_on_episode_end</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span>
+        <span class="n">export_kpis_on_episode_end</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">mobility_provider</span><span class="p">:</span> <span class="n">MobilityProvider</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span>
     <span class="p">):</span>
         <span class="n">episode_split_boundary</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'episode_split_boundary'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">ev_soc_carryover</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'ev_soc_carryover'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -1967,6 +1972,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_topology_service</span> <span class="o">=</span> <span class="n">CityLearnTopologyService</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_demand_response_service</span> <span class="o">=</span> <span class="n">CityLearnDemandResponseService</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span> <span class="o">=</span> <span class="n">CityLearnRobustnessService</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mobility_service</span> <span class="o">=</span> <span class="n">CityLearnMobilityService</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mobility_service</span><span class="o">.</span><span class="n">provider</span> <span class="o">=</span> <span class="n">mobility_provider</span>
         <span class="n">root_directory</span><span class="p">,</span> <span class="n">buildings</span><span class="p">,</span> <span class="n">electric_vehicles</span><span class="p">,</span> <span class="n">episode_time_steps</span><span class="p">,</span> <span class="n">rolling_episode_split</span><span class="p">,</span> <span class="n">random_episode_split</span><span class="p">,</span> \
             <span class="n">seconds_per_time_step</span><span class="p">,</span> <span class="n">reward_function</span><span class="p">,</span> <span class="n">central_agent</span><span class="p">,</span> <span class="n">shared_observations</span><span class="p">,</span> <span class="n">episode_tracker</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load</span><span class="p">(</span>
                 <span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">),</span>
@@ -2170,6 +2177,22 @@
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_start_date</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_episode_exporter</span><span class="o">.</span><span class="n">export_origin</span><span class="p">()</span><span class="o">.</span><span class="n">date</span><span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mobility</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MobilityInterface</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Access the external charger schedule and settled energy."""</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mobility_service</span><span class="o">.</span><span class="n">interface</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mobility_provider</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MobilityProvider</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Provider for the external chargers, applied at the next reset."""</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mobility_service</span><span class="o">.</span><span class="n">provider</span>
+
+    <span class="nd">@mobility_provider</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mobility_provider</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="n">MobilityProvider</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mobility_service</span><span class="o">.</span><span class="n">provider</span> <span class="o">=</span> <span class="n">provider</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">schema</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -3833,6 +3856,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime_service</span><span class="o">.</span><span class="n">reset_mobility_trace</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_demand_response_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+        <span class="c1"># External chargers start away; the mobility provider writes time step 0 before association.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mobility_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">associate_chargers_to_electric_vehicles</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_provenance_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.comparison</span><span class="w"> </span><span class="kn">import</span> <span class="n">equipment</span><span class="p">,</span> <span class="n">inventory</span><span class="p">,</span> <span class="n">reference_configuration</span>
@@ -3931,6 +3956,8 @@
 
         <span class="k">if</span> <span class="n">sim</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">is_external_schedule</span><span class="p">(</span><span class="n">sim</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
         <span class="n">states</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sim</span><span class="p">,</span> <span class="s1">'_electric_vehicle_charger_state'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">departures</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sim</span><span class="p">,</span> <span class="s1">'_electric_vehicle_departure_time'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">states</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">departures</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>

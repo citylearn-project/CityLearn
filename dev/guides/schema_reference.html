@@ -537,6 +537,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mobility_modes.html">EV trips from a traffic simulator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mobility_provider.html">External mobility providers</a></li>
 </ul>
 </li>
 </ul>
@@ -3617,9 +3618,9 @@ column names the EV connected or arriving at each step.</p>
 <td><p></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code></p></td>
-<td><p>path</p></td>
+<td><p>path or mapping</p></td>
 <td><p>required</p></td>
-<td><p>Charger schedule file; see <a class="reference internal" href="dataset_reference.html#charger-simulation-columns"><span class="std std-ref">charger columns</span></a>.</p></td>
+<td><p>Charger <a class="reference internal" href="dataset_reference.html#charger-simulation-columns"><span class="std std-ref">schedule file</span></a> or <code class="docutils literal notranslate"><span class="pre">{&quot;source&quot;:</span> <span class="pre">&quot;external&quot;}</span></code> for a <a class="reference internal" href="mobility_provider.html"><span class="std std-doc">mobility provider</span></a>.</p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">attributes</span></code></p></td>
@@ -3767,12 +3768,17 @@ column names the EV connected or arriving at each step.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
 <td><p>Include the EV. Always true under dynamic topology.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">battery.type</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">external</span></code></p></td>
+<td><p>bool</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">mobility_provider</span></code> owns driving SOC. CityLearn applies charging and standby losses.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">battery.type</span></code></p></td>
 <td><p>import path</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">citylearn.energy_model.Battery</span></code></p></td>
 <td><p>Must be a <code class="docutils literal notranslate"><span class="pre">Battery</span></code> subclass.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">battery.attributes</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">battery.attributes</span></code></p></td>
 <td><p>object</p></td>
 <td><p>required</p></td>
 <td><p>See below.</p></td>

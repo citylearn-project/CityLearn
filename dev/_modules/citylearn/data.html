@@ -534,6 +534,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../guides/mobility_modes.html">EV trips from a traffic simulator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../guides/mobility_provider.html">External mobility providers</a></li>
 </ul>
 </li>
 </ul>
@@ -1667,7 +1668,9 @@
                 <span class="p">)</span>
 
             <span class="k">for</span> <span class="n">charger</span> <span class="ow">in</span> <span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'chargers'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-                <span class="n">add</span><span class="p">(</span><span class="n">charger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'charger_simulation'</span><span class="p">))</span>
+                <span class="n">schedule</span> <span class="o">=</span> <span class="n">charger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'charger_simulation'</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">schedule</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+                    <span class="n">add</span><span class="p">(</span><span class="n">schedule</span><span class="p">)</span>
 
             <span class="k">for</span> <span class="n">appliance</span> <span class="ow">in</span> <span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'deferrable_appliances'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
                 <span class="n">add</span><span class="p">(</span><span class="n">appliance</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'cycle_profiles_file'</span><span class="p">),</span> <span class="n">appliance</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'flexibility_schedule_file'</span><span class="p">))</span>

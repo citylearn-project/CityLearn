@@ -537,6 +537,7 @@
 <li class="toctree-l3"><a class="reference internal" href="other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="guides/mobility_modes.html">EV trips from a traffic simulator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="guides/mobility_provider.html">External mobility providers</a></li>
 </ul>
 </li>
 </ul>
@@ -1482,15 +1483,20 @@ market costs) and the <code class="docutils literal notranslate"><span class="pr
 <td><p><code class="docutils literal notranslate"><span class="pre">convert</span></code>: charger schedules with fixed trip energy from a zero-power
 SUMO run, also available as <code class="docutils literal notranslate"><span class="pre">citylearn</span> <span class="pre">convert_sumo_trace</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.building.html#module-citylearn.building" title="citylearn.building"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.building</span></code></a>, <a class="reference internal" href="api/citylearn.energy_model.html#module-citylearn.energy_model" title="citylearn.energy_model"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.energy_model</span></code></a>,
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.mobility.html#module-citylearn.mobility" title="citylearn.mobility"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.mobility</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MobilityProvider</span></code> and <code class="docutils literal notranslate"><span class="pre">MobilityInterface</span></code>: a running mobility
+simulator writes the schedules of external chargers during an episode
+and reads the settled charger energy and vehicle SOC.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.building.html#module-citylearn.building" title="citylearn.building"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.building</span></code></a>, <a class="reference internal" href="api/citylearn.energy_model.html#module-citylearn.energy_model" title="citylearn.energy_model"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.energy_model</span></code></a>,
 <a class="reference internal" href="api/citylearn.electric_vehicle.html#module-citylearn.electric_vehicle" title="citylearn.electric_vehicle"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.electric_vehicle</span></code></a>, <a class="reference internal" href="api/citylearn.electric_vehicle_charger.html#module-citylearn.electric_vehicle_charger" title="citylearn.electric_vehicle_charger"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.electric_vehicle_charger</span></code></a></p></td>
 <td><p>The simulated buildings and devices, for reading their state and series
 during and after an episode.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.cost_function.html#module-citylearn.cost_function" title="citylearn.cost_function"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.cost_function</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.cost_function.html#module-citylearn.cost_function" title="citylearn.cost_function"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.cost_function</span></code></a></p></td>
 <td><p>The legacy cost functions behind <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/citylearn.random_streams.html#module-citylearn.random_streams" title="citylearn.random_streams"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.random_streams</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/citylearn.random_streams.html#module-citylearn.random_streams" title="citylearn.random_streams"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.random_streams</span></code></a></p></td>
 <td><p>The random stream versions selected by <code class="docutils literal notranslate"><span class="pre">random_stream_version</span></code>.</p></td>
 </tr>
 </tbody>

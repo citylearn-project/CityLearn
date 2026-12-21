@@ -534,6 +534,7 @@
 <li class="toctree-l3"><a class="reference internal" href="other_simulators.html#buildings-energyplus">Buildings: EnergyPlus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="other_simulators.html#solar-pvwatts">Solar: PVWatts</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="guides/mobility_modes.html">EV trips from a traffic simulator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="guides/mobility_provider.html">External mobility providers</a></li>
 </ul>
 </li>
 </ul>
@@ -1525,10 +1526,10 @@
 </li>
       <li><a href="api/citylearn.end_use_load_profiles.simulate.html#citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator.add_other_equipment">add_other_equipment() (citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.data.html#citylearn.data.add_robustness_noise">add_robustness_noise() (in module citylearn.data)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="glossary.html#term-Agent"><strong>Agent</strong></a>
 
       <ul>
@@ -1606,6 +1607,8 @@
       <li><a href="api/citylearn.building.html#citylearn.building.Building.available_grid_power">available_grid_power (citylearn.building.Building property)</a>
 </li>
       <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.ElectricDevice.available_nominal_power">available_nominal_power (citylearn.energy_model.ElectricDevice property)</a>
+</li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.away">away() (citylearn.mobility.provider.MobilityInterface method)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -1755,9 +1758,13 @@
 </li>
       <li><a href="api/citylearn.electric_vehicle_charger.html#citylearn.electric_vehicle_charger.Charger">Charger (class in citylearn.electric_vehicle_charger)</a>
 </li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.charger_energy_kwh">charger_energy_kwh() (citylearn.mobility.provider.MobilityInterface method)</a>
+</li>
       <li><a href="api/citylearn.electric_vehicle_charger.html#citylearn.electric_vehicle_charger.Charger.charger_id">charger_id (citylearn.electric_vehicle_charger.Charger property)</a>
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.charger_phase_map">charger_phase_map (citylearn.building.Building property)</a>
+</li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.charger_power_kw">charger_power_kw() (citylearn.mobility.provider.MobilityInterface method)</a>
 </li>
       <li><a href="api/citylearn.electric_vehicle_charger.html#citylearn.electric_vehicle_charger.Charger.charger_simulation">charger_simulation (citylearn.electric_vehicle_charger.Charger property)</a>
 </li>
@@ -2000,6 +2007,13 @@
 </li>
       </ul></li>
       <li>
+    citylearn.mobility.provider
+
+      <ul>
+        <li><a href="api/citylearn.mobility.provider.html#module-citylearn.mobility.provider">module</a>
+</li>
+      </ul></li>
+      <li>
     citylearn.mobility.sumo_trace
 
       <ul>
@@ -2159,6 +2173,8 @@
       <li><a href="api/citylearn.market.html#citylearn.market.CityLearnCommunityMarketService.configure">configure() (citylearn.market.CityLearnCommunityMarketService method)</a>
 </li>
       <li><a href="api/citylearn.community_dataset.html#citylearn.community_dataset.configure_tariffs">configure_tariffs() (in module citylearn.community_dataset)</a>
+</li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.connect">connect() (citylearn.mobility.provider.MobilityInterface method)</a>
 </li>
       <li><a href="api/citylearn.electric_vehicle_charger.html#citylearn.electric_vehicle_charger.Charger.connected_electric_vehicle">connected_electric_vehicle (citylearn.electric_vehicle_charger.Charger property)</a>
 </li>
@@ -2530,10 +2546,10 @@
       </ul></li>
       <li><a href="api/citylearn.end_use_load_profiles.neighborhood.html#citylearn.end_use_load_profiles.neighborhood.Neighborhood.energyplus_output_directory">energyplus_output_directory (citylearn.end_use_load_profiles.neighborhood.Neighborhood property)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.data.html#citylearn.data.EnergySimulation">EnergySimulation (class in citylearn.data)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.baseline.html#citylearn.agents.baseline.BusinessAsUsualAgent.ENGINE_CLASS">ENGINE_CLASS (citylearn.agents.baseline.BusinessAsUsualAgent attribute)</a>
 
       <ul>
@@ -2689,6 +2705,10 @@
       <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.export_only_final_episode">export_only_final_episode (citylearn.citylearn.CityLearnEnv property)</a>
 </li>
       <li><a href="api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.export_origin">export_origin() (citylearn.exporter.EpisodeExporter method)</a>
+</li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.external_charger_ids">external_charger_ids (citylearn.mobility.provider.MobilityInterface property)</a>
+</li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.external_vehicle_ids">external_vehicle_ids (citylearn.mobility.provider.MobilityInterface property)</a>
 </li>
       <li><a href="glossary.html#term-Extra"><strong>Extra</strong></a>
 </li>
@@ -3044,6 +3064,8 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.end_use_load_profiles.simulate.html#citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator.ideal_loads_simulator">ideal_loads_simulator (citylearn.end_use_load_profiles.simulate.EndUseLoadProfilesEnergyPlusPartialLoadSimulator property)</a>
 </li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.incoming">incoming() (citylearn.mobility.provider.MobilityInterface method)</a>
+</li>
       <li><a href="api/citylearn.electric_vehicle_charger.html#citylearn.electric_vehicle_charger.Charger.incoming_electric_vehicle">incoming_electric_vehicle (citylearn.electric_vehicle_charger.Charger property)</a>
 </li>
       <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.IndependentSACReward">IndependentSACReward (class in citylearn.reward_function)</a>
@@ -3230,6 +3252,14 @@
 </li>
       <li><a href="api/citylearn.data.html#citylearn.data.DataSet.misc_path">misc_path (citylearn.data.DataSet property)</a>
 </li>
+      <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.mobility">mobility (citylearn.citylearn.CityLearnEnv property)</a>
+</li>
+      <li><a href="api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.mobility_provider">mobility_provider (citylearn.citylearn.CityLearnEnv property)</a>
+</li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface">MobilityInterface (class in citylearn.mobility.provider)</a>
+</li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityProvider">MobilityProvider (class in citylearn.mobility.provider)</a>
+</li>
       <li>
     module
 
@@ -3297,6 +3327,8 @@
         <li><a href="api/citylearn.market.html#module-citylearn.market">citylearn.market</a>
 </li>
         <li><a href="api/citylearn.mobility.html#module-citylearn.mobility">citylearn.mobility</a>
+</li>
+        <li><a href="api/citylearn.mobility.provider.html#module-citylearn.mobility.provider">citylearn.mobility.provider</a>
 </li>
         <li><a href="api/citylearn.mobility.sumo_trace.html#module-citylearn.mobility.sumo_trace">citylearn.mobility.sumo_trace</a>
 </li>
@@ -3988,6 +4020,8 @@
 </li>
         <li><a href="api/citylearn.market.html#citylearn.market.MarketMechanism.reset">(citylearn.market.MarketMechanism method)</a>
 </li>
+        <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityProvider.reset">(citylearn.mobility.provider.MobilityProvider method)</a>
+</li>
         <li><a href="api/citylearn.multi_community.html#citylearn.multi_community.MultiCommunityEnv.reset">(citylearn.multi_community.MultiCommunityEnv method)</a>
 </li>
         <li><a href="api/citylearn.occupant.html#citylearn.occupant.LogisticRegressionOccupant.reset">(citylearn.occupant.LogisticRegressionOccupant method)</a>
@@ -4217,6 +4251,8 @@
         <li><a href="api/citylearn.agents.sac.html#citylearn.agents.sac.SAC.set_training_schedule">(citylearn.agents.sac.SAC method)</a>
 </li>
       </ul></li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.set_vehicle_soc">set_vehicle_soc() (citylearn.mobility.provider.MobilityInterface method)</a>
+</li>
       <li><a href="api/citylearn.occupant.html#citylearn.occupant.LogisticRegressionOccupant.setpoint_decrease_model_filepath">setpoint_decrease_model_filepath (citylearn.occupant.LogisticRegressionOccupant property)</a>
 </li>
       <li><a href="api/citylearn.occupant.html#citylearn.occupant.LogisticRegressionOccupant.setpoint_increase_model_filepath">setpoint_increase_model_filepath (citylearn.occupant.LogisticRegressionOccupant property)</a>
@@ -4500,6 +4536,8 @@
 </li>
         <li><a href="api/citylearn.agents.sac.html#citylearn.agents.sac.SAC.update">(citylearn.agents.sac.SAC method)</a>
 </li>
+        <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityProvider.update">(citylearn.mobility.provider.MobilityProvider method)</a>
+</li>
       </ul></li>
       <li><a href="api/citylearn.electric_vehicle_charger.html#citylearn.electric_vehicle_charger.Charger.update_connected_electric_vehicle_soc">update_connected_electric_vehicle_soc() (citylearn.electric_vehicle_charger.Charger method)</a>
 </li>
@@ -4521,10 +4559,10 @@
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.update_energy_from_cooling_device">update_energy_from_cooling_device() (citylearn.building.Building method)</a>
 </li>
-      <li><a href="api/citylearn.building.html#citylearn.building.Building.update_energy_from_dhw_device">update_energy_from_dhw_device() (citylearn.building.Building method)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/citylearn.building.html#citylearn.building.Building.update_energy_from_dhw_device">update_energy_from_dhw_device() (citylearn.building.Building method)</a>
+</li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.update_energy_from_heating_device">update_energy_from_heating_device() (citylearn.building.Building method)</a>
 </li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.update_escalator_observations">update_escalator_observations() (citylearn.building.Building method)</a>
@@ -4591,8 +4629,12 @@
 </li>
       <li><a href="api/citylearn.base.html#citylearn.base.EpisodeTracker.validate_episode_splits">validate_episode_splits() (citylearn.base.EpisodeTracker method)</a>
 </li>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.vehicle_ids">vehicle_ids (citylearn.mobility.provider.MobilityInterface property)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/citylearn.mobility.provider.html#citylearn.mobility.provider.MobilityInterface.vehicle_soc">vehicle_soc() (citylearn.mobility.provider.MobilityInterface method)</a>
+</li>
       <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.ComfortReward.version">version (citylearn.reward_function.ComfortReward attribute)</a>
 
       <ul>
