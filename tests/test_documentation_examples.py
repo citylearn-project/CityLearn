@@ -937,6 +937,30 @@ def test_changing_members_page_shows_what_the_example_prints(monkeypatch, tmp_pa
     assert page.count("literalinclude:: ../../../examples/changing_members.out") == 1
 
 
+def test_read_kpis_page_shows_what_the_example_prints(monkeypatch, tmp_path, capsys):
+    from examples.read_kpis import ROWS_TO_READ, run
+
+    documented = (ROOT / "examples/read_kpis.out").read_text(encoding="utf-8").splitlines()
+    monkeypatch.chdir(tmp_path)
+    run()
+    printed = capsys.readouterr().out.splitlines()
+    assert len(printed) == len(documented)
+    for printed_line, documented_line in zip(printed, documented):
+        *name, value = printed_line.split() or [""]
+        *documented_name, documented_value = documented_line.split() or [""]
+        assert name == documented_name
+        try:
+            expected = float(documented_value)
+        except ValueError:
+            assert value == documented_value
+        else:
+            assert float(value) == pytest.approx(expected, rel=1.0e-5, abs=1.0e-6, nan_ok=True), name
+    page = (ROOT / "docs/source/usage/read_kpis.rst").read_text(encoding="utf-8")
+    assert "literalinclude:: ../../../examples/read_kpis.py" in page
+    assert "literalinclude:: ../../../examples/read_kpis.out" in page
+    assert all(f"``{name}``" in page for name in ROWS_TO_READ)
+
+
 GETTING_HELP_URL = "https://www.citylearn.net/getting_help.html"
 
 

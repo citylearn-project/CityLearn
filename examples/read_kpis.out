@@ -1,0 +1,55 @@
+Full table: 8774 rows, 563 for the community
+                                                          cost_function    value
+                            district_cost_ratio_to_baseline_total_ratio 0.981825
+                   district_cost_ratio_to_business_as_usual_total_ratio 1.000000
+              district_energy_grid_ratio_to_baseline_export_total_ratio 0.305986
+           district_solar_self_consumption_ratio_self_consumption_ratio 0.964215
+                       district_emissions_ratio_to_baseline_total_ratio 0.992230
+district_energy_grid_shape_quality_peak_daily_average_to_baseline_ratio 1.000000
+
+Scorecard: 44 rows
+                                                                                  cost_function      value
+                                                district_thermal_service_audit_discomfort_ratio        NaN
+                                          district_thermal_service_audit_thermal_coverage_ratio        NaN
+                                         district_thermal_service_audit_outage_discomfort_ratio        NaN
+                                          district_thermal_service_audit_unserved_service_ratio   0.000000
+                                   district_thermal_service_audit_outage_unserved_service_ratio        NaN
+                                           district_thermal_service_audit_energy_coverage_ratio   1.000000
+                                                           district_equity_audit_coverage_ratio   1.000000
+                                            district_energy_provenance_pv_useful_building_ratio   0.784668
+                                       district_energy_provenance_pv_useful_with_mobility_ratio   0.786411
+                                                       district_energy_provenance_pv_stored_kwh  61.444345
+                                                  district_energy_provenance_pv_grid_export_kwh  15.314138
+                                   district_energy_provenance_external_purchase_emissions_kgco2 136.436853
+                 district_energy_provenance_external_purchase_emissions_business_as_usual_kgco2 136.436853
+                                                                district_cost_total_control_eur 127.655568
+                                                      district_cost_total_business_as_usual_eur 127.655568
+                                             district_cost_total_delta_to_business_as_usual_eur   0.000000
+                              district_ev_departure_audit_min_acceptable_service_feasible_ratio   1.000000
+                            district_ev_departure_audit_within_tolerance_service_feasible_ratio   0.142857
+                                              district_ev_departure_audit_target_coverage_ratio   1.000000
+                                             district_ev_departure_audit_service_coverage_ratio   1.000000
+                                               district_ev_departure_audit_target_unknown_count   0.000000
+                                  district_electrical_service_phase_violations_energy_total_kwh   0.000000
+                          district_electrical_service_phase_requested_pressure_energy_total_kwh   0.000000
+                                                          district_battery_total_throughput_kwh 102.794270
+                                        district_battery_total_throughput_business_as_usual_kwh 102.794270
+                               district_battery_total_throughput_delta_to_business_as_usual_kwh   0.000000
+                                                               district_ev_total_v2g_export_kwh   0.000000
+                                             district_ev_total_v2g_export_business_as_usual_kwh   0.000000
+                                    district_ev_total_v2g_export_delta_to_business_as_usual_kwh   0.000000
+                                   district_solar_self_consumption_ratio_self_consumption_ratio   0.964215
+                 district_solar_self_consumption_ratio_self_consumption_business_as_usual_ratio   0.964215
+        district_solar_self_consumption_ratio_self_consumption_delta_to_business_as_usual_ratio   0.000000
+                                                  district_energy_grid_total_import_control_kwh 733.916540
+                                        district_energy_grid_total_import_business_as_usual_kwh 733.916540
+                               district_energy_grid_total_import_delta_to_business_as_usual_kwh   0.000000
+                                                  district_energy_grid_total_export_control_kwh  15.314138
+                                        district_energy_grid_total_export_business_as_usual_kwh  15.314138
+                               district_energy_grid_total_export_delta_to_business_as_usual_kwh   0.000000
+                                            district_energy_grid_total_net_exchange_control_kwh 718.602402
+                                  district_energy_grid_total_net_exchange_business_as_usual_kwh 718.602402
+                         district_energy_grid_total_net_exchange_delta_to_business_as_usual_kwh   0.000000
+               district_energy_grid_shape_quality_peak_daily_average_to_business_as_usual_ratio   1.000000
+            district_energy_grid_shape_quality_peak_all_time_average_to_business_as_usual_ratio   1.000000
+district_energy_grid_shape_quality_load_factor_penalty_daily_average_to_business_as_usual_ratio   1.000000
