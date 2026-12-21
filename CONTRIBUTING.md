@@ -337,3 +337,8 @@ You can use AI coding assistants to draft code, tests or documentation. You
 review, understand and verify every change before you submit it, and every
 commit carries your own sign-off. Write the pull request description for human
 reviewers, without the working notes, temporary paths or logs of the assistant.
+
+A person answers for every contribution. We close pull requests, and may hide
+reviews and comments, that an AI tool posts on its own, without a person who has
+read and checked them. An AI tool cannot sign off a commit: the sign-off is a
+person's statement.
