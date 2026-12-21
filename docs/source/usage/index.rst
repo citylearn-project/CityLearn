@@ -34,9 +34,13 @@ explains how.
      - The ``rl`` extra; Stable Baselines3 for one section; EnergyPlus and
        the ``end_use_load_profiles`` extra for the last one
    * - :doc:`p2p_market`
-     - The peer-to-peer market: run the built-in auction and write your own
-       clearing rule.
-     - Nothing more
+      - The peer-to-peer market: run the built-in auction and write your own
+        clearing rule.
+      - Nothing more
+   * - :doc:`demand_response`
+      - A demand-response request: write the file, answer it with the
+        batteries and read the settlement.
+      - Nothing more
    * - :doc:`rl_training`
      - Train a reinforcement learning controller with Stable Baselines3, test
        it on days it has not seen and compare it with business as usual.
@@ -60,6 +64,7 @@ explains how.
    load_environment
    agents
    p2p_market
+   demand_response
    rl_training
    rllib_training
    cli

@@ -924,6 +924,21 @@ def test_p2p_market_page_shows_what_the_example_prints(monkeypatch, tmp_path, ca
     assert page.count("literalinclude:: ../../../examples/p2p_market_auction.out") == 2
 
 
+def test_demand_response_page_shows_what_the_example_prints(monkeypatch, tmp_path, capsys):
+    import runpy
+
+    example = ROOT / "examples/demand_response.py"
+    documented = printed_values(example.with_suffix(".out").read_text(encoding="utf-8"))
+    monkeypatch.chdir(tmp_path)
+    runpy.run_path(str(example), run_name="__main__")
+    printed = printed_values(capsys.readouterr().out)
+    assert printed.keys() == documented.keys()
+    for name, value in documented.items():
+        assert printed[name] == pytest.approx(value, rel=1.0e-5, abs=1.0e-6), name
+    page = (ROOT / "docs/source/usage/demand_response.rst").read_text(encoding="utf-8")
+    assert "literalinclude:: ../../../examples/demand_response.out" in page
+
+
 GETTING_HELP_URL = "https://www.citylearn.net/getting_help.html"
 
 
