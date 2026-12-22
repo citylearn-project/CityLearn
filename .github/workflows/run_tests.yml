@@ -252,8 +252,8 @@ jobs:
           python -c "import glob, subprocess, sys; subprocess.check_call([sys.executable, '-m', 'pip', 'install', *glob.glob('citylearn-wheel/*.whl')])"
           python -m pip check
           python -m pip list
-          # PyTorch and scikit-learn are optional extras, so the core installation must not pull them in.
-          python -c "import importlib.util as u, sys; extra = [m for m in ('torch', 'sklearn') if u.find_spec(m)]; sys.exit(f'core install pulled in {extra}' if extra else 0)"
+          # PyTorch, scikit-learn, Stable Baselines3 and Ray are optional extras, so the core installation must not pull them in.
+          python -c "import importlib.util as u, sys; extra = [m for m in ('torch', 'sklearn', 'stable_baselines3', 'ray') if u.find_spec(m)]; sys.exit(f'core install pulled in {extra}' if extra else 0)"
 
       - name: Run a simulation and export from the installed package
         working-directory: ${{ runner.temp }}

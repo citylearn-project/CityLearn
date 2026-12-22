@@ -663,7 +663,7 @@ def main():
     subparser_simulate.add_argument('-a', '--agent_name', dest='agent_name', default='citylearn.agents.baseline.BusinessAsUsualAgent', type=str, help=(
         'Name path to agent. Currently only compatible with internally defined CityLearn agents in `citylearn.agents`, '
         'user-defined agents that inherit from `citylearn.agents.base.Agent` and use the same interface as it, and agents '
-        'provided by stable-baselines3. To use stable-baselines3 agents, make sure to run `pip install "stable-baselines3>=2.4"` '
+        'provided by stable-baselines3. To use stable-baselines3 agents, make sure to run `pip install "citylearn[sb3]"` '
         'before using the `simulate` command.'))
     subparser_simulate.add_argument('-ke', '--env_kwargs', dest='env_kwargs', type=json.loads, help=(
         'Initialization parameters for `citylearn.citylearn.CityLearnEnv`.'))

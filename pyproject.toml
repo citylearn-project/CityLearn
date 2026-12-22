@@ -36,6 +36,10 @@ pysam = ["nrel-pysam"]
 dynamics = ["torch"]
 # The bundled SAC and MARLISA controllers.
 rl = ["torch", "scikit-learn"]
+# Stable Baselines3 wrapper and CLI integration.
+sb3 = ["stable-baselines3>=2.4"]
+# Ray RLlib single-agent and multi-agent wrappers.
+rllib = ["ray[rllib]"]
 # Only citylearn.end_use_load_profiles (building new datasets from EULP/EnergyPlus) needs these.
 end_use_load_profiles = ["doe_xstock>=2.0.0", "openstudio<=3.11.0", "eppy", "torch", "scikit-learn"]
 

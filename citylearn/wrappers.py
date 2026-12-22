@@ -1252,9 +1252,9 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
     def __init__(self, env_config: Mapping[str, Any]):
         if MultiAgentEnv == Env:
             raise ImportError(
-                'RLlibMultiAgentEnv needs Ray RLlib, which CityLearn does not install. Install a Ray release that '
-                'supports your Python and gymnasium versions, for example: pip install "ray[rllib]". See '
-                'https://docs.ray.io/en/latest/rllib/index.html.'
+                'RLlibMultiAgentEnv needs Ray RLlib, which is an optional dependency of CityLearn. '
+                'Install it with: pip install "citylearn[rllib]". See '
+                'https://docs.ray.io/en/latest/rllib/index.html for supported Python and gymnasium versions.'
             )
         
         else:

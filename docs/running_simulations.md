@@ -386,7 +386,8 @@ not the whole dataset.
 
 A Stable Baselines3 agent needs its policy in the agent arguments, and the
 environment wrapped into one flat observation and action vector, which
-requires a central agent. It also needs `stable-baselines3>=2.4`. This command
+requires a central agent. It also needs the `sb3` extra
+(`python -m pip install "citylearn[sb3]"`). This command
 trains SAC for five daily episodes on the first week and evaluates it on the
 first training episode:
 
