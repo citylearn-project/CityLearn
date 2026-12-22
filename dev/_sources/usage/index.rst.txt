@@ -37,6 +37,10 @@ explains how.
      - The peer-to-peer market: run the built-in auction and write your own
        clearing rule.
      - Nothing more
+   * - :doc:`ev_charging`
+     - Charge electric vehicles when electricity is cheap, and compare their
+       KPIs with business as usual.
+     - Nothing more
    * - :doc:`changing_members`
      - Add a building to a community partway through an episode and watch the
        observation tables change.
@@ -64,6 +68,7 @@ explains how.
    load_environment
    agents
    p2p_market
+   ev_charging
    changing_members
    rl_training
    rllib_training
