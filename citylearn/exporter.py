@@ -10,7 +10,7 @@ import glob
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, TYPE_CHECKING, Union
+from typing import Any, Dict, List, Mapping, Optional, Tuple, TYPE_CHECKING, Union
 
 import numpy as np
 
@@ -52,12 +52,15 @@ class EpisodeExporter:
         # Files that `render` has saved rows for since the last reset, and those of them that still hold an earlier run.
         self._rendered_files = set()
         self._outdated_files = set()
+        # Column names, size in bytes and modification time in ns of each CSV file after its last write.
+        self._csv_headers: Dict[Path, Tuple[List[str], int, int]] = {}
 
     def start_run(self):
         """Let the run that begins replace the files of an earlier run of the same episode."""
 
         self._rendered_files.clear()
         self._outdated_files.clear()
+        self._csv_headers.clear()
 
     def _remove_export(self, filename: str):
         """Discard the time series written earlier under `filename`, with its Parquet parts."""
@@ -696,12 +699,10 @@ class EpisodeExporter:
                 writer.writeheader()
                 for row in rows:
                     writer.writerow({field: row.get(field, '') for field in fieldnames})
+            self._remember_csv_header(file_path, fieldnames)
             return
 
-        with file_path.open('r', newline='', encoding='utf-8') as csvfile:
-            reader = csv.DictReader(csvfile)
-            existing_fieldnames = reader.fieldnames or []
-
+        existing_fieldnames = self._csv_fieldnames(file_path)
         missing_fieldnames = [field for field in buffered_fieldnames if field not in existing_fieldnames]
         if missing_fieldnames:
             with file_path.open('r', newline='', encoding='utf-8') as csvfile:
@@ -715,12 +716,36 @@ class EpisodeExporter:
                     writer.writerow({field: row.get(field, '') for field in extended_fieldnames})
                 for row in rows:
                     writer.writerow({field: row.get(field, '') for field in extended_fieldnames})
+            self._remember_csv_header(file_path, extended_fieldnames)
             return
 
         with file_path.open('a', newline='', encoding='utf-8') as csvfile:
             writer = csv.DictWriter(csvfile, fieldnames=existing_fieldnames)
             for row in rows:
                 writer.writerow({field: row.get(field, '') for field in existing_fieldnames})
+        self._remember_csv_header(file_path, existing_fieldnames)
+
+    def _remember_csv_header(self, file_path: Path, fieldnames: List[str]):
+        status = file_path.stat()
+        self._csv_headers[file_path] = (fieldnames, status.st_size, status.st_mtime_ns)
+
+    def _csv_fieldnames(self, file_path: Path) -> List[str]:
+        """Return the column names of the existing CSV file `file_path`.
+
+        ``render_mode='during'`` appends one row to every file at each step. To open each file only once for that,
+        the names are read from the file only when something else has changed it since the last write. A change that
+        keeps both the size and the modification time of the file is not noticed.
+        """
+
+        cached = self._csv_headers.get(file_path)
+        if cached is not None:
+            fieldnames, size_bytes, modified_ns = cached
+            status = file_path.stat()
+            if (status.st_size, status.st_mtime_ns) == (size_bytes, modified_ns):
+                return fieldnames
+
+        with file_path.open('r', newline='', encoding='utf-8') as csvfile:
+            return list(csv.DictReader(csvfile).fieldnames or [])
 
     def _write_parquet_rows(self, filename: str, rows: List[Mapping[str, Any]]):
         env = self.env
