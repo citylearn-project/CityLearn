@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import defaultdict
 import csv
 import datetime
+import glob
 import logging
 import os
 from pathlib import Path
@@ -48,6 +49,32 @@ class EpisodeExporter:
     def __init__(self, env: "CityLearnEnv"):
         self.env = env
         self._chunk_counters = defaultdict(int)
+        # Files that `render` has saved rows for since the last reset, and those of them that still hold an earlier run.
+        self._rendered_files = set()
+        self._outdated_files = set()
+
+    def start_run(self):
+        """Let the run that begins replace the files of an earlier run of the same episode."""
+
+        self._rendered_files.clear()
+        self._outdated_files.clear()
+
+    def _remove_export(self, filename: str):
+        """Discard the time series written earlier under `filename`, with its Parquet parts."""
+
+        file_path = Path(self.env.new_folder_path) / filename
+
+        if self._render_file_format() != 'parquet':
+            # The file is emptied, because Windows does not delete a file that a reader has open.
+            if file_path.exists():
+                file_path.write_bytes(b'')
+            return
+
+        for part in file_path.parent.glob(f"{glob.escape(file_path.stem)}_part*.parquet"):
+            if part.stem.rpartition('_part')[2].isdecimal():
+                part.unlink()
+
+        self._chunk_counters[str(file_path)] = 0
 
     def _render_file_format(self) -> str:
         value = str(getattr(self.env, 'render_file_format', 'csv') or 'csv').strip().lower()
@@ -252,12 +279,7 @@ class EpisodeExporter:
         executed_time_steps = int(result.time_step)
         filename = self._export_filename(f"exported_data_business_as_usual_ep{episode_num}.csv")
         file_path = Path(env.new_folder_path) / filename
-        if file_path.exists():
-            file_path.unlink()
-        if self._render_file_format() == 'parquet':
-            for part in file_path.parent.glob(f"{file_path.stem}_part*.parquet"):
-                part.unlink()
-            self._chunk_counters[str(file_path)] = 0
+        self._remove_export(filename)
         file_path.parent.mkdir(parents=True, exist_ok=True)
 
         fieldnames = [
@@ -295,7 +317,7 @@ class EpisodeExporter:
             self.write_render_rows(filename, rows)
             return
 
-        with file_path.open('w', newline='') as csvfile:
+        with file_path.open('w', newline='', encoding='utf-8') as csvfile:
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
             writer.writeheader()
 
@@ -487,13 +509,9 @@ class EpisodeExporter:
         def append_row(filename: str, row: Mapping[str, Any]):
             filename = self._export_filename(filename)
             if filename not in prepared_files:
-                file_path = Path(env.new_folder_path) / filename
-                if file_path.exists():
-                    file_path.unlink()
-                if self._render_file_format() == 'parquet':
-                    for part in file_path.parent.glob(f"{file_path.stem}_part*.parquet"):
-                        part.unlink()
-                    self._chunk_counters[str(file_path)] = 0
+                self._remove_export(filename)
+                # Rows of a manual `render()` that are not written yet are part of the export below.
+                env._render_buffer.pop(filename, None)
                 prepared_files.add(filename)
             rows = rows_by_filename[filename]
             rows.append(row)
@@ -593,6 +611,10 @@ class EpisodeExporter:
         env = self.env
         filename = self._export_filename(filename)
 
+        if filename not in self._rendered_files:
+            self._rendered_files.add(filename)
+            self._outdated_files.add(filename)
+
         if self._render_file_format() == 'parquet':
             env._render_buffer[filename].append(dict(data))
             if len(env._render_buffer[filename]) >= self._render_chunk_size():
@@ -640,8 +662,9 @@ class EpisodeExporter:
             for filename, rows in list(env._render_buffer.items()):
                 if rows:
                     self.write_render_rows(filename, rows)
+                # After the write, so that the next flush writes the rows that an error leaves behind.
+                del env._render_buffer[filename]
         finally:
-            env._render_buffer.clear()
             env._buffer_render = original_buffer_state
             env._defer_render_flush = original_defer
 
@@ -655,6 +678,11 @@ class EpisodeExporter:
         if not rows:
             return
 
+        if filename in self._outdated_files:
+            # In this order, so that a later write tries again when a reader prevents the removal.
+            self._remove_export(filename)
+            self._outdated_files.discard(filename)
+
         buffered_fieldnames = list(dict.fromkeys(field for row in rows for field in row.keys()))
 
         if self._render_file_format() == 'parquet':
@@ -663,24 +691,24 @@ class EpisodeExporter:
 
         if not file_path.exists():
             fieldnames = buffered_fieldnames
-            with file_path.open('w', newline='') as csvfile:
+            with file_path.open('w', newline='', encoding='utf-8') as csvfile:
                 writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
                 writer.writeheader()
                 for row in rows:
                     writer.writerow({field: row.get(field, '') for field in fieldnames})
             return
 
-        with file_path.open('r', newline='') as csvfile:
+        with file_path.open('r', newline='', encoding='utf-8') as csvfile:
             reader = csv.DictReader(csvfile)
             existing_fieldnames = reader.fieldnames or []
 
         missing_fieldnames = [field for field in buffered_fieldnames if field not in existing_fieldnames]
         if missing_fieldnames:
-            with file_path.open('r', newline='') as csvfile:
+            with file_path.open('r', newline='', encoding='utf-8') as csvfile:
                 reader = csv.DictReader(csvfile)
                 existing_rows = list(reader)
             extended_fieldnames = [*existing_fieldnames, *missing_fieldnames]
-            with file_path.open('w', newline='') as csvfile:
+            with file_path.open('w', newline='', encoding='utf-8') as csvfile:
                 writer = csv.DictWriter(csvfile, fieldnames=extended_fieldnames)
                 writer.writeheader()
                 for row in existing_rows:
@@ -689,7 +717,7 @@ class EpisodeExporter:
                     writer.writerow({field: row.get(field, '') for field in extended_fieldnames})
             return
 
-        with file_path.open('a', newline='') as csvfile:
+        with file_path.open('a', newline='', encoding='utf-8') as csvfile:
             writer = csv.DictWriter(csvfile, fieldnames=existing_fieldnames)
             for row in rows:
                 writer.writerow({field: row.get(field, '') for field in existing_fieldnames})
