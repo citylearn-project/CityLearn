@@ -477,6 +477,14 @@
 <li class="toctree-l4"><a class="reference internal" href="load_environment.html#From-a-schema-in-memory">From a schema in memory</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="read_kpis.html">Read the KPI table and scorecard</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="read_kpis.html#start-with-the-community-rows">Start with the community rows</a></li>
+<li class="toctree-l4"><a class="reference internal" href="read_kpis.html#read-a-ratio">Read a ratio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="read_kpis.html#know-which-reference-you-compare-with">Know which reference you compare with</a></li>
+<li class="toctree-l4"><a class="reference internal" href="read_kpis.html#decide-whether-a-number-is-good">Decide whether a number is good</a></li>
+<li class="toctree-l4"><a class="reference internal" href="read_kpis.html#read-the-scorecard">Read the scorecard</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="agents.html">Controller examples</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="agents.html#The-controllers-of-CityLearn">The controllers of CityLearn</a></li>
 <li class="toctree-l4"><a class="reference internal" href="agents.html#Other-reinforcement-learning-libraries">Other reinforcement learning libraries</a></li>
@@ -1450,48 +1458,53 @@ explains how.</p>
 from a schema file and from a schema in memory.</p></td>
 <td><p>Nothing more</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="custom_controller.html"><span class="doc">Write your own controller</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="read_kpis.html"><span class="doc">Read the KPI table and scorecard</span></a></p></td>
+<td><p>Six rows of the KPI table and the scorecard of one run: what a ratio
+means and when a number is good.</p></td>
+<td><p>Nothing more</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="custom_controller.html"><span class="doc">Write your own controller</span></a></p></td>
 <td><p>A controller of your own, written from a simple rule. Part of the Get
 started guide.</p></td>
 <td><p>Nothing more</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="agents.html"><span class="doc">Controller examples</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="agents.html"><span class="doc">Controller examples</span></a></p></td>
 <td><p>The controllers that come with CityLearn, from no control to
 multi-agent reinforcement learning, how to use other libraries and how
 to build a new dataset.</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">rl</span></code> extra; Stable Baselines3 for one section; EnergyPlus and
 the <code class="docutils literal notranslate"><span class="pre">end_use_load_profiles</span></code> extra for the last one</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="p2p_market.html"><span class="doc">Run a peer-to-peer market</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="p2p_market.html"><span class="doc">Run a peer-to-peer market</span></a></p></td>
 <td><p>The peer-to-peer market: run the built-in auction and write your own
 clearing rule.</p></td>
 <td><p>Nothing more</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ev_charging.html"><span class="doc">Charge electric vehicles by price</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ev_charging.html"><span class="doc">Charge electric vehicles by price</span></a></p></td>
 <td><p>Charge electric vehicles when electricity is cheap, and compare their
 KPIs with business as usual.</p></td>
 <td><p>Nothing more</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="changing_members.html"><span class="doc">Add a member mid-episode</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="changing_members.html"><span class="doc">Add a member mid-episode</span></a></p></td>
 <td><p>Add a building to a community partway through an episode and watch the
 observation tables change.</p></td>
 <td><p>Nothing more</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="rl_training.html"><span class="doc">Train and evaluate a reinforcement learning controller</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="rl_training.html"><span class="doc">Train and evaluate a reinforcement learning controller</span></a></p></td>
 <td><p>Train a reinforcement learning controller with Stable Baselines3, test
 it on days it has not seen and compare it with business as usual.</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">rl</span></code> extra and Stable Baselines3</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="rllib_training.html"><span class="doc">Train a controller with RLlib</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="rllib_training.html"><span class="doc">Train a controller with RLlib</span></a></p></td>
 <td><p>Train controllers with Ray RLlib, one for the whole community or one
 for each building.</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">rl</span></code> extra and <code class="docutils literal notranslate"><span class="pre">ray[rllib]</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="cli.html"><span class="doc">The command line</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="cli.html"><span class="doc">The command line</span></a></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">citylearn</span></code> command and its help.</p></td>
 <td><p>Nothing more</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="tutorials.html"><span class="doc">Longer tutorial</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="tutorials.html"><span class="doc">Longer tutorial</span></a></p></td>
 <td><p>A longer tutorial on the ideas behind building control and
 reinforcement learning.</p></td>
 <td><p>Its own instructions</p></td>
