@@ -23,6 +23,10 @@ explains how.
      - The three ways to create a community: by the name of a public dataset,
        from a schema file and from a schema in memory.
      - Nothing more
+   * - :doc:`read_kpis`
+     - Six rows of the KPI table and the scorecard of one run: what a ratio
+       means and when a number is good.
+     - Nothing more
    * - :doc:`custom_controller`
      - A controller of your own, written from a simple rule. Part of the Get
        started guide.
@@ -66,6 +70,7 @@ explains how.
    :maxdepth: 1
 
    load_environment
+   read_kpis
    agents
    p2p_market
    ev_charging
