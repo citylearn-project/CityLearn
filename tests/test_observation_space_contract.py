@@ -185,3 +185,55 @@ def test_entity_meta_is_declared():
 
     finally:
         env.close()
+
+
+def test_setting_an_observation_space_reads_the_series_once(monkeypatch):
+    building = _env('citylearn_challenge_2022_phase_all_plus_evs', 0, 24, 'flat', False).buildings[0]
+    limits_data = type(building)._get_observation_space_limits_data
+    calls = []
+    monkeypatch.setattr(
+        type(building), '_get_observation_space_limits_data', lambda self: calls.append(self) or limits_data(self))
+
+    building.observation_space = building.observation_space
+
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize('dataset', ['citylearn_challenge_2022_phase_all_plus_evs', 'pt_rec_4'])
+def test_stored_periodic_limits_replace_each_cyclic_observation_by_its_cosine_and_sine(dataset):
+    building = _env(dataset, 0, 24, 'flat', False).buildings[0]
+    delta = building.observation_space_limit_delta = 0.5
+    plain = building.non_periodic_normalized_observation_space_limits
+    cyclic = building.get_periodic_observation_metadata()
+    assert {'hour', 'day_type', 'month'} <= set(cyclic) & set(plain[0])
+
+    for stored, limits, extreme, sign in zip(
+        building.periodic_normalized_observation_space_limits, plain, (np.min, np.max), (-1.0, 1.0),
+    ):
+        expected = {}
+        for name, limit in limits.items():
+            if name in cyclic:
+                values = np.array(list(cyclic[name]))
+                angle = 2.0*np.pi*values/(values.max() + (values.min() == 0))
+                expected[f'{name}_cos'] = extreme(np.cos(angle)) + sign*delta
+                expected[f'{name}_sin'] = extreme(np.sin(angle)) + sign*delta
+            else:
+                expected[name] = limit
+
+        assert list(stored) == list(expected)
+        # A dataset without an indoor temperature has NaN limits for it.
+        np.testing.assert_allclose(list(stored.values()), list(expected.values()), rtol=0.0, atol=1e-12)
+
+
+def test_a_subclass_can_set_the_limits_of_the_encoded_observations(monkeypatch):
+    building = _env('citylearn_challenge_2022_phase_all_plus_evs', 0, 24, 'flat', False).buildings[0]
+
+    class WiderBuilding(type(building)):
+        def estimate_observation_space_limits(self, include_all=None, periodic_normalization=None):
+            low, high = super().estimate_observation_space_limits(include_all, periodic_normalization)
+            return {k: -2.0 if k.endswith('_cos') else v for k, v in low.items()}, high
+
+    monkeypatch.setattr(building, '__class__', WiderBuilding)
+    building.observation_space = building.observation_space
+
+    assert building.periodic_normalized_observation_space_limits[0]['hour_cos'] == -2.0
