@@ -1048,7 +1048,7 @@ rows from 0.
 | `simulate_power_outage` | bool | `false` | Simulate grid outages for this building. Without it the `power_outage` observation is always 0. | `simulate_power_outage` |
 | `stochastic_power_outage` | bool | `false` | Draw outages from `stochastic_power_outage_model` instead of the `power_outage` column. | |
 | `stochastic_power_outage_model.type` | import path | `citylearn.power_outage.PowerOutage` | The default model makes each step an outage with probability 0.5. Use `citylearn.power_outage.ReliabilityMetricsPowerOutage` for realistic outages. | |
-| `stochastic_power_outage_model.attributes` | object | `{}` | For `ReliabilityMetricsPowerOutage`: `saifi` (interruptions per year, 1.436), `caidi` (minutes per interruption, 331.2), `start_time_steps` (allowed start steps within a day, default all), `random_seed`. | |
+| `stochastic_power_outage_model.attributes` | object | `{}` | For `ReliabilityMetricsPowerOutage`: `saifi` (interruptions per year, 1.436), `caidi` (minutes per interruption, 331.2), `start_time_steps` (allowed start steps within a day, counted from the first time step of the dataset, default all), `random_seed`. | |
 | `vehicle_to_building` | bool | `false` | Let a connected EV discharge to the building during an outage, up to the islanded load that PV and the battery leave uncovered. The charger needs `max_discharging_power` above 0. The discharge can take the vehicle below its required departure SOC. | |
 
 During an outage the building is islanded: it is supplied by PV, the battery, thermal storage and (with
