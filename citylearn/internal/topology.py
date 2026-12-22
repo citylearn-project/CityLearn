@@ -232,6 +232,7 @@ class CityLearnTopologyService:
         for member_id in self._member_order:
             building = self._member_pool[member_id]
             snapshot = self._initial_building_structures[member_id]
+            chargers_changed = tuple(building.electric_vehicle_chargers or []) != snapshot.electric_vehicle_chargers
             building.electric_vehicle_chargers = list(snapshot.electric_vehicle_chargers)
             building.deferrable_appliances = list(snapshot.deferrable_appliances)
             building.pv = snapshot.pv
@@ -239,6 +240,10 @@ class CityLearnTopologyService:
 
             for key, value in snapshot.building_override_values.items():
                 setattr(building, key, deepcopy(value))
+
+            if chargers_changed:
+                # The events of the last episode also changed which phase each charger is connected to.
+                self._reread_charging_constraints(building)
 
             building.observation_metadata = dict(snapshot.observation_metadata)
             building.action_metadata = dict(snapshot.action_metadata)
@@ -940,6 +945,9 @@ class CityLearnTopologyService:
                 continue
             seen.add(id(obj))
             for key, values in vars(obj).items():
+                if key.startswith('_archived_storage'):
+                    # The series of replaced batteries are part of `storage_prefix`.
+                    continue
                 is_flow = key in ('_charging_constraint_violation_history', '_charging_total_power_history_kw') or any(
                     token in key for token in ('electricity_consumption', 'solar_generation',
                     'energy_balance', 'energy_from_', 'energy_to_', 'power_outage_signal', 'pv_curtailment'))
@@ -1272,6 +1280,16 @@ class CityLearnTopologyService:
 
         raise ValueError(f"Source electrical storage was not found in member '{source_building.name}'.")
 
+    @staticmethod
+    def _reread_charging_constraints(building: Building):
+        """Derive the charging limits and the phase of each charger again from the building's present chargers."""
+
+        building._initialize_charging_constraints(
+            getattr(building, '_charging_constraints_config', {}) or {},
+            electrical_service=getattr(building, '_electrical_service_config', {}) or {},
+            electrical_storage_phase_connection=getattr(building, '_electrical_storage_phase_connection', None),
+        )
+
     def _refresh_building_after_mutation(self, building: Building):
         self._bind_building_runtime_context(building)
 
@@ -1284,11 +1302,7 @@ class CityLearnTopologyService:
             violation_history = building._charging_constraint_violation_history
             total_power_history = building._charging_total_power_history_kw
             phase_power_history = building._charging_phase_power_history_kw
-            building._initialize_charging_constraints(
-                getattr(building, '_charging_constraints_config', {}) or {},
-                electrical_service=getattr(building, '_electrical_service_config', {}) or {},
-                electrical_storage_phase_connection=getattr(building, '_electrical_storage_phase_connection', None),
-            )
+            self._reread_charging_constraints(building)
             building._charging_constraint_violation_history = violation_history
             building._charging_total_power_history_kw = total_power_history
             building._charging_phase_power_history_kw = {
