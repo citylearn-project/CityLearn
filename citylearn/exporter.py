@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import defaultdict
 import csv
 import datetime
+from types import SimpleNamespace
 import logging
 import os
 from pathlib import Path
@@ -899,6 +900,15 @@ class EpisodeExporter:
             buildings = list(getattr(env, '_all_buildings', None) or getattr(env, 'buildings', None) or [])
             simulation = getattr(buildings[0], 'energy_simulation', None) if buildings else None
             axis = getattr(env, '_time_axis', None)
+            # Derive the date from the whole dataset's calendar columns, not the loaded
+            # window's: a window that starts past row 0 carries too little calendar
+            # information for the year and the day of the month (#616).
+            full_calendar = getattr(env, '_export_calendar', None)
+            if full_calendar is not None and env._render_start_date_given is None and len(full_calendar):
+                simulation = SimpleNamespace(
+                    **{column: full_calendar[column].to_numpy() for column in full_calendar.columns},
+                    time_step_offset=0,
+                )
             origin = calendar_export_origin(
                 simulation, env.seconds_per_time_step, start_date=env._render_start_date_given,
                 timezone=getattr(axis, 'timezone', None),
