@@ -375,3 +375,23 @@ def test_rule_engine_resolves_ev_names_once_per_layout(monkeypatch):
     agent._attach(None)
     env.step(agent.predict([]))
     assert len(calls) == 2*counts[0]
+
+
+@pytest.mark.parametrize('dataset', [
+    'citylearn_three_phase_electrical_service_demo',
+    'citylearn_three_phase_dynamic_topology_demo',
+])
+def test_reference_starts_from_the_arrival_soc_recorded_before_the_episode(dataset):
+    # An EV connects at step 334, and its charger file gives the arrival SOC on the incoming row 333 only.
+    start = 334
+    env = CityLearnEnv(dataset, random_seed=0, simulation_start_time_step=0, simulation_end_time_step=start + 11,
+                       episode_time_steps=[(start, start + 11)])
+    agent = BusinessAsUsualAgent(env)
+    observations, _ = env.reset()
+
+    while not (env.terminated or env.truncated):
+        observations, *_ = env.step(agent.predict(observations, deterministic=True))
+
+    kpis = env.evaluate_v2()
+    ratio = 'district_energy_grid_ratio_to_business_as_usual_import_total_ratio'
+    assert kpis.loc[kpis['cost_function'] == ratio, 'value'].astype(float).item() == pytest.approx(1.0)
