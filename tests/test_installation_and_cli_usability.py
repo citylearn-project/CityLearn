@@ -95,7 +95,7 @@ def test_parquet_dataset_without_pyarrow_fails_before_downloading(monkeypatch):
 
 @pytest.mark.use_real_dataset_resolution
 def test_offline_error_with_an_empty_cache_explains_how_to_get_data(monkeypatch, tmp_path):
-    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
+    monkeypatch.setattr('citylearn.data.user_cache_dir', lambda **kwargs: str(tmp_path / 'cache'))
     monkeypatch.setattr(DataSet, 'local_datasets_directories', property(lambda self: []))
 
     with pytest.raises(OfflineDataError) as error:

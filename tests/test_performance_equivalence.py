@@ -3,6 +3,7 @@
 
 """The performance changes of #257 must give the same results as the code they replaced, bit for bit."""
 
+import hashlib
 import itertools
 import json
 import os
@@ -169,7 +170,10 @@ def test_large_state_product_is_not_materialized():
     assert combinations[123456789] == (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 
-def test_input_digest_cache_reuses_unchanged_files_and_rehashes_changed_ones(tmp_path, monkeypatch):
+@pytest.fixture
+def digested_input(tmp_path, monkeypatch):
+    """An input file last modified ten seconds ago, that time, and the list of the files that get hashed."""
+
     path = tmp_path / 'input.csv'
     path.write_text('a,b\n1,2\n')
     old = time.time_ns() - 10_000_000_000
@@ -180,17 +184,36 @@ def test_input_digest_cache_reuses_unchanged_files_and_rehashes_changed_ones(tmp
     monkeypatch.setattr(temporal, '_DIGEST_CACHE', {})
     # os.utime sets the change time to now, which the age rule would treat as a fresh write.
     monkeypatch.setattr(temporal, '_DIGEST_CACHE_MIN_AGE_NS', 0)
+    return path, old, calls
+
+
+def _digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_input_digest_cache_reuses_unchanged_files_and_rehashes_changed_ones(digested_input):
+    path, _, calls = digested_input
 
     first = temporal.cached_sha256(path)
-    assert temporal.cached_sha256(path) == first == original(path)
+    assert temporal.cached_sha256(path) == first == _digest(path)
     assert len(calls) == 1
 
-    # Same size and modification time: the change time still tells the files apart once the clock has ticked
-    # (within one tick, the age rule keeps a file from being cached at all, see the next test).
+    path.write_text('a,b\n1,3\n')
+    assert temporal.cached_sha256(path) == _digest(path) != first
+    assert len(calls) == 2
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='Windows reports the creation time of a file as its change time')
+def test_input_digest_cache_rehashes_a_change_that_keeps_size_and_modification_time(digested_input):
+    path, old, calls = digested_input
+    first = temporal.cached_sha256(path)
+
+    # The change time still tells the files apart once the clock has ticked (within one tick, the age rule keeps a
+    # file from being cached at all, see the next test).
     time.sleep(0.05)
     path.write_text('a,b\n1,3\n')
     os.utime(path, ns=(old, old))
-    assert temporal.cached_sha256(path) == original(path) != first
+    assert temporal.cached_sha256(path) == _digest(path) != first
     assert len(calls) == 2
 
 

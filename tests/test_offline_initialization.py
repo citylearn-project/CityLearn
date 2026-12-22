@@ -26,7 +26,7 @@ def test_offline_initialization_uses_local_dataset_name_without_network(tmp_path
     dataset_dir = local_datasets_root / dataset_name
     local_datasets_root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(MINUTE_SCHEMA.parent, dataset_dir)
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr("citylearn.data.user_cache_dir", lambda **kwargs: str(tmp_path / "cache"))
     monkeypatch.setenv("CITYLEARN_LOCAL_DATASETS_PATH", str(local_datasets_root))
     monkeypatch.setattr(DataSet, "get_requests_session", staticmethod(_raise_if_network_used))
 
@@ -39,7 +39,7 @@ def test_offline_initialization_uses_local_dataset_name_without_network(tmp_path
 def test_offline_initialization_raises_clear_error_for_missing_dataset(tmp_path, monkeypatch):
     local_datasets_root = tmp_path / "datasets"
     local_datasets_root.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr("citylearn.data.user_cache_dir", lambda **kwargs: str(tmp_path / "cache"))
     monkeypatch.setenv("CITYLEARN_LOCAL_DATASETS_PATH", str(local_datasets_root))
     monkeypatch.setattr(DataSet, "get_requests_session", staticmethod(_raise_if_network_used))
 
@@ -48,7 +48,7 @@ def test_offline_initialization_raises_clear_error_for_missing_dataset(tmp_path,
 
 
 def test_offline_initialization_skips_sizing_data_when_autosize_disabled(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr("citylearn.data.user_cache_dir", lambda **kwargs: str(tmp_path / "cache"))
     monkeypatch.setattr(DataSet, "get_requests_session", staticmethod(_raise_if_network_used))
 
     def _unexpected_pv(*args, **kwargs):
