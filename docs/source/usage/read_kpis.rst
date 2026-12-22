@@ -77,7 +77,7 @@ also a share.
 Know which reference you compare with
 *************************************
 
-A cost on its own doesn't tell you much. You need something to compare it against
+A cost on its own does not tell you much. You need something to compare it against
 to know whether your results are actually good or bad. CityLearn provides two
 reference points for this.
 
@@ -90,7 +90,7 @@ as they are plugged in until they are full, and appliances start as soon as they
 can. It does not look at electricity prices or plan ahead.
 
 You might notice that the cost ratio to business as usual is exactly 1 and wonder
-if something went wrong. It hasn't. This example uses the same simple controller,
+if something went wrong. It has not. This example uses the same simple controller,
 ``BusinessAsUsualAgent``, as its reference, so both runs cost the same. When you
 replace it with your own controller, the ratio shows whether yours costs less
 than business as usual.
