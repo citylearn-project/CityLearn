@@ -465,6 +465,72 @@ def test_price_grid_and_uniform_double_auction_edge_cases():
     assert q_alone["p1"] == 0.0
 
 
+def _clear_auction(bids, participants=None):
+    names = list(bids)
+    return UniformDoubleAuction(price_step=0.01, grid_export_price=0.04, bid_levels=2, participants=participants).clear(
+        bids_by_building=bids,
+        grid_import_prices=dict.fromkeys(names, 0.20),
+        grid_export_prices=dict.fromkeys(names, 0.04),
+        building_names=names,
+        time_step=1,
+    )
+
+
+def _maximum_volume_kwh(bids, participants, price_grid):
+    """Largest volume over the grid prices when each participant's orders are netted at each price."""
+    owner = {name: pid for pid, members in (participants or {}).items() for name in members}
+    volumes = []
+    for price in price_grid:
+        net = {}
+        for name, steps in bids.items():
+            pid = owner.get(name, name)
+            stands = [q for q, limit in steps if (limit >= price - 1e-9 if q > 0.0 else limit <= price + 1e-9)]
+            net[pid] = net.get(pid, 0.0) + sum(stands)
+        volumes.append(min(sum(max(q, 0.0) for q in net.values()), sum(max(-q, 0.0) for q in net.values())))
+    return max(volumes)
+
+
+def test_buy_and_sell_orders_of_one_participant_on_one_price_level_offset_at_that_price_only():
+    # Below 0.20 only member A's order stands, so the team buys from C.
+    team = _clear_auction({"A": [(4.0, 0.20)], "B": [(-4.0, 0.20)], "C": [(-4.0, 0.04)]}, {"team": ["A", "B"]})
+    assert team.volume_kwh == pytest.approx(4.0)
+    assert team.price < 0.20
+    assert team.building_quantities_kwh == pytest.approx({"A": 4.0, "B": 0.0, "C": -4.0})
+
+    # C covers half of the team's 6 kWh. A and D share it by their orders, and B, whose order does not stand, sells nothing.
+    rationed = _clear_auction(
+        {"A": [(4.0, 0.20)], "B": [(-3.0, 0.20)], "D": [(2.0, 0.20)], "C": [(-3.0, 0.04)]}, {"team": ["A", "B", "D"]})
+    assert rationed.building_quantities_kwh == pytest.approx({"A": 2.0, "B": 0.0, "D": 1.0, "C": -3.0})
+
+    # Above 0.10 only the sell order of building A stands, so A sells to C.
+    building = _clear_auction({"A": [(3.0, 0.10), (-3.0, 0.10)], "C": [(3.0, 0.20)]})
+    assert building.volume_kwh == pytest.approx(3.0)
+    assert building.price > 0.10
+    assert building.building_quantities_kwh == pytest.approx({"A": -3.0, "C": 3.0})
+
+
+def test_auction_clears_the_maximum_volume_for_random_orders_of_teams_and_buildings():
+    rng = np.random.default_rng(20261222)
+    for trial in range(300):
+        names = [f"B{i}" for i in range(int(rng.integers(3, 6)))]
+        participants = {"team": names[:2]} if trial % 2 else None
+        bids = {
+            name: [
+                (float(rng.choice([-1.0, 1.0]) * rng.uniform(0.5, 3.0)), 0.04 + 0.01 * int(rng.integers(0, 17)))
+                for _ in range(2)
+            ]
+            for name in names
+        }
+        result = _clear_auction(bids, participants)
+
+        assert result.volume_kwh == pytest.approx(
+            _maximum_volume_kwh(bids, participants, result.price_grid), abs=1e-9), f"trial {trial}"
+        assert sum(result.building_quantities_kwh.values()) == pytest.approx(0.0, abs=1e-9)
+        if participants:
+            team_kwh = sum(result.building_quantities_kwh[name] for name in names[:2])
+            assert team_kwh == pytest.approx(result.participant_quantities_kwh["team"], abs=1e-9)
+
+
 def test_randomized_parity_with_reference_annex96_clearing_and_pro_rata_rationing():
     rng = np.random.default_rng(20261213)
     for trial in range(60):
