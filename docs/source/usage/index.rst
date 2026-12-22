@@ -41,6 +41,10 @@ explains how.
      - Charge electric vehicles when electricity is cheap, and compare their
        KPIs with business as usual.
      - Nothing more
+   * - :doc:`changing_members`
+     - Add a building to a community partway through an episode and watch the
+       observation tables change.
+     - Nothing more
    * - :doc:`rl_training`
      - Train a reinforcement learning controller with Stable Baselines3, test
        it on days it has not seen and compare it with business as usual.
@@ -65,6 +69,7 @@ explains how.
    agents
    p2p_market
    ev_charging
+   changing_members
    rl_training
    rllib_training
    cli

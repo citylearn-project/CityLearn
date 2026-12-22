@@ -6,7 +6,8 @@ This example controls the electric vehicle (EV) chargers of a dataset with one
 simple rule, and compares the result with the business-as-usual (BAU) run.
 Save it as ``ev_charging.py`` and run ``python ev_charging.py``. It uses the
 public dataset ``citylearn_challenge_2022_phase_all_plus_evs`` and the flat
-interface, and two episodes of 48 one-hour time steps run in a few seconds.
+interface, and two episodes of one week (168 one-hour time steps) run in a few
+seconds.
 
 .. literalinclude:: ../../../examples/ev_charging.py
    :language: python
@@ -20,17 +21,29 @@ The rule
 ********
 
 ``CheapPriceEVAgent`` takes the actions of ``BusinessAsUsualAgent`` and changes
-only the chargers, so the two runs differ in EV charging alone. A connected
-vehicle charges at full power (action ``1.0``) when the electricity price now is
-no higher than each of the three forecast prices, or when it leaves within
-``DEPARTURE_MARGIN_STEPS`` time steps. Otherwise its charger stays idle (action
-``0.0``). The agent reads the price from ``electricity_pricing`` and
+only the actions of the chargers. A connected vehicle charges only what it still
+needs for the state of charge that its driver asked for:
+
+- The missing energy is ``(required_soc_departure - soc) * battery_capacity /
+  0.9``, where 0.9 leaves room for the charging losses.
+- The missing energy divided by the ``max_charging_power`` of the charger gives
+  the hours of charging that are left.
+- The charger runs with the action ``min(hours, 1.0)`` when the electricity price
+  now is no higher than each of the three forecast prices, or when
+  ``hours >= departure_time - 1``, so that the vehicle is ready in time.
+  Otherwise it stays idle (action ``0.0``).
+
+The agent reads the price from ``electricity_pricing`` and
 ``electricity_pricing_predicted_1`` to ``_3``. In this dataset, those three
 forecasts are the prices 6, 12 and 24 hours ahead, not the next three hours.
 The agent reads the state of each charger from
-``electric_vehicle_charger_<charger>_connected_state``, and the time steps left
-before departure from
-``connected_electric_vehicle_at_charger_<charger>_departure_time``.
+``electric_vehicle_charger_<charger>_connected_state``, and the vehicle from the
+``connected_electric_vehicle_at_charger_<charger>_`` observations:
+``departure_time``, ``required_soc_departure``, ``soc`` and ``battery_capacity``.
+
+Both runs use ``ev_charge_target="requested"``, so business as usual also stops
+at the state of charge that the driver asked for. By default it charges every
+vehicle to 100%, and a rule that charges less would look better only for that.
 
 Read the result
 ***************
@@ -45,19 +58,15 @@ The script prints one row for each KPI and one column for each run:
   counts only the departures where charging at full power could reach it.
 - ``district_cost_total_control_eur``: the electricity cost of the community, in euros.
 
-With ``DEPARTURE_MARGIN_STEPS = 8``, every vehicle still leaves with its
-minimum acceptable state of charge, and the community pays about 16 euros less.
+In this week, every vehicle leaves with its minimum acceptable state of charge
+in both runs, and the community pays about 13 euros (2.4%) less with the rule.
+The chargers draw about 4% less energy, and the average price that they pay for
+each kWh is about 4% lower.
 
-Most of that saving comes from charging less energy, not from a lower price.
-Business as usual charges every connected vehicle at full power until it is
-full (100%), which is more than a vehicle needs to leave. The rule leaves a
-charger idle outside the cheap hours, so it draws about 11% less energy. The
-average price that it pays for each kWh is only about 4% lower.
-
-A smaller margin saves more, but the saving is not fair to compare. With
-``DEPARTURE_MARGIN_STEPS = 2``, the chargers draw about 26% less energy at an
-average price only about 7.5% lower, and some vehicles leave before they reach
-their minimum acceptable state of charge.
+The result depends on the period. In the second week of the dataset the average
+price is almost the same in both runs, and in the first two days alone the
+community saves about 11%. Run a longer period before you draw a conclusion
+about a rule.
 
 Next, read :doc:`../guides/mobility_modes` for how vehicles arrive and leave,
 :doc:`custom_controller` to write a controller from scratch, and

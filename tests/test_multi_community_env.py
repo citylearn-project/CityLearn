@@ -401,6 +401,54 @@ def test_evaluate_v2_includes_portfolio_sum_and_weighted_ratio_rows():
         env.close()
 
 
+THREE_PHASE_SCHEMA = (
+    Path(__file__).resolve().parents[1] / "data/datasets/citylearn_three_phase_electrical_service_demo/schema.json"
+)
+
+
+def test_portfolio_phase_rows_weight_the_imbalance_and_drop_the_peaks():
+    env = MultiCommunityEnv(
+        communities=[
+            {**_community("community_a", schema=THREE_PHASE_SCHEMA, simulation_start_time_step=0), "weight": 1.0},
+            {**_community("community_b", schema=THREE_PHASE_SCHEMA, simulation_start_time_step=40), "weight": 3.0},
+        ]
+    )
+
+    try:
+        env.reset(seed=0)
+        while not env.terminated:
+            env.step(_multi_zero_actions(env))
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+    finally:
+        env.close()
+
+    portfolio = kpis[kpis["level"] == "portfolio"]
+    phase = portfolio[portfolio["cost_function"].str.startswith("portfolio_electrical_service_phase_")]
+    assert not phase["cost_function"].str.contains("_phase_peaks_").any()
+    for name in (
+        "electrical_service_phase_violations_energy_total_kwh",
+        "electrical_service_phase_violations_event_count",
+        "electrical_service_phase_requested_pressure_energy_total_kwh",
+        "electrical_service_phase_requested_pressure_event_count",
+    ):
+        expected = sum(
+            _kpi_value(kpis, f"district_{name}", community_id=community_id, level="district")
+            for community_id in ("community_a", "community_b")
+        )
+        assert _kpi_value(
+            kpis, f"portfolio_{name}", community_id=MultiCommunityEnv.PORTFOLIO_COMMUNITY_ID, level="portfolio",
+        ) == pytest.approx(expected)
+
+    imbalance = "district_electrical_service_phase_imbalance_phase_average_ratio"
+    local = kpis[kpis["level"] != "portfolio"].copy()
+    for community_id, value in (("community_a", 0.2), ("community_b", 0.6)):
+        local.loc[(local["cost_function"] == imbalance) & (local["community_id"] == community_id), "value"] = value
+
+    rows = env._portfolio_kpis(local, {})
+    weighted = rows.loc[rows["cost_function"] == "portfolio_electrical_service_phase_imbalance_phase_average_ratio", "value"]
+    assert weighted.tolist() == [pytest.approx((0.2 * 1.0 + 0.6 * 3.0) / 4.0)]
+
+
 @pytest.mark.parametrize("capacities", [(5.0, 15.0, 0.0), (0.0, 0.0, 0.0)])
 def test_portfolio_battery_cycles_use_total_nominal_capacity(capacities):
     communities = []
@@ -1008,6 +1056,21 @@ def test_portfolio_export_follows_the_parquet_render_format(tmp_path: Path):
     manifest = json.loads((root / "exported_kpis_multi_community.manifest.json").read_text(encoding="utf-8"))
     assert manifest["kpi_export"]["file_format"] == "parquet"
     assert manifest["communities"]["community_a"]["manifest"] == "community_a/exported_kpis.manifest.json"
+
+
+def test_portfolio_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path: Path, no_parquet_engine):
+    env = MultiCommunityEnv(
+        communities=[_community("community_a", episode_time_steps=2, render_file_format="parquet")],
+        render_directory=tmp_path / "renders",
+    )
+
+    try:
+        env.reset(seed=0)
+        env.step(_multi_zero_actions(env))
+        with pytest.raises(ImportError, match=r'pip install "citylearn\[parquet\]"'):
+            env.export_final_kpis(include_business_as_usual=False, export_community_kpis=False)
+    finally:
+        env.close()
 
 
 def test_portfolio_scorecard_lists_the_default_kpis_of_every_level():

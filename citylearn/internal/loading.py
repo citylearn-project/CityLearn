@@ -859,6 +859,18 @@ class CityLearnLoadingService:
             random_seed=schema['random_seed'],
             episode_tracker=episode_tracker,
         )
+        if 'external' in electric_vehicle_schema:
+            # A mobility provider reports this vehicle's SOC; CityLearn adds no random drift while it is away.
+            electric_vehicle.external = parse_bool(
+                electric_vehicle_schema['external'],
+                default=False,
+                path=f'electric_vehicles_def.{electric_vehicle_name}.external',
+            )
+            if electric_vehicle.external and self._dynamic_mode:
+                raise ValueError(
+                    f'electric_vehicles_def.{electric_vehicle_name}.external: external vehicles are not '
+                    'supported with topology_mode="dynamic".'
+                )
 
         return electric_vehicle
 

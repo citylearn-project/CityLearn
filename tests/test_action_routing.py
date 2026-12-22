@@ -196,9 +196,7 @@ def test_every_parser_routes_a_layout_the_same_way(name: str, tmp_path: Path):
         flat_env.close()
 
     entity_env = _env(name, tmp_path / 'entity', 'entity')
-    if entity_env is None:
-        assert name == ESCALATOR_LAYOUT
-        return
+    assert entity_env is not None
     try:
         assert _flatten(entity_service(entity_env).parse_actions(vectors)) == pytest.approx(reference)
         assert _flatten(entity_service(entity_env).parse_actions(_tables(entity_env, vectors))) == pytest.approx(

@@ -1,0 +1,7 @@
+After reset (t=0): tables={'district': [1, 50], 'building': [17, 32], 'charger': [8, 40], 'ev': [8, 7], 'storage': [16, 22], 'pv': [16, 3], 'deferrable_appliance': [1, 21]}
+  buildings (17): Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13, Building_14, Building_15, Building_16, Building_17
+Before event (t=11): tables={'district': [1, 50], 'building': [17, 32], 'charger': [8, 40], 'ev': [8, 7], 'storage': [16, 22], 'pv': [16, 3], 'deferrable_appliance': [1, 21]}
+  buildings (17): Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13, Building_14, Building_15, Building_16, Building_17
+After event (t=12): tables={'district': [1, 50], 'building': [18, 32], 'charger': [9, 40], 'ev': [9, 7], 'storage': [17, 22], 'pv': [17, 3], 'deferrable_appliance': [2, 21]}
+  buildings (18): Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13, Building_14, Building_15, Building_16, Building_17, Building_18
+topology_version: 1

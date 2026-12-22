@@ -20,6 +20,7 @@ from citylearn.internal.actions import (
     building_action_kwargs,
 )
 from citylearn.internal.histories import default_history
+from citylearn.internal.mobility import is_external
 from citylearn.internal.scalars import clip_action, clip_scalar, numpy1_scalar
 
 from citylearn import random_streams
@@ -1314,6 +1315,12 @@ class CityLearnRuntimeService:
         if debug_timing:
             timings['topology_time'] = time.perf_counter() - timer_start
 
+        # Carry external charger rows into the new interval and let the mobility provider update
+        # them now: the energy of the finished interval is final and nothing is associated yet.
+        mobility = getattr(env, '_mobility_service', None)
+        if mobility is not None and mobility.active:
+            mobility.advance(int(env.time_step), terminal=reached_terminal_transition)
+
         if not reached_terminal_transition:
             timer_start = time.perf_counter() if debug_timing else 0.0
             continuing_evs = None
@@ -1748,6 +1755,16 @@ class CityLearnRuntimeService:
                         previous_runtime_ev is not ev or session_changed
                     )
                     if is_new_connection:
+                        if is_external(charger):
+                            # The provider sets telemetry explicitly. Record the battery state for
+                            # observations and departure KPIs without reapplying it.
+                            boundary_soc = getattr(charger, '_topology_connection_soc', None)
+                            if boundary_soc is None:
+                                boundary_soc = charger._topology_connection_soc = {}
+                            boundary_soc[env.time_step] = float(ev.battery.soc[env.time_step])
+                            ev._arrival_soc_time_step = env.time_step
+                            continue
+
                         continuing_schedule = prev_state == 1 and prev_ev_id == ev_id and not session_changed
                         topology_connection = env._topology_service.enabled and (
                             getattr(charger, '_topology_added_time_step', None) == env.time_step
@@ -1877,10 +1894,15 @@ class CityLearnRuntimeService:
                 # pre-mutating ev.battery.soc[t].
                 charger_event_by_ev_id[next_id] = ('connecting', None)
 
+        mobility = getattr(env, '_mobility_service', None)
+        reported_soc = mobility.reported_soc if mobility is not None else ()
+
         for ev in env.electric_vehicles:
             if continuing_evs is not None and ev not in continuing_evs:
                 continue
             ev_id = ev.name
+            if getattr(ev, 'external', False) or ev_id in reported_soc:
+                continue
             event = charger_event_by_ev_id.get(ev_id)
             if event is not None or ev_id in trip_energy_vehicle_ids:
                 continue

@@ -140,7 +140,8 @@ your machine. One page is generated and cannot be edited this way:
 ## Set up the development environment
 
 CityLearn requires Python 3.10 or newer. Fork the repository on GitHub, then
-clone your fork and create a branch for your change:
+clone your fork and create a branch for your change. The repository includes the
+datasets, so the clone downloads more than 700 MB:
 
 ```console
 git clone https://github.com/<your-account>/CityLearn.git
@@ -219,8 +220,10 @@ the words of the labels below.
 | The part of the project | `area: kpi`, `area: datasets`, `area: agents`, `area: performance`, `area: reproducibility`, `area: docs`, `area: ci`, `area: hygiene`, and `area: physics` for physics that no simulation label covers |
 | The part of the simulation | `sim: buildings`, `sim: heat-pumps`, `sim: batteries`, `sim: evs`, `sim: electrical`, `sim: market`, `sim: robustness`, `sim: schema` |
 
-The label `good first issue` marks an issue that suits a first contribution, and
-`help wanted` marks one where the maintainers welcome a pull request.
+The label [`good first issue`](https://github.com/citylearn-project/CityLearn/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+marks an issue that suits a first contribution, and `help wanted` marks one where
+the maintainers welcome a pull request. Before you start, check that the issue has
+no open pull request, and say in a comment that you are working on it.
 
 ## What every pull request needs
 
@@ -261,14 +264,17 @@ The label `good first issue` marks an issue that suits a first contribution, and
    linter, the tests on Python 3.10 to 3.14, the installation on Windows and
    macOS, the example notebooks, the simulation audits and the documentation
    build, and they verify the sign-off of every commit. A pull request that
-   changes only the documentation runs fewer checks and takes less time. For
-   your first pull request, a maintainer approves the run before it starts.
+   changes only the documentation runs fewer checks and takes less time. Until
+   your first pull request is merged, a maintainer approves each run before it
+   starts.
 2. **A maintainer replies within seven days.**
 3. **A maintainer reviews the change.** The review confirms that the pull
    request meets [what every pull request needs](#what-every-pull-request-needs),
    and that the change is correct and fits the project.
 4. **You answer the review.** Push more commits to the same branch. The checks
-   run again on each push.
+   run again on each push. If GitHub reports a conflict with `master`, update
+   your branch with the last three commands of
+   [Sign off your commits](#sign-off-your-commits).
 5. **A maintainer merges the pull request** when every automatic check passes
    and every review comment is resolved. Maintainers follow the same rule for
    their own pull requests.
@@ -331,3 +337,8 @@ You can use AI coding assistants to draft code, tests or documentation. You
 review, understand and verify every change before you submit it, and every
 commit carries your own sign-off. Write the pull request description for human
 reviewers, without the working notes, temporary paths or logs of the assistant.
+
+A person answers for every contribution. We close pull requests, and may hide
+reviews and comments, that an AI tool posts on its own, without a person who has
+read and checked them. An AI tool cannot sign off a commit: the sign-off is a
+person's statement.

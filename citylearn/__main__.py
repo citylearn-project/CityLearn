@@ -539,6 +539,7 @@ class Simulator:
 
     @classmethod
     def train(cls, episodes: int = None, evaluate: bool = None, evaluation_episode_time_steps: Union[Tuple[int, int], List[Tuple[int, int]]] = None, save_agent: bool = None, **kwargs):
+        evaluation_windows = None if evaluation_episode_time_steps is None else cls.__episode_time_steps(evaluation_episode_time_steps)
         simulator = cls(**kwargs)
         episodes = 1 if episodes is None else episodes
         simulator.__train(episodes)
@@ -556,8 +557,7 @@ class Simulator:
             # Evaluate the agent trained above, not a new agent built from the same arguments, on the first
             # training episode window unless -te gives other windows.
             simulator.env.unwrapped.episode_time_steps = (
-                [simulator.__training_window()] if evaluation_episode_time_steps is None
-                else cls.__episode_time_steps(evaluation_episode_time_steps)
+                [simulator.__training_window()] if evaluation_windows is None else evaluation_windows
             )
             simulator.__evaluate()
             simulator.__write_evaluation()
@@ -588,7 +588,14 @@ class Simulator:
         if np.ndim(evaluation_episode_time_steps) == 1:
             evaluation_episode_time_steps = [evaluation_episode_time_steps]
 
-        return [[int(start), int(end)] for start, end in evaluation_episode_time_steps]
+        windows = [[int(start), int(end)] for start, end in evaluation_episode_time_steps]
+
+        if len(windows) > 1:
+            raise ValueError(
+                f'-te takes one evaluation window, got {len(windows)}: {windows}. Run evaluate once for each window.'
+            )
+
+        return windows
 
     @staticmethod
     def get_default_time_series_variables():
@@ -674,8 +681,8 @@ def main():
     subparser_simulate.add_argument('-d', '--output_directory', dest='output_directory', type=str, help=(
         'Directory to save all simulation output to.'))
     subparser_simulate.add_argument('-te', '--evaluation_episode_time_steps', dest='evaluation_episode_time_steps', type=int, nargs=2,
-        action='append', help=('Start and end time steps in data set to evaluate on. Without it, `evaluate` uses the '
-        'environment episode windows and `train --evaluate` the first training episode window.'))
+        action='append', help=('Start and end time steps in data set to evaluate on, one window only. Without it, '
+        '`evaluate` uses the first environment episode window and `train --evaluate` the first training episode window.'))
     subparser_simulate.add_argument('-p', '--append', dest='overwrite', action='store_false', help=(
         'Add to output for existing simulation with `simulation_id` i.e. do not overwrite.'))
     subparser_simulate.add_argument('-rs', '--random_seed', dest='random_seed', type=int, help=(

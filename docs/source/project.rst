@@ -33,7 +33,11 @@ says how to report a vulnerability. The
 `committers file <https://github.com/citylearn-project/CityLearn/blob/master/COMMITTERS.csv>`_
 lists who maintains the project.
 
-Project work is discussed in public: in the
+The `technical charter <https://github.com/lf-energy/foundation/blob/main/project_charters/citylearn_charter.pdf>`_
+is the founding document of the project at the Linux Foundation.
+
+Project work is discussed in public: in
+`GitHub Discussions <https://github.com/citylearn-project/CityLearn/discussions>`_, in the
 `GitHub issues and pull requests <https://github.com/citylearn-project/CityLearn/issues>`_
 and in the `project meetings <https://zoom-lfx.platform.linuxfoundation.org/meetings/citylearn>`_,
 which are open to everyone.

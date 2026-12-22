@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "citylearn"
 dynamic = ["version", "dependencies"]
-description = "CityLearn: an energy-community reinforcement-learning environment focused on EV/BESS/PV, electrical-service constraints, dynamic topology and community-market experimentation."
+description = "Open-source Gymnasium environment for energy coordination and demand response in buildings and energy communities, with PV, batteries, electric vehicles, thermostats, and flexible loads. Compare controllers, from simple rules to reinforcement learning, on the same scenarios and KPIs. An LF Energy Sandbox project."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

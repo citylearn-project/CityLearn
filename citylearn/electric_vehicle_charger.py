@@ -657,6 +657,7 @@ class Charger(Environment):
         self.__past_charging_action_values_kwh = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.__past_connected_evs = [None] * self.episode_tracker.episode_time_steps
         self._topology_connection_soc = {}
+        self._ev_departure_zero_based_cache = None
         self._double_booked_steps = set()
         self.action_feedback_requested_action_normalized = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')
         self.action_feedback_limited_action_normalized = np.zeros(self.episode_tracker.episode_time_steps, dtype='float32')

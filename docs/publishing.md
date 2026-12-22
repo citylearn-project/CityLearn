@@ -24,7 +24,8 @@ gives that rule.
 
 ## Prepare the release
 
-Prepare the release in a pull request, like any other change.
+Prepare the release in a pull request, like any other change. Its title is
+`Release CityLearn X.Y.Z`.
 
 1. **Set the version** in `citylearn/__init__.py`. `pyproject.toml` reads the
    version from that file and the runtime dependencies from `requirements.txt`.
@@ -79,8 +80,7 @@ Merge the pull request when every automatic check passes.
    ```
 
 4. **Check the website:**
-   - `https://www.citylearn.net/X.Y.Z/` shows the new version, marked as
-     current in the version selector.
+   - `https://www.citylearn.net/X.Y.Z/` shows the new version.
    - For a final release, `https://www.citylearn.net/` and
      `https://www.citylearn.net/stable/` show the new version too. A
      pre-release (with `a`, `b` or `rc` in the version) does not change them.
@@ -88,22 +88,17 @@ Merge the pull request when every automatic check passes.
 
 ## PyPI credentials
 
-The publication workflow can sign in to PyPI in two ways:
+The publication workflow can sign in to PyPI in two ways. The repository
+variable `PYPI_TRUSTED_PUBLISHING` (Settings → Secrets and variables → Actions →
+Variables) selects one of them:
 
-- **API credentials (in use).** The `PYPI_USERNAME` and `PYPI_PASSWORD` secrets
-  of the repository.
-- **Trusted publishing (prepared, off).** PyPI gives the workflow a token that
-  lasts a few minutes, so GitHub stores no PyPI secret. The trusted publisher is
-  registered on PyPI for the `citylearn` project, with the owner
+- **Trusted publishing (`true`, in use since 3.10.3).** PyPI gives the workflow
+  a token that lasts a few minutes, so GitHub stores no PyPI secret. The trusted
+  publisher is registered on PyPI for the `citylearn` project, with the owner
   `citylearn-project`, the repository `CityLearn`, the workflow
   `pypi_deploy.yml` and the environment `pypi`.
-
-To switch to trusted publishing:
-
-1. Set the repository variable `PYPI_TRUSTED_PUBLISHING` to `true` (Settings →
-   Secrets and variables → Actions → Variables).
-2. After one successful release, delete the `PYPI_USERNAME` and `PYPI_PASSWORD`
-   secrets.
+- **API credentials (any other value).** The `PYPI_USERNAME` and `PYPI_PASSWORD`
+  secrets of the repository, which the releases up to 3.10.2 used.
 
 ## Documentation site
 

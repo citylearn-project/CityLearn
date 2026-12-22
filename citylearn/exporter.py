@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Mapping, Optional, TYPE_CHECKING, Union
 import numpy as np
 
 from citylearn.internal.histories import default_history
+from citylearn.internal.optional_dependencies import write_parquet
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -212,7 +213,7 @@ class EpisodeExporter:
         kpis = kpis.reset_index()
         kpis = kpis.rename(columns={'cost_function': 'KPI'})
         if self._render_file_format() == 'parquet':
-            kpis.to_parquet(file_path, index=False)
+            write_parquet(kpis, file_path)
         else:
             # na_rep writes missing KPIs as empty cells, as fillna('') did, without
             # filling float columns with a string (deprecated in pandas 3).
@@ -702,12 +703,7 @@ class EpisodeExporter:
         self._chunk_counters[counter_key] = counter + 1
         part_path = file_path.with_name(f"{file_path.stem}_part{counter:05d}{file_path.suffix}")
 
-        try:
-            import pandas as pd
-        except ImportError as exc:
-            raise ImportError(
-                "Parquet render exports require pandas with a parquet engine such as pyarrow."
-            ) from exc
+        import pandas as pd
 
         dataframe = pd.DataFrame(rows)
         dataframe = dataframe.where(dataframe.ne(''), np.nan)
@@ -745,7 +741,7 @@ class EpisodeExporter:
                     else value
                 )
             )
-        dataframe.to_parquet(part_path, index=False)
+        write_parquet(dataframe, part_path)
 
     def ensure_output_dir(self, *, ensure_exists: bool = True):
         """Prepare the render output directory and optionally create it on disk."""

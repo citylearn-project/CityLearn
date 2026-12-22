@@ -74,7 +74,7 @@ def _write_events(schema: Mapping, rows: Iterable[Mapping], *, event_format: str
     event_format = event_format or schema["_event_format"]
     path = dataset_dir / schema["robustness"]["events_file"]
     frame = pd.DataFrame(rows)
-    if event_format == "parquet":
+    if event_format != "csv":
         pytest.importorskip("pyarrow")
         frame.to_parquet(path, index=False)
     else:
@@ -183,7 +183,7 @@ def test_robustness_disabled_preserves_default_observations_and_rewards(tmp_path
         robust.close()
 
 
-@pytest.mark.parametrize("event_format", ["csv", "parquet"])
+@pytest.mark.parametrize("event_format", ["csv", "parquet", "pq", "parq"])
 def test_robustness_events_file_supports_csv_and_parquet(tmp_path: Path, event_format: str):
     schema = _copy_schema(tmp_path, name=f"events_{event_format}", event_format=event_format)
     _write_events(schema, [_event(replacement_value=-1234.0)], event_format=event_format)

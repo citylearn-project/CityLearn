@@ -18,15 +18,15 @@ produce.
      - What to install
    * - `SUMO <https://sumo.dlr.de/>`_
      - Road traffic: the routes, the stops and the battery of each vehicle.
-     - The arrivals, the departures and the trip energy of electric vehicles.
-     - SUMO itself. CityLearn needs no extra.
+     - Recorded trips or live EV connection and battery updates.
+     - SUMO. The live example also uses the Python package ``traci``.
    * - `EnergyPlus <https://energyplus.net/>`_, through OpenStudio
      - The heating and cooling loads of a building from its construction and
        the weather.
      - New datasets: the loads of sampled buildings, and a trained model of
        their indoor temperature.
      - EnergyPlus and the ``end_use_load_profiles`` extra.
-   * - `PVWatts <https://pvwatts.nrel.gov/>`_, through NREL PySAM
+   * - `PVWatts <https://pvwatts.nlr.gov/>`_, through NREL PySAM
      - The output of a PV system from a weather file.
      - The size of a PV system, when the schema asks CityLearn to size it.
      - The ``pysam`` extra.
@@ -39,14 +39,15 @@ Traffic: SUMO
 Use SUMO when the trips of the electric vehicles matter to your study, for
 example when the energy of each trip should follow a real route. The command
 ``citylearn convert_sumo_trace`` turns the trips that SUMO recorded into the
-charger files of a dataset. CityLearn has no built-in live link to SUMO: to run
-the two side by side, so that a charging decision can change a route, you write
-that loop yourself.
+charger files of a dataset. The live mobility provider lets CityLearn run beside
+SUMO, so a charging decision can influence routing or parking. The guide shows
+how to connect the provider to SUMO through TraCI.
 
 .. citylearn-cards::
    :columns: 1
 
    guides/mobility_modes | EV trips from a traffic simulator | Convert recorded SUMO trips into charger files, step by step.
+   guides/mobility_provider | Live EV mobility | Exchange charger connections and battery state with SUMO through TraCI.
 
 Buildings: EnergyPlus
 *********************
@@ -72,3 +73,4 @@ schema reference lists the settings.
    :maxdepth: 1
 
    guides/mobility_modes
+   guides/mobility_provider

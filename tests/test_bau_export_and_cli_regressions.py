@@ -161,6 +161,50 @@ def test_evaluate_runs_with_default_time_series_and_requested_window(tmp_path, e
     assert len(evaluation['time_series']['electrical_storage_soc']) == 5
 
 
+def test_evaluate_refuses_more_than_one_window(tmp_path):
+    with pytest.raises(ValueError, match=r'one evaluation window.*\[\[0, 3\], \[4, 6\]\]'):
+        Simulator.evaluate(
+            evaluation_episode_time_steps=[[0, 3], [4, 6]],
+            schema=str(_minute_ev_demo_schema(tmp_path)),
+            agent_name='citylearn.agents.baseline.BusinessAsUsualAgent',
+            env_kwargs={'central_agent': True, 'random_seed': 0},
+            output_directory=tmp_path / 'simulation',
+            simulation_id='evaluate',
+        )
+
+    assert not (tmp_path / 'simulation').exists()
+
+
+def test_cli_evaluate_refuses_a_second_te(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, 'argv', [
+        'citylearn', 'simulate', str(_minute_ev_demo_schema(tmp_path)), '-ke', '{"central_agent": true}',
+        '-d', str(tmp_path / 'simulation'), '-sid', 'te', '-te', '0', '3', '-te', '4', '6', 'evaluate',
+    ])
+
+    with pytest.raises(ValueError, match='one evaluation window'):
+        cli.main()
+
+    assert not (tmp_path / 'simulation' / 'te-evaluation.json').exists()
+
+
+def test_train_refuses_a_second_evaluation_window_before_training(tmp_path):
+    _TrainingRecordingAgent.trained_ids.clear()
+
+    with pytest.raises(ValueError, match='one evaluation window'):
+        Simulator.train(
+            episodes=1,
+            evaluate=True,
+            evaluation_episode_time_steps=[[0, 3], [4, 6]],
+            schema=str(_minute_ev_demo_schema(tmp_path)),
+            agent_name=f'{__name__}._TrainingRecordingAgent',
+            env_kwargs={'central_agent': True, 'random_seed': 0},
+            output_directory=tmp_path / 'simulation',
+            simulation_id='train',
+        )
+
+    assert _TrainingRecordingAgent.trained_ids == []
+
+
 def test_evaluate_reports_missing_time_series_variables_as_empty(tmp_path):
     Simulator.evaluate(
         schema=str(_minute_ev_demo_schema(tmp_path)),
