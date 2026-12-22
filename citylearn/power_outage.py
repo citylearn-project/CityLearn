@@ -26,6 +26,7 @@ class PowerOutage:
         self.random_seed = random_seed
         self.random_stream_version = random_stream_version
         self._episode_stream_key = None
+        self._episode_start_time_step = 0
 
     @property
     def random_stream_version(self) -> str:
@@ -64,6 +65,7 @@ class PowerOutage:
         self._episode_seed = int.from_bytes(hashlib.sha256(payload).digest()[:4], 'big')
         self._episode_root_seed = seed
         self._episode_stream_key = (building_name, random_stream_episode, int(start), int(end))
+        self._episode_start_time_step = int(start)
 
     def _signal_random_state(self) -> np.random.Generator:
         """Random stream for one call of :py:meth:`get_signals`."""
@@ -127,8 +129,9 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         and is used as the average length of a power outage.
     start_time_steps: List[int], optional
         List of candidate daily time step indexes to randomly select from when deciding start time step of an outage.
-        For example, for an hourly simulation that wants to consider power outages that start during the evening peak 
-        between 4 PM to 7 PM will set `start_time_steps` as [15, 16, 17, 18]. By default all daily time step indexes 
+        The indexes count from the first time step of the dataset, whichever time step the episode starts at.
+        For example, for an hourly dataset that starts at hour 1, power outages that start during the evening peak
+        between 4 PM to 7 PM need `start_time_steps` as [15, 16, 17, 18]. By default all daily time step indexes
         are considered.
 
     Other Parameters
@@ -232,13 +235,16 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         seconds_per_minute = 60.0
         time_steps_per_day = seconds_per_day/seconds_per_time_step
         time_steps_per_minute = seconds_per_minute/seconds_per_time_step
-        day_count = time_steps/time_steps_per_day
+        # `start_time_steps` are steps of a dataset day, so the days are counted from the start of the day in which the
+        # episode begins. By default every step of a day is a candidate and the days count from the episode start.
+        day_phase = 0.0 if self.start_time_steps is None else self._episode_start_time_step % time_steps_per_day
+        day_count = (time_steps + day_phase)/time_steps_per_day
         daily_outage_probability = self.saifi/days_per_year
         start_time_steps = list(range(int(time_steps_per_day))) if self.start_time_steps is None else self.start_time_steps
         signals = np.zeros(time_steps, dtype=int)
 
         # Every day can have an outage, the partial last day included; an outage that starts past
-        # the end of the series is dropped and one that runs past it is truncated.
+        # the end of the series, or before its beginning, is dropped and one that runs past the end is truncated.
         outage_days = nprs.binomial(n=1, p=daily_outage_probability, size=int(math.ceil(day_count - 1e-9)))
         outage_day_ixs = np.flatnonzero(outage_days)
         outage_start_time_steps = nprs.choice(start_time_steps, size=outage_day_ixs.size)
@@ -250,7 +256,7 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         outage_duration_time_steps = np.floor(outage_durations*time_steps_per_minute + 0.5).astype(int)
 
         for i, j, k in zip(outage_day_ixs, outage_start_time_steps, outage_duration_time_steps):
-            start_ix = int(math.floor(i*time_steps_per_day + j))
+            start_ix = int(math.floor(i*time_steps_per_day + j - day_phase))
             if 0 <= start_ix < time_steps and int(k) > 0:
                 signals[start_ix:min(start_ix + int(k), time_steps)] = 1
 
