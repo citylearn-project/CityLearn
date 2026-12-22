@@ -152,7 +152,7 @@ def test_business_as_usual_sidecar_aligns_short_member_files():
     env.reset()
     sidecar = baseline_service(env)._new_sidecar_env()
     building = member_pool(sidecar)["Building_18"]
-    offset = 1000 - sidecar.episode_tracker.simulation_start_time_step
+    offset = 1000 - sidecar.episode_tracker.episode_start_time_step
 
     assert building.energy_simulation.non_shiftable_load[offset] == pytest.approx(2.123)
 

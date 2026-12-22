@@ -513,24 +513,18 @@ class CityLearnBusinessAsUsualBaselineService:
             # source's window instead; the one explicit split still restricts the run to the episode.
             simulation_start = env_sim_start
             simulation_end = env_sim_end
-        elif (
-            (
-                bool(getattr(env, 'ev_soc_carryover', False))
-                or needs_trip_pre_rows
-                or needs_trip_post_rows
-            )
-            and getattr(env, 'topology_mode', 'static') != 'dynamic'
-            and any(
-                getattr(b, 'electric_vehicle_chargers', None) or getattr(b, '_had_electric_vehicle_chargers', False)
-                for b in source_buildings
-            )
+        elif any(
+            getattr(b, 'electric_vehicle_chargers', None) or getattr(b, '_had_electric_vehicle_chargers', False)
+            for b in source_buildings
         ):
             # Keep pre-start incoming rows (for arrival SOC lookback) and post-end boundary rows (for
-            # disjoint departure accounting) within the evaluated simulation window.
+            # disjoint departure accounting) within the evaluated simulation window. The evaluated env reads the
+            # arrival SOC of an EV that connects at the first step from the incoming rows before it.
             day_steps = max(int(round(86400.0 / max(float(getattr(env, 'seconds_per_time_step', 3600.0)), 1.0))), 24)
-            if bool(getattr(env, 'ev_soc_carryover', False)) or needs_trip_pre_rows:
-                simulation_start = max(env_sim_start, start - day_steps)
-            if bool(getattr(env, 'ev_soc_carryover', False)) or needs_trip_post_rows:
+            simulation_start = max(env_sim_start, start - day_steps)
+            if getattr(env, 'topology_mode', 'static') != 'dynamic' and (
+                bool(getattr(env, 'ev_soc_carryover', False)) or needs_trip_post_rows
+            ):
                 simulation_end = min(env_sim_end, end + 2)
 
         # Follow the evaluated env's interface: robustness events can target entity tables
