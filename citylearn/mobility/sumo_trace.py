@@ -480,7 +480,7 @@ def configure_parser(parser):
     )
     parser.add_argument(
         "--sumo-step-seconds",
-        default="1",
+        default=Decimal(1),
         help="SUMO step length (default: 1 second)",
     )
     parser.add_argument(

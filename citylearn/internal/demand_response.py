@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from citylearn.internal.histories import default_history
+from citylearn.internal.temporal import PARQUET_SUFFIXES
 from citylearn.utilities import parse_bool
 
 if TYPE_CHECKING:
@@ -98,7 +99,7 @@ class CityLearnDemandResponseService:
             raise FileNotFoundError(f"demand_response.requests_file does not exist: {path}")
 
         suffix = path.suffix.lower()
-        if suffix in {".parquet", ".pq"}:
+        if suffix in PARQUET_SUFFIXES:
             frame = pd.read_parquet(path)
         elif suffix in {".csv", ".txt"}:
             frame = pd.read_csv(path)

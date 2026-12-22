@@ -19,6 +19,7 @@ from gymnasium import Env
 from citylearn.citylearn import CityLearnEnv, EvaluationCondition
 from citylearn.internal.kpi import BATTERY_NOMINAL_CAPACITY_ATTR, CityLearnKPIService
 from citylearn.internal.kpi_catalogue import kpi_status
+from citylearn.internal.optional_dependencies import write_parquet
 
 
 __all__ = ["MultiCommunityEnv"]
@@ -442,7 +443,7 @@ class MultiCommunityEnv(Env):
         path = path.with_suffix(".parquet") if parquet else path
         path.parent.mkdir(parents=True, exist_ok=True)
         if parquet:
-            kpis.to_parquet(path, index=False)
+            write_parquet(kpis, path)
         else:
             kpis.to_csv(path, index=False, encoding="utf-8", na_rep="")
 

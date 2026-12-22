@@ -45,6 +45,27 @@ def _restore_citylearn_log_level():
     logger.setLevel(level)
 
 
+@pytest.fixture
+def no_parquet_engine(monkeypatch):
+    """Let pandas find no Parquet engine when it writes a file, as without the ``parquet`` extra.
+
+    The engines are hidden only during the write. pandas 3 also stores text columns with pyarrow, so hiding
+    it for the whole test would stop pandas before the write.
+    """
+
+    import pandas as pd
+
+    to_parquet = pd.DataFrame.to_parquet
+
+    def write_without_engine(self, *args, **kwargs):
+        with monkeypatch.context() as hidden:
+            for engine in ("pyarrow", "fastparquet"):
+                hidden.setitem(sys.modules, engine, None)
+            return to_parquet(self, *args, **kwargs)
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", write_without_engine)
+
+
 @pytest.fixture(autouse=True)
 def _prefer_local_datasets(monkeypatch, request, _test_dataset_cache):
     """Ensure tests use the repo's datasets without hitting the network."""

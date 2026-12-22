@@ -885,7 +885,7 @@ column names the EV connected or arriving at each step.
 |---|---|---|---|---|
 | (charger ID) | string | | Used in observation and action names and in `charging_constraints.phases[].chargers`. | |
 | `type` | import path | required | Charger class, normally `citylearn.electric_vehicle_charger.Charger`. | |
-| `charger_simulation` | path | required | Charger schedule file; see [charger columns](dataset_reference.md#charger-simulation-columns). | |
+| `charger_simulation` | path or mapping | required | Charger [schedule file](dataset_reference.md#charger-simulation-columns) or `{"source": "external"}` for a [mobility provider](mobility_provider.md). | |
 | `attributes` | object | `{}` | See [Charger attributes](#charger-attributes). | |
 | `soc_unit` | `percent`, `fraction` | inferred per column | Unit of the SOC columns of the schedule file. Omitted, it is inferred once per column from the whole file; see [SOC unit](dataset_reference.md#soc-unit). | after 3.6.0 |
 | `noise_std` | number | `0.0` | Gaussian noise, in SOC percentage points, added to the required departure SOC and the estimated arrival SOC. It changes the targets the KPIs use, not only the observations. | 2.4.0 |
@@ -944,6 +944,7 @@ Recipes:
 | (EV ID) | string | | Must match the `electric_vehicle_id` values of the charger files exactly, as text. A charger row naming an unknown or excluded EV is skipped without a warning, and so are IDs written as numbers. |
 | `type` | import path | `citylearn.electric_vehicle.ElectricVehicle` | EV class. |
 | `include` | bool | `true` | Include the EV. Always true under dynamic topology. |
+| `external` | bool | `false` | The `mobility_provider` owns driving SOC. CityLearn applies charging and standby losses. |
 | `battery.type` | import path | `citylearn.energy_model.Battery` | Must be a `Battery` subclass. |
 | `battery.attributes` | object | required | See below. |
 
