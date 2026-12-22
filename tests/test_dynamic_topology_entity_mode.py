@@ -807,6 +807,43 @@ def test_dynamic_reset_restores_removed_deferrable_appliance_before_event_replay
         env.close()
 
 
+def test_dynamic_reset_restores_the_phase_of_a_removed_charger():
+    schema = _load_schema()
+    schema["topology_events"] = [{
+        "id": "remove_charger", "time_step": 6, "operation": "remove_asset", "target_member_id": "Building_15",
+        "target_asset_type": "charger", "target_asset_id": "charger_15_1",
+    }]
+    env = CityLearnEnv(
+        schema, interface="entity", topology_mode="dynamic", buildings=["Building_1", "Building_15"],
+        episode_time_steps=[(0, 11)], random_seed=0,
+    )
+    phases, charging_kwh = [], []
+
+    try:
+        for _ in range(2):
+            env.reset(options={"episode_index": 0})
+            building = next(b for b in env.buildings if b.name == "Building_15")
+            charger = next(c for c in building.electric_vehicle_chargers if c.charger_id == "charger_15_1")
+            phases.append(dict(building.charger_phase_map))
+
+            while not env.terminated:
+                actions = {
+                    name: np.zeros(space.shape, dtype="float32")
+                    for name, space in env.action_space["tables"].spaces.items()
+                }
+                actions["charger"][:] = 1.0
+                env.step({"tables": actions})
+
+            charging_kwh.append(np.array(charger.electricity_consumption[:6], dtype=float))
+
+        assert phases[0] == {"charger_15_1": "L1", "charger_15_2": "L2"}
+        assert phases[1] == phases[0]
+        assert charging_kwh[0].sum() > 0.0
+        np.testing.assert_array_equal(charging_kwh[1], charging_kwh[0])
+    finally:
+        env.close()
+
+
 def test_dynamic_entity_layout_normalization_and_encoding_contract_stays_consistent():
     env = CityLearnEnv(_load_schema(), interface="entity", topology_mode="dynamic", episode_time_steps=16, random_seed=0)
 

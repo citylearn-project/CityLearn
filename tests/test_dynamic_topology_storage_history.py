@@ -54,8 +54,8 @@ def _actions(env, value):
             if name in {"building", "charger", "deferrable_appliance"}
         }
     }
-    building = next(b for b in env.buildings if b.name == "Building_12")
-    if "electrical_storage" in building.active_actions:
+    building = next((b for b in env.buildings if b.name == "Building_12"), None)
+    if building is not None and "electrical_storage" in building.active_actions:
         payload["map"] = {"building:Building_12": {"electrical_storage": value}}
     return payload
 
@@ -120,3 +120,17 @@ def test_baseline_without_storage_does_not_depend_on_the_replaced_battery_dispat
 
     for name in ("net_electricity_consumption_without_storage", "district_net_electricity_consumption_without_storage"):
         np.testing.assert_allclose(first[name], second[name], rtol=0.0, atol=1.0e-5, err_msg=name)
+
+
+@pytest.mark.parametrize("event", [REMOVE, REPLACE], ids=["remove", "replace"])
+def test_member_rejoins_after_its_battery_was_removed_or_replaced(event):
+    leave = {"id": "leave", "time_step": 8, "operation": "remove_member", "target_member_id": "Building_12"}
+    rejoin = {"id": "rejoin", "time_step": 10, "operation": "add_member", "target_member_id": "Building_12"}
+    charge_then_discharge = [0.8, 0.8, 0.8, -0.6, -0.6, 0.4] + [0.5]*6
+
+    stayed = _run([event], charge_then_discharge)
+    rejoined = _run([event, leave, rejoin], charge_then_discharge)
+
+    # The series up to the departure keep the consumption of both batteries.
+    for name in ("electrical_storage_electricity_consumption", "energy_to_electrical_storage"):
+        np.testing.assert_array_equal(rejoined[name][:8], stayed[name][:8], err_msg=name)
