@@ -81,10 +81,10 @@ aggregated by the first rule that applies:
    and its weight; the BAU deltas and ratios of pooled rows are taken between the
    pooled values. The community `weight` plays no part: a community with weight 0
    still counts, and a community whose value is undefined carries no weight.
-3. **Names ending in `_kwh`, `_eur`, `_kgco2` or `_count`** are summed, except the
-   ledger's `*_max_residual_kwh` diagnostics, which take the largest community value.
-4. **Other `_ratio`, `_percent` and `_eur_per_kwh` names** are means weighted by
+3. **Other `_ratio`, `_percent` and `_eur_per_kwh` names** are means weighted by
    the community `weight`.
+4. **Other names ending in `_kwh`, `_eur`, `_kgco2` or `_count`** are summed, except the
+   ledger's `*_max_residual_kwh` diagnostics, which take the largest community value.
 5. **Everything else** (`_kw`, `_c`, `_hours` and other point values) has no
    portfolio row, except `energy_grid_window_average_power_*_kw`, which sums the
    synchronized community window averages when `evaluation_window` is enabled.

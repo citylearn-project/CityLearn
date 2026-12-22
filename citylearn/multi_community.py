@@ -1021,6 +1021,12 @@ class MultiCommunityEnv(Env):
                 else:
                     aggregate = float(values.sum())
                 rule = ("sum" if metric.startswith("district_electrical_service_") else "window_sum", [])
+            # Before the sums: a price in EUR/kWh also ends in "_kwh".
+            elif metric.endswith(self._WEIGHTED_MEAN_SUFFIXES):
+                aggregate = self._weighted_mean(group)
+                if aggregate is None:
+                    aggregate = np.nan
+                rule = ("weighted_mean", [])
             elif metric.endswith(self._SUM_SUFFIXES):
                 values = group["numeric_value"].dropna()
                 if values.empty:
@@ -1028,11 +1034,6 @@ class MultiCommunityEnv(Env):
                 else:
                     aggregate = float(values.sum())
                 rule = ("sum", [])
-            elif metric.endswith(self._WEIGHTED_MEAN_SUFFIXES):
-                aggregate = self._weighted_mean(group)
-                if aggregate is None:
-                    aggregate = np.nan
-                rule = ("weighted_mean", [])
             else:
                 continue
 
