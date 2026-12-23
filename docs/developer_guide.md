@@ -148,6 +148,17 @@ the rule and the reason (`# noqa: S301 - trusted file, see the security policy`)
 never for a whole file or without a reason. New code adds no lint finding, and
 the set of enforced rules grows over time.
 
+### Guides
+
+Write the guides under `docs/` in one style, so that they read as a whole.
+
+| Topic | Convention |
+|---|---|
+| Headings | Use sentence case: capitalise only the first word and proper nouns ("Photovoltaics and batteries", not "Photovoltaics And Batteries"). |
+| Names | Use one name for each concept, the one in the [glossary](https://www.citylearn.net/glossary.html). |
+| Sentences | Write short sentences in the present tense, addressed to the reader ("Set the charger's source", not "The charger's source should be set"). |
+| Opening | Open each guide with one paragraph that says what it covers and who it is for. |
+
 ## Development rules
 
 These rules apply to every change, together with
