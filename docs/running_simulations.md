@@ -274,7 +274,7 @@ that episode.
 
 Every exported time series has a `timestamp` column. With a calendar file (`time_axis.calendar_file`) it is the
 calendar instant converted to `timezone`, unless `start_date` is passed to `CityLearnEnv`. Otherwise it is built
-from the calendar columns of the data, read as the evaluation window and the calendar observations read them:
+from the calendar columns of the whole dataset, even when the simulation or episode starts after row 0:
 
 - The time of day of row 0 of the data is `hour − 1` hours (hour 1 starts at 00:00), plus `minutes` and `seconds`.
 - Its date is `start_date` (argument or schema key). Without one, the date comes from the `month` and `day_type`
@@ -301,11 +301,6 @@ The public datasets start at:
 
 To read the local time of day, keep the first 19 characters, which are the same with and without an offset:
 `pd.to_datetime(frame["timestamp"].str[:19])`.
-
-Known issue ([#616](https://github.com/citylearn-project/CityLearn/issues/616)): in CityLearn 3.10.2 and earlier, without
-`start_date`, the timestamps are wrong when an episode does not start at the first row of the data. For example, the episode `[[168, 191]]` of `citylearn_challenge_2022_phase_all_plus_evs`
-starts at `2021-08-08T23:00:00` instead of `2022-08-07T23:00:00`. Until it is fixed, pass `start_date` with the date
-of the first timestamp in the table above, here `start_date="2022-07-31"`, which gives the right timestamps.
 
 ## Run from the command line
 

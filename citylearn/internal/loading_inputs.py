@@ -67,15 +67,16 @@ def load_building_inputs(loader: "CityLearnLoadingService", building_name, schem
     )
     # The export clock derives global row 0's date from the calendar columns of the whole
     # dataset, not of the loaded window (#616): a window that does not start at row 0 gives
-    # too little calendar information, so cache the full file's columns once.
-    if getattr(loader.env, '_export_calendar', None) is None:
-        try:
-            full = loader._read_simulation_dataframe(schema, energy_simulation_filepath, require_window=False)
-            columns = [c for c in ('month', 'hour', 'minutes', 'seconds', 'day_type') if c in full.columns]
-            if columns:
-                loader.env._export_calendar = full[columns]
-        except Exception:
-            loader.env._export_calendar = None
+    # too little calendar information, so cache the full file's columns once. A dynamic member
+    # file that starts at its activation is not a source for global row 0.
+    if (
+        getattr(loader.env, '_export_calendar', None) is None
+        and not loader._is_member_window_file(schema, energy_simulation_filepath, member_window)
+    ):
+        full = loader._read_timeseries_dataframe(energy_simulation_filepath)
+        columns = [c for c in ('month', 'hour', 'minutes', 'seconds', 'day_type') if c in full.columns]
+        if columns:
+            loader.env._export_calendar = full[columns]
     energy_simulation = EnergySimulation(
         **loader._dataframe_to_constructor_kwargs(energy_simulation),
         seconds_per_time_step=seconds_per_time_step,
