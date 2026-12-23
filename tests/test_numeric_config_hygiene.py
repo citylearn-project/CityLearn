@@ -298,6 +298,40 @@ def _dynamic_schema_with(event_changes) -> dict:
     return schema
 
 
+@pytest.mark.parametrize(
+    "limits, message",
+    [
+        ({"totals": {"import_kw": 3.0}}, r"electrical_service\.limits has unknown keys \['totals'\]"),
+        ({"total": {"import": 3.0}}, r"electrical_service\.limits\.total has unknown keys \['import'\]"),
+        ({"per_phase": {"L2": {"import_kW": 3.0}}}, r"limits\.per_phase\.L2 has unknown keys \['import_kW'\]"),
+        # The second entry also describes phase L1 and would replace the first.
+        ({"per_phase": {"L1": {"import": 3.0}, "phase_1": {}}}, r"limits\.per_phase\.L1 has unknown keys \['import'\]"),
+    ],
+)
+def test_misspelt_electrical_service_limits_are_rejected(limits, message):
+    schema = _schema(MINUTE_EV_DEMO)
+    building = next(iter(schema["buildings"].values()))
+    building["electrical_service"] = {"mode": "three_phase", "limits": limits}
+
+    with pytest.raises(ValueError, match=message):
+        CityLearnEnv(schema, episode_time_steps=4)
+
+
+@pytest.mark.parametrize("name", ["nominal_power", "max_charging_power", "max_discharging_power"])
+@pytest.mark.parametrize("power_kw", [-3.0, float("nan"), float("inf")])
+def test_negative_and_non_finite_maximum_charger_powers_are_rejected(name, power_kw):
+    schema = _schema(MINUTE_EV_DEMO)
+    chargers = next(b for b in schema["buildings"].values() if b.get("chargers"))["chargers"]
+    charger_id, charger = next(iter(chargers.items()))
+    if name == "nominal_power":
+        # The nominal power is the default of the maximum charging power.
+        charger["attributes"]["max_charging_power"] = None
+    charger["attributes"][name] = power_kw
+
+    with pytest.raises(ValueError, match=f"{name} of charger '{charger_id}' must be a finite power of at least 0 kW"):
+        CityLearnEnv(schema, episode_time_steps=4)
+
+
 def test_topology_event_with_unknown_member_fails_at_construction():
     def change(events):
         events.append({"id": "bad_remove", "time_step": events[-1]["time_step"], "operation": "remove_member", "target_member_id": "Building_999"})

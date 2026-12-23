@@ -106,6 +106,15 @@ class Charger(Environment):
         super().__init__(episode_tracker=episode_tracker,time_step_ratio=time_step_ratio
                         ,**kwargs)
 
+    def _checked_maximum_power(self, power_kw: float, name: str) -> float:
+        """Return `power_kw`, or raise if it is negative or not finite. A negative maximum would stop the charger."""
+
+        if not (np.isfinite(power_kw) and power_kw >= 0.0):
+            raise ValueError(
+                f'{name} of charger {self.charger_id!r} must be a finite power of at least 0 kW, got {power_kw!r}.')
+
+        return power_kw
+
     @staticmethod
     def _environment_arguments() -> List[str]:
         spec = inspect.getfullargspec(Environment.__init__)
@@ -287,10 +296,11 @@ class Charger(Environment):
     def max_charging_power(self, max_charging_power: float):
             if max_charging_power is None:
                 self.__max_charging_power = (
-                    self._DEFAULT_MAX_CHARGING_POWER if self.nominal_power is None else self.nominal_power
+                    self._DEFAULT_MAX_CHARGING_POWER if self.nominal_power is None
+                    else self._checked_maximum_power(self.nominal_power, 'nominal_power')
                 )
             else:
-                self.__max_charging_power = max_charging_power
+                self.__max_charging_power = self._checked_maximum_power(max_charging_power, 'max_charging_power')
 
     @min_charging_power.setter
     def min_charging_power(self, min_charging_power: float):
@@ -305,7 +315,8 @@ class Charger(Environment):
                 # V2G is off unless configured (#369).
                 self.__max_discharging_power = 0.0
             else:
-                self.__max_discharging_power = max_discharging_power
+                self.__max_discharging_power = self._checked_maximum_power(
+                    max_discharging_power, 'max_discharging_power')
 
     @min_discharging_power.setter
     def min_discharging_power(self, min_discharging_power: float):

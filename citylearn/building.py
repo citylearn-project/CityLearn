@@ -1168,6 +1168,13 @@ class Building(Environment):
         return parsed
 
     @staticmethod
+    def _reject_unknown_keys(values: Mapping[str, Any], known: Tuple[str, ...], path: str):
+        unknown = sorted(str(key) for key in values if key not in known)
+
+        if unknown:
+            raise ValueError(f"{path} has unknown keys {unknown}; use {' and '.join(known)}.")
+
+    @staticmethod
     def _normalize_phase_label(value: Any) -> Optional[str]:
         if value is None:
             return None
@@ -1302,8 +1309,11 @@ class Building(Environment):
                 raise ValueError("single_phase electrical service only accepts default_split as 'balanced' or 'L1'.")
             self._electrical_service_default_split = split
 
+            # A misspelt key would otherwise leave the connection without that limit.
             limits = self._electrical_service_config.get('limits', {}) or {}
+            self._reject_unknown_keys(limits, ('total', 'per_phase'), 'electrical_service.limits')
             total_limits = limits.get('total', {}) or {}
+            self._reject_unknown_keys(total_limits, ('import_kw', 'export_kw'), 'electrical_service.limits.total')
             self._electrical_service_limits['total']['import_kw'] = self._parse_non_negative_limit(
                 total_limits.get('import_kw'), 'electrical_service.limits.total.import_kw'
             )
@@ -1317,6 +1327,9 @@ class Building(Environment):
 
             normalized_phase_limits: Dict[str, Mapping[str, Any]] = {}
             for phase_name, values in per_phase_limits.items():
+                self._reject_unknown_keys(
+                    values or {}, ('import_kw', 'export_kw'), f'electrical_service.limits.per_phase.{phase_name}',
+                )
                 normalized_name = self._normalize_phase_label(phase_name)
                 normalized_phase_limits[normalized_name] = values
 

@@ -122,11 +122,13 @@ ignored without a warning.
 | Root | ignored | most keys raise `ValueError` at construction |
 | `community_market`, `community_market.kpis` | `ValueError` with the closest valid name | `ValueError` |
 | `chargers.<id>` keys | `UserWarning` with the closest valid name, then ignored | |
-| `chargers.<id>.attributes` | `ValueError` with the closest valid name | |
+| `chargers.<id>.attributes` | `ValueError` with the closest valid name | `ValueError` for a maximum power that is negative or not finite |
 | Device `attributes` (battery, PV, heat pump, tank) | `TypeError` | `AssertionError` or `ValueError` |
 | `electric_vehicles_def.<ev>.battery.attributes` | ignored | |
 | `observations` | `KeyError` at construction, even when inactive (per-device template names are not checked) | `ValueError` for a non-boolean `active` |
 | `actions` | an unknown active name raises at construction | `ValueError` for a non-boolean `active` |
+| `electrical_service` | ignored | |
+| `electrical_service.limits` | `ValueError` that lists the accepted names | `ValueError` for a negative or NaN limit |
 | `electrical_service.available_grid_power` | `ValueError` | `ValueError` |
 | `observation_bundles` | `ValueError` that lists the accepted bundle names (with either interface) | |
 | `demand_response`, `robustness`, `derived_forecasts`, `topology_events` | ignored | `ValueError` for most values |

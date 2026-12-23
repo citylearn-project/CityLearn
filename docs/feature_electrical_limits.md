@@ -59,8 +59,8 @@ This excerpt is from the building `Building_15` of
 | Key | What it means |
 |---|---|
 | `mode` | `single_phase` or `three_phase`. |
-| `limits.total` | Limits of the whole connection, in kW. A limit that is left out does not exist. |
-| `limits.per_phase` | Limits of each phase, in kW. |
+| `limits.total` | Limits of the whole connection, in kW: `import_kw` and `export_kw`. A limit that is left out does not exist. A misspelt name raises a `ValueError`. |
+| `limits.per_phase` | Limits of each phase, in kW, with the same two names for each of `L1`, `L2` and `L3`. A misspelt name raises a `ValueError`. |
 
 A charger or a battery chooses its phase with `phase_connection` in its
 attributes: `L1`, `L2`, `L3` or `all_phases`.
