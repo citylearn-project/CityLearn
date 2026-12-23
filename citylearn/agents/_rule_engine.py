@@ -1289,14 +1289,14 @@ class RulePolicyBase:
                 )
 
             for charger_id, charger_data in (data.get("chargers", {}) or {}).items():
-                attributes = charger_data.get("attributes", {})
+                # null means the same as an attribute that is left out.
+                attributes = charger_data.get("attributes") or {}
+                max_power_kw = attributes.get("max_charging_power")
+                if max_power_kw is None:
+                    max_power_kw = attributes.get("nominal_power") or 0.0
                 info = ChargerInfo(
                     charger_id=charger_id,
-                    max_power=float(
-                        attributes.get(
-                            "max_charging_power", attributes.get("nominal_power", 0.0) or 0.0
-                        )
-                    ),
+                    max_power=float(max_power_kw),
                     min_power=float(attributes.get("min_charging_power", 0.0) or 0.0),
                     max_discharge_power=float(attributes.get("max_discharging_power", 0.0) or 0.0),
                     min_discharge_power=float(attributes.get("min_discharging_power", 0.0) or 0.0),

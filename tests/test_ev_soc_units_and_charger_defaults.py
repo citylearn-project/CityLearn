@@ -136,6 +136,27 @@ def test_nominal_power_is_the_default_charging_power(ev_schema):
     env.close()
 
 
+@pytest.mark.parametrize('attributes, defaults', [
+    ({'max_charging_power': None, 'nominal_power': 7.4}, {'max_charging_power': 7.4, 'nominal_power': 7.4}),
+    ({'max_charging_power': None}, {}),
+    (None, {}),
+], ids=['nominal power', 'no power', 'no attributes'])
+def test_null_charger_attributes_are_evaluated_like_their_defaults(ev_schema, attributes, defaults):
+    kpis = []
+
+    for charger_attributes in (attributes, defaults):
+        env = _run_bau(
+            _schema_with_charger_5_1(ev_schema, charger_attributes), simulation_start_time_step=0,
+            simulation_end_time_step=30, random_seed=0,
+        )
+        charger = _charger(env, 'Building_5')
+        assert float(np.sum(charger.electricity_consumption)) > 0.0
+        kpis.append(env.evaluate_v2())
+        env.close()
+
+    pd.testing.assert_frame_equal(*kpis, check_exact=True)
+
+
 def test_misspelt_charger_attributes_raise(ev_schema):
     schema = _schema_with_charger_5_1(ev_schema, {'max_charge_power': 7.4, 'max_discharge_power': 0.0})
 
