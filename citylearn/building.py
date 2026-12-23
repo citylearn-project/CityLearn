@@ -1609,8 +1609,17 @@ class Building(Environment):
     @observation_space.setter
     def observation_space(self, observation_space: spaces.Box):
         self.__observation_space = observation_space
-        self.non_periodic_normalized_observation_space_limits = self.estimate_observation_space_limits(include_all=True, periodic_normalization=False)
-        self.periodic_normalized_observation_space_limits = self.estimate_observation_space_limits(include_all=True, periodic_normalization=True)
+        limits = self.estimate_observation_space_limits(include_all=True, periodic_normalization=False)
+        self.non_periodic_normalized_observation_space_limits = limits
+
+        if type(self).estimate_observation_space_limits is Building.estimate_observation_space_limits:
+            # The two sets of limits differ in the cyclic observations only, so the series are read once for both.
+            periodic_limits = self._periodic_observation_space_limits(*limits)
+        else:
+            # A subclass may set its own limits for the encoded observations.
+            periodic_limits = self.estimate_observation_space_limits(include_all=True, periodic_normalization=True)
+
+        self.periodic_normalized_observation_space_limits = periodic_limits
 
     @action_space.setter
     def action_space(self, action_space: spaces.Box):
@@ -2811,7 +2820,6 @@ class Building(Environment):
         ]
         observation_names = list(self.observation_metadata.keys()) + internal_limit_observations if include_all else self.flat_observation_order
         periodic_normalization = False if periodic_normalization is None else periodic_normalization
-        periodic_observations = self.get_periodic_observation_metadata()
         low_limit, high_limit = {}, {}
         data = self._get_observation_space_limits_data()
         chargers = self.electric_vehicle_chargers or []
@@ -3177,19 +3185,6 @@ class Building(Environment):
                 low_limit[key] = -max_qty if key == 'market_cleared_quantity_kwh' else 0.0
                 high_limit[key] = max_qty
 
-            elif periodic_normalization and key in periodic_observations:
-                values = list(periodic_observations[key])
-                pn = PeriodicNormalization(self.periodic_cycle_length(values))
-                x_sin, x_cos = pn * np.array(values)
-                low_limit[f'{key}_cos'], high_limit[f'{key}_cos'] = (
-                    self._series_bound(x_cos, upper=False),
-                    self._series_bound(x_cos, upper=True),
-                )
-                low_limit[f'{key}_sin'], high_limit[f'{key}_sin'] = (
-                    self._series_bound(x_sin, upper=False),
-                    self._series_bound(x_sin, upper=True),
-                )
-
             elif key not in data and (
                 key in {
                     'charging_building_headroom_kw',
@@ -3222,7 +3217,37 @@ class Building(Environment):
         low_limit = {k: as_float(v) - self.observation_space_limit_delta for k, v in low_limit.items()}
         high_limit = {k: as_float(v) + self.observation_space_limit_delta for k, v in high_limit.items()}
 
+        if periodic_normalization:
+            return self._periodic_observation_space_limits(low_limit, high_limit)
+
         return low_limit, high_limit
+
+    def _periodic_observation_space_limits(
+        self, low_limit: Mapping[str, float], high_limit: Mapping[str, float],
+    ) -> Tuple[Mapping[str, float], Mapping[str, float]]:
+        """Return the limits with those of each cyclic observation replaced by the limits of its cosine and sine.
+
+        `low_limit` and `high_limit` are the limits that :py:meth:`estimate_observation_space_limits` returns without
+        periodic normalization. The order of the observations is kept.
+        """
+
+        periodic_observations = self.get_periodic_observation_metadata()
+        periodic_low_limit, periodic_high_limit = {}, {}
+        delta = self.observation_space_limit_delta
+
+        for key, low in low_limit.items():
+            if key not in periodic_observations:
+                periodic_low_limit[key], periodic_high_limit[key] = low, high_limit[key]
+                continue
+
+            values = list(periodic_observations[key])
+            x_sin, x_cos = PeriodicNormalization(self.periodic_cycle_length(values)) * np.array(values)
+
+            for suffix, x in (('cos', x_cos), ('sin', x_sin)):
+                periodic_low_limit[f'{key}_{suffix}'] = self._series_bound(x, upper=False) - delta
+                periodic_high_limit[f'{key}_{suffix}'] = self._series_bound(x, upper=True) + delta
+
+        return periodic_low_limit, periodic_high_limit
     
     def _get_observation_space_limits_data(self) -> Mapping[str, List[Union[float, int]]]:
         # The limits come from the simulation window, not from the whole dataset: two environments on different
