@@ -3,9 +3,11 @@
 
 """Rendering/export behaviour tests (pytest version)."""
 
+from collections import defaultdict
 import csv
 import datetime
 import json
+import os
 from pathlib import Path
 import shutil
 from types import SimpleNamespace
@@ -407,6 +409,245 @@ def test_csv_kpi_export_writes_missing_kpis_as_empty_cells_without_warnings(tmp_
     finally:
         _cleanup_env(env)
         env.close()
+
+
+def test_csv_time_series_are_written_in_utf_8(tmp_path):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path)))
+
+    # Create the file, append to it, then extend it by a column.
+    for row in ({"name": "Κτίριο_1"}, {"name": "Edifício_2"}, {"name": "Gebäude_3", "note": "Süd"}):
+        exporter.write_render_rows("rows.csv", [row])
+
+    lines = (tmp_path / "rows.csv").read_bytes().decode("utf-8").split()
+    assert lines == ["name,note", "Κτίριο_1,", "Edifício_2,", "Gebäude_3,Süd"]
+
+
+def test_business_as_usual_time_series_keep_non_ascii_building_names(tmp_path):
+    schema = _load_schema_dict()
+    schema["buildings"] = {"Κτίριο_1": schema["buildings"]["Building_1"]}
+    env = CityLearnEnv(schema, central_agent=True, episode_time_steps=3, render_directory=tmp_path, random_seed=0)
+
+    try:
+        _step_once(env)
+        env.export_final_kpis(SimpleNamespace(env=env), include_business_as_usual=True)
+        exported = Path(env.new_folder_path) / "exported_data_business_as_usual_ep0.csv"
+        with exported.open(newline="", encoding="utf-8") as csvfile:
+            names = {row["name"] for row in csv.DictReader(csvfile)}
+        assert names == {"Κτίριο_1", "District"}
+    finally:
+        env.close()
+
+
+def test_a_replay_replaces_a_csv_file_that_a_reader_has_open(tmp_path):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path), _buffer_render=False))
+    exporter.save_to_csv("rows.csv", {"step": 0})
+    exporter.start_run()
+
+    with (tmp_path / "rows.csv").open():
+        exporter.save_to_csv("rows.csv", {"step": 1})
+
+    assert (tmp_path / "rows.csv").read_text().split() == ["step", "1"]
+
+
+def _parquet_exporter(folder):
+    return EpisodeExporter(SimpleNamespace(
+        new_folder_path=str(folder), render_file_format="parquet", render_chunk_size=2,
+        _render_buffer=defaultdict(list), _buffer_render=False, _defer_render_flush=False,
+        _should_export_current_episode=lambda: True,
+    ))
+
+
+def test_a_replay_removes_only_the_parquet_parts_of_its_own_file(tmp_path):
+    pytest.importorskip("pyarrow")
+    exporter = _parquet_exporter(tmp_path)
+    # A glob pattern reads the brackets of this name as a set of characters.
+    for step in range(4):
+        exporter.save_to_csv("house [a].csv", {"step": step})
+    others = {"house [a].parquet", "house [a]_part_summary.parquet", "house a_part00000.parquet"}
+    for name in others:
+        (tmp_path / name).touch()
+
+    exporter.start_run()
+    for step in range(2):
+        exporter.save_to_csv("house [a].csv", {"step": step})
+
+    assert {path.name for path in tmp_path.iterdir()} == others | {"house [a]_part00000.parquet"}
+
+
+@pytest.mark.parametrize("render_file_format", ["csv", "parquet"])
+def test_a_failed_replacement_does_not_mix_two_runs(tmp_path, monkeypatch, render_file_format):
+    if render_file_format == "parquet":
+        pytest.importorskip("pyarrow")
+    exporter = _parquet_exporter(tmp_path)
+    exporter.env.render_file_format = render_file_format
+    for step in range(4):
+        exporter.save_to_csv("rows.csv", {"step": step})
+    exporter.start_run()
+
+    def locked(*args, **kwargs):
+        raise PermissionError("a reader has the file open")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", locked)
+        patch.setattr(Path, "write_bytes", locked)
+        with pytest.raises(PermissionError):
+            for step in (10, 11):
+                exporter.save_to_csv("rows.csv", {"step": step})
+
+    exporter.write_render_rows(exporter._export_filename("rows.csv"), [{"step": 12}])
+
+    pd = pytest.importorskip("pandas")
+    read = pd.read_csv if render_file_format == "csv" else pd.read_parquet
+    assert [step for path in sorted(tmp_path.iterdir()) for step in read(path)["step"]] == [12]
+
+
+def test_a_failed_flush_keeps_the_rows_that_it_did_not_write(tmp_path, monkeypatch):
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    exporter = _parquet_exporter(tmp_path)
+    exporter.env.render_chunk_size = 100
+
+    def save(step):
+        for name in ("a.csv", "b.csv"):
+            exporter.save_to_csv(name, {"step": step})
+
+    save(0)
+    exporter.flush_render_buffer()
+    exporter.start_run()
+    save(1)
+
+    def locked(*args, **kwargs):
+        raise PermissionError("a reader has the file open")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", locked)
+        with pytest.raises(PermissionError):
+            exporter.flush_render_buffer()
+
+    exporter.flush_render_buffer()
+
+    for name in ("a", "b"):
+        paths = tmp_path.glob(f"{name}_part*.parquet")
+        assert [step for path in paths for step in pd.read_parquet(path)["step"]] == [1]
+
+
+def test_a_replay_keeps_the_earlier_parquet_parts_until_it_writes_a_part(tmp_path):
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    exporter = _parquet_exporter(tmp_path)
+
+    def exported_steps():
+        return [step for path in sorted(tmp_path.glob("*.parquet")) for step in pd.read_parquet(path)["step"]]
+
+    for step in range(4):
+        exporter.save_to_csv("rows.csv", {"step": step})
+
+    exporter.start_run()
+    exporter.save_to_csv("rows.csv", {"step": 10})
+    assert exported_steps() == [0, 1, 2, 3]
+
+    exporter.save_to_csv("rows.csv", {"step": 11})
+    assert exported_steps() == [10, 11]
+
+
+def test_end_mode_writes_the_rows_of_a_manual_render_once(tmp_path):
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    env = CityLearnEnv(
+        str(DATASET), central_agent=True, episode_time_steps=5, render_mode="end", render_file_format="parquet",
+        render_directory=tmp_path, render_session_name="manual", export_kpis_on_episode_end=False, random_seed=0,
+    )
+
+    try:
+        env.reset()
+        while not (env.terminated or env.truncated):
+            env.render()
+            env.step([np.zeros(env.action_space[0].shape, dtype="float32")])
+        env.close()
+
+        paths = sorted((tmp_path / "manual").glob("exported_data_community_ep0*.parquet"))
+        assert pd.concat([pd.read_parquet(path) for path in paths])["timestamp"].is_unique
+    finally:
+        _cleanup_env(env)
+
+
+@pytest.mark.parametrize("render_file_format", ["csv", "parquet"])
+def test_a_replayed_episode_replaces_its_during_mode_export(tmp_path, render_file_format):
+    pd = pytest.importorskip("pandas")
+    if render_file_format == "parquet":
+        pytest.importorskip("pyarrow")
+    env = CityLearnEnv(
+        str(DATASET),
+        central_agent=True,
+        episode_time_steps=5,
+        render_mode="during",
+        render_file_format=render_file_format,
+        render_directory=tmp_path,
+        render_session_name="replay",
+        export_kpis_on_episode_end=False,
+        random_seed=0,
+    )
+
+    try:
+        for action in (0.0, 0.5):
+            env.reset(options={"episode_index": 0})
+            while not (env.terminated or env.truncated):
+                env.step([np.full(env.action_space[0].shape, action, dtype="float32")])
+        env.close()
+
+        paths = sorted((tmp_path / "replay").glob(f"exported_data_community_ep0*.{render_file_format}"))
+        frame = pd.concat([pd.read_csv(p) if render_file_format == "csv" else pd.read_parquet(p) for p in paths])
+        assert frame["timestamp"].is_unique
+        np.testing.assert_allclose(
+            frame["Net Electricity Consumption-kWh"].astype(float),
+            env.net_electricity_consumption[:len(frame)],
+            atol=0.01,
+        )
+    finally:
+        _cleanup_env(env)
+
+
+def test_csv_rows_are_appended_without_reading_the_header_again(tmp_path, monkeypatch):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path)))
+    modes = []
+    path_open = Path.open
+    monkeypatch.setattr(Path, "open", lambda self, mode="r", *args, **kwargs: (
+        modes.append(mode), path_open(self, mode, *args, **kwargs))[1])
+
+    for step in range(4):
+        exporter.write_render_rows("rows.csv", [{"step": step, "load": 2 * step}])
+
+    assert modes == ["w", "a", "a", "a"]
+    assert (tmp_path / "rows.csv").read_text().split() == ["step,load", "0,0", "1,2", "2,4", "3,6"]
+
+
+@pytest.mark.parametrize(
+    "header, row", [("load,step,note", "7,0,x"), ("load,step", "5,0")], ids=["longer", "same size"])
+def test_csv_rows_follow_the_header_of_a_file_replaced_between_writes(tmp_path, header, row):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path)))
+    path = tmp_path / "rows.csv"
+    exporter.write_render_rows("rows.csv", [{"step": 0, "load": 5}])
+    written_ns = path.stat().st_mtime_ns
+    path.write_text(f"{header}\n{row}\n", newline="\r\n")
+    os.utime(path, ns=(written_ns + 1_000_000_000, written_ns + 1_000_000_000))
+
+    exporter.write_render_rows("rows.csv", [{"step": 1, "load": 9}])
+
+    assert path.read_text().split() == [header, row, "9,1," if "note" in header else "9,1"]
+
+
+def test_csv_rows_with_a_new_column_extend_the_header_once(tmp_path, monkeypatch):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path)))
+    modes = []
+    path_open = Path.open
+    monkeypatch.setattr(Path, "open", lambda self, mode="r", *args, **kwargs: (
+        modes.append(mode), path_open(self, mode, *args, **kwargs))[1])
+
+    for row in ({"step": 0}, {"step": 1, "load": 3}, {"step": 2, "load": 4}, {"step": 3}):
+        exporter.write_render_rows("rows.csv", [row])
+
+    assert modes == ["w", "r", "w", "a", "a"]
+    assert (tmp_path / "rows.csv").read_text().split() == ["step,load", "0,", "1,3", "2,4", "3,"]
 
 
 def _write_parquet_rows(tmp_path, rows):
