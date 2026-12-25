@@ -1139,6 +1139,42 @@ class RLlibMultiAgentObservationWrapper(ObservationWrapper):
 
         return {f'agent_{i}': np.array(o, dtype='float32') for i, o in enumerate(observations)}
 
+def _idle_actions(env: Env) -> List[List[float]]:
+    """Return the action of each agent, as `env` expects it, that is closest to requesting nothing from its devices.
+
+    Zero is this action only in the units of `CityLearnEnv`. The normalising and discretising wrappers map 0 to
+    the lower bound, which is full discharge for a battery. The bins of a discretising wrapper can miss zero, so
+    its closest bin is used.
+    """
+
+    if env is env.unwrapped:
+        return [np.clip(np.zeros(s.shape), s.low, s.high).tolist() for s in env.action_space]
+
+    actions = _idle_actions(env.env)
+
+    if isinstance(env, NormalizedActionWrapper):
+        return [
+            [(a - low)/(high - low) if high > low else 0.0 for a, low, high in zip(values, s.low, s.high)]
+            for values, s in zip(actions, env.unwrapped.action_space)
+        ]
+
+    if isinstance(env, DiscreteActionWrapper):
+        return [
+            [
+                int(np.argmin(np.abs(env.action_grid(low, high, d.n) - a)))
+                for a, low, high, d in zip(values, s.low, s.high, ds)
+            ]
+            for values, s, ds in zip(actions, env.env.action_space, env.action_space)
+        ]
+
+    if isinstance(env, TabularQLearningActionWrapper):
+        return [
+            [int(np.ravel_multi_index(values, [d.n for d in s]))] for values, s in zip(actions, env.env.action_space)
+        ]
+
+    return actions
+
+
 class RLlibMultiAgentActionWrapper(ActionWrapper):
     """Action wrapper for :code:`RLlib` multi-agent algorithms.
 
@@ -1178,13 +1214,11 @@ class RLlibMultiAgentActionWrapper(ActionWrapper):
         if unknown:
             raise KeyError(f'Unknown agent id(s) in action mapping: {unknown}.')
         parsed = []
-        for i, space in enumerate(agent_spaces):
+        idle = _idle_actions(self.env) if len(actions) < len(agent_spaces) else None
+        for i in range(len(agent_spaces)):
             key = f'agent_{i}'
             if key not in actions:
-                if isinstance(space, spaces.Discrete):
-                    parsed.append([0])
-                else:
-                    parsed.append(np.zeros(space.shape, dtype=space.dtype or 'float32').reshape(-1).tolist())
+                parsed.append(idle[i])
                 continue
             raw = actions[key]
             if np.ndim(raw) == 0:

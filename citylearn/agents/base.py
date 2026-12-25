@@ -3,7 +3,7 @@
 
 import logging
 from typing import Any, List, Mapping
-from gymnasium import spaces
+from gymnasium import Wrapper, spaces
 import numpy as np
 from citylearn.base import Environment
 from citylearn.citylearn import CityLearnEnv
@@ -39,6 +39,30 @@ def require_flat_interface(env, agent_name: str):
         )
 
 
+def require_physical_action_units(env, agent_name: str):
+    """Raise a clear error when a wrapper of `env` changes the meaning of actions in the units of `CityLearnEnv`."""
+
+    if not isinstance(env, Wrapper):
+        return
+
+    # Imported here because citylearn.wrappers imports Ray where it is installed.
+    from citylearn.wrappers import DiscreteActionWrapper, NormalizedActionWrapper, TabularQLearningActionWrapper
+
+    while isinstance(env, Wrapper):
+        # Normalizing leaves an action as it is where its bounds are already 0 and 1.
+        if isinstance(env, (DiscreteActionWrapper, TabularQLearningActionWrapper)) or (
+            isinstance(env, NormalizedActionWrapper)
+            and any(np.any(s.low != 0.0) or np.any(s.high != 1.0) for s in env.unwrapped.action_space)
+        ):
+            raise ValueError(
+                f"{agent_name} does not work with {type(env).__name__}: it returns actions in the units of "
+                "CityLearnEnv, where 0 leaves a device idle, while this wrapper reads 0 as the lower bound of the "
+                "action, which is full discharge for a battery. Use an environment without this wrapper."
+            )
+
+        env = env.env
+
+
 class Agent(Environment):
     r"""Base agent class.
 
@@ -61,6 +85,9 @@ class Agent(Environment):
     **kwargs : dict
         Other keyword arguments used to initialize super class.
     """
+
+    # True for agents that return actions in the units of CityLearnEnv, whatever wraps their environment.
+    _physical_action_units = False
 
     def __init__(self, env: CityLearnEnv, **kwargs: Any):
         self.env = env
@@ -150,6 +177,9 @@ class Agent(Environment):
     
     @env.setter
     def env(self, env: CityLearnEnv):
+        if self._physical_action_units:
+            require_physical_action_units(env, type(self).__name__)
+
         self.__env = env
 
     @observation_names.setter

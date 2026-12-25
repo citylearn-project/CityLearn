@@ -335,6 +335,19 @@ the hour-based controllers of `citylearn.agents.rbc` (`BasicRBC`,
 `OptimizedRBC`, `BasicBatteryRBC`). The baselines of `citylearn.agents.baseline`,
 `ZeroActionAgent` included, and the random `Agent` work with both interfaces.
 
+The baselines of `citylearn.agents.baseline` and the default schedules of
+`BasicRBC`, `OptimizedRBC`, `BasicBatteryRBC` and
+`BasicElectricVehicleRBC_ReferenceController` return actions in the units of
+`CityLearnEnv`, where 0 leaves a battery idle. These wrappers read 0 as the
+lower bound of an action, which is full discharge for a battery:
+`NormalizedActionWrapper`, `NormalizedSpaceWrapper`, `DiscreteActionWrapper`,
+`DiscreteSpaceWrapper`, `TabularQLearningActionWrapper` and
+`TabularQLearningWrapper`. The controllers therefore raise a `ValueError` on an
+environment with such a wrapper, also as the guide of `SACRBC` or `MARLISARBC`.
+The normalizing wrappers are accepted where every action already ranges from 0
+to 1. An `action_map` that you pass to `HourRBC` or its subclasses can hold
+normalized values for `NormalizedActionWrapper`.
+
 ### Automatic BAU evaluation
 
 `env.evaluate_v2()` runs or reuses a separate BAU simulation up to the current
