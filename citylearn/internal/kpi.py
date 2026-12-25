@@ -56,6 +56,16 @@ def settled_cost_scope(function):
     return wrapper
 
 
+def single_input_check_scope(function):
+    """Check once per evaluation call that the input files of the baseline EV charging are unchanged."""
+    @wraps(function)
+    def wrapper(service, *args, **kwargs):
+        baseline_service = getattr(service.env, '_business_as_usual_baseline_service', None)
+        with nullcontext() if baseline_service is None else baseline_service.single_input_check():
+            return function(service, *args, **kwargs)
+    return wrapper
+
+
 def feasibility_base_power_scope(function):
     """Share per-building base-power estimates across EV feasibility replays of one evaluation call."""
     @wraps(function)
@@ -2980,6 +2990,7 @@ class CityLearnKPIService:
     @population_scope
     @settled_cost_scope
     @feasibility_base_power_scope
+    @single_input_check_scope
     def evaluate(
         self,
         control_condition=None,
