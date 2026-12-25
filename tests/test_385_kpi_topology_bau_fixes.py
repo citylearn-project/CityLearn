@@ -22,6 +22,7 @@ pytest.importorskip("gymnasium")
 from citylearn.agents.baseline import BusinessAsUsualAgent, RBCBasicPolicy
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal import kpi_equipment
+from citylearn.internal.evaluation_window import step_overlap_weights
 from citylearn.reward_function import MultiBuildingRewardFunction
 from private_access import kpi_service, member_pool
 
@@ -464,6 +465,75 @@ def test_issue_514_evaluation_window_masks_absent_dynamic_topology_intervals(tmp
         assert avg_kw == pytest.approx(4.0, abs=1e-4)
     finally:
         env.close()
+
+
+@pytest.mark.parametrize("end, events", [
+    (1024, None),
+    (1072, [("remove_member", "Building_1", 990), ("add_member", "Building_18", 1024)]),
+], ids=["join", "gap-without-members"])
+def test_district_evaluation_window_does_not_depend_on_the_building_order(end, events):
+    """The series of Building_18 repeat one row, with one hour, until it joins (at 15:00 in both cases)."""
+    kpis = []
+
+    for order in (["Building_1", "Building_18"], ["Building_18", "Building_1"]):
+        schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+        schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+        schema["evaluation_window"] = {"enabled": True, "start": "16:00", "end": "19:00"}
+
+        if events is None:
+            schema["buildings"] = {name: schema["buildings"][name] for name in [*order, *schema["buildings"]]}
+        else:
+            schema["buildings"] = {name: schema["buildings"][name] for name in order}
+            schema["topology_events"] = [
+                {"id": operation, "operation": operation, "target_member_id": member, "time_step": time_step}
+                for operation, member, time_step in events
+            ]
+
+        env = CityLearnEnv(
+            schema, simulation_start_time_step=976, simulation_end_time_step=end, episode_time_steps=end - 975,
+            random_seed=0,
+        )
+        env.reset()
+        members = []
+
+        while not env.terminated:
+            members.append(len(env.buildings))
+            env.step(_zero_entity_actions(env))
+
+        table = env.evaluate_v2(include_business_as_usual=False)
+        kpis.append([_kpi_value(table, name, level="district", name="District") for name in (
+            "district_energy_grid_window_average_power_control_kw", "district_ev_window_net_exchange_control_kwh",
+        )])
+
+        if order[0] == "Building_1":
+            # Step 976 starts at 15:00. Steps without a member do not count.
+            net = np.asarray(env.net_electricity_consumption[:len(members)], dtype="float64")
+            hour_of_day = (np.arange(net.size) + 15) % 24
+            expected_kw = float(net[(hour_of_day >= 16) & (hour_of_day < 19) & (np.asarray(members) > 0)].mean())
+
+        env.close()
+
+    assert kpis[0][0] == pytest.approx(expected_kw, rel=1e-6)
+    assert kpis[1] == pytest.approx(kpis[0], rel=1e-6)
+
+
+@pytest.mark.parametrize("hours, expected", [
+    ([16] * 6 + [16] * 4 + [17] * 4, [1, 1, 0, 0, 0, 0, 0, 0]),
+    ([16] * 6 + [16] * 2 + [17] * 4, [0, 0, 0, 0, 0, 0]),
+    ([15] * 4 + [16] * 4 + [17] * 4, [0, 0, 0, 0, 0, 0]),
+], ids=["joins-at-15:00", "joins-at-15:30", "joins-at-15:30-with-earlier-data"])
+def test_window_counts_the_quarters_of_the_hour_in_which_a_member_joins(hours, expected):
+    # Without a `minutes` column, the member joins at step 6 with hour 16, which starts at 15:00.
+    building = SimpleNamespace(energy_simulation=SimpleNamespace(hour=hours))
+    env = SimpleNamespace(seconds_per_time_step=900)
+
+    for start, weights in ((15.0, expected), (15.5, np.subtract(np.array(hours[6:]) == 16, expected))):
+        window = {"enabled": True, "start_seconds": start * 3600, "end_seconds": (start + 0.5) * 3600}
+
+        # The second evaluation ends before the next hour starts.
+        for steps in (len(hours), 8):
+            actual = step_overlap_weights(env, window, steps, reference_building=building, first_active_step=6)
+            np.testing.assert_array_equal(actual[6:], weights[:steps - 6])
 
 
 def test_issue_514_pv_curtailment_alignment_and_non_finite_safety():

@@ -208,8 +208,13 @@ def _step_start_seconds_array(
     executed_steps: int,
     *,
     reference_building: Any = None,
+    first_active_step: int = 0,
 ) -> Optional[np.ndarray]:
-    """Return local wall-clock start second-of-day ``[0, 86400)`` for each executed step ``0 .. executed_steps - 1``."""
+    """Return local wall-clock start second-of-day ``[0, 86400)`` for each executed step ``0 .. executed_steps - 1``.
+
+    Without finer calendar columns, the steps of an hour are counted. The series of a member that joins at
+    `first_active_step` can repeat one row until then, so its first hour is counted back from the next one.
+    """
     if executed_steps <= 0:
         return np.zeros(0, dtype='float64')
 
@@ -271,7 +276,20 @@ def _step_start_seconds_array(
         run_origin = raw_sec[0]
         run_offset = 0
         for idx in range(1, n):
-            if abs(raw_sec[idx] - run_origin) <= 1.0e-9 and (run_offset + 1) * step_seconds < calendar_resolution + 1.0e-9:
+            if idx == first_active_step:
+                # The next stamp can follow after the executed steps, so the whole series are read.
+                steps_per_stamp = int(round(calendar_resolution / step_seconds))
+                stamps = np.column_stack([
+                    np.asarray(column[idx:idx + steps_per_stamp]) for column in ([hours, mins] if has_mins else [hours])
+                ])
+                changes = np.flatnonzero((stamps != stamps[0]).any(axis=1))
+                run_origin = raw_sec[idx]
+                run_offset = steps_per_stamp - int(changes[0]) if changes.size > 0 else 0
+                adjusted[idx] = (run_origin + run_offset * step_seconds) % 86400.0
+            elif (
+                abs(raw_sec[idx] - run_origin) <= 1.0e-9
+                and (run_offset + 1) * step_seconds < calendar_resolution + 1.0e-9
+            ):
                 run_offset += 1
                 adjusted[idx] = (run_origin + run_offset * step_seconds) % 86400.0
             else:
@@ -295,13 +313,15 @@ def step_overlap_weights(
     executed_steps: int,
     *,
     reference_building: Any = None,
+    first_active_step: int = 0,
 ) -> np.ndarray:
     """Fraction ``w_t in [0, 1]`` of each executed step falling inside ``parsed_config``'s daily window."""
     if not parsed_config or not bool(parsed_config.get('enabled', False)) or executed_steps <= 0:
         return np.zeros(max(executed_steps, 0), dtype='float64')
 
     starts = _step_start_seconds_array(
-        env, parsed_config, executed_steps, reference_building=reference_building
+        env, parsed_config, executed_steps, reference_building=reference_building,
+        first_active_step=first_active_step,
     )
     if starts is None or starts.size == 0:
         return np.zeros(max(executed_steps, 0), dtype='float64')
@@ -323,6 +343,66 @@ def step_overlap_weights(
     for t in range(executed_steps):
         ov_sec = _interval_overlap_seconds(float(starts[t]), step_seconds, win_segments, win_daily_sec)
         weights[t] = ov_sec / step_seconds
+    return weights
+
+
+def _active_steps(kpi: "CityLearnKPIService", name: str, executed_steps: int) -> Optional[np.ndarray]:
+    """Whether member `name` is active at each executed step, or `None` when the members do not change."""
+    env = kpi.env
+    if getattr(env, 'topology_mode', 'static') != 'dynamic':
+        return None
+
+    population = current_population(kpi)
+    if population is not None:
+        return np.asarray(population.mask(name, executed_steps, energy=True), dtype=bool)
+
+    topology = getattr(env, '_topology_service', None)
+    if topology is not None and hasattr(topology, 'active_member_ids_at'):
+        return np.array([name in topology.active_member_ids_at(t) for t in range(executed_steps)], dtype=bool)
+
+    return None
+
+
+def _member_overlap_weights(
+    kpi: "CityLearnKPIService", parsed_config: Mapping[str, Any], executed_steps: int, building: Any,
+) -> Tuple[np.ndarray, Optional[np.ndarray]]:
+    """Return the window weight of each executed step from the clock of `building`, and the steps where it is active.
+
+    The weight is 0 where the building is not active. The second value is `None` when the members do not change.
+    """
+    active = _active_steps(kpi, str(building.name), executed_steps)
+    weights = step_overlap_weights(
+        kpi.env, parsed_config, executed_steps, reference_building=building,
+        first_active_step=0 if active is None or not active.any() else int(np.argmax(active)),
+    )
+    return weights if active is None else np.where(active, weights, 0.0), active
+
+
+def _district_overlap_weights(
+    kpi: "CityLearnKPIService", parsed_config: Mapping[str, Any], executed_steps: int, kpi_buildings: Sequence[Any],
+) -> np.ndarray:
+    """Return the window weight of each executed step from the clock of a building that is active at that step.
+
+    The building that joined first gives the clock, because the first hour of a later member can be an estimate
+    (:func:`_step_start_seconds_array`). The weight is 0 where no building is active, as in the rows of the buildings.
+    """
+    if not kpi_buildings:
+        return step_overlap_weights(kpi.env, parsed_config, executed_steps)
+
+    members = [(building, _active_steps(kpi, str(building.name), executed_steps)) for building in kpi_buildings]
+    if members[0][1] is None:
+        return step_overlap_weights(kpi.env, parsed_config, executed_steps, reference_building=kpi_buildings[0])
+
+    weights = np.zeros(executed_steps, dtype='float64')
+    covered = np.zeros(executed_steps, dtype=bool)
+    for building, active in sorted((m for m in members if m[1].any()), key=lambda member: int(np.argmax(member[1]))):
+        if covered.all():
+            break
+
+        member_weights, _ = _member_overlap_weights(kpi, parsed_config, executed_steps, building)
+        weights = np.where(covered, weights, member_weights)
+        covered |= active
+
     return weights
 
 
@@ -355,8 +435,7 @@ def compute_evaluation_window_control_records(
             'level': level,
         })
 
-    ref_building = kpi_buildings[0] if kpi_buildings else None
-    district_weights = step_overlap_weights(env, parsed, executed_steps, reference_building=ref_building)
+    district_weights = _district_overlap_weights(kpi, parsed, executed_steps, kpi_buildings)
     district_charger_net_kwh = np.zeros(executed_steps, dtype='float64')
 
     for building in kpi_buildings:
@@ -371,21 +450,10 @@ def compute_evaluation_window_control_records(
             add('building', b_name, 'building_ev_window_net_exchange_control_kwh', None)
             continue
 
-        b_weights = step_overlap_weights(env, parsed, executed_steps, reference_building=building)[start:end + 1]
-        active_mask = None
-        if getattr(env, 'topology_mode', 'static') == 'dynamic':
-            population = current_population(kpi)
-            if population is not None:
-                active_mask = np.asarray(population.mask(b_name, executed_steps, energy=True)[start:end + 1], dtype=bool)
-            else:
-                topology = getattr(env, '_topology_service', None)
-                if topology is not None and hasattr(topology, 'active_member_ids_at'):
-                    active_mask = np.array(
-                        [b_name in topology.active_member_ids_at(t) for t in range(start, end + 1)],
-                        dtype=bool,
-                    )
-            if active_mask is not None:
-                b_weights = np.where(active_mask, b_weights, 0.0)
+        b_weights, active_mask = _member_overlap_weights(kpi, parsed, executed_steps, building)
+        b_weights = b_weights[start:end + 1]
+        if active_mask is not None:
+            active_mask = active_mask[start:end + 1]
         active_len = end - start + 1
         charger_net = np.zeros(active_len, dtype='float64')
         for charger in kpi._chargers_for_metrics(building):
