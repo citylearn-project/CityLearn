@@ -245,6 +245,22 @@ class DiscreteCombinations(Sequence):
     def __repr__(self) -> str:
         return f'DiscreteCombinations({list(self.sizes)})'
 
+def nominal_observation_space(env: Env) -> List[spaces.Box]:
+    """Observation spaces with the layout of `env` and without the widening that observation faults cause.
+
+    A `noise` fault makes the bounds of `env.observation_space` infinite for the feature that it targets, so
+    code that scales or bins the observations by their bounds needs these finite ones.
+    """
+
+    while isinstance(env, _GymWrapper):
+        if isinstance(env, NormalizedObservationWrapper):
+            return env._nominal_observation_space()
+
+        env = env.env
+
+    return env._get_flat_observation_space()
+
+
 class ClippedObservationWrapper(ObservationWrapper):
     """Wrapper for observations min-max and periodic normalization.
     
@@ -605,19 +621,6 @@ class DiscreteObservationWrapper(ObservationWrapper):
 
         return cache[1]
 
-    def _nominal_observation_space(self) -> List[spaces.Box]:
-        """Finite nominal observation spaces matching the wrapped env's observation layout."""
-
-        env = self.env
-
-        while isinstance(env, _GymWrapper):
-            if isinstance(env, NormalizedObservationWrapper):
-                return env._nominal_observation_space()
-
-            env = env.env
-
-        return env._get_flat_observation_space()
-
     def _bin_edges(self) -> List[List[Tuple[np.ndarray, int]]]:
         # Bin edges for every observation, rebuilt only when the wrapped limits or the bin sizes change.
         wrapped_space = self.env.observation_space
@@ -626,7 +629,7 @@ class DiscreteObservationWrapper(ObservationWrapper):
             not (np.all(np.isfinite(cs.low)) and np.all(np.isfinite(cs.high)))
             for cs in wrapped_space
         )
-        nominal_space = self._nominal_observation_space() if has_nonfinite else None
+        nominal_space = nominal_observation_space(self.env) if has_nonfinite else None
         key = (
             self._discrete_observation_space_cache[0],
             tuple((cs.low.tobytes(), cs.high.tobytes()) for cs in wrapped_space),
