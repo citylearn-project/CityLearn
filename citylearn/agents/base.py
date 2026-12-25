@@ -436,7 +436,8 @@ class NoControlAgent(Agent):
 
     @Agent.env.setter
     def env(self, env: CityLearnEnv):
-        Agent.env.fset(self, self.__deactivate_actions(env))
+        # Setting None detaches the agent from its environment, for example to save it.
+        Agent.env.fset(self, None if env is None else self.__deactivate_actions(env))
 
     def __deactivate_actions(self, env: CityLearnEnv) -> CityLearnEnv:
         unwrapped = env.unwrapped
