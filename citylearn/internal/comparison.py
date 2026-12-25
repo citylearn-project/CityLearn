@@ -39,15 +39,15 @@ _NOT_EQUIPMENT = frozenset({'uid', 'random_seed', 'simulation_time_steps'})
 
 
 def _exact(value):
-    """Plain copy of `value` whose `==` is exact, NaN included."""
+    """Plain copy of `value` whose `==` is exact and that JSON can hold, NaN and infinity included."""
     if isinstance(value, dict):
         return {str(k): _exact(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_exact(v) for v in value]
     if hasattr(value, 'tolist'):
         return _exact(value.tolist())
-    if isinstance(value, float) and math.isnan(value):
-        return 'nan'
+    if isinstance(value, float) and not math.isfinite(value):
+        return repr(value)
     return value
 
 
@@ -214,7 +214,11 @@ def context(env, data_files):
     if isinstance(physical.get('robustness'), dict):
         physical['robustness'].pop('agent_observation_contract', None)
     observation = {k: schema.get(k) for k in ('observations', 'observation_bundles', 'derived_forecasts')}
-    observation.update(interface=env.interface, agent_contract=configuration(env))
+    # Constructor arguments can override the schema, so this records what the buildings had at the last reset.
+    initial = getattr(env, '_comparison_initial_configuration', None) or []
+    observation.update(interface=env.interface, agent_contract=configuration(env),
+                       active_observations={row['name']: row['active_observations'] for row in initial})
+    members = [{k: row[k] for k in ('name', 'simulate_power_outage')} for row in initial]
     snapshot = getattr(env, '_input_snapshot', None) or {}
     files = {name: file_key(name, row['path'], root) for name, row in snapshot.items()}
     tracker = env.episode_tracker
@@ -230,6 +234,8 @@ def context(env, data_files):
                 engine=dict(version=__version__, source_sha256=source_sha256(Path(__file__).resolve().parents[1]),
                             runtime_versions=runtime_versions()),
                 physical_configuration_sha256=digest(canonical(physical, root, files)),
+                members=members,
+                equipment_sha256=digest(getattr(env, '_comparison_initial_equipment', None)),
                 data_files_sha256={canonical(k, root, files): v for k, v in data_files.items()},
                 episode_start_time_step=tracker.episode_start_time_step,
                 episode_end_time_step=tracker.episode_end_time_step,
@@ -415,6 +421,8 @@ def compare_manifests(left, right, mode='controller'):
         # Exports from before the setting existed ran without it.
         if bool(a.get('ev_soc_carryover', False)) != bool(b.get('ev_soc_carryover', False)):
             mismatches.append('ev_soc_carryover')
+        # Exports without these entries come from an earlier engine, and only exports of one engine pair.
+        mismatches.extend(key for key in ('members', 'equipment_sha256') if a.get(key) != b.get(key))
         if a.get('mobility') != b.get('mobility'):
             mismatches.append('mobility')
         # A live provider's mobility inputs are unknown unless it reports them.
@@ -514,11 +522,11 @@ def inventory_differences(left, right):
 
 
 def reference_configuration(env):
-    """Building order and the per-building settings that the native BAU reference must reproduce.
+    """Building order and the per-building settings that the constructor arguments resolve to.
 
-    The reference is rebuilt from the schema and the constructor arguments. This records what they
-    resolve to for each building, in the env's building order: the outage setting and the active
-    actions, which setters can change after loading. :func:`equipment` records the devices.
+    The native BAU reference is rebuilt from the schema and these arguments, and must reproduce the outage setting
+    and the active actions, which setters can change after loading. The active observations identify what the
+    controller of an exported run could read. :func:`equipment` records the devices.
     """
     return [dict(
         name=building.name,
@@ -527,6 +535,7 @@ def reference_configuration(env):
         # actions, which the agent records (CityLearn #309).
         active_actions=sorted(building.active_actions)
         or list(getattr(building, '_no_control_loaded_active_actions', None) or []),
+        active_observations=sorted(building.active_observations),
     ) for building in getattr(env, '_all_buildings', None) or env.buildings]
 
 
