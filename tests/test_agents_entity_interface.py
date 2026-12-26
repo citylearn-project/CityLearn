@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from citylearn.agents.base import Agent
-from citylearn.agents.baseline import RBCBasicPolicy, ZeroActionAgent
+from citylearn.agents.base import Agent, NoControlAgent
+from citylearn.agents.baseline import BusinessAsUsualAgent, RBCBasicPolicy, ZeroActionAgent
 from citylearn.citylearn import CityLearnEnv
 
 DATASET = 'citylearn_challenge_2022_phase_all_plus_evs'
@@ -143,6 +143,68 @@ def test_rule_baselines_guide_sac_exploration(learner, form):
 
     reference_env.close()
     np.testing.assert_array_equal(np.concatenate(guided, axis=None), np.concatenate(expected, axis=None))
+
+
+@pytest.mark.parametrize('agent_class', [BusinessAsUsualAgent, ZeroActionAgent, NoControlAgent])
+def test_an_agent_can_be_detached_from_its_environment(agent_class):
+    pytest.importorskip('torch')
+    pytest.importorskip('sklearn')
+    from citylearn.agents.sac import SACRBC
+
+    env = _env('flat')
+    agent = SACRBC(env, rbc=agent_class(env), **SAC_HYPERPARAMETERS)
+    agent.env = None
+    assert agent.env is None and agent.rbc.env is None
+    agent.env = env
+    assert agent.rbc.env.unwrapped is env
+    env.close()
+
+
+def test_a_baseline_with_a_reassigned_environment_reads_its_step_length():
+    actions = []
+    schema = {**_schema(), 'seconds_per_time_step': 900, 'time_step_ratio_mode': 'compress'}
+
+    for reassign in (False, True):
+        env = CityLearnEnv(schema, central_agent=False, buildings=[0, 1], episode_time_steps=28, random_seed=0)
+        agent = BusinessAsUsualAgent(_env('flat') if reassign else env)
+        agent.env = env
+        actions.append(_exploration_actions(agent, env, steps=27))
+        env.close()
+
+        # A saved agent does not need its environment.
+        agent.env = None
+
+    assert np.any(np.concatenate([np.ravel(a) for a in actions[0]]) != 0.0)
+    np.testing.assert_array_equal(*actions)
+
+
+@pytest.mark.parametrize('learner', ['SACRBC', 'MARLISARBC'])
+def test_loaded_learner_and_its_guide_use_the_new_environment(learner, tmp_path):
+    pytest.importorskip('torch')
+    pytest.importorskip('sklearn')
+    from citylearn.agents.marlisa import MARLISARBC
+    from citylearn.agents.sac import SACRBC
+    from citylearn.utilities import FileHandler
+
+    learner_class = {'SACRBC': SACRBC, 'MARLISARBC': MARLISARBC}[learner]
+    learner_kwargs = {'pca_compression': 0.1} if learner == 'MARLISARBC' else {}
+    env = _env('flat')
+    agent = learner_class(env, rbc=RBCBasicPolicy, **SAC_HYPERPARAMETERS, **learner_kwargs)
+    FileHandler.write_pickle(tmp_path / 'agent.pkl', agent)
+    env.close()
+
+    # `citylearn train -fa agent.pkl` assigns the environment of the new run in the same way.
+    env = _env('flat')
+    agent = FileHandler.read_pickle(tmp_path / 'agent.pkl')
+    agent.env = env
+    guided = _exploration_actions(agent, env)
+    assert agent.rbc.env.unwrapped is env
+    env.close()
+
+    env = _env('flat')
+    expected = _exploration_actions(RBCBasicPolicy(env), env)
+    env.close()
+    np.testing.assert_array_equal(guided, expected)
 
 
 def test_rule_baseline_instance_must_share_the_environment():

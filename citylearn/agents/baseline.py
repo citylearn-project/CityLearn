@@ -102,6 +102,16 @@ class _RuleBaselineAgent(Agent):
         # Later attaches reuse the payload passed to predict().
         self._attach(None)
 
+    @Agent.env.setter
+    def env(self, env: CityLearnEnv):
+        Agent.env.fset(self, env)
+
+        # The engine holds settings of its environment, such as the step length. Setting None detaches an agent
+        # from its environment, for example to save it.
+        if self._engine is not None and env is not None:
+            self._engine = self._build_engine()
+            self._attach(None)
+
     @property
     def hyperparameters(self) -> Dict[str, Any]:
         """Hyperparameters passed to the policy engine (explicit overrides only)."""

@@ -438,6 +438,16 @@ class SACRBC(SAC):
         super().__init__(env, **kwargs)
         self.__set_rbc(rbc, **kwargs)
 
+    @Agent.env.setter
+    def env(self, env: CityLearnEnv):
+        rbc = getattr(self, '_SACRBC__rbc', None)
+
+        # An agent that is loaded from a file gets a new environment, which its guide has to act on too.
+        if rbc is not None:
+            rbc.env = env
+
+        Agent.env.fset(self, env)
+
     @property
     def rbc(self) -> Agent:
         """Controller used to select actions during exploration."""
