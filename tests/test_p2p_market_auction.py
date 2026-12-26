@@ -1331,6 +1331,36 @@ def test_multi_community_portfolio_aggregates_auction_settlement_and_grid_only_c
     assert 0.0 < p_rows["portfolio_community_market_clearing_rate_ratio"] <= 1.0
 
 
+def test_portfolio_mean_clearing_price_is_the_weighted_mean_of_the_community_prices(tmp_path):
+    specs = [
+        {"name": "Seller", "load_kwh": np.ones(5), "pv_nominal_power_kw": 0.0},
+        {"name": "Buyer", "load_kwh": np.ones(5), "pv_nominal_power_kw": 0.0},
+    ]
+    communities = []
+    for community_id, tariff, weight in (("low", 0.20, 1.0), ("high", 0.40, 3.0)):
+        folder = tmp_path / community_id
+        folder.mkdir()
+        schema = _write_synthetic_p2p_dataset(
+            folder, building_specs=specs, n_steps=4, prices=[tariff] * 5,
+            community_market={"enabled": True, "type": "uniform_double_auction", "attributes": {"price_step": 0.01}},
+        )
+        communities.append({"community_id": community_id, "schema": schema, "weight": weight})
+
+    multi = MultiCommunityEnv(communities=communities)
+    multi.reset()
+    while not multi.terminated:
+        multi.step({community_id: [[-1.0, 0.0], [1.0, 1.0]] for community_id in multi.community_ids})
+
+    kpis = multi.evaluate_v2(include_business_as_usual=False)
+    name = "community_market_clearing_price_mean_eur_per_kwh"
+    prices = kpis[kpis["cost_function"] == f"district_{name}"].set_index("community_id")["value"].astype(float)
+    portfolio = kpis.loc[kpis["cost_function"] == f"portfolio_{name}", "value"].astype(float).item()
+
+    assert 0.0 < prices["low"] < prices["high"]
+    assert portfolio == pytest.approx((prices["low"] + 3.0 * prices["high"]) / 4.0)
+    assert kpis.attrs["portfolio_aggregation"][f"portfolio_{name}"]["rule"] == "weighted_mean"
+
+
 # ===========================================================================
 # 6. Deep Integration: t=0 / Multi-Episode Isolation, RL Wrappers + SACRBC,
 #    Robustness Faults (`known_faults` & `hidden_faults`), and Export Manifests
