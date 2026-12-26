@@ -40,6 +40,8 @@ turn faults on. If `robustness.enabled` is missing or `false`, no fault is appli
 | action | `dropout`, `noise`, `bias`, `stuck`, `delay`, `clip` |
 | asset | `unavailable` |
 
+A `noise` event has no largest value, so the observation space of its target is unbounded. `SAC`, `MARLISA` and `DiscreteObservationWrapper` scale that observation by the bounds it has without the event. `SAC` and `MARLISA` encode `day_type` and `daylight_savings_status` by category, so they raise a `ValueError` when an event gives one of these a value that is not a category.
+
 Observation and forecast corruption is agent-facing only. Rewards, physical KPIs and demand-response settlement still use the real simulator state. Action and asset-control events change the action effectively applied, so they can change physics and normal KPIs.
 
 For `observation` events in `noise`, `bias` and `clip` modes, sentinel-bearing channels currently reporting `UNAVAILABLE_SENTINEL` (`-1.0`) keep `-1.0` untouched so unavailable telemetry such as disconnected EV states or idle deferrable countdowns is never perturbed or clipped into valid physical readings. Signed channels without a `-1.0` sentinel (including `dr_baseline_power_kw`, whose validity is reported separately via `dr_baseline_valid`) are perturbed normally even when their physical value equals `-1.0`. Explicit `missing` observation events and `asset` `unavailable` events still overwrite sentinel-bearing channels with `replacement_value`, while `stuck` mode latches the active value cleanly.

@@ -2,6 +2,7 @@
 # Copyright Contributors to the CityLearn Project
 
 from typing import Any, List
+from gymnasium import spaces
 import numpy as np
 from citylearn.citylearn import CityLearnEnv
 from citylearn.preprocessing import Encoder, PeriodicNormalization, Normalize, OnehotEncoding
@@ -218,6 +219,27 @@ class RLC(Agent):
         Agent.random_seed.fset(self, seed)
         torch.manual_seed(self.random_seed)
 
+    def _get_encoder_observation_space(self) -> List[spaces.Box]:
+        """Return the observation spaces whose bounds the encoders use, which are always finite.
+
+        A `noise` fault makes the bounds of its target infinite. The nominal bounds replace these.
+        """
+
+        if all(np.isfinite(s.low).all() and np.isfinite(s.high).all() for s in self.observation_space):
+            return self.observation_space
+
+        # Imported here because citylearn.wrappers imports Ray where it is installed.
+        from citylearn.wrappers import nominal_observation_space
+
+        return [
+            spaces.Box(
+                low=np.where(np.isfinite(s.low), s.low, n.low),
+                high=np.where(np.isfinite(s.high), s.high, n.high),
+                dtype=s.dtype,
+            )
+            for s, n in zip(self.observation_space, nominal_observation_space(self.env))
+        ]
+
     def set_encoders(self) -> List[List[Encoder]]:
         r"""Get observation value transformers/encoders for use in agent algorithm.
 
@@ -233,7 +255,7 @@ class RLC(Agent):
 
         encoders = []
 
-        for o, s in zip(self.observation_names, self.observation_space):
+        for o, s in zip(self.observation_names, self._get_encoder_observation_space()):
             e = []
 
             for i, n in enumerate(o):
