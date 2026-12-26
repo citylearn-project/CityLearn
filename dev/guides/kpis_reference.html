@@ -1567,10 +1567,10 @@ pooled numerator and denominator. The family sections name each pooled row
 and its weight; the BAU deltas and ratios of pooled rows are taken between the
 pooled values. The community <code class="docutils literal notranslate"><span class="pre">weight</span></code> plays no part: a community with weight 0
 still counts, and a community whose value is undefined carries no weight.</p></li>
-<li><p><strong>Names ending in <code class="docutils literal notranslate"><span class="pre">_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">_eur</span></code>, <code class="docutils literal notranslate"><span class="pre">_kgco2</span></code> or <code class="docutils literal notranslate"><span class="pre">_count</span></code></strong> are summed, except the
-ledger’s <code class="docutils literal notranslate"><span class="pre">*_max_residual_kwh</span></code> diagnostics, which take the largest community value.</p></li>
 <li><p><strong>Other <code class="docutils literal notranslate"><span class="pre">_ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">_percent</span></code> and <code class="docutils literal notranslate"><span class="pre">_eur_per_kwh</span></code> names</strong> are means weighted by
 the community <code class="docutils literal notranslate"><span class="pre">weight</span></code>.</p></li>
+<li><p><strong>Other names ending in <code class="docutils literal notranslate"><span class="pre">_kwh</span></code>, <code class="docutils literal notranslate"><span class="pre">_eur</span></code>, <code class="docutils literal notranslate"><span class="pre">_kgco2</span></code> or <code class="docutils literal notranslate"><span class="pre">_count</span></code></strong> are summed, except the
+ledger’s <code class="docutils literal notranslate"><span class="pre">*_max_residual_kwh</span></code> diagnostics, which take the largest community value.</p></li>
 <li><p><strong>Everything else</strong> (<code class="docutils literal notranslate"><span class="pre">_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">_c</span></code>, <code class="docutils literal notranslate"><span class="pre">_hours</span></code> and other point values) has no
 portfolio row, except <code class="docutils literal notranslate"><span class="pre">energy_grid_window_average_power_*_kw</span></code>, which sums the
 synchronized community window averages when <code class="docutils literal notranslate"><span class="pre">evaluation_window</span></code> is enabled.</p></li>
