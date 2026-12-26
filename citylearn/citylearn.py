@@ -2428,7 +2428,11 @@ class CityLearnEnv(Environment, Env):
             self._physics_invariant_service.reset()
         if bool(getattr(self, 'physics_invariant_checks', False)):
             self._physics_invariant_service.assert_step_invariants(int(self.time_step))
-        self._entity_service.reset()
+        if self.interface == 'entity':
+            self._entity_service.reset()
+        else:
+            # The flat interface reads no entity tables. A baseline that does builds the layout on its first read.
+            self._entity_service.invalidate()
         self._robustness_service.validate_targets()
         self.reward_function.env_metadata = self.get_metadata()
 
