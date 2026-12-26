@@ -48,7 +48,7 @@ example ``RBCCommunityPolicy(env, community_import_threshold_kw=10.0)``.
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Dict, List, Mapping, Optional, Tuple
+from typing import Any, ClassVar, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 from gymnasium import spaces
@@ -89,6 +89,7 @@ class _RuleBaselineAgent(Agent):
         self._engine = None
         self._flattener: Optional[EntityObservationFlattener] = None
         self._layouts: List[Any] = []
+        self._load_positions: List[Optional[int]] = []
         self._attached_topology_version: Optional[int] = None
         super().__init__(env)
         # Entity-interface envs also accept flat-like action payloads. Keep
@@ -160,7 +161,9 @@ class _RuleBaselineAgent(Agent):
             },
         }
         if self._use_current_step_load:
-            metadata['current_step_load_ratios'] = tuple(float(b.time_step_ratio) for b in buildings)
+            # The engine receives the loads as energies per control step (_with_control_step_loads).
+            metadata['current_step_load_ratios'] = tuple(1.0 for _ in buildings)
+        self._load_positions = [n.index('non_shiftable_load') if 'non_shiftable_load' in n else None for n in names]
         self._engine.attach_environment(
             observation_names=names,
             action_names=engine_names,
@@ -215,6 +218,7 @@ class _RuleBaselineAgent(Agent):
             self._attach(payload)
 
         _, values = self._flattener.flatten(payload)
+        values = self._with_control_step_loads(values)
         per_building = []
         # The layouts follow env.buildings, attached again above when the topology changes.
         for building, (controlled, zeros), vector in zip(env.buildings, self._layouts, self._engine.predict(values)):
@@ -227,6 +231,27 @@ class _RuleBaselineAgent(Agent):
         self.actions = actions
         self.next_time_step()
         return actions
+
+    def _with_control_step_loads(self, values: Sequence[np.ndarray]) -> List[np.ndarray]:
+        """Return `values` with each `non_shiftable_load` as the energy of one control step (kWh), for the engine.
+
+        The observation holds the energy of one dataset step, while the engines divide it by the length of the
+        control step to get a power. The steps differ only with ``time_step_ratio_mode='compress'``. Values
+        that are not positive, such as the default replacement of a missing observation, stay as they are.
+        """
+
+        converted = []
+
+        for building, position, vector in zip(self.env.unwrapped.buildings, self._load_positions, values):
+            ratio = float(building.time_step_ratio or 1.0)
+
+            if position is not None and ratio != 1.0 and vector[position] > 0.0:
+                vector = vector.copy()
+                vector[position] *= ratio
+
+            converted.append(vector)
+
+        return converted
 
     @classmethod
     def _validate_hvac(cls, hvac: str) -> str:
@@ -601,7 +626,11 @@ class RBCMarketPolicy(RBCSmartPolicy):
 
         per_building = []
         for idx, (building, (controlled, zeros), vector) in enumerate(
-            zip(env.buildings, self._layouts, self._engine.predict(values_per_building))
+            zip(
+                env.buildings,
+                self._layouts,
+                self._engine.predict(self._with_control_step_loads(values_per_building)),
+            )
         ):
             full = [float(v) for v in zeros]
             for position, value in zip(controlled, vector):
