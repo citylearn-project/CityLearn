@@ -464,7 +464,7 @@ already loaded as dictionaries. Both are in `citylearn.comparison`, and in the
 | `status` | Meaning |
 |---|---|
 | `'paired'` | Only the controller differs. `permitted_claim` is `'controller_difference'`. |
-| `'incompatible'` | A setting that changes the results differs; it is listed in `mismatches`. |
+| `'incompatible'` | A setting that changes the results differs; it is listed in `mismatches`. Settings that constructor arguments change count too: `members` lists the buildings and their outage switch, `equipment_sha256` identifies the devices with their autosized and drawn parameters, and `observation` lists the active observations of each building. |
 | `'unknown'` | Evidence is missing from a manifest; it is listed in `missing_evidence`. |
 
 CityLearn cannot tell which controller chose the actions, so each run declares

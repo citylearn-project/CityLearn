@@ -67,6 +67,47 @@ def test_relocated_exports_pair_with_distinct_controller_identity(tmp_path):
     assert 'observation' in compare_manifests(manifest,other)['mismatches']
 
 
+def _constructed_run_manifest(dataset, after_reset=None, **kwargs):
+    path=Path(__file__).resolve().parents[1]/'data'/'datasets'/dataset/'schema.json'
+    env=CityLearnEnv(path, episode_time_steps=kwargs.pop('episode_time_steps',4), random_seed=0, **kwargs)
+    env.reset()
+    if after_reset is not None:
+        after_reset(env)
+    env.set_experiment_identity('controller-a','test-v1',{})
+    while not (env.terminated or env.truncated):
+        env.step([[0.]*space.shape[0] for space in env.action_space])
+    manifest=json.loads(json.dumps(experiment_manifest(env)))
+    env.close()
+    return manifest
+
+
+@pytest.mark.parametrize('dataset, common, changed, mismatch', [
+    ('citylearn_challenge_2022_phase_1',{},{},None),
+    ('citylearn_challenge_2022_phase_1',{},{'simulate_power_outage':True},'members'),
+    ('citylearn_challenge_2022_phase_1',{},{'solar_generation':False},'equipment_sha256'),
+    ('citylearn_challenge_2022_phase_1',{},{'inactive_observations':['carbon_intensity']},'observation'),
+    ('baeda_3dem',{},{'buildings':[0,1]},'members'),
+    ('citylearn_challenge_2020_climate_zone_1',{'episode_time_steps':[[0,3]]},{'simulation_end_time_step':1000},
+     'equipment_sha256'),
+],ids=['same','outage','no-solar','observations','fewer-buildings','autosized'])
+def test_constructor_arguments_that_change_the_simulation_do_not_pair(dataset, common, changed, mismatch):
+    report=compare_manifests(_constructed_run_manifest(dataset,**common),
+                             _constructed_run_manifest(dataset,**common,**changed))
+    assert report['status']==('paired' if mismatch is None else 'incompatible'),report
+    assert mismatch is None or mismatch in report['mismatches']
+
+
+def test_a_controller_that_reads_fewer_observations_after_reset_still_pairs():
+    def read_no_carbon_intensity(env):
+        for building in env.buildings:
+            building.observation_metadata={**building.observation_metadata,'carbon_intensity':False}
+
+    dataset='citylearn_challenge_2022_phase_1'
+    report=compare_manifests(_constructed_run_manifest(dataset),
+                             _constructed_run_manifest(dataset,after_reset=read_no_carbon_intensity))
+    assert report['status']=='paired',report
+
+
 def test_schema_hash_depends_on_content_not_on_dataset_folder(tmp_path):
     import hashlib, shutil
     path=_schema_with_deferrable_appliance(tmp_path/'source')
