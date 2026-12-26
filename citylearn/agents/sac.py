@@ -15,7 +15,7 @@ except ImportError as error:
     from citylearn.internal.optional_dependencies import missing_dependency
     raise missing_dependency('SAC', 'PyTorch', 'rl') from error
 
-from citylearn.agents.base import Agent
+from citylearn.agents.base import Agent, require_physical_action_units
 from citylearn.agents.rbc import RBC
 from citylearn.agents.rlc import RLC
 from citylearn.citylearn import CityLearnEnv
@@ -491,6 +491,10 @@ class SACRBC(SAC):
 
         if isinstance(rbc, _RuleBaselineAgent) and rbc.env.unwrapped is not self.env.unwrapped:
             raise ValueError(f'{type(rbc).__name__} passed as rbc must be built on the same environment as the agent.')
+
+        # The actions of the guide pass through the wrappers of the learner's environment.
+        if rbc._physical_action_units:
+            require_physical_action_units(self.env, type(rbc).__name__)
 
     def get_exploration_prediction(self, observations: List[float]) -> List[float]:
         """Return the actions of :attr:`rbc`."""

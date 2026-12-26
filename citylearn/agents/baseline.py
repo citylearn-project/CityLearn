@@ -74,6 +74,7 @@ class _RuleBaselineAgent(Agent):
     #: them out; the layout, and with it the observation names the engine sees, does not change.
     UNREAD_OBSERVATION_GROUPS: ClassVar[Tuple[str, ...]] = ()
     _use_current_step_load = False
+    _physical_action_units = True
     # Values the Algorithms configuration layer resolves for every rule policy;
     # without them the engines fall back to the BAU self-consumption threshold.
     DEFAULT_HYPERPARAMETERS: ClassVar[Mapping[str, Any]] = {
@@ -821,6 +822,8 @@ class ZeroActionAgent(Agent):
     Under the entity interface it returns flat-like zero vectors in
     ``env.action_names`` order, which the entity interface accepts.
     """
+
+    _physical_action_units = True
 
     def predict(self, observations: List[List[float]], deterministic: bool = None) -> List[List[float]]:
         self._follow_entity_topology()

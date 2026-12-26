@@ -2,7 +2,7 @@
 # Copyright Contributors to the CityLearn Project
 
 from typing import Any, Mapping, List, Union
-from citylearn.agents.base import Agent
+from citylearn.agents.base import Agent, require_physical_action_units
 from citylearn.citylearn import CityLearnEnv
 from citylearn.building import Building
 from citylearn.internal.scalars import clip_action
@@ -84,6 +84,14 @@ class HourRBC(RBC):
             pass
 
         self.__action_map = action_map
+
+    def _use_physical_action_units(self, physical: bool):
+        """Record whether the action map is a built-in one, whose values are in the units of `CityLearnEnv`."""
+
+        if physical:
+            require_physical_action_units(self.env, type(self).__name__)
+
+        self._physical_action_units = physical
 
     def predict(self, observations: List[List[float]], deterministic: bool = None) -> List[List[float]]:
         """Provide actions for current time step.
@@ -199,6 +207,8 @@ class BasicRBC(HourRBC):
 
     @HourRBC.action_map.setter
     def action_map(self, action_map: Union[List[Mapping[str, Mapping[int, float]]], Mapping[str, Mapping[int, float]], Mapping[int, float]]):
+        self._use_physical_action_units(action_map is None)
+
         if action_map is None:
             action_map = {}
             action_names = [a_ for a in self.action_names for a_ in a]
@@ -297,6 +307,8 @@ class OptimizedRBC(BasicRBC):
 
     @HourRBC.action_map.setter
     def action_map(self, action_map: Union[List[Mapping[str, Mapping[int, float]]], Mapping[str, Mapping[int, float]], Mapping[int, float]]):
+        self._use_physical_action_units(action_map is None)
+
         if action_map is None:
             action_map = {}
             action_names = [a_ for a in self.action_names for a_ in a]
@@ -406,6 +418,8 @@ class BasicBatteryRBC(BasicRBC):
 
     @HourRBC.action_map.setter
     def action_map(self, action_map: Union[List[Mapping[str, Mapping[int, float]]], Mapping[str, Mapping[int, float]], Mapping[int, float]]):
+        self._use_physical_action_units(action_map is None)
+
         if action_map is None:
             action_map = {}
             action_names = [a_ for a in self.action_names for a_ in a]
@@ -493,6 +507,8 @@ class BasicElectricVehicleRBC_ReferenceController(BasicRBC): #change the name
     @HourRBC.action_map.setter
     def action_map(self, action_map: Union[
         List[Mapping[str, Mapping[int, float]]], Mapping[str, Mapping[int, float]], Mapping[int, float]]):
+        self._use_physical_action_units(action_map is None)
+
         if action_map is None:
             action_map = {}
             action_names = [a_ for a in self.action_names for a_ in a]
