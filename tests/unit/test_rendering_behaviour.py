@@ -7,6 +7,7 @@ from collections import defaultdict
 import csv
 import datetime
 import json
+import os
 from pathlib import Path
 import shutil
 from types import SimpleNamespace
@@ -604,6 +605,49 @@ def test_a_replayed_episode_replaces_its_during_mode_export(tmp_path, render_fil
         )
     finally:
         _cleanup_env(env)
+
+
+def test_csv_rows_are_appended_without_reading_the_header_again(tmp_path, monkeypatch):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path)))
+    modes = []
+    path_open = Path.open
+    monkeypatch.setattr(Path, "open", lambda self, mode="r", *args, **kwargs: (
+        modes.append(mode), path_open(self, mode, *args, **kwargs))[1])
+
+    for step in range(4):
+        exporter.write_render_rows("rows.csv", [{"step": step, "load": 2 * step}])
+
+    assert modes == ["w", "a", "a", "a"]
+    assert (tmp_path / "rows.csv").read_text().split() == ["step,load", "0,0", "1,2", "2,4", "3,6"]
+
+
+@pytest.mark.parametrize(
+    "header, row", [("load,step,note", "7,0,x"), ("load,step", "5,0")], ids=["longer", "same size"])
+def test_csv_rows_follow_the_header_of_a_file_replaced_between_writes(tmp_path, header, row):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path)))
+    path = tmp_path / "rows.csv"
+    exporter.write_render_rows("rows.csv", [{"step": 0, "load": 5}])
+    written_ns = path.stat().st_mtime_ns
+    path.write_text(f"{header}\n{row}\n", newline="\r\n")
+    os.utime(path, ns=(written_ns + 1_000_000_000, written_ns + 1_000_000_000))
+
+    exporter.write_render_rows("rows.csv", [{"step": 1, "load": 9}])
+
+    assert path.read_text().split() == [header, row, "9,1," if "note" in header else "9,1"]
+
+
+def test_csv_rows_with_a_new_column_extend_the_header_once(tmp_path, monkeypatch):
+    exporter = EpisodeExporter(SimpleNamespace(new_folder_path=str(tmp_path)))
+    modes = []
+    path_open = Path.open
+    monkeypatch.setattr(Path, "open", lambda self, mode="r", *args, **kwargs: (
+        modes.append(mode), path_open(self, mode, *args, **kwargs))[1])
+
+    for row in ({"step": 0}, {"step": 1, "load": 3}, {"step": 2, "load": 4}, {"step": 3}):
+        exporter.write_render_rows("rows.csv", [row])
+
+    assert modes == ["w", "r", "w", "a", "a"]
+    assert (tmp_path / "rows.csv").read_text().split() == ["step,load", "0,", "1,3", "2,4", "3,"]
 
 
 def _write_parquet_rows(tmp_path, rows):
