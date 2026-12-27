@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from private_access import physics_invariant_service
+from private_access import electrical_service_limits, physics_invariant_service
 
 pytest.importorskip("gymnasium")
 
@@ -296,6 +296,135 @@ def _dynamic_schema_with(event_changes) -> dict:
     schema["topology_events"] = copy.deepcopy(schema["topology_events"])
     event_changes(schema["topology_events"])
     return schema
+
+
+def _schema_with_limits(limits, mode="three_phase") -> dict:
+    schema = _schema(MINUTE_EV_DEMO)
+    building = next(iter(schema["buildings"].values()))
+    building["electrical_service"] = {"mode": mode, "limits": limits}
+    return schema
+
+
+@pytest.mark.parametrize(
+    "limits, message",
+    [
+        ({"totals": {"import_kw": 3.0}}, r"limits has unknown keys \['totals'\]"),
+        ({"total": {"import": 3.0}}, r"limits\.total has unknown keys \['import'\]"),
+        ({"per_phase": {"L2": {"import_kW": 3.0}}}, r"limits\.per_phase\.L2 has unknown keys \['import_kW'\]"),
+        ({"per_phase": {"L4": {"import_kw": 3.0}}}, r"limits\.per_phase has unknown keys \['L4'\]; .* L1/L2/L3"),
+        ({"per_phase": {"": {"import_kw": 3.0}}}, r"limits\.per_phase has unknown keys \[''\]"),
+        (0, r"limits must be a mapping, got 0"),
+        ({"total": 0}, r"limits\.total must be a mapping, got 0"),
+        ({"per_phase": []}, r"limits\.per_phase must be a mapping, got \[\]"),
+        ({"per_phase": {"L1": False}}, r"limits\.per_phase\.L1 must be a mapping, got False"),
+        ({"total": 3.0}, r"limits\.total must be a mapping, got 3\.0"),
+        ({"per_phase": [3.0]}, r"limits\.per_phase must be a mapping, got \[3\.0\]"),
+        ({"per_phase": {"L1": 3.0}}, r"limits\.per_phase\.L1 must be a mapping, got 3\.0"),
+        ({"total": {"import_kw": False}}, r"limits\.total\.import_kw must be a finite .* or null, got False"),
+        ({"total": {"export_kw": "high"}}, r"limits\.total\.export_kw must be a finite .* or null, got 'high'"),
+        ({"per_phase": {"L3": {"export_kw": True}}}, r"limits\.per_phase\.L3\.export_kw must be a finite non-negative"),
+        ({"per_phase": {"phase_2": {"import_kw": -1.0}}}, r"limits\.per_phase\.phase_2\.import_kw must be >= 0\.0"),
+        (
+            {"per_phase": {"L1": {"import_kw": 3.0}, "phase_1": {"export_kw": 2.0}}},
+            r"limits\.per_phase\.phase_1 is a second entry for phase L1",
+        ),
+    ],
+)
+def test_invalid_electrical_service_limits_are_rejected(limits, message):
+    with pytest.raises(ValueError, match=rf"^buildings\.Building_1\.electrical_service\.{message}"):
+        CityLearnEnv(_schema_with_limits(limits), episode_time_steps=4)
+
+
+@pytest.mark.parametrize("phase", ["L2", ""])
+def test_single_phase_service_accepts_phase_limits_only_for_l1(phase):
+    schema = _schema_with_limits({"per_phase": {phase: {"import_kw": 3.0}}}, mode="single_phase")
+    message = rf"^buildings\.Building_1\.electrical_service\.limits\.per_phase has unknown keys \['{phase}'\]; .* L1\.$"
+
+    with pytest.raises(ValueError, match=message):
+        CityLearnEnv(schema, episode_time_steps=4)
+
+
+@pytest.mark.parametrize("constraints, name", [
+    ({"building_limit_kw": True}, "building_limit_kw"),
+    ({"phases": [{"limit_kw": False}]}, r"phases\[0\]\.limit_kw"),
+])
+def test_boolean_charging_constraints_are_rejected(constraints, name):
+    schema = _schema(MINUTE_EV_DEMO)
+    building = next(iter(schema["buildings"].values()))
+    building.pop("electrical_service", None)
+    building["charging_constraints"] = constraints
+
+    with pytest.raises(ValueError, match=rf"^charging_constraints\.{name} must be a finite non-negative number"):
+        CityLearnEnv(schema, episode_time_steps=4)
+
+
+@pytest.mark.parametrize("limits", [
+    None, {}, {"total": None, "per_phase": None}, {"total": {"import_kw": None}}, {"per_phase": {"L1": None}},
+])
+def test_null_electrical_service_limits_mean_no_limit(limits):
+    no_limit = {"import_kw": None, "export_kw": None}
+    env = CityLearnEnv(_schema_with_limits(limits), episode_time_steps=4)
+    try:
+        assert electrical_service_limits(env.buildings[0]) == {
+            "total": no_limit, "per_phase": {phase: no_limit for phase in ("L1", "L2", "L3")},
+        }
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("name", ["L2", "l2", "phase_2"])
+def test_phase_limits_apply_under_every_name_of_the_phase(name):
+    limit = {"import_kw": 3.0, "export_kw": 1.0}
+    env = CityLearnEnv(_schema_with_limits({"per_phase": {name: limit}}), episode_time_steps=4)
+    try:
+        assert electrical_service_limits(env.buildings[0])["per_phase"]["L2"] == limit
+    finally:
+        env.close()
+
+
+_CHARGER_POWERS = [
+    "nominal_power", "max_charging_power", "min_charging_power", "max_discharging_power", "min_discharging_power",
+]
+
+
+@pytest.mark.parametrize("name", _CHARGER_POWERS)
+@pytest.mark.parametrize("value", [-3.0, float("nan"), float("inf"), True, "fast", [7.4]])
+def test_charger_powers_that_are_not_finite_and_non_negative_are_rejected(name, value):
+    schema = _schema(MINUTE_EV_DEMO)
+    chargers = next(b for b in schema["buildings"].values() if b.get("chargers"))["chargers"]
+    charger_id, charger = next(iter(chargers.items()))
+    charger["attributes"].update({"nominal_power": 7.4, "max_charging_power": 7.4, name: value})
+
+    with pytest.raises(ValueError, match=f"^{name} of charger '{charger_id}' must be a finite power of at least 0 kW"):
+        CityLearnEnv(schema, episode_time_steps=4)
+
+
+@pytest.mark.parametrize("name", _CHARGER_POWERS)
+def test_charger_powers_given_as_text_are_read_as_numbers(name):
+    schema = _schema(MINUTE_EV_DEMO)
+    chargers = next(b for b in schema["buildings"].values() if b.get("chargers"))["chargers"]
+    next(iter(chargers.values()))["attributes"][name] = "7.4"
+
+    env = CityLearnEnv(schema, episode_time_steps=4)
+    try:
+        assert getattr(env.buildings[0].electric_vehicle_chargers[0], name) == 7.4
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("name", _CHARGER_POWERS)
+def test_charger_powers_are_checked_when_they_are_assigned(name):
+    env = CityLearnEnv(str(MINUTE_EV_DEMO), episode_time_steps=4)
+    try:
+        charger = next(c for b in env.buildings for c in b.electric_vehicle_chargers or [])
+        setattr(charger, name, 3)
+
+        with pytest.raises(ValueError, match=f"^{name} of charger '{charger.charger_id}'"):
+            setattr(charger, name, -1.0)
+
+        assert getattr(charger, name) == 3.0
+    finally:
+        env.close()
 
 
 def test_topology_event_with_unknown_member_fails_at_construction():
