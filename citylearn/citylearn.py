@@ -112,7 +112,8 @@ class CityLearnEnv(Environment, Env):
         an empty list loads no EV, and an unknown name or out-of-range index raises :code:`ValueError`.
         Defaults to the EVs whose :code:`include` flag is true.
     simulation_start_time_step: int, optional
-        Time step to start reading data files contents.
+        First row that is loaded from the data files. The arrival SOC of an EV that connects at the start can come
+        from an earlier row of its charger file.
     simulation_end_time_step: int, optional
         Time step to end reading from data files contents.
     episode_time_steps: Union[int, List[Tuple[int, int]]], optional

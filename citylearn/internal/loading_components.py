@@ -15,8 +15,9 @@ import inspect
 import os
 import warnings
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, Dict
 
+import numpy as np
 import pandas as pd
 
 from citylearn.data import ChargerSimulation, LogisticRegressionOccupantParameters
@@ -134,6 +135,59 @@ def outage_options(index, building_name, building_schema, kwargs):
                 outage_vehicle_to_building=building_schema_power_outage.get('vehicle_to_building'))
 
 
+#: Rows of a charger file that :py:func:`arrival_soc_before_window` reads back first.
+_ARRIVAL_LOOKBACK_ROWS = 64
+
+#: Columns of a charger schedule that decide the arrival SOC, in the argument order of `arrival_soc_index()`.
+_ARRIVAL_COLUMNS = (
+    'electric_vehicle_charger_state', 'electric_vehicle_id', 'electric_vehicle_estimated_soc_arrival',
+    'electric_vehicle_session_id',
+)
+
+
+def arrival_soc_before_window(
+    simulation: ChargerSimulation, start: int, read_schedule: Callable[[int, int], ChargerSimulation],
+) -> Dict[int, float]:
+    """Arrival SOC that a charger file gives only before the simulation window, by loaded row of the connection.
+
+    The window starts at time step `start`, and the row before it has state 2, so an EV is on its way. The rows with
+    state 2 before a connection hold its arrival SOC (:py:meth:`ChargerSimulation.arrival_soc_index`). If the loaded
+    ones do not, `read_schedule(first, last)` reads the rows before `start` back until the value or the first of the
+    rows with state 2 is found. The result is empty if the file gives no such value.
+    """
+
+    if len(simulation.electric_vehicle_charger_state) == 0:
+        return {}
+
+    connection = int(np.argmax(simulation.electric_vehicle_charger_state != 2))
+    states, vehicles, estimates, sessions = (getattr(simulation, name)[:connection + 1] for name in _ARRIVAL_COLUMNS)
+    current_soc = getattr(simulation, 'electric_vehicle_current_soc', None)
+    # An estimate on the connection row itself counts only when the rows before it have none.
+    index = ChargerSimulation.arrival_soc_index(states, vehicles, estimates, connection, sessions)
+    if (
+        states[connection] != 1
+        or (current_soc is not None and 0.0 <= current_soc[connection] <= 1.0)
+        or (index is not None and index < connection)
+    ):
+        return {}
+
+    rows = _ARRIVAL_LOOKBACK_ROWS
+    while True:
+        first = max(0, start - rows)
+        earlier = read_schedule(first, start - 1)
+        columns = [
+            np.concatenate([getattr(earlier, name), loaded])
+            for name, loaded in zip(_ARRIVAL_COLUMNS, (states, vehicles, estimates, sessions))
+        ]
+        row = start - first + connection
+        index = ChargerSimulation.arrival_soc_index(*columns[:3], row, columns[3])
+        if index is not None and index < row:
+            return {connection: float(columns[2][index])}
+        if first == 0 or not (earlier.electric_vehicle_charger_state == 2).all():
+            return {}
+        rows *= 8
+
+
 def load_chargers(loader: "CityLearnLoadingService", building_name, building_schema,
                   schema, episode_tracker, expected_rows, time_step_ratio):
     chargers_list = []
@@ -158,15 +212,13 @@ def load_chargers(loader: "CityLearnLoadingService", building_name, building_sch
             charger_simulation_filepath = os.path.join(schema['root_directory'], charger_config['charger_simulation'])
             # CSV has no column types. Preserve textual EV and session IDs such as "01" and "1"
             # before inference, which would read them as the numbers 1.0.
-            charger_window = loader._dynamic_charger_windows.get((building_name, charger_name))
-            charger_simulation_file = loader._read_member_timeseries(
-                schema,
-                charger_simulation_filepath,
-                expected_rows=expected_rows,
-                window=charger_window,
+            read_options = dict(
+                window=loader._dynamic_charger_windows.get((building_name, charger_name)),
                 source_label=f'buildings.{building_name}.chargers.{charger_name}.charger_simulation',
                 csv_dtypes={'electric_vehicle_id': object, 'electric_vehicle_session_id': object},
-                charger_source=True,
+            )
+            charger_simulation_file = loader._read_member_timeseries(
+                schema, charger_simulation_filepath, expected_rows=expected_rows, charger_source=True, **read_options,
             )
 
             # Keep the constructor contract stable when charger datasets add
@@ -200,17 +252,28 @@ def load_chargers(loader: "CityLearnLoadingService", building_name, building_sch
                 soc_unit = {column: soc_unit for column in ChargerSimulation._SOC_COLUMNS}
             else:
                 soc_unit = loader._charger_soc_units(charger_simulation_filepath)
-            charger_simulation = ChargerSimulation(
-                *(charger_simulation_file[column].to_numpy() for column in charger_columns),
-                electric_vehicle_session_id=(
-                    charger_simulation_file['electric_vehicle_session_id'].to_numpy()
-                    if 'electric_vehicle_session_id' in charger_simulation_file.columns
-                    else None
-                ),
-                noise_std=noise_std,
-                noise_seed=loader._noise_seed(schema, 'charger:'+building_name+':'+charger_name),
-                noise_start_index=schema['simulation_start_time_step'],
-                soc_unit=soc_unit,
+
+            def build_schedule(rows, first, **trip_energy):
+                columns = (*charger_columns, 'electric_vehicle_session_id')
+                return ChargerSimulation(
+                    **{column: rows[column].to_numpy() for column in columns if column in rows.columns},
+                    noise_std=noise_std,
+                    noise_seed=loader._noise_seed(schema, 'charger:'+building_name+':'+charger_name),
+                    noise_start_index=first,
+                    soc_unit=soc_unit,
+                    **trip_energy,
+                )
+
+            def read_schedule(first, last):
+                window = {**schema, 'simulation_start_time_step': first, 'simulation_end_time_step': last}
+                rows = loader._read_member_timeseries(
+                    window, charger_simulation_filepath, expected_rows=last - first + 1, **read_options,
+                )
+                return build_schedule(rows, first)
+
+            charger_simulation = build_schedule(
+                charger_simulation_file,
+                schema['simulation_start_time_step'],
                 electric_vehicle_trip_energy_kwh=charger_simulation_file.get('electric_vehicle_trip_energy_kwh'),
                 trip_energy_source=charger_simulation_file.attrs.get('trip_energy_source'),
             )
@@ -226,6 +289,10 @@ def load_chargers(loader: "CityLearnLoadingService", building_name, building_sch
                 charger_simulation._soc_units['electric_vehicle_current_soc'] = (
                     soc_unit.get('electric_vehicle_current_soc')
                     or ChargerSimulation._soc_series_unit(current_soc_raw)
+                )
+            if charger_simulation_file.attrs.get('incoming_before_window'):
+                charger_simulation._arrival_soc_before_window = arrival_soc_before_window(
+                    charger_simulation, schema['simulation_start_time_step'], read_schedule,
                 )
 
             chargers_list.append(_construct_charger(

@@ -15,6 +15,7 @@ pytest.importorskip("gymnasium")
 from citylearn.citylearn import CityLearnEnv
 from citylearn.data import ChargerSimulation
 from citylearn.internal import ev_departure_audit
+from citylearn.internal.loading import CityLearnLoadingService
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -121,6 +122,160 @@ def test_arrival_soc_estimate_found_on_earlier_incoming_row():
     states = np.asarray(sim.electric_vehicle_charger_state, dtype='float64')
     assert kpi_service(env)._ev_arrival_soc_for_interval(sim, ev, states, arrival) == pytest.approx(estimate, abs=1e-6)
     env.close()
+
+
+def _connection_soc(schema, charger_id: str, connection: int, window: tuple, episode_start: int) -> float:
+    """SOC with which an EV connects to `charger_id` at time step `connection` of a simulation `window`."""
+
+    env = CityLearnEnv(
+        schema, random_seed=0, offline=True, simulation_start_time_step=window[0],
+        simulation_end_time_step=window[1], episode_time_steps=[(episode_start, window[1])],
+    )
+    try:
+        env.reset()
+        while env.time_step < connection - episode_start:
+            env.step([np.zeros(space.shape, dtype='float32') for space in env.action_space])
+        charger = next(
+            c for b in env.buildings for c in (b.electric_vehicle_chargers or []) if c.charger_id == charger_id
+        )
+        return float(charger.connected_electric_vehicle.battery.soc[env.time_step])
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize('dataset, charger_id, connection, start, expected', [
+    # The estimate is on row 333.
+    ('citylearn_three_phase_electrical_service_demo', 'charger_15_1', 334, 334, 0.01),
+    ('citylearn_three_phase_dynamic_topology_demo', 'charger_15_1', 334, 334, 0.01),
+    # The estimate is on row 705. The window starts on the connection, or on the second of two incoming rows.
+    ('citylearn_challenge_2022_phase_all_plus_evs', 'charger_12_1', 707, 707, 0.17),
+    ('citylearn_challenge_2022_phase_all_plus_evs', 'charger_12_1', 707, 706, 0.17),
+    # The file of this charger has rows for the steps 1000 to 3199 only, and the loader fills its blank cells.
+    ('citylearn_three_phase_dynamic_topology_demo', 'charger_18_1', 1050, 1050, 0.79),
+    # Parquet file with 15-second rows.
+    ('citylearn_three_phase_dynamic_asset_changes_demo_15s_parquet', 'charger_1_1', 10320, 10320, 0.84),
+])
+def test_window_that_starts_at_a_connection_reads_the_arrival_soc_before_it(
+    dataset, charger_id, connection, start, expected,
+):
+    if dataset.endswith('parquet'):
+        pytest.importorskip('pyarrow')
+
+    # The window is long enough to hold the estimate of the next EV.
+    for first in (start, start - 50):
+        soc = _connection_soc(dataset, charger_id, connection, (first, connection + 50), start)
+        assert soc == pytest.approx(expected, abs=1e-6)
+
+
+#: Arrival SOC in percent by time step. The trip of the EV is longer than the rows that are read back first.
+_LONG_TRIP = {234: 35.0, 250: 35.0}
+
+
+def _schema_with_arrival(
+    tmp_path, estimates: dict, first_incoming: int = 234, sessions: dict = None, noise_std: float = 0.0,
+) -> dict:
+    """`charger_1_1` alone, with an EV that is on its way from step `first_incoming` on and connects at step 334.
+
+    `estimates` gives the arrival SOC in percent, and `sessions` the session ID from a time step on.
+    """
+
+    incoming = 334 - first_incoming
+    schema = json.loads(Path(SCHEMA_PATH).read_text(encoding='utf-8'))
+    schema['root_directory'] = str(Path(SCHEMA_PATH).parent)
+    schema['buildings'] = {'Building_1': schema['buildings']['Building_1']}
+    rows = pd.DataFrame({
+        'electric_vehicle_charger_state': [3]*first_incoming + [2]*incoming + [1]*16,
+        'electric_vehicle_id': [None]*first_incoming + ['Electric_Vehicle_5']*(incoming + 16),
+        'electric_vehicle_departure_time': [np.nan]*334 + list(range(16, 0, -1)),
+        'electric_vehicle_required_soc_departure': [np.nan]*334 + [80.0]*16,
+        'electric_vehicle_estimated_arrival_time': (
+            [np.nan]*first_incoming + list(range(incoming, 0, -1)) + [np.nan]*16
+        ),
+        'electric_vehicle_estimated_soc_arrival': pd.Series(estimates, dtype='float64').reindex(range(350)),
+    })
+    if sessions is not None:
+        rows['electric_vehicle_session_id'] = pd.Series(sessions).reindex(range(350)).ffill()
+    rows.to_csv(tmp_path / 'charger.csv', index=False)
+    charger = schema['buildings']['Building_1']['chargers']['charger_1_1']
+    charger.update(charger_simulation=str(tmp_path / 'charger.csv'), noise_std=noise_std)
+    return schema
+
+
+@pytest.mark.parametrize('noise_std, estimates', [
+    (0.0, _LONG_TRIP), (0.05, _LONG_TRIP), (0.0, {**_LONG_TRIP, 334: 60.0}),
+])
+def test_window_start_finds_the_arrival_soc_of_a_long_trip(tmp_path, noise_std, estimates):
+    schema = _schema_with_arrival(tmp_path, estimates, noise_std=noise_std)
+    from_first_row = _connection_soc(schema, 'charger_1_1', 334, (0, 345), 334)
+
+    assert (from_first_row == pytest.approx(0.35, abs=1e-6)) == (noise_std == 0.0)
+    assert _connection_soc(schema, 'charger_1_1', 334, (334, 345), 334) == from_first_row
+    assert _connection_soc(schema, 'charger_1_1', 334, (260, 345), 260) == from_first_row
+
+
+@pytest.mark.parametrize('estimates, sessions, estimated_soc, used', [
+    # The estimate belongs to an earlier session of the same EV.
+    ({331: 60.0}, {330: 'S1', 332: 'S2'}, 0.6, False),
+    # One percent. Only the value on row 100 shows that the column gives the arrival SOC in percent.
+    ({100: 40.0, 333: 1.0}, None, 0.01, True),
+])
+def test_rows_before_the_window_are_read_like_the_whole_file(tmp_path, estimates, sessions, estimated_soc, used):
+    schema = _schema_with_arrival(tmp_path, estimates, first_incoming=330, sessions=sessions)
+    from_first_row = _connection_soc(schema, 'charger_1_1', 334, (0, 345), 334)
+
+    assert (from_first_row == pytest.approx(estimated_soc, abs=1e-6)) == used
+    assert _connection_soc(schema, 'charger_1_1', 334, (334, 345), 334) == from_first_row
+
+
+def test_arrival_soc_before_the_window_applies_only_to_the_first_connection(tmp_path):
+    schema = _schema_with_arrival(tmp_path, _LONG_TRIP)
+    first_socs = []
+    for window_start in (0, 334):
+        env = CityLearnEnv(
+            schema, random_seed=0, offline=True, simulation_start_time_step=window_start,
+            simulation_end_time_step=345, episode_time_steps=[(334, 338), (339, 343)],
+        )
+        try:
+            for _ in range(2):
+                env.reset()
+                charger = env.buildings[0].electric_vehicle_chargers[0]
+                first_socs.append(float(charger.connected_electric_vehicle.battery.soc[0]))
+        finally:
+            env.close()
+
+    # The EV connects at the start of the first episode, and it is already connected at the start of the second.
+    assert first_socs[0] == pytest.approx(0.35, abs=1e-6)
+    assert first_socs[1] != pytest.approx(0.35, abs=1e-6)
+    assert first_socs[2:] == first_socs[:2]
+
+
+@pytest.mark.parametrize('first_incoming, start, earlier', [
+    # The EV is away at the start, the window holds an estimate, or the EV is already connected.
+    (234, 0, []), (234, 100, []), (234, 234, []), (234, 240, []), (234, 335, []), (234, 340, []),
+    # The EV is on its way after the last row with an estimate, or connects.
+    (234, 260, [(196, 259)]), (234, 330, [(266, 329), (0, 329)]), (234, 334, [(270, 333), (0, 333)]),
+    # A short trip without an estimate: the first block holds all of its rows.
+    (330, 334, [(270, 333)]),
+])
+def test_rows_before_the_window_are_read_only_for_an_arrival_at_its_start(
+    tmp_path, monkeypatch, first_incoming, start, earlier,
+):
+    schema = _schema_with_arrival(tmp_path, _LONG_TRIP, first_incoming)
+    read = CityLearnLoadingService._read_timeseries_dataframe
+    windows = []
+
+    def counted_read(self, filepath, **kwargs):
+        if str(filepath).endswith('charger.csv'):
+            windows.append((kwargs['start_time_step'], kwargs['end_time_step']))
+        return read(self, filepath, **kwargs)
+
+    monkeypatch.setattr(CityLearnLoadingService, '_read_timeseries_dataframe', counted_read)
+    env = CityLearnEnv(
+        schema, random_seed=0, offline=True, simulation_start_time_step=start, simulation_end_time_step=345,
+    )
+    env.close()
+
+    assert windows == [(start, 345), *earlier]
 
 
 def test_arrival_soc_index_reads_only_the_incoming_rows_of_the_arriving_ev():

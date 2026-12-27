@@ -154,6 +154,7 @@ NOT_SCHEMA_KEYS = {
     "random_stream_key", "sha", "schema", "time_step_ratio", "id",
     "random_stream_namespace",  # the constructor option, copied into the loader's schema
     "trip_energy_source",  # DataFrame.attrs metadata carrying source row context for trip validation
+    "incoming_before_window",  # DataFrame.attrs metadata: the charger row before the window has state 2
 }
 
 # Constructor arguments with no schema key (documented as such).

@@ -1517,6 +1517,9 @@ class ChargerSimulation(TimeSeriesData):
         )
 
         self._set_trip_energy(electric_vehicle_trip_energy_kwh, trip_energy_source)
+        # Arrival SOC, by loaded row of the connection, that the file gives only before the loaded rows. The loader
+        # sets it. It is not written into the schedule, whose rows are observed as they are in the file.
+        self._arrival_soc_before_window = {}
 
     @staticmethod
     def _normal_label(value: Any) -> Optional[str]:
@@ -1704,11 +1707,19 @@ class ChargerSimulation(TimeSeriesData):
         *,
         allow_pre_window: bool = True,
     ) -> Optional[float]:
-        """Resolve estimated arrival SOC for ``time_step``, preserving pre-slice rows across episode boundaries."""
+        """Resolve estimated arrival SOC for ``time_step``, preserving pre-slice rows across episode boundaries.
+
+        ``allow_pre_window`` also covers the value that the charger file gives before the loaded rows.
+        """
 
         step = int(time_step)
         sim_dict = getattr(simulation, '__dict__', None) or {}
         start_offset = getattr(simulation, 'start_time_step', None)
+        before_window = getattr(simulation, '_arrival_soc_before_window', None) if allow_pre_window else None
+
+        if before_window and int(start_offset or 0) + step in before_window:
+            return before_window[int(start_offset or 0) + step]
+
         full_states = sim_dict.get('_electric_vehicle_charger_state')
         full_est_soc = sim_dict.get('_electric_vehicle_estimated_soc_arrival')
 
