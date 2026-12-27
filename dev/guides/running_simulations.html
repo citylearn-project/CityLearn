@@ -1641,8 +1641,13 @@ episode ends:</p>
 <code class="docutils literal notranslate"><span class="pre">render_directory/render_session_name</span></code>. Without <code class="docutils literal notranslate"><span class="pre">render_directory</span></code>, it is
 <code class="docutils literal notranslate"><span class="pre">render_logs</span></code> in the working directory; without <code class="docutils literal notranslate"><span class="pre">render_session_name</span></code>, it is
 named after the date and time. Give each run its own session name: a name used
-again writes into the same folder. Set <code class="docutils literal notranslate"><span class="pre">render_file_format=&quot;parquet&quot;</span></code> to write
-Parquet files instead of CSV; it needs the <code class="docutils literal notranslate"><span class="pre">parquet</span></code> extra.
+again writes into the same folder. An episode that you run again with
+<code class="docutils literal notranslate"><span class="pre">reset(options={&quot;episode_index&quot;:</span> <span class="pre">0})</span></code> replaces its files. If you stop the new run
+early, the files that it did not reach yet, such as those of a building that
+joins later, still hold the earlier run. On Windows, close the Parquet files of
+the earlier run before you replace them. The CSV files are in UTF-8. Set
+<code class="docutils literal notranslate"><span class="pre">render_file_format=&quot;parquet&quot;</span></code> to write Parquet files instead of CSV; it needs
+the <code class="docutils literal notranslate"><span class="pre">parquet</span></code> extra.
 <a class="reference external" href="../ui.html">CityLearn UI</a> opens these folders in a
 browser.</p>
 <section id="choose-when-the-files-are-written">
