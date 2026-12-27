@@ -438,6 +438,7 @@ class CityLearnEnv(Environment, Env):
         self._buffer_render = False
         self._defer_render_flush = False
         self._render_buffer = defaultdict(list)
+        self._episode_exporter = EpisodeExporter(self)
         self.debug_timing = parse_bool(
             self.schema.get('debug_timing', False) if debug_timing is None else debug_timing,
             default=False,
@@ -738,7 +739,6 @@ class CityLearnEnv(Environment, Env):
         self._render_dir_initialized = False
         self.new_folder_path = None
         self._render_start_datetime = None
-        self._episode_exporter = EpisodeExporter(self)
 
         if self.render_enabled:
             self._ensure_render_output_dir(ensure_exists=False)
@@ -2422,6 +2422,7 @@ class CityLearnEnv(Environment, Env):
             *random_streams.namespace_parts(self.random_stream_namespace),
         )
         self._render_buffer.clear()
+        self._episode_exporter.start_run()
         self._refresh_action_cache()
         self.update_variables()
         if hasattr(self, '_physics_invariant_service') and self._physics_invariant_service is not None:

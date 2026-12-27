@@ -201,8 +201,13 @@ It prints:
 `render_directory/render_session_name`. Without `render_directory`, it is
 `render_logs` in the working directory; without `render_session_name`, it is
 named after the date and time. Give each run its own session name: a name used
-again writes into the same folder. Set `render_file_format="parquet"` to write
-Parquet files instead of CSV; it needs the `parquet` extra.
+again writes into the same folder. An episode that you run again with
+`reset(options={"episode_index": 0})` replaces its files. If you stop the new run
+early, the files that it did not reach yet, such as those of a building that
+joins later, still hold the earlier run. On Windows, close the Parquet files of
+the earlier run before you replace them. The CSV files are in UTF-8. Set
+`render_file_format="parquet"` to write Parquet files instead of CSV; it needs
+the `parquet` extra.
 [CityLearn UI](https://www.citylearn.net/ui.html) opens these folders in a
 browser.
 
