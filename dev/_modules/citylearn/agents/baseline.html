@@ -1477,7 +1477,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Tuple</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="kn">import</span> <span class="n">spaces</span>
@@ -1518,6 +1518,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_flattener</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">EntityObservationFlattener</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_layouts</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_load_positions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_attached_topology_version</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
         <span class="c1"># Entity-interface envs also accept flat-like action payloads. Keep</span>
@@ -1589,7 +1590,9 @@
             <span class="p">},</span>
         <span class="p">}</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_use_current_step_load</span><span class="p">:</span>
-            <span class="n">metadata</span><span class="p">[</span><span class="s1">'current_step_load_ratios'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">time_step_ratio</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">buildings</span><span class="p">)</span>
+            <span class="c1"># The engine receives the loads as energies per control step (_with_control_step_loads).</span>
+            <span class="n">metadata</span><span class="p">[</span><span class="s1">'current_step_load_ratios'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="mf">1.0</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">buildings</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_load_positions</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">'non_shiftable_load'</span><span class="p">)</span> <span class="k">if</span> <span class="s1">'non_shiftable_load'</span> <span class="ow">in</span> <span class="n">n</span> <span class="k">else</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">attach_environment</span><span class="p">(</span>
             <span class="n">observation_names</span><span class="o">=</span><span class="n">names</span><span class="p">,</span>
             <span class="n">action_names</span><span class="o">=</span><span class="n">engine_names</span><span class="p">,</span>
@@ -1644,6 +1647,7 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_attach</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
 
         <span class="n">_</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_flattener</span><span class="o">.</span><span class="n">flatten</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_with_control_step_loads</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
         <span class="n">per_building</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="c1"># The layouts follow env.buildings, attached again above when the topology changes.</span>
         <span class="k">for</span> <span class="n">building</span><span class="p">,</span> <span class="p">(</span><span class="n">controlled</span><span class="p">,</span> <span class="n">zeros</span><span class="p">),</span> <span class="n">vector</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">buildings</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_layouts</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">values</span><span class="p">)):</span>
@@ -1656,6 +1660,27 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">actions</span> <span class="o">=</span> <span class="n">actions</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">next_time_step</span><span class="p">()</span>
         <span class="k">return</span> <span class="n">actions</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_with_control_step_loads</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return `values` with each `non_shiftable_load` as the energy of one control step (kWh), for the engine.</span>
+
+<span class="sd">        The observation holds the energy of one dataset step, while the engines divide it by the length of the</span>
+<span class="sd">        control step to get a power. The steps differ only with ``time_step_ratio_mode='compress'``. Values</span>
+<span class="sd">        that are not positive, such as the default replacement of a missing observation, stay as they are.</span>
+<span class="sd">        """</span>
+
+        <span class="n">converted</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="k">for</span> <span class="n">building</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">vector</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">buildings</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_positions</span><span class="p">,</span> <span class="n">values</span><span class="p">):</span>
+            <span class="n">ratio</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">building</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="ow">or</span> <span class="mf">1.0</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">position</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ratio</span> <span class="o">!=</span> <span class="mf">1.0</span> <span class="ow">and</span> <span class="n">vector</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="n">vector</span> <span class="o">=</span> <span class="n">vector</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+                <span class="n">vector</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">*=</span> <span class="n">ratio</span>
+
+            <span class="n">converted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">vector</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">converted</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_hvac</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">hvac</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -2055,7 +2080,11 @@
 
         <span class="n">per_building</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="p">(</span><span class="n">controlled</span><span class="p">,</span> <span class="n">zeros</span><span class="p">),</span> <span class="n">vector</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span>
-            <span class="nb">zip</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">buildings</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_layouts</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">values_per_building</span><span class="p">))</span>
+            <span class="nb">zip</span><span class="p">(</span>
+                <span class="n">env</span><span class="o">.</span><span class="n">buildings</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_layouts</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_with_control_step_loads</span><span class="p">(</span><span class="n">values_per_building</span><span class="p">)),</span>
+            <span class="p">)</span>
         <span class="p">):</span>
             <span class="n">full</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">zeros</span><span class="p">]</span>
             <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">controlled</span><span class="p">,</span> <span class="n">vector</span><span class="p">):</span>
