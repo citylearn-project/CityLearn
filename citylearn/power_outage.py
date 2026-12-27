@@ -3,10 +3,12 @@
 
 import hashlib
 import math
-from typing import List, Union
+from bisect import bisect_left
+from typing import Any, List, Union
 import numpy as np
 from citylearn import random_streams
 from citylearn.base import Environment
+from citylearn.internal.temporal import seconds_after_midnight
 
 class PowerOutage:
     """Base stochastic power outage model class.
@@ -49,12 +51,13 @@ class PowerOutage:
 
     def _set_episode_seed(
         self, seed: int, building_name: str, start: int, end: int,
-        random_stream_version: Union[str, int] = None, random_stream_episode: int = None,
+        random_stream_version: Union[str, int] = None, random_stream_episode: int = None, calendar: Any = None,
     ) -> None:
         """Give the model a stable stream for this building and episode, shared by the controller and BAU.
 
         The stream is derived from the model's seed, or the environment seed when the model has none, the
-        building, the episode key and the window.
+        building, the episode key and the window. `calendar` is the `energy_simulation` of the building, which
+        has the time of day of each time step of the episode.
         """
 
         if random_stream_version is not None:
@@ -64,6 +67,8 @@ class PowerOutage:
         self._episode_seed = int.from_bytes(hashlib.sha256(payload).digest()[:4], 'big')
         self._episode_root_seed = seed
         self._episode_stream_key = (building_name, random_stream_episode, int(start), int(end))
+        self._episode_start_time_step = int(start)
+        self._episode_calendar = calendar
 
     def _signal_random_state(self) -> np.random.Generator:
         """Random stream for one call of :py:meth:`get_signals`."""
@@ -127,9 +132,10 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         and is used as the average length of a power outage.
     start_time_steps: List[int], optional
         List of candidate daily time step indexes to randomly select from when deciding start time step of an outage.
-        For example, for an hourly simulation that wants to consider power outages that start during the evening peak 
-        between 4 PM to 7 PM will set `start_time_steps` as [15, 16, 17, 18]. By default all daily time step indexes 
-        are considered.
+        The indexes count from midnight, by the clock of the building's data. For example, an hourly simulation with
+        power outages that start during the evening peak from 4 PM to 7 PM sets `start_time_steps` to [16, 17, 18]:
+        the outages start at 16:00, 17:00 or 18:00. If :py:meth:`get_signals` is called without an environment,
+        the first time step counts as 00:00. By default all daily time step indexes are considered.
 
     Other Parameters
     ----------------
@@ -201,6 +207,20 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
             validated.append(scalar)
         self.__start_time_steps = validated
 
+    def _steps_after_midnight(self, time_steps: int, seconds_per_time_step: float) -> np.ndarray:
+        """Whole time steps from the midnight before the start of the signal to each of its time steps."""
+
+        calendar = getattr(self, '_episode_calendar', None)
+
+        if calendar is not None and time_steps <= len(calendar.hour):
+            seconds = seconds_after_midnight(calendar, time_steps, seconds_per_time_step)
+        else:
+            # Without a clock for every time step, midnight is taken to be at the first time step of the data.
+            first = getattr(self, '_episode_start_time_step', 0)*seconds_per_time_step % 86400.0
+            seconds = first + np.arange(time_steps)*seconds_per_time_step
+
+        return np.floor(seconds/seconds_per_time_step + 1e-9)
+
     def get_signals(self, time_steps: int, seconds_per_time_step: float, **kwargs) -> np.ndarray:
         """Returns power outage signal time series.
 
@@ -232,13 +252,21 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         seconds_per_minute = 60.0
         time_steps_per_day = seconds_per_day/seconds_per_time_step
         time_steps_per_minute = seconds_per_minute/seconds_per_time_step
-        day_count = time_steps/time_steps_per_day
         daily_outage_probability = self.saifi/days_per_year
-        start_time_steps = list(range(int(time_steps_per_day))) if self.start_time_steps is None else self.start_time_steps
+
+        if self.start_time_steps is None:
+            # Every step of a day is a candidate, so the days can count from the start of the signal.
+            start_time_steps = list(range(int(time_steps_per_day)))
+            steps = range(time_steps)
+        else:
+            start_time_steps = self.start_time_steps
+            steps = self._steps_after_midnight(time_steps, seconds_per_time_step)
+
+        day_count = (steps[-1] + 1)/time_steps_per_day if time_steps > 0 else 0
         signals = np.zeros(time_steps, dtype=int)
 
         # Every day can have an outage, the partial last day included; an outage that starts past
-        # the end of the series is dropped and one that runs past it is truncated.
+        # the end of the series, or before its beginning, is dropped and one that runs past the end is truncated.
         outage_days = nprs.binomial(n=1, p=daily_outage_probability, size=int(math.ceil(day_count - 1e-9)))
         outage_day_ixs = np.flatnonzero(outage_days)
         outage_start_time_steps = nprs.choice(start_time_steps, size=outage_day_ixs.size)
@@ -250,8 +278,10 @@ class ReliabilityMetricsPowerOutage(PowerOutage):
         outage_duration_time_steps = np.floor(outage_durations*time_steps_per_minute + 0.5).astype(int)
 
         for i, j, k in zip(outage_day_ixs, outage_start_time_steps, outage_duration_time_steps):
-            start_ix = int(math.floor(i*time_steps_per_day + j))
-            if 0 <= start_ix < time_steps and int(k) > 0:
+            step = int(math.floor(i*time_steps_per_day + j))
+            if steps[0] <= step <= steps[-1] and int(k) > 0:
+                # The first row in which the clock reaches this step, also if it skips or repeats the step.
+                start_ix = bisect_left(steps, step)
                 signals[start_ix:min(start_ix + int(k), time_steps)] = 1
 
         return signals

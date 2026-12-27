@@ -495,6 +495,41 @@ def _time_of_day(simulation, rows):
     return seconds
 
 
+def seconds_after_midnight(simulation, time_steps, seconds_per_time_step):
+    """Seconds from the midnight before row 0 to each of the first `time_steps` loaded rows, by the clock of the data.
+
+    The clock can skip or repeat an hour at a daylight-saving change. Repeated times keep the value that the clock had
+    reached. Before a member joins and after it leaves, the rows repeat its first or its last row, and the clock counts
+    on in steps. It does the same if hourly data start or end in a repeated hour, because these rows look alike.
+
+    With compressed time steps, or steps that are finer than the calendar columns, the clock does not move by one step
+    in each row. It then counts in steps from the time of row 0.
+    """
+    rows = np.arange(time_steps)
+    time_of_day = _time_of_day(simulation, time_steps)
+    data_step = getattr(simulation, "dataset_seconds_per_time_step", None) or seconds_per_time_step
+    midnights = np.rint((data_step - np.diff(time_of_day)) / 86400.0)
+    days = np.concatenate([[0.0], np.cumsum(midnights)])
+    clock = np.maximum.accumulate(days * 86400.0 + time_of_day)
+    changes = np.flatnonzero((np.diff(time_of_day) != 0) | (np.diff(clock) != 0)) + 1
+    if changes.size == 0:
+        return clock + rows * seconds_per_time_step
+    # The columns are exact in the rows in which they change.
+    first, last = changes[0], changes[-1]
+    if abs(clock[last] - clock[first] - (last - first) * data_step) > 3600.0:
+        # More than a daylight-saving change. The step that CityLearn infers can be wrong if rows repeat their times.
+        data_step = np.median(np.diff(clock[changes]) / np.diff(changes))
+    columns = (("seconds", 1), ("minutes", 60), ("hour", 3600))
+    resolution = next(scale for name, scale in columns if getattr(simulation, name, None) is not None)
+    if data_step == seconds_per_time_step and data_step >= resolution:
+        # Row `first - 1` is the first row of a member that joins late. The rows before it and after `last` lie
+        # outside the membership.
+        clock += (np.minimum(rows - first + 1, 0) + np.maximum(rows - last, 0)) * seconds_per_time_step
+    else:
+        clock = clock[first] - first * data_step + rows * seconds_per_time_step
+    return clock - clock[0] // 86400.0 * 86400.0
+
+
 def _calendar_date(simulation, seconds_per_time_step):
     """Date of the first loaded row derived from the `month` and `day_type` columns.
 
