@@ -7,6 +7,7 @@ from collections import defaultdict
 import csv
 import datetime
 import glob
+from types import SimpleNamespace
 import logging
 import os
 from pathlib import Path
@@ -952,6 +953,31 @@ class EpisodeExporter:
             buildings = list(getattr(env, '_all_buildings', None) or getattr(env, 'buildings', None) or [])
             simulation = getattr(buildings[0], 'energy_simulation', None) if buildings else None
             axis = getattr(env, '_time_axis', None)
+            # Derive the date from the whole dataset's calendar columns, not the loaded
+            # window's: a window that starts past row 0 carries too little calendar
+            # information for the year and the day of the month (#616). Keep the fallback
+            # lazy because environment construction is a hot path.
+            source = getattr(env, '_export_calendar_source', None)
+            if source is not None and env._render_start_date_given is None and simulation is not None:
+                step = max(float(env.seconds_per_time_step), 1.0)
+                max_rows = int(np.ceil(400 * 86400.0 / step)) + 1
+                loaded_rows = len(getattr(simulation, 'hour', []))
+                loaded_offset = int(getattr(simulation, 'time_step_offset', 0) or 0)
+                if loaded_offset > 0 or loaded_rows < max_rows:
+                    loader = getattr(env, '_loading_service', None)
+                    if loader is not None:
+                        columns = ['month', 'hour', 'minutes', 'seconds', 'day_type']
+                        full_calendar = loader._read_timeseries_dataframe(
+                            source, end_time_step=max_rows - 1, columns=columns,
+                        )
+                        if not full_calendar.empty:
+                            simulation = SimpleNamespace(
+                                **{
+                                    column: full_calendar[column].to_numpy()
+                                    for column in columns if column in full_calendar
+                                },
+                                time_step_offset=0,
+                            )
             origin = calendar_export_origin(
                 simulation, env.seconds_per_time_step, start_date=env._render_start_date_given,
                 timezone=getattr(axis, 'timezone', None),

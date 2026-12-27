@@ -1202,6 +1202,7 @@ class CityLearnLoadingService:
         *,
         start_time_step: Optional[int] = None,
         end_time_step: Optional[int] = None,
+        columns: Optional[List[str]] = None,
         csv_dtypes: Optional[Mapping[str, Any]] = None,
         charger_source: bool = False,
     ) -> pd.DataFrame:
@@ -1213,17 +1214,28 @@ class CityLearnLoadingService:
 
         start = max(0, int(start_time_step or 0))
         if self._file_format(filepath) == 'parquet':
+            available_columns = columns
+            if columns is not None:
+                try:
+                    import pyarrow.parquet as pq
+                    available_columns = [column for column in columns if column in pq.ParquetFile(filepath).schema.names]
+                except ImportError:
+                    available_columns = columns
             dataframe = self._read_parquet_timeseries_dataframe(
                 filepath,
                 start_time_step=start_time_step,
                 end_time_step=end_time_step,
+                columns=available_columns,
             )
         else:
+            available_columns = columns
+            if columns is not None:
+                available_columns = [column for column in columns if column in pd.read_csv(filepath, nrows=0).columns]
             nrows = None if end_time_step is None else int(end_time_step) - int(start_time_step or 0) + 1
             if start > 0:
-                dataframe = pd.read_csv(filepath, skiprows=range(1, start + 1), nrows=nrows, dtype=csv_dtypes)
+                dataframe = pd.read_csv(filepath, skiprows=range(1, start + 1), nrows=nrows, dtype=csv_dtypes, usecols=available_columns)
             else:
-                dataframe = pd.read_csv(filepath, nrows=nrows, dtype=csv_dtypes)
+                dataframe = pd.read_csv(filepath, nrows=nrows, dtype=csv_dtypes, usecols=available_columns)
 
         if charger_source and TRIP_ENERGY_COLUMN in dataframe and not dataframe.empty:
             first_trip = dataframe[TRIP_ENERGY_COLUMN].iloc[0]
@@ -1255,6 +1267,7 @@ class CityLearnLoadingService:
         *,
         start_time_step: Optional[int] = None,
         end_time_step: Optional[int] = None,
+        columns: Optional[List[str]] = None,
     ) -> pd.DataFrame:
         try:
             import pyarrow as pa
@@ -1270,12 +1283,12 @@ class CityLearnLoadingService:
         parquet_file = pq.ParquetFile(filepath)
 
         if start == 0 and end is None:
-            return parquet_file.read().to_pandas()
+            return parquet_file.read(columns=columns).to_pandas()
 
         batches = []
         row_cursor = 0
 
-        for batch in parquet_file.iter_batches(batch_size=65_536):
+        for batch in parquet_file.iter_batches(batch_size=65_536, columns=columns):
             batch_rows = batch.num_rows
             batch_start = row_cursor
             batch_end = row_cursor + batch_rows
@@ -1297,6 +1310,8 @@ class CityLearnLoadingService:
 
         if len(batches) == 0:
             schema = parquet_file.schema_arrow
+            if columns is not None:
+                schema = pa.schema([schema.field(name) for name in columns])
             arrays = [pa.array([], type=field.type) for field in schema]
             return pa.Table.from_arrays(arrays, names=schema.names).to_pandas()
 

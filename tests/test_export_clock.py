@@ -5,6 +5,7 @@
 
 import datetime
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,6 +14,7 @@ import pandas as pd
 import pytest
 
 from citylearn.citylearn import CityLearnEnv
+from citylearn.internal.loading import CityLearnLoadingService
 from citylearn.internal.temporal import calendar_export_origin, shift_clock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -114,3 +116,53 @@ def test_portugal_exports_are_lisbon_civil_time(tmp_path):
     for stamp, hour, minute in zip(stamps, simulation.hour, simulation.minutes):
         local = datetime.datetime.fromisoformat(stamp)
         assert (local.hour, local.minute) == ((int(hour) - 1) % 24, int(minute))
+
+
+@pytest.mark.parametrize(
+    "window", [{}, {"simulation_start_time_step": 168, "simulation_end_time_step": 191}],
+    ids=["offset-episode", "offset-simulation-window"],
+)
+def test_offset_episode_timestamp_matches_the_full_window_row(tmp_path, window):
+    """Row 168 has the same exported timestamp even if the loaded data starts there."""
+    stamps, _ = _exported_timestamps(tmp_path, "citylearn_challenge_2022_phase_all_plus_evs", episode_time_steps=[[168, 191]], **window)
+    # The dataset starts at 2022-07-31T23:00:00; row 168 is seven days later.
+    assert stamps[0] == "2022-08-07T23:00:00"
+    assert stamps[1] == "2022-08-08T00:00:00"
+
+
+def test_unwindowed_calendar_read_failure_is_not_silenced(tmp_path, monkeypatch):
+    """A failed calendar read must not quietly restore window-derived timestamps."""
+    read = CityLearnLoadingService._read_timeseries_dataframe
+
+    def read_with_failure(self, filepath, **kwargs):
+        if str(filepath).endswith("Building_1.csv") and kwargs.get("end_time_step") is not None:
+            raise OSError("calendar read failed")
+        return read(self, filepath, **kwargs)
+
+    monkeypatch.setattr(CityLearnLoadingService, "_read_timeseries_dataframe", read_with_failure)
+    with pytest.raises(OSError, match="calendar read failed"):
+        _exported_timestamps(
+            tmp_path, "citylearn_challenge_2022_phase_all_plus_evs", simulation_start_time_step=168,
+            simulation_end_time_step=191, episode_time_steps=[[168, 191]],
+        )
+
+
+def test_offset_simulation_window_reads_full_parquet_calendar(tmp_path):
+    """The unwindowed calendar read also works for Parquet building inputs."""
+    dataset_name = "citylearn_challenge_2022_phase_all_plus_evs"
+    dataset = tmp_path / dataset_name
+    shutil.copytree(DATASETS / dataset_name, dataset)
+    schema_path = dataset / "schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    building = next(iter(schema["buildings"].values()))
+    csv_path = dataset / building["energy_simulation"]
+    parquet_path = csv_path.with_suffix(".parquet")
+    pd.read_csv(csv_path).to_parquet(parquet_path, index=False)
+    building["energy_simulation"] = parquet_path.name
+    schema_path.write_text(json.dumps(schema), encoding="utf-8")
+
+    stamps, _ = _exported_timestamps(
+        tmp_path, dataset, simulation_start_time_step=168, simulation_end_time_step=191,
+        episode_time_steps=[[168, 191]],
+    )
+    assert stamps[:2] == ["2022-08-07T23:00:00", "2022-08-08T00:00:00"]
