@@ -3931,7 +3931,11 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_physics_invariant_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'physics_invariant_checks'</span><span class="p">,</span> <span class="kc">False</span><span class="p">)):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_physics_invariant_service</span><span class="o">.</span><span class="n">assert_step_invariants</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span> <span class="o">==</span> <span class="s1">'entity'</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># The flat interface reads no entity tables. A baseline that does builds the layout on its first read.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_entity_service</span><span class="o">.</span><span class="n">invalidate</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_robustness_service</span><span class="o">.</span><span class="n">validate_targets</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">reward_function</span><span class="o">.</span><span class="n">env_metadata</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_metadata</span><span class="p">()</span>
 
