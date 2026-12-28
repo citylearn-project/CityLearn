@@ -1151,10 +1151,14 @@ class Building(Environment):
         if value is None:
             return None
 
+        # `float()` would read `true` as a limit of 1 kW and `false` as one of 0 kW.
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f'{path} must be a finite non-negative number or null, got {value!r}.')
+
         try:
             parsed = float(value)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f'{path} must be a finite non-negative number or null.') from exc
+            raise ValueError(f'{path} must be a finite non-negative number or null, got {value!r}.') from exc
 
         if np.isnan(parsed):
             raise ValueError(f'{path} cannot be NaN.')
@@ -1166,6 +1170,24 @@ class Building(Environment):
             raise ValueError(f'{path} must be >= 0.0 when provided.')
 
         return parsed
+
+    @staticmethod
+    def _parse_limit_mapping(value: Any, path: str, known: Optional[Tuple[str, ...]] = None) -> Mapping[str, Any]:
+        """Return the mapping of limits at `path`, empty for None. `known` lists the keys that it may have."""
+
+        if value is None:
+            return {}
+
+        if not isinstance(value, Mapping):
+            raise ValueError(f'{path} must be a mapping, got {value!r}.')
+
+        # A misspelt key would otherwise leave the connection without that limit.
+        unknown = [] if known is None else sorted(str(key) for key in value if key not in known)
+
+        if unknown:
+            raise ValueError(f"{path} has unknown keys {unknown}; use {' and '.join(known)}.")
+
+        return value
 
     @staticmethod
     def _normalize_phase_label(value: Any) -> Optional[str]:
@@ -1302,43 +1324,47 @@ class Building(Environment):
                 raise ValueError("single_phase electrical service only accepts default_split as 'balanced' or 'L1'.")
             self._electrical_service_default_split = split
 
-            limits = self._electrical_service_config.get('limits', {}) or {}
-            total_limits = limits.get('total', {}) or {}
+            limits_path = f'buildings.{self.name}.electrical_service.limits'
+            limit_names = ('import_kw', 'export_kw')
+            limits = self._parse_limit_mapping(
+                self._electrical_service_config.get('limits'), limits_path, ('total', 'per_phase'),
+            )
+            total_limits = self._parse_limit_mapping(limits.get('total'), f'{limits_path}.total', limit_names)
             self._electrical_service_limits['total']['import_kw'] = self._parse_non_negative_limit(
-                total_limits.get('import_kw'), 'electrical_service.limits.total.import_kw'
+                total_limits.get('import_kw'), f'{limits_path}.total.import_kw'
             )
             self._electrical_service_limits['total']['export_kw'] = self._parse_non_negative_limit(
-                total_limits.get('export_kw'), 'electrical_service.limits.total.export_kw'
+                total_limits.get('export_kw'), f'{limits_path}.total.export_kw'
             )
             self._validate_available_grid_power()
 
-            per_phase_limits = limits.get('per_phase', {}) or {}
+            per_phase_limits = self._parse_limit_mapping(limits.get('per_phase'), f'{limits_path}.per_phase')
             phase_names = ['L1'] if mode == 'single_phase' else ['L1', 'L2', 'L3']
 
-            normalized_phase_limits: Dict[str, Mapping[str, Any]] = {}
-            for phase_name, values in per_phase_limits.items():
-                normalized_name = self._normalize_phase_label(phase_name)
-                normalized_phase_limits[normalized_name] = values
+            unknown = [name for name in per_phase_limits if self._normalize_phase_label(name) not in phase_names]
 
-            if mode == 'single_phase':
-                invalid = [name for name in normalized_phase_limits if name not in {None, 'L1'}]
-                if invalid:
-                    raise ValueError(f'single_phase electrical service cannot define per_phase limits for: {invalid}.')
-            else:
-                invalid = [name for name in normalized_phase_limits if name not in {'L1', 'L2', 'L3'}]
-                if invalid:
-                    raise ValueError(f'three_phase electrical service only accepts per_phase keys L1/L2/L3. Invalid keys: {invalid}.')
+            if unknown:
+                raise ValueError(
+                    f"{limits_path}.per_phase has unknown keys {unknown}; {mode} accepts {'/'.join(phase_names)}."
+                )
+
+            normalized_phase_limits: Dict[str, Mapping[str, Optional[float]]] = {}
+            for phase_name, values in per_phase_limits.items():
+                phase_path = f'{limits_path}.per_phase.{phase_name}'
+                normalized_name = self._normalize_phase_label(phase_name)
+
+                if normalized_name in normalized_phase_limits:
+                    raise ValueError(f'{phase_path} is a second entry for phase {normalized_name}; use one entry.')
+
+                values = self._parse_limit_mapping(values, phase_path, limit_names)
+                normalized_phase_limits[normalized_name] = {
+                    name: self._parse_non_negative_limit(values.get(name), f'{phase_path}.{name}')
+                    for name in limit_names
+                }
 
             for phase_name in phase_names:
-                phase_limit_config = normalized_phase_limits.get(phase_name, {}) or {}
-                import_limit = self._parse_non_negative_limit(
-                    phase_limit_config.get('import_kw'),
-                    f'electrical_service.limits.per_phase.{phase_name}.import_kw',
-                )
-                export_limit = self._parse_non_negative_limit(
-                    phase_limit_config.get('export_kw'),
-                    f'electrical_service.limits.per_phase.{phase_name}.export_kw',
-                )
+                phase_limits = normalized_phase_limits.get(phase_name, {})
+                import_limit, export_limit = phase_limits.get('import_kw'), phase_limits.get('export_kw')
                 self._electrical_service_limits['per_phase'][phase_name] = {
                     'import_kw': import_limit,
                     'export_kw': export_limit,

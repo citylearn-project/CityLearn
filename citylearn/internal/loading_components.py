@@ -380,7 +380,7 @@ def charger_power_attributes(charger_class, attributes: dict, path: str) -> dict
 
     # `efficiency` applies only to a direction without an efficiency curve, and discharging only if
     # the charger can discharge.
-    can_discharge = (attributes.get('max_discharging_power') or 0.0) > 0.0
+    can_discharge = attributes.get('max_discharging_power') not in (None, 0)
     efficiency_used = attributes.get('charge_efficiency_curve') is None or (
         can_discharge and attributes.get('discharge_efficiency_curve') is None
     )

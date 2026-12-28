@@ -78,6 +78,12 @@ class Charger(Environment):
             Other keyword arguments used to initialize super classes. Any other name raises
             `TypeError`, so that a misspelt attribute such as `max_discharge_power` does not fall
             back to a default without notice.
+
+        Raises
+        ------
+        ValueError
+            If one of the five powers is not a finite number of at least 0. The same check applies
+            when a power is assigned later.
         """
 
         unknown = [key for key in kwargs if key not in self._environment_arguments()]
@@ -85,10 +91,10 @@ class Charger(Environment):
         if unknown:
             raise TypeError(self._unknown_attributes_message(unknown, f'Charger {charger_id!r}'))
 
+        self.charger_id = charger_id
         self.nominal_power = nominal_power
         self.charger_type = charger_type
         self.efficiency = efficiency
-        self.charger_id = charger_id
         self.max_charging_power = max_charging_power
         self.min_charging_power = min_charging_power
         self.max_discharging_power = max_discharging_power
@@ -105,6 +111,22 @@ class Charger(Environment):
         self.algorithm_action_based_time_step_hours_ratio = seconds_per_time_step / 3600
         super().__init__(episode_tracker=episode_tracker,time_step_ratio=time_step_ratio
                         ,**kwargs)
+
+    def _checked_power(self, value: Any, name: str) -> float:
+        """Return the power `value` in kW as a float. Raise if it is not a finite number of at least 0."""
+
+        try:
+            # `float(True)` is 1.0, but a boolean is no power.
+            power_kw = np.nan if isinstance(value, (bool, np.bool_)) else float(value)
+        except (TypeError, ValueError):
+            power_kw = np.nan
+
+        if not (np.isfinite(power_kw) and power_kw >= 0.0):
+            raise ValueError(
+                f'{name} of charger {self.charger_id!r} must be a finite power of at least 0 kW, got {value!r}.'
+            )
+
+        return power_kw
 
     @staticmethod
     def _environment_arguments() -> List[str]:
@@ -158,7 +180,7 @@ class Charger(Environment):
 
     @nominal_power.setter
     def nominal_power(self, nominal_power: float):
-        self.__nominal_power = None if nominal_power is None else float(nominal_power)
+        self.__nominal_power = None if nominal_power is None else self._checked_power(nominal_power, 'nominal_power')
 
     @property
     def charger_type(self) -> Any:
@@ -290,14 +312,14 @@ class Charger(Environment):
                     self._DEFAULT_MAX_CHARGING_POWER if self.nominal_power is None else self.nominal_power
                 )
             else:
-                self.__max_charging_power = max_charging_power
+                self.__max_charging_power = self._checked_power(max_charging_power, 'max_charging_power')
 
     @min_charging_power.setter
     def min_charging_power(self, min_charging_power: float):
             if min_charging_power is None:
                 self.__min_charging_power = 0.0
             else:
-                self.__min_charging_power = min_charging_power
+                self.__min_charging_power = self._checked_power(min_charging_power, 'min_charging_power')
 
     @max_discharging_power.setter
     def max_discharging_power(self, max_discharging_power: float):
@@ -305,14 +327,14 @@ class Charger(Environment):
                 # V2G is off unless configured (#369).
                 self.__max_discharging_power = 0.0
             else:
-                self.__max_discharging_power = max_discharging_power
+                self.__max_discharging_power = self._checked_power(max_discharging_power, 'max_discharging_power')
 
     @min_discharging_power.setter
     def min_discharging_power(self, min_discharging_power: float):
             if min_discharging_power is None:
                 self.__min_discharging_power = 0.0
             else:
-                self.__min_discharging_power = min_discharging_power
+                self.__min_discharging_power = self._checked_power(min_discharging_power, 'min_discharging_power')
 
     @charge_efficiency_curve.setter
     def charge_efficiency_curve(self, charge_efficiency_curve: List[List[float]]):

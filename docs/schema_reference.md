@@ -122,11 +122,13 @@ ignored without a warning.
 | Root | ignored | most keys raise `ValueError` at construction |
 | `community_market`, `community_market.kpis` | `ValueError` with the closest valid name | `ValueError` |
 | `chargers.<id>` keys | `UserWarning` with the closest valid name, then ignored | |
-| `chargers.<id>.attributes` | `ValueError` with the closest valid name | |
+| `chargers.<id>.attributes` | `ValueError` with the closest valid name | `ValueError` for a power that is not a finite number of at least 0 |
 | Device `attributes` (battery, PV, heat pump, tank) | `TypeError` | `AssertionError` or `ValueError` |
 | `electric_vehicles_def.<ev>.battery.attributes` | ignored | |
 | `observations` | `KeyError` at construction, even when inactive (per-device template names are not checked) | `ValueError` for a non-boolean `active` |
 | `actions` | an unknown active name raises at construction | `ValueError` for a non-boolean `active` |
+| `electrical_service` | ignored | `ValueError` for an unknown `mode` or `default_split` |
+| `electrical_service.limits` | `ValueError` that lists the accepted names | `ValueError` for a value that is not an object, a limit that is negative or not a number, or two names for one phase, such as `L1` and `phase_1` |
 | `electrical_service.available_grid_power` | `ValueError` | `ValueError` |
 | `observation_bundles` | `ValueError` that lists the accepted bundle names (with either interface) | |
 | `demand_response`, `robustness`, `derived_forecasts`, `topology_events` | ignored | `ValueError` for most values |
@@ -746,8 +748,8 @@ size).
 ## Electrical service
 
 `buildings.<name>.electrical_service` sets the building's grid connection limits. Limits are
-active power in kW; a missing key means no limit (`null` and `Infinity` also do in the simulation, but see
-[Common mistakes](#common-mistakes-and-what-to-avoid)).
+active power in kW; a missing key or `null` means no limit. `Infinity` does too, but the KPI export raises a
+`ValueError` for it.
 
 ```json
 {"electrical_service": {
@@ -766,7 +768,7 @@ active power in kW; a missing key means no limit (`null` and `Infinity` also do 
 | `mode` | `single_phase`, `three_phase` | `single_phase` | Service type. Single-phase services only have `L1`. |
 | `default_split` | `balanced`, `L1`, `L2`, `L3` | `balanced` | Phase split of load without a phase connection. A single-phase service accepts `balanced` and `L1`. |
 | `limits.total.import_kw`, `limits.total.export_kw` | kW | no limit | Static connection capacity. Negative or NaN raises `ValueError`. |
-| `limits.per_phase.<L1/L2/L3>.import_kw`, `export_kw` | kW | no limit | Static per-phase limits. `phase_1` and `l1` are accepted for `L1`. |
+| `limits.per_phase.<L1/L2/L3>.import_kw`, `export_kw` | kW | no limit | Static per-phase limits. `phase_1` and `l1` are accepted for `L1`; two names for the same phase raise `ValueError`. |
 | `available_grid_power` | path or object | none | Optional per-step import availability series, see below. |
 | `observations.headroom` | bool | `true` | Expose `charging_building_headroom_kw` (when there is a total import limit or a series) and `charging_phase_<phase>_headroom_kw` (phases with an import limit). |
 | `observations.headroom_export` | bool | `true` | Expose `charging_building_export_headroom_kw` and `charging_phase_<phase>_export_headroom_kw` for export limits. |
@@ -831,6 +833,7 @@ settled `t - 1` building power (or the live step `t` limit alone at `t = 0`).
 | `observations.headroom`, `observations.violation`, `observations.phase_encoding` | `true`, `true`, `false` | As for the electrical service. |
 | `observations.headroom_export` | `false` | No effect: there are no export limits here. |
 
+A limit that is negative, a boolean or not a number raises `ValueError`.
 Only charging is limited; discharging (V2G) is not. Requests above a limit are scaled down proportionally.
 
 ## District electrical service
@@ -908,9 +911,12 @@ Another key gives a `UserWarning` that suggests the closest key and is ignored.
 | `phase_connection` | `L1`, `L2`, `L3`, `all_phases` | `L1` / `all_phases` | Phase under an [electrical service](#electrical-service); not used by `charging_constraints`. |
 | `charger_type` | any | none | Label only (for example 0 for AC, 1 for DC). |
 
-Another attribute name raises `ValueError` that names the charger and suggests the closest valid name. Do not set
-`seconds_per_time_step` or `time_step_ratio` in `attributes`: the loader sets them, and a value given there raises
-`TypeError` (`got multiple values`) at construction.
+The five powers must be finite numbers of at least 0. Numeric text such as `"7.4"` is read as a number.
+Any other value except `null` raises `ValueError` that names the charger and the attribute. Leave a power out to
+get its default.
+Another attribute name raises `ValueError` that names the charger and
+suggests the closest valid name. Do not set `seconds_per_time_step` or `time_step_ratio` in `attributes`: the loader
+sets them, and a value given there raises `TypeError` (`got multiple values`) at construction.
 
 Recipes:
 
@@ -1427,7 +1433,6 @@ same.
 | Setting `stochastic_power_outage: true` without a model | Half of the steps are outages. | Use `ReliabilityMetricsPowerOutage`. |
 | Both `electrical_service` and `charging_constraints` | `charging_constraints` is ignored. | Use `electrical_service`. |
 | `set_point_limits`, `dynamics` or `occupant` on `citylearn.building.Building` | Ignored. | Use the matching building type. |
-| `null` for an `electrical_service` limit | The simulation treats it as no limit, but the native BAU used by `evaluate()` and `evaluate_v2()` raises `TypeError`. | Leave the key out for no limit. |
 | `render_mode` in the schema and another value as argument | The schema wins. | Set it in one place. |
 | Changing `env.community_market_*` after construction | `evaluate_v2()` raises. | Edit `schema["community_market"]` and build a new env. |
 | `price_source` left at the default (`known_future_market_input`) for a causal day-ahead benchmark | The agent reads future prices past the day-ahead publication boundary (`load_pv_method` already defaults to causal `daily_persistence`). | Set `price_source` to `publication_aware_day_ahead_market_input` or `daily_persistence`. |
