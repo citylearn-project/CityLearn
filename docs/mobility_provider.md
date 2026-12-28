@@ -34,11 +34,15 @@ The first two callbacks can write through `env.mobility`. The terminal callback 
 
 Call `away()` on an external charger that already holds the vehicle before announcing it at a different charger. If a schedule file shows the vehicle connected, wait until that schedule releases it.
 
+The provider owns each connection:
+
 - After a reset, all the charging plans that the provider made are wiped.
 - After the provider connects a vehicle to a charger, it stays connected until the provider disconnects it or connects a different vehicle.
 - The "time until arrival" and "time until departure" counters count down to 0. Only the provider decides when the vehicle actually unplugs.
 - At the end of the simulation, the provider does not write anything else. If a vehicle is still plugged in at the last step, the key performance indicators (KPIs) count it as leaving if its departure counter is 1 or less. This is true for every way of splitting episodes, with or without `ev_soc_carryover`.
 - The `external_charger_ids`, `external_vehicle_ids` and `vehicle_ids` properties list all the known charger and vehicle IDs.
+
+Each charging session works as follows:
 
 - When a session starts, the provider can give the SOC on the vehicle's arrival with `connect(..., soc=...)`. If the provider does not, CityLearn uses the vehicle's current SOC.
 - `departure_steps` sets when the vehicle will leave, and `required_soc` sets how full the battery should be by then.
