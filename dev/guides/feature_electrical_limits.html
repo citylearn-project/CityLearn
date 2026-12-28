@@ -1507,13 +1507,17 @@ the time and the power above them, and it does not reduce any device.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">single_phase</span></code> or <code class="docutils literal notranslate"><span class="pre">three_phase</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">limits.total</span></code></p></td>
-<td><p>Limits of the whole connection, in kW. A limit that is left out does not exist.</p></td>
+<td><p>Limits of the whole connection, in kW: <code class="docutils literal notranslate"><span class="pre">import_kw</span></code> and <code class="docutils literal notranslate"><span class="pre">export_kw</span></code>. A limit that is left out does not exist.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">limits.per_phase</span></code></p></td>
-<td><p>Limits of each phase, in kW.</p></td>
+<td><p>Limits of each phase, in kW, with the same two names. The entries are <code class="docutils literal notranslate"><span class="pre">L1</span></code>, <code class="docutils literal notranslate"><span class="pre">L2</span></code> and <code class="docutils literal notranslate"><span class="pre">L3</span></code> for <code class="docutils literal notranslate"><span class="pre">three_phase</span></code>, and only <code class="docutils literal notranslate"><span class="pre">L1</span></code> for <code class="docutils literal notranslate"><span class="pre">single_phase</span></code>. A phase that is left out has no limit.</p></td>
 </tr>
 </tbody>
 </table>
+<p>A misspelt name in <code class="docutils literal notranslate"><span class="pre">limits</span></code>, or two names for the same phase, such as <code class="docutils literal notranslate"><span class="pre">L1</span></code> and
+<code class="docutils literal notranslate"><span class="pre">phase_1</span></code>, raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the environment is created. Unknown names
+directly in <code class="docutils literal notranslate"><span class="pre">electrical_service</span></code> are ignored, so a misspelt <code class="docutils literal notranslate"><span class="pre">limits</span></code> leaves the
+building without limits.</p>
 <p>A charger or a battery chooses its phase with <code class="docutils literal notranslate"><span class="pre">phase_connection</span></code> in its
 attributes: <code class="docutils literal notranslate"><span class="pre">L1</span></code>, <code class="docutils literal notranslate"><span class="pre">L2</span></code>, <code class="docutils literal notranslate"><span class="pre">L3</span></code> or <code class="docutils literal notranslate"><span class="pre">all_phases</span></code>.</p>
 </section>

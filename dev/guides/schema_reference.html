@@ -1720,7 +1720,7 @@ ignored without a warning.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">chargers.&lt;id&gt;.attributes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> with the closest valid name</p></td>
-<td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a power that is not a finite number of at least 0</p></td>
 </tr>
 <tr class="row-even"><td><p>Device <code class="docutils literal notranslate"><span class="pre">attributes</span></code> (battery, PV, heat pump, tank)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TypeError</span></code></p></td>
@@ -1737,6 +1737,14 @@ ignored without a warning.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">actions</span></code></p></td>
 <td><p>an unknown active name raises at construction</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a non-boolean <code class="docutils literal notranslate"><span class="pre">active</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service</span></code></p></td>
+<td><p>ignored</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for an unknown <code class="docutils literal notranslate"><span class="pre">mode</span></code> or <code class="docutils literal notranslate"><span class="pre">default_split</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service.limits</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that lists the accepted names</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a value that is not an object, a limit that is negative or not a number, or two names for one phase, such as <code class="docutils literal notranslate"><span class="pre">L1</span></code> and <code class="docutils literal notranslate"><span class="pre">phase_1</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service.available_grid_power</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code></p></td>
@@ -3387,8 +3395,8 @@ size).</p>
 <section id="electrical-service">
 <h2>Electrical service<a class="headerlink" href="#electrical-service" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">buildings.&lt;name&gt;.electrical_service</span></code> sets the building’s grid connection limits. Limits are
-active power in kW; a missing key means no limit (<code class="docutils literal notranslate"><span class="pre">null</span></code> and <code class="docutils literal notranslate"><span class="pre">Infinity</span></code> also do in the simulation, but see
-<a class="reference internal" href="#common-mistakes-and-what-to-avoid"><span class="std std-ref">Common mistakes</span></a>).</p>
+active power in kW; a missing key or <code class="docutils literal notranslate"><span class="pre">null</span></code> means no limit. <code class="docutils literal notranslate"><span class="pre">Infinity</span></code> does too, but the KPI export raises a
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for it.</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"electrical_service"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"single_phase"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"limits"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -3427,7 +3435,7 @@ active power in kW; a missing key means no limit (<code class="docutils literal 
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">limits.per_phase.&lt;L1/L2/L3&gt;.import_kw</span></code>, <code class="docutils literal notranslate"><span class="pre">export_kw</span></code></p></td>
 <td class="text-right"><p>kW</p></td>
 <td><p>no limit</p></td>
-<td><p>Static per-phase limits. <code class="docutils literal notranslate"><span class="pre">phase_1</span></code> and <code class="docutils literal notranslate"><span class="pre">l1</span></code> are accepted for <code class="docutils literal notranslate"><span class="pre">L1</span></code>.</p></td>
+<td><p>Static per-phase limits. <code class="docutils literal notranslate"><span class="pre">phase_1</span></code> and <code class="docutils literal notranslate"><span class="pre">l1</span></code> are accepted for <code class="docutils literal notranslate"><span class="pre">L1</span></code>; two names for the same phase raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">available_grid_power</span></code></p></td>
 <td class="text-right"><p>path or object</p></td>
@@ -3545,7 +3553,8 @@ settled <code class="docutils literal notranslate"><span class="pre">t</span> <s
 </tr>
 </tbody>
 </table>
-<p>Only charging is limited; discharging (V2G) is not. Requests above a limit are scaled down proportionally.</p>
+<p>A limit that is negative, a boolean or not a number raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
+Only charging is limited; discharging (V2G) is not. Requests above a limit are scaled down proportionally.</p>
 </section>
 </section>
 <section id="district-electrical-service">
@@ -3726,9 +3735,12 @@ column names the EV connected or arriving at each step.</p>
 </tr>
 </tbody>
 </table>
-<p>Another attribute name raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that names the charger and suggests the closest valid name. Do not set
-<code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code> or <code class="docutils literal notranslate"><span class="pre">time_step_ratio</span></code> in <code class="docutils literal notranslate"><span class="pre">attributes</span></code>: the loader sets them, and a value given there raises
-<code class="docutils literal notranslate"><span class="pre">TypeError</span></code> (<code class="docutils literal notranslate"><span class="pre">got</span> <span class="pre">multiple</span> <span class="pre">values</span></code>) at construction.</p>
+<p>The five powers must be finite numbers of at least 0. Numeric text such as <code class="docutils literal notranslate"><span class="pre">&quot;7.4&quot;</span></code> is read as a number.
+Any other value except <code class="docutils literal notranslate"><span class="pre">null</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that names the charger and the attribute. Leave a power out to
+get its default.
+Another attribute name raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that names the charger and
+suggests the closest valid name. Do not set <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code> or <code class="docutils literal notranslate"><span class="pre">time_step_ratio</span></code> in <code class="docutils literal notranslate"><span class="pre">attributes</span></code>: the loader
+sets them, and a value given there raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> (<code class="docutils literal notranslate"><span class="pre">got</span> <span class="pre">multiple</span> <span class="pre">values</span></code>) at construction.</p>
 <p>Recipes:</p>
 <ul class="simple">
 <li><p><strong>Unidirectional charging (default):</strong> set <code class="docutils literal notranslate"><span class="pre">max_charging_power</span></code> (or <code class="docutils literal notranslate"><span class="pre">nominal_power</span></code>) only.</p></li>
@@ -4004,7 +4016,7 @@ rows from 0.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">stochastic_power_outage_model.attributes</span></code></p></td>
 <td class="text-right"><p>object</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
-<td><p>For <code class="docutils literal notranslate"><span class="pre">ReliabilityMetricsPowerOutage</span></code>: <code class="docutils literal notranslate"><span class="pre">saifi</span></code> (interruptions per year, 1.436), <code class="docutils literal notranslate"><span class="pre">caidi</span></code> (minutes per interruption, 331.2), <code class="docutils literal notranslate"><span class="pre">start_time_steps</span></code> (allowed start steps within a day, default all), <code class="docutils literal notranslate"><span class="pre">random_seed</span></code>.</p></td>
+<td><p>For <code class="docutils literal notranslate"><span class="pre">ReliabilityMetricsPowerOutage</span></code>: <code class="docutils literal notranslate"><span class="pre">saifi</span></code> (interruptions per year, 1.436), <code class="docutils literal notranslate"><span class="pre">caidi</span></code> (minutes per interruption, 331.2), <code class="docutils literal notranslate"><span class="pre">start_time_steps</span></code> (allowed start steps of a day, default all; counted from midnight by the <a class="reference internal" href="dataset_reference.html#energy-simulation-columns"><span class="std std-ref">calendar columns</span></a> of the building; with <code class="docutils literal notranslate"><span class="pre">compress</span></code>, the clock starts at the time of day of the first row of the episode and moves by one control step in each row), <code class="docutils literal notranslate"><span class="pre">random_seed</span></code>.</p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">vehicle_to_building</span></code></p></td>
@@ -4739,39 +4751,35 @@ same.</p>
 <td><p>Ignored.</p></td>
 <td><p>Use the matching building type.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">null</span></code> for an <code class="docutils literal notranslate"><span class="pre">electrical_service</span></code> limit</p></td>
-<td><p>The simulation treats it as no limit, but the native BAU used by <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p></td>
-<td><p>Leave the key out for no limit.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">render_mode</span></code> in the schema and another value as argument</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">render_mode</span></code> in the schema and another value as argument</p></td>
 <td><p>The schema wins.</p></td>
 <td><p>Set it in one place.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Changing <code class="docutils literal notranslate"><span class="pre">env.community_market_*</span></code> after construction</p></td>
+<tr class="row-even"><td><p>Changing <code class="docutils literal notranslate"><span class="pre">env.community_market_*</span></code> after construction</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> raises.</p></td>
 <td><p>Edit <code class="docutils literal notranslate"><span class="pre">schema[&quot;community_market&quot;]</span></code> and build a new env.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">price_source</span></code> left at the default (<code class="docutils literal notranslate"><span class="pre">known_future_market_input</span></code>) for a causal day-ahead benchmark</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">price_source</span></code> left at the default (<code class="docutils literal notranslate"><span class="pre">known_future_market_input</span></code>) for a causal day-ahead benchmark</p></td>
 <td><p>The agent reads future prices past the day-ahead publication boundary (<code class="docutils literal notranslate"><span class="pre">load_pv_method</span></code> already defaults to causal <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>).</p></td>
 <td><p>Set <code class="docutils literal notranslate"><span class="pre">price_source</span></code> to <code class="docutils literal notranslate"><span class="pre">publication_aware_day_ahead_market_input</span></code> or <code class="docutils literal notranslate"><span class="pre">daily_persistence</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Non-zero <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> for a building without <code class="docutils literal notranslate"><span class="pre">pricing</span></code> or <code class="docutils literal notranslate"><span class="pre">carbon_intensity</span></code></p></td>
+<tr class="row-even"><td><p>Non-zero <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> for a building without <code class="docutils literal notranslate"><span class="pre">pricing</span></code> or <code class="docutils literal notranslate"><span class="pre">carbon_intensity</span></code></p></td>
 <td><p>Random prices or emissions appear.</p></td>
 <td><p>Add the files or keep <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> at 0.</p></td>
 </tr>
-<tr class="row-even"><td><p>An attribute that a built-in reward does not use, such as a misspelt <code class="docutils literal notranslate"><span class="pre">exponant</span></code></p></td>
+<tr class="row-odd"><td><p>An attribute that a built-in reward does not use, such as a misspelt <code class="docutils literal notranslate"><span class="pre">exponant</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TypeError</span></code> at construction, with the closest valid name. Rewards defined outside <code class="docutils literal notranslate"><span class="pre">citylearn.reward_function</span></code> still receive unknown keys.</p></td>
 <td><p>Fix the name, or remove the key.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">request_purposes</span></code> written as a list</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">request_purposes</span></code> written as a list</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> when the requests are loaded.</p></td>
 <td><p>Write an object, <code class="docutils literal notranslate"><span class="pre">{&quot;&lt;request_id&gt;&quot;:</span> <span class="pre">&quot;service&quot;}</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p>Non-integer or negative <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> / <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> in a demand-response request file</p></td>
+<tr class="row-odd"><td><p>Non-integer or negative <code class="docutils literal notranslate"><span class="pre">start_time_step</span></code> / <code class="docutils literal notranslate"><span class="pre">end_time_step</span></code> in a demand-response request file</p></td>
 <td><p>Decimals are truncated with <code class="docutils literal notranslate"><span class="pre">int()</span></code> (3.7 becomes 3), and negative values are accepted.</p></td>
 <td><p>Write whole, non-negative data-row indices.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Per-device names (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_storage_&lt;charger&gt;</span></code>, per-charger observations) in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code> or the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments</p></td>
+<tr class="row-even"><td><p>Per-device names (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_storage_&lt;charger&gt;</span></code>, per-charger observations) in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code> or the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments</p></td>
 <td><p>Static and dynamic topology treat them differently. Static topology ignores expanded per-device names in <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code>; dynamic topology honours them, but recomputes the charger, deferrable-appliance and battery observation flags from the schema, ignoring the <code class="docutils literal notranslate"><span class="pre">active_/inactive_observations</span></code> arguments and the building’s <code class="docutils literal notranslate"><span class="pre">inactive_observations</span></code>.</p></td>
 <td><p>Turn device features on or off with the catalogue names in <code class="docutils literal notranslate"><span class="pre">observations</span></code> and <code class="docutils literal notranslate"><span class="pre">actions</span></code>, and check <code class="docutils literal notranslate"><span class="pre">env.observation_names</span></code> and <code class="docutils literal notranslate"><span class="pre">env.action_names</span></code>.</p></td>
 </tr>

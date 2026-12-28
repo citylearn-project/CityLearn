@@ -82,6 +82,9 @@ whole community:
 | `max_discharging_power` | Power for an action of -1, in kW. With 0, the charger cannot discharge the car. |
 | `battery.attributes.capacity` | Size of the battery of the car, in kWh. |
 
+A charger power that is negative, infinite or not a number raises a
+`ValueError` when the environment is created.
+
 ## What the controller sees and does
 
 The action of a charger, `electric_vehicle_storage`

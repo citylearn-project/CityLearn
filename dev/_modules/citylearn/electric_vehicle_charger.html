@@ -1509,6 +1509,12 @@
 <span class="sd">            Other keyword arguments used to initialize super classes. Any other name raises</span>
 <span class="sd">            `TypeError`, so that a misspelt attribute such as `max_discharge_power` does not fall</span>
 <span class="sd">            back to a default without notice.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If one of the five powers is not a finite number of at least 0. The same check applies</span>
+<span class="sd">            when a power is assigned later.</span>
 <span class="sd">        """</span>
 
         <span class="n">unknown</span> <span class="o">=</span> <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_environment_arguments</span><span class="p">()]</span>
@@ -1516,10 +1522,10 @@
         <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_unknown_attributes_message</span><span class="p">(</span><span class="n">unknown</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'Charger </span><span class="si">{</span><span class="n">charger_id</span><span class="si">!r}</span><span class="s1">'</span><span class="p">))</span>
 
+        <span class="bp">self</span><span class="o">.</span><span class="n">charger_id</span> <span class="o">=</span> <span class="n">charger_id</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span> <span class="o">=</span> <span class="n">nominal_power</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">charger_type</span> <span class="o">=</span> <span class="n">charger_type</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">efficiency</span> <span class="o">=</span> <span class="n">efficiency</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">charger_id</span> <span class="o">=</span> <span class="n">charger_id</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_charging_power</span> <span class="o">=</span> <span class="n">max_charging_power</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">min_charging_power</span> <span class="o">=</span> <span class="n">min_charging_power</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_discharging_power</span> <span class="o">=</span> <span class="n">max_discharging_power</span>
@@ -1536,6 +1542,22 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">algorithm_action_based_time_step_hours_ratio</span> <span class="o">=</span> <span class="n">seconds_per_time_step</span> <span class="o">/</span> <span class="mi">3600</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">episode_tracker</span><span class="o">=</span><span class="n">episode_tracker</span><span class="p">,</span><span class="n">time_step_ratio</span><span class="o">=</span><span class="n">time_step_ratio</span>
                         <span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_checked_power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the power `value` in kW as a float. Raise if it is not a finite number of at least 0."""</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="c1"># `float(True)` is 1.0, but a boolean is no power.</span>
+            <span class="n">power_kw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">))</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="n">power_kw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">power_kw</span><span class="p">)</span> <span class="ow">and</span> <span class="n">power_kw</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> of charger </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">charger_id</span><span class="si">!r}</span><span class="s1"> must be a finite power of at least 0 kW, got </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s1">.'</span>
+            <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">power_kw</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_environment_arguments</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1589,7 +1611,7 @@
 
     <span class="nd">@nominal_power</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">nominal_power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nominal_power</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__nominal_power</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">nominal_power</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__nominal_power</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">nominal_power</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_checked_power</span><span class="p">(</span><span class="n">nominal_power</span><span class="p">,</span> <span class="s1">'nominal_power'</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">charger_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -1721,14 +1743,14 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_MAX_CHARGING_POWER</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">nominal_power</span>
                 <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">__max_charging_power</span> <span class="o">=</span> <span class="n">max_charging_power</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__max_charging_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_checked_power</span><span class="p">(</span><span class="n">max_charging_power</span><span class="p">,</span> <span class="s1">'max_charging_power'</span><span class="p">)</span>
 
     <span class="nd">@min_charging_power</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">min_charging_power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">min_charging_power</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">min_charging_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__min_charging_power</span> <span class="o">=</span> <span class="mf">0.0</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">__min_charging_power</span> <span class="o">=</span> <span class="n">min_charging_power</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__min_charging_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_checked_power</span><span class="p">(</span><span class="n">min_charging_power</span><span class="p">,</span> <span class="s1">'min_charging_power'</span><span class="p">)</span>
 
     <span class="nd">@max_discharging_power</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">max_discharging_power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_discharging_power</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
@@ -1736,14 +1758,14 @@
                 <span class="c1"># V2G is off unless configured (#369).</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__max_discharging_power</span> <span class="o">=</span> <span class="mf">0.0</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">__max_discharging_power</span> <span class="o">=</span> <span class="n">max_discharging_power</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__max_discharging_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_checked_power</span><span class="p">(</span><span class="n">max_discharging_power</span><span class="p">,</span> <span class="s1">'max_discharging_power'</span><span class="p">)</span>
 
     <span class="nd">@min_discharging_power</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">min_discharging_power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">min_discharging_power</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">min_discharging_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__min_discharging_power</span> <span class="o">=</span> <span class="mf">0.0</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">__min_discharging_power</span> <span class="o">=</span> <span class="n">min_discharging_power</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__min_discharging_power</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_checked_power</span><span class="p">(</span><span class="n">min_discharging_power</span><span class="p">,</span> <span class="s1">'min_discharging_power'</span><span class="p">)</span>
 
     <span class="nd">@charge_efficiency_curve</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">charge_efficiency_curve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">charge_efficiency_curve</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]]):</span>

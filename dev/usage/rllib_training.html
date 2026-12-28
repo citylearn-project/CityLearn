@@ -1486,9 +1486,9 @@ controller</a>.</p>
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-28 09:36:19,220 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-12-28 09:36:20,791 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-[2026-12-28 09:36:21,258 I 3080 3080] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
+2026-12-28 09:36:46,216 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-12-28 09:36:47,734 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+[2026-12-28 09:36:48,159 I 3092 3092] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
 </pre></div></div>
 </div>
 </section>
@@ -1519,7 +1519,7 @@ controller</a>.</p>
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-28 09:36:23,402 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
+2026-12-28 09:36:50,302 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -1619,7 +1619,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>-0.000</td>
+      <td>0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -1639,9 +1639,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.427</td>
-      <td>0.149</td>
-      <td>0.143</td>
+      <td>0.000</td>
+      <td>0.337</td>
+      <td>0.010</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -1656,35 +1656,35 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>225.095</td>
+      <td>222.9</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>1.000</td>
+      <td>1.0</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unknown_outage_intervals_count</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.0</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_energy_kwh</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.0</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.000</td>
+      <td>0.0</td>
     </tr>
   </tbody>
 </table>
@@ -1797,9 +1797,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.000</td>
-      <td>0.452</td>
-      <td>0.219</td>
+      <td>0.243</td>
+      <td>0.427</td>
+      <td>0.211</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -1814,7 +1814,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>229.631</td>
+      <td>234.096</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
