@@ -678,7 +678,7 @@ size them or use `"autosize": true`.
 |---|---|---|---|
 | `power_outage.simulate_power_outage` | `false` | `false` | `true` reads the `power_outage` column, or the model below. |
 | `power_outage.stochastic_power_outage` | `false` | `false` | `true` draws outages from the model. |
-| `power_outage.stochastic_power_outage_model` | `ReliabilityMetricsPowerOutage` with its defaults | `PowerOutage` (each step an outage with probability 0.5) | `saifi` interruptions per year, `caidi` minutes each. |
+| `power_outage.stochastic_power_outage_model` | `ReliabilityMetricsPowerOutage` with its defaults | `PowerOutage` (each step an outage with probability 0.5) | `saifi` interruptions per year, `caidi` minutes each. `start_time_steps` lists the steps of the day, counted from midnight, at which they can start; `null` allows every step. |
 | `power_outage.vehicle_to_building` | `false` | `false` | `true` lets the connected EV supply the house during an outage. |
 | `dynamics`, `occupant` | `null` | none | For dynamics and occupant building types only. |
 | `set_point_hold_time_steps` | `null` | `null` | Occupant building types only. |

@@ -3942,6 +3942,7 @@ class Building(Environment):
                         tracker.episode_start_time_step, tracker.episode_end_time_step,
                         random_stream_version=self.random_stream_version,
                         random_stream_episode=tracker.random_stream_episode,
+                        calendar=self.energy_simulation,
                     )
 
                 power_outage_signal = model.get_signals(

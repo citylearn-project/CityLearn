@@ -24,7 +24,7 @@ One file for each building, with one row for each time step.
 | Column | Required | Unit | Meaning |
 |---|---:|---:|---|
 | `month` | yes | 1-12 | Month. |
-| `hour` | yes | 1-24 | Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window and the calendar observations read it this way ([Exported timestamps](running_simulations.md#exported-timestamps)). |
+| `hour` | yes | 1-24 | Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window, the calendar observations and the `start_time_steps` of random outages read it this way ([Exported timestamps](running_simulations.md#exported-timestamps)). |
 | `day_type` | yes | 1-8 | Day of the week, 1 Monday to 7 Sunday, or 8 for a holiday or special day. |
 | `minutes` | for steps shorter than an hour | 0-59 | Minute. |
 | `seconds` | for steps shorter than a minute | 0-59 | Second. |
