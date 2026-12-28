@@ -51,7 +51,12 @@ Each charging session works as follows:
 - If the provider reconnects the same vehicle to the same charger with the previous time step's session ID, it counts as the same session continuing, not as a new one. This is true even if the current row is cleared.
 - If an SOC forecast or target is not known, it is written as `-1.0`.
 
-The controller sees the usual charger observations after association, and the entity interface shows vehicle SOC while connected. The provider can read a vehicle's SOC while it is away. In `update`, `vehicle_soc()` returns the SOC after the charging and standby loss of the finished time step. CityLearn applies random driving drift after the callback to a vehicle that is neither external nor written in the callback.
+The controller and the provider see the SOC as follows:
+
+- When a vehicle is plugged in, the controller sees the usual charger information, and the entity interface shows the SOC of the vehicle.
+- The provider can read a vehicle's SOC even when it is away.
+- In `update`, `vehicle_soc()` gives the SOC after the charging and standby loss of the last time step.
+- After the callback, CityLearn adds random driving drift only to vehicles that are not external and that the provider did not set in the callback.
 
 ## Evaluation
 
