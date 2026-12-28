@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.experiment import experiment_manifest
+from citylearn.internal.temporal import seconds_after_midnight
 from test_demand_response import (
     _copy_minute_schema,
     _clean_schema,
@@ -343,6 +344,39 @@ def test_loss_conversion_preserves_retention_for_equal_physical_duration():
 
     quarter = rescale_step_loss(0.1, 3600, 900)
     assert (1 - quarter) ** 4 == pytest.approx(0.9)
+
+
+@pytest.mark.parametrize("hour, minutes, expected", [
+    # The clock moves from 00:30 to 02:00.
+    ([1, 1, 3, 3], [0, 30, 0, 30], [0, 1800, 7200, 9000]),
+    # The clock moves from 01:30 back to 01:00, also when half-hourly data start or end in the repeated hour.
+    ([2, 2, 2, 2, 3], [0, 30, 0, 30, 0], [3600, 5400, 5400, 5400, 7200]),
+    ([2, 2, 2, 3], [30, 0, 30, 0], [5400, 5400, 5400, 7200]),
+    ([1, 2, 2, 2], [30, 0, 30, 0], [1800, 3600, 5400, 5400]),
+    # The first and the last row of a member, 23:00 and 00:30, fill the rows before it joins and after it leaves.
+    ([24, 24, 24, 24, 1, 1, 1], [0, 0, 0, 30, 0, 30, 30], [79200, 81000, 82800, 84600, 86400, 88200, 90000]),
+    ([1, 1, 1, 1, 2], [0, 0, 0, 30, 0], [82800, 84600, 86400, 88200, 90000]),
+    # The clock does not change in a short episode.
+    ([5], [30], [16200]),
+    ([5, 5, 5], [30, 30, 30], [16200, 18000, 19800]),
+])
+def test_seconds_after_midnight_follow_the_clock_of_the_data(hour, minutes, expected):
+    clock = SimpleNamespace(hour=np.array(hour), minutes=np.array(minutes))
+    assert seconds_after_midnight(clock, len(hour), 1800.0).tolist() == expected
+
+
+@pytest.mark.parametrize("seconds_per_time_step, data, expected", [
+    # The clock skips the hour from 01:00, or repeats it.
+    (3600.0, dict(hour=[1, 3, 4]), [0, 7200, 10800]),
+    (3600.0, dict(hour=[1, 2, 2, 3]), [0, 3600, 3600, 7200]),
+    (15.0, dict(hour=[1, 3, 3], minutes=[59, 0, 0], seconds=[45, 0, 15]), [3585, 7200, 7215]),
+    (86400.0, dict(hour=[24, 24, 24]), [82800, 169200, 255600]),
+    # One row of hourly data in each day. The member joins at row 2.
+    (86400.0, dict(hour=[3, 3, 3, 4, 5], dataset_seconds_per_time_step=3600.0), [0, 86400, 172800, 259200, 345600]),
+])
+def test_seconds_after_midnight_with_other_step_lengths(seconds_per_time_step, data, expected):
+    clock = SimpleNamespace(**data)
+    assert seconds_after_midnight(clock, len(clock.hour), seconds_per_time_step).tolist() == expected
 
 
 def test_resampled_constant_power_rollouts_preserve_energy_cost_and_carbon(tmp_path):

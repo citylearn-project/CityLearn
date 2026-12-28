@@ -59,8 +59,13 @@ This excerpt is from the building `Building_15` of
 | Key | What it means |
 |---|---|
 | `mode` | `single_phase` or `three_phase`. |
-| `limits.total` | Limits of the whole connection, in kW. A limit that is left out does not exist. |
-| `limits.per_phase` | Limits of each phase, in kW. |
+| `limits.total` | Limits of the whole connection, in kW: `import_kw` and `export_kw`. A limit that is left out does not exist. |
+| `limits.per_phase` | Limits of each phase, in kW, with the same two names. The entries are `L1`, `L2` and `L3` for `three_phase`, and only `L1` for `single_phase`. A phase that is left out has no limit. |
+
+A misspelt name in `limits`, or two names for the same phase, such as `L1` and
+`phase_1`, raise a `ValueError` when the environment is created. Unknown names
+directly in `electrical_service` are ignored, so a misspelt `limits` leaves the
+building without limits.
 
 A charger or a battery chooses its phase with `phase_connection` in its
 attributes: `L1`, `L2`, `L3` or `all_phases`.

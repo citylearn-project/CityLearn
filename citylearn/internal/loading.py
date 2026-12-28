@@ -1212,28 +1212,30 @@ class CityLearnLoadingService:
             )
 
         start = max(0, int(start_time_step or 0))
+        # The row before the window of a charger file shows whether an EV is on its way or connected when the window
+        # starts. It is read with the window, because a second read of a long file costs as much as the first.
+        rows_before = int(charger_source and start > 0)
+        first = int(start_time_step or 0) - rows_before
         if self._file_format(filepath) == 'parquet':
             dataframe = self._read_parquet_timeseries_dataframe(
                 filepath,
-                start_time_step=start_time_step,
+                start_time_step=first,
                 end_time_step=end_time_step,
             )
         else:
-            nrows = None if end_time_step is None else int(end_time_step) - int(start_time_step or 0) + 1
-            if start > 0:
-                dataframe = pd.read_csv(filepath, skiprows=range(1, start + 1), nrows=nrows, dtype=csv_dtypes)
+            nrows = None if end_time_step is None else int(end_time_step) - first + 1
+            if first > 0:
+                dataframe = pd.read_csv(filepath, skiprows=range(1, first + 1), nrows=nrows, dtype=csv_dtypes)
             else:
                 dataframe = pd.read_csv(filepath, nrows=nrows, dtype=csv_dtypes)
 
+        previous = None
+        if rows_before and not dataframe.empty:
+            previous = self._charger_row_values(dataframe.iloc[0])
+            dataframe = dataframe.iloc[1:].reset_index(drop=True)
+            dataframe.attrs['incoming_before_window'] = bool(previous[0] == 2)
+
         if charger_source and TRIP_ENERGY_COLUMN in dataframe and not dataframe.empty:
-            first_trip = dataframe[TRIP_ENERGY_COLUMN].iloc[0]
-            previous = None
-            if start > 0 and pd.notna(first_trip) and (not isinstance(first_trip, str) or first_trip.strip()):
-                prior_rows = self._read_timeseries_dataframe(
-                    filepath, start_time_step=start - 1, end_time_step=start - 1, csv_dtypes=csv_dtypes,
-                )
-                if not prior_rows.empty:
-                    previous = self._charger_row_values(prior_rows.iloc[0])
             dataframe.attrs['trip_energy_source'] = ChargerTripEnergySource(str(filepath), start, 0, previous)
 
         return dataframe
@@ -1803,6 +1805,7 @@ class CityLearnLoadingService:
             else:
                 with pd.option_context('future.no_silent_downcasting', True):
                     aligned[column] = aligned[column].ffill().bfill()
+        aligned.attrs['incoming_before_window'] = dataframe.attrs.get('incoming_before_window', False)
         source = dataframe.attrs.get('trip_energy_source')
         if source is not None:
             # Validate the original states and IDs beside trip records, before topology alignment fills blanks.

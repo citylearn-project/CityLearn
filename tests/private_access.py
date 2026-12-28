@@ -79,3 +79,8 @@ def charging_constraints_state(building):
 
 def charging_constraint_last_penalty_kwh(building):
     return building._charging_constraint_last_penalty_kwh
+
+
+def electrical_service_limits(building):
+    """Static limits of the electrical service in kW, in total and per phase. None means no limit."""
+    return building._electrical_service_limits

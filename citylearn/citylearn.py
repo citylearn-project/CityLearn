@@ -112,7 +112,8 @@ class CityLearnEnv(Environment, Env):
         an empty list loads no EV, and an unknown name or out-of-range index raises :code:`ValueError`.
         Defaults to the EVs whose :code:`include` flag is true.
     simulation_start_time_step: int, optional
-        Time step to start reading data files contents.
+        First row that is loaded from the data files. The arrival SOC of an EV that connects at the start can come
+        from an earlier row of its charger file.
     simulation_end_time_step: int, optional
         Time step to end reading from data files contents.
     episode_time_steps: Union[int, List[Tuple[int, int]]], optional
@@ -438,6 +439,7 @@ class CityLearnEnv(Environment, Env):
         self._buffer_render = False
         self._defer_render_flush = False
         self._render_buffer = defaultdict(list)
+        self._episode_exporter = EpisodeExporter(self)
         self.debug_timing = parse_bool(
             self.schema.get('debug_timing', False) if debug_timing is None else debug_timing,
             default=False,
@@ -738,7 +740,6 @@ class CityLearnEnv(Environment, Env):
         self._render_dir_initialized = False
         self.new_folder_path = None
         self._render_start_datetime = None
-        self._episode_exporter = EpisodeExporter(self)
 
         if self.render_enabled:
             self._ensure_render_output_dir(ensure_exists=False)
@@ -2422,13 +2423,18 @@ class CityLearnEnv(Environment, Env):
             *random_streams.namespace_parts(self.random_stream_namespace),
         )
         self._render_buffer.clear()
+        self._episode_exporter.start_run()
         self._refresh_action_cache()
         self.update_variables()
         if hasattr(self, '_physics_invariant_service') and self._physics_invariant_service is not None:
             self._physics_invariant_service.reset()
         if bool(getattr(self, 'physics_invariant_checks', False)):
             self._physics_invariant_service.assert_step_invariants(int(self.time_step))
-        self._entity_service.reset()
+        if self.interface == 'entity':
+            self._entity_service.reset()
+        else:
+            # The flat interface reads no entity tables. A baseline that does builds the layout on its first read.
+            self._entity_service.invalidate()
         self._robustness_service.validate_targets()
         self.reward_function.env_metadata = self.get_metadata()
 

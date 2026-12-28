@@ -49,6 +49,7 @@ interruptions in a year that last about 5.5 hours each:
 | `stochastic_power_outage` | `true` draws the outages at random. `false` reads the `power_outage` column of the dataset. |
 | `saifi` | Interruptions in a year. |
 | `caidi` | Minutes that an interruption lasts. |
+| `start_time_steps` | Time steps of the day, counted from midnight, at which an interruption can start. Step 0 starts at 00:00, which is hour 1 of the dataset. In an hourly simulation, `[16, 17, 18]` allows starts at 16:00, 17:00 and 18:00. The default, `null`, allows every step. |
 | `vehicle_to_building` | `true` lets a connected car supply the building during an outage. |
 
 In this dataset the switch is off in the schema, so turn it on when you create

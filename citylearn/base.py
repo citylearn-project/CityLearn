@@ -23,7 +23,7 @@ class EpisodeTracker:
     Parameters
     ----------
     simulation_start_time_step: int
-        Time step to start reading from data files. 
+        First time step that is loaded from the data files.
     simulation_end_time_step: int
         Time step to end reading from data files.
     """
@@ -83,7 +83,7 @@ class EpisodeTracker:
     
     @property
     def simulation_start_time_step(self):
-        """Time step to start reading from data files."""
+        """First time step that is loaded from the data files."""
 
         return self.__simulation_start_time_step
     
@@ -270,7 +270,8 @@ class Environment:
     random_stream_key : Tuple[Any, ...], optional
         Identity of the object in its random streams, so objects that share a seed draw independent values.
     simulation_start_time_step: int, optional
-        Time step to start reading from data files. Should be set at the :py:class:`citylearn.citylearn.CityLearnEnv` level so that it propagates to other descendant objects.
+        First time step that is loaded from the data files. Should be set at the
+        :py:class:`citylearn.citylearn.CityLearnEnv` level so that it propagates to other descendant objects.
     simulation_end_time_step: int, optional
         Time step to end reading from data files. Should be set at the :py:class:`citylearn.citylearn.CityLearnEnv` level so that it propagates to other descendant objects.
     episode_tracker: EpisodeTracker, optional

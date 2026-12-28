@@ -89,7 +89,9 @@ Two settings choose the data that a run uses:
 
 - `simulation_start_time_step` and `simulation_end_time_step` are the first
   and the last rows of the data that CityLearn loads, both included. The rows
-  outside them are not read.
+  outside them are not loaded. The
+  [arrival state of charge (SOC)](dataset_reference.md#arrival-soc) of an EV
+  that connects at the start can come from an earlier row.
 - `episode_time_steps` splits those rows into episodes. A number `N` gives
   episodes of `N` rows each. A list gives the `[start, end]` rows of each
   episode. Without it, one episode covers all the rows.
@@ -201,8 +203,13 @@ It prints:
 `render_directory/render_session_name`. Without `render_directory`, it is
 `render_logs` in the working directory; without `render_session_name`, it is
 named after the date and time. Give each run its own session name: a name used
-again writes into the same folder. Set `render_file_format="parquet"` to write
-Parquet files instead of CSV; it needs the `parquet` extra.
+again writes into the same folder. An episode that you run again with
+`reset(options={"episode_index": 0})` replaces its files. If you stop the new run
+early, the files that it did not reach yet, such as those of a building that
+joins later, still hold the earlier run. On Windows, close the Parquet files of
+the earlier run before you replace them. The CSV files are in UTF-8. Set
+`render_file_format="parquet"` to write Parquet files instead of CSV; it needs
+the `parquet` extra.
 [CityLearn UI](https://www.citylearn.net/ui.html) opens these folders in a
 browser.
 
