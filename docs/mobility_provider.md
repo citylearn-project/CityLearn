@@ -85,7 +85,17 @@ Before you run the example:
 7. Disable native SUMO charging at that stop.
 8. Use a SUMO step that divides the CityLearn time step.
 
-CityLearn models charging at `home`. SUMO supplies the SOC while the vehicle is away. At each boundary, the provider copies the settled CityLearn SOC to SUMO, reports the energy of that time step, and advances SUMO. It reads the new SUMO SOC while the vehicle is away or when it first parks. See the [SUMO battery device parameters](https://eclipse.dev/sumo/docs/Models/Electric.html#traci). A study can replace `report` with a callback that updates a SUMO vehicle's routing or parking plan using those settled values. A trip during the final time step can change SUMO's SOC after the last CityLearn observation. Compare terminal SOC after a time step in which the vehicle stays parked.
+CityLearn models charging at `home`, and SUMO supplies the SOC while the vehicle is away. At each boundary between time steps, the provider:
+
+1. Copies the settled CityLearn SOC to SUMO.
+2. Reports the energy of that time step.
+3. Advances SUMO to the next boundary.
+
+The provider reads the new SUMO SOC while the vehicle is away or when it first parks. See the [SUMO battery device parameters](https://eclipse.dev/sumo/docs/Models/Electric.html#traci).
+
+A study can replace `report` with a callback that uses those settled values to update a SUMO vehicle's routing or parking plan.
+
+A trip during the final time step can change SUMO's SOC after the last CityLearn observation. To compare the final SOC of both simulators, use a time step in which the vehicle stays parked.
 
 ```python
 import traci
