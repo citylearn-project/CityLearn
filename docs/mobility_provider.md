@@ -42,7 +42,9 @@ The controller sees the usual charger observations after association, and the en
 
 ## Evaluation
 
-CityLearn's business-as-usual reference replays the observed connections and applies the provider's recorded SOC changes to its own charging history. This comparison holds the observed mobility fixed. For a counterfactual that lets a different charging policy change routing or parking, run a separate live SUMO episode with that policy.
+CityLearn compares each run with a business-as-usual reference. The reference replays the same connections as the run, so every vehicle arrives, parks and leaves at the same times. It also applies the provider's recorded SOC changes to its own charging history. The comparison therefore keeps the mobility fixed, and only the charging differs.
+
+This comparison does not show whether a different charging policy would change routing or parking. Running a separate live SUMO episode with that policy can test this counterfactual.
 
 Export comparison evidence records the provider class and the identifiers of the external chargers and vehicles. It records that the business-as-usual reference replays observed mobility. A provider can define `comparison_identity()`, which returns JSON data that identifies its mobility inputs, for example a hash of the SUMO configuration and the seed. The evidence records this value, and `compare_manifests` does not pair runs whose providers report different identities. Without it, `compare_manifests` lists `mobility_provider_identity` as missing evidence and reports the comparison as `unknown`.
 
