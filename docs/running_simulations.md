@@ -89,7 +89,9 @@ Two settings choose the data that a run uses:
 
 - `simulation_start_time_step` and `simulation_end_time_step` are the first
   and the last rows of the data that CityLearn loads, both included. The rows
-  outside them are not read.
+  outside them are not loaded. The
+  [arrival state of charge (SOC)](dataset_reference.md#arrival-soc) of an EV
+  that connects at the start can come from an earlier row.
 - `episode_time_steps` splits those rows into episodes. A number `N` gives
   episodes of `N` rows each. A list gives the `[start, end]` rows of each
   episode. Without it, one episode covers all the rows.
