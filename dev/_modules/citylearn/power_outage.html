@@ -1432,12 +1432,10 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">bisect</span><span class="w"> </span><span class="kn">import</span> <span class="n">bisect_left</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">random_streams</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Environment</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.temporal</span><span class="w"> </span><span class="kn">import</span> <span class="n">seconds_after_midnight</span>
 
 <div class="viewcode-block" id="PowerOutage">
 <a class="viewcode-back" href="../../api/citylearn.power_outage.html#citylearn.power_outage.PowerOutage">[docs]</a>
@@ -1482,13 +1480,12 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_set_episode_seed</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">building_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="n">random_stream_version</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">random_stream_episode</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">calendar</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">random_stream_version</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">random_stream_episode</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Give the model a stable stream for this building and episode, shared by the controller and BAU.</span>
 
 <span class="sd">        The stream is derived from the model's seed, or the environment seed when the model has none, the</span>
-<span class="sd">        building, the episode key and the window. `calendar` is the `energy_simulation` of the building, which</span>
-<span class="sd">        has the time of day of each time step of the episode.</span>
+<span class="sd">        building, the episode key and the window.</span>
 <span class="sd">        """</span>
 
         <span class="k">if</span> <span class="n">random_stream_version</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1498,8 +1495,6 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_episode_seed</span> <span class="o">=</span> <span class="nb">int</span><span class="o">.</span><span class="n">from_bytes</span><span class="p">(</span><span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="n">digest</span><span class="p">()[:</span><span class="mi">4</span><span class="p">],</span> <span class="s1">'big'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_episode_root_seed</span> <span class="o">=</span> <span class="n">seed</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_episode_stream_key</span> <span class="o">=</span> <span class="p">(</span><span class="n">building_name</span><span class="p">,</span> <span class="n">random_stream_episode</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">end</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_episode_start_time_step</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_episode_calendar</span> <span class="o">=</span> <span class="n">calendar</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_signal_random_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Random stream for one call of :py:meth:`get_signals`."""</span>
@@ -1569,10 +1564,9 @@
 <span class="sd">        and is used as the average length of a power outage.</span>
 <span class="sd">    start_time_steps: List[int], optional</span>
 <span class="sd">        List of candidate daily time step indexes to randomly select from when deciding start time step of an outage.</span>
-<span class="sd">        The indexes count from midnight, by the clock of the building's data. For example, an hourly simulation with</span>
-<span class="sd">        power outages that start during the evening peak from 4 PM to 7 PM sets `start_time_steps` to [16, 17, 18]:</span>
-<span class="sd">        the outages start at 16:00, 17:00 or 18:00. If :py:meth:`get_signals` is called without an environment,</span>
-<span class="sd">        the first time step counts as 00:00. By default all daily time step indexes are considered.</span>
+<span class="sd">        For example, for an hourly simulation that wants to consider power outages that start during the evening peak </span>
+<span class="sd">        between 4 PM to 7 PM will set `start_time_steps` as [15, 16, 17, 18]. By default all daily time step indexes </span>
+<span class="sd">        are considered.</span>
 
 <span class="sd">    Other Parameters</span>
 <span class="sd">    ----------------</span>
@@ -1644,20 +1638,6 @@
             <span class="n">validated</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">scalar</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__start_time_steps</span> <span class="o">=</span> <span class="n">validated</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_steps_after_midnight</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">time_steps</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seconds_per_time_step</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Whole time steps from the midnight before the start of the signal to each of its time steps."""</span>
-
-        <span class="n">calendar</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_episode_calendar'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">calendar</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">time_steps</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">calendar</span><span class="o">.</span><span class="n">hour</span><span class="p">):</span>
-            <span class="n">seconds</span> <span class="o">=</span> <span class="n">seconds_after_midnight</span><span class="p">(</span><span class="n">calendar</span><span class="p">,</span> <span class="n">time_steps</span><span class="p">,</span> <span class="n">seconds_per_time_step</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Without a clock for every time step, midnight is taken to be at the first time step of the data.</span>
-            <span class="n">first</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_episode_start_time_step'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span><span class="o">*</span><span class="n">seconds_per_time_step</span> <span class="o">%</span> <span class="mf">86400.0</span>
-            <span class="n">seconds</span> <span class="o">=</span> <span class="n">first</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">time_steps</span><span class="p">)</span><span class="o">*</span><span class="n">seconds_per_time_step</span>
-
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">seconds</span><span class="o">/</span><span class="n">seconds_per_time_step</span> <span class="o">+</span> <span class="mf">1e-9</span><span class="p">)</span>
-
 <div class="viewcode-block" id="ReliabilityMetricsPowerOutage.get_signals">
 <a class="viewcode-back" href="../../api/citylearn.power_outage.html#citylearn.power_outage.ReliabilityMetricsPowerOutage.get_signals">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_signals</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">time_steps</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seconds_per_time_step</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -1691,21 +1671,13 @@
         <span class="n">seconds_per_minute</span> <span class="o">=</span> <span class="mf">60.0</span>
         <span class="n">time_steps_per_day</span> <span class="o">=</span> <span class="n">seconds_per_day</span><span class="o">/</span><span class="n">seconds_per_time_step</span>
         <span class="n">time_steps_per_minute</span> <span class="o">=</span> <span class="n">seconds_per_minute</span><span class="o">/</span><span class="n">seconds_per_time_step</span>
+        <span class="n">day_count</span> <span class="o">=</span> <span class="n">time_steps</span><span class="o">/</span><span class="n">time_steps_per_day</span>
         <span class="n">daily_outage_probability</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">saifi</span><span class="o">/</span><span class="n">days_per_year</span>
-
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_time_steps</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="c1"># Every step of a day is a candidate, so the days can count from the start of the signal.</span>
-            <span class="n">start_time_steps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">time_steps_per_day</span><span class="p">)))</span>
-            <span class="n">steps</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="n">time_steps</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">start_time_steps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_time_steps</span>
-            <span class="n">steps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_steps_after_midnight</span><span class="p">(</span><span class="n">time_steps</span><span class="p">,</span> <span class="n">seconds_per_time_step</span><span class="p">)</span>
-
-        <span class="n">day_count</span> <span class="o">=</span> <span class="p">(</span><span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span><span class="o">/</span><span class="n">time_steps_per_day</span> <span class="k">if</span> <span class="n">time_steps</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">start_time_steps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">time_steps_per_day</span><span class="p">)))</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_time_steps</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_time_steps</span>
         <span class="n">signals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">time_steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
 
         <span class="c1"># Every day can have an outage, the partial last day included; an outage that starts past</span>
-        <span class="c1"># the end of the series, or before its beginning, is dropped and one that runs past the end is truncated.</span>
+        <span class="c1"># the end of the series is dropped and one that runs past it is truncated.</span>
         <span class="n">outage_days</span> <span class="o">=</span> <span class="n">nprs</span><span class="o">.</span><span class="n">binomial</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">daily_outage_probability</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">day_count</span> <span class="o">-</span> <span class="mf">1e-9</span><span class="p">)))</span>
         <span class="n">outage_day_ixs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">outage_days</span><span class="p">)</span>
         <span class="n">outage_start_time_steps</span> <span class="o">=</span> <span class="n">nprs</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">start_time_steps</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">outage_day_ixs</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
@@ -1717,10 +1689,8 @@
         <span class="n">outage_duration_time_steps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">outage_durations</span><span class="o">*</span><span class="n">time_steps_per_minute</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
 
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">outage_day_ixs</span><span class="p">,</span> <span class="n">outage_start_time_steps</span><span class="p">,</span> <span class="n">outage_duration_time_steps</span><span class="p">):</span>
-            <span class="n">step</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span><span class="o">*</span><span class="n">time_steps_per_day</span> <span class="o">+</span> <span class="n">j</span><span class="p">))</span>
-            <span class="k">if</span> <span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">step</span> <span class="o">&lt;=</span> <span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="c1"># The first row in which the clock reaches this step, also if it skips or repeats the step.</span>
-                <span class="n">start_ix</span> <span class="o">=</span> <span class="n">bisect_left</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">step</span><span class="p">)</span>
+            <span class="n">start_ix</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span><span class="o">*</span><span class="n">time_steps_per_day</span> <span class="o">+</span> <span class="n">j</span><span class="p">))</span>
+            <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">start_ix</span> <span class="o">&lt;</span> <span class="n">time_steps</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
                 <span class="n">signals</span><span class="p">[</span><span class="n">start_ix</span><span class="p">:</span><span class="nb">min</span><span class="p">(</span><span class="n">start_ix</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">),</span> <span class="n">time_steps</span><span class="p">)]</span> <span class="o">=</span> <span class="mi">1</span>
 
         <span class="k">return</span> <span class="n">signals</span></div>

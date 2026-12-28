@@ -1505,10 +1505,9 @@ and is used as the average number of days per year that experience power outage.
 <li><p><strong>caidi</strong> (<em>float</em><em>, </em><em>default: 331.2</em>) -- Average number of minutes it takes to restore non-momentary electric interruptions
 and is used as the average length of a power outage.</p></li>
 <li><p><strong>start_time_steps</strong> (<em>List</em><em>[</em><em>int</em><em>]</em><em>, </em><em>optional</em>) -- List of candidate daily time step indexes to randomly select from when deciding start time step of an outage.
-The indexes count from midnight, by the clock of the building’s data. For example, an hourly simulation with
-power outages that start during the evening peak from 4 PM to 7 PM sets <cite>start_time_steps</cite> to [16, 17, 18]:
-the outages start at 16:00, 17:00 or 18:00. If <a class="reference internal" href="#citylearn.power_outage.ReliabilityMetricsPowerOutage.get_signals" title="citylearn.power_outage.ReliabilityMetricsPowerOutage.get_signals"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_signals()</span></code></a> is called without an environment,
-the first time step counts as 00:00. By default all daily time step indexes are considered.</p></li>
+For example, for an hourly simulation that wants to consider power outages that start during the evening peak
+between 4 PM to 7 PM will set <cite>start_time_steps</cite> as [15, 16, 17, 18]. By default all daily time step indexes
+are considered.</p></li>
 <li><p><strong>**kwargs</strong> (<em>dict</em>) -- Other keyword arguments used to initialize <code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.grid_resilience.PowerOutage</span></code> super class.</p></li>
 </ul>
 </dd>
