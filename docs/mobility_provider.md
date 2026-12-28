@@ -1,6 +1,6 @@
 # External mobility providers
 
-This page explains how to connect an outside traffic simulator to CityLearn, so that the simulator decides when and where electric vehicles (EVs) park and charge. You need it when charging decisions should change where cars drive or park while the simulation runs. If the car trips are already fixed, a charger schedule file is enough, and you do not need this page. You also need a traffic simulator such as Simulation of Urban MObility (SUMO), and the example at the end of the page uses the Python package `traci`. [EV mobility modes](mobility_modes.md) compares this live coupling with charger schedules and pre-generated SUMO traces.
+This page explains how to connect an outside traffic simulator to CityLearn, so that the simulator decides when and where electric vehicles (EVs) park and charge. You need it when charging decisions should change where vehicles drive or park while the simulation runs. If the vehicle trips are already fixed, a charger schedule file is enough, and you do not need this page. You also need a traffic simulator such as Simulation of Urban MObility (SUMO), and the example at the end of the page uses the Python package `traci`. [EV mobility modes](mobility_modes.md) compares this live coupling with charger schedules and pre-generated SUMO traces.
 
 CityLearn settles each time step's charging and discharging energy. The provider can use the resulting energy and state of charge (SOC) to inform the next routing or parking decision.
 
@@ -34,7 +34,11 @@ The first two callbacks can write through `env.mobility`. The terminal callback 
 
 Call `away()` on an external charger that already holds the vehicle before announcing it at a different charger. If a schedule file shows the vehicle connected, wait until that schedule releases it.
 
-Every reset clears the provider-owned schedules. A connection then persists until a provider write releases or replaces it. Arrival and departure countdowns decrease to zero. The provider controls when a vehicle disconnects. The provider writes no row at the terminal transition, so the KPIs count a session that is still connected at the last control step as a departure when its departure countdown is 1 or less, for every episode split and with or without `ev_soc_carryover`. The `external_charger_ids`, `external_vehicle_ids` and `vehicle_ids` properties list the known identifiers.
+- After a reset, all the charging plans that the provider made are wiped.
+- After the provider connects a vehicle to a charger, it stays connected until the provider disconnects it or connects a different vehicle.
+- The "time until arrival" and "time until departure" counters count down to 0. Only the provider decides when the vehicle actually unplugs.
+- At the end of the simulation, the provider does not write anything else. If a vehicle is still plugged in at the last step, the key performance indicators (KPIs) count it as leaving if its departure counter is 1 or less. This is true for every way of splitting episodes, with or without `ev_soc_carryover`.
+- The `external_charger_ids`, `external_vehicle_ids` and `vehicle_ids` properties list all the known charger and vehicle IDs.
 
 At the start of a session, `connect(..., soc=...)` can supply arrival SOC. Otherwise, CityLearn uses the vehicle's current SOC. `departure_steps` and `required_soc` set the departure forecast and target. The vehicle's `Battery` sets its physical SOC bounds. A `session_id` distinguishes consecutive sessions for the same EV and charger. When the provider omits it, CityLearn generates an episode-specific ID. Reconnecting a vehicle and charger with the previous time step's session ID continues that session, even after clearing the current row. Unknown SOC forecasts and targets use `-1.0`.
 
