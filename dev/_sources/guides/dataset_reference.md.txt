@@ -24,7 +24,7 @@ One file for each building, with one row for each time step.
 | Column | Required | Unit | Meaning |
 |---|---:|---:|---|
 | `month` | yes | 1-12 | Month. |
-| `hour` | yes | 1-24 | Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window and the calendar observations read it this way ([Exported timestamps](running_simulations.md#exported-timestamps)). |
+| `hour` | yes | 1-24 | Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window, the calendar observations and the `start_time_steps` of random outages read it this way ([Exported timestamps](running_simulations.md#exported-timestamps)). |
 | `day_type` | yes | 1-8 | Day of the week, 1 Monday to 7 Sunday, or 8 for a holiday or special day. |
 | `minutes` | for steps shorter than an hour | 0-59 | Minute. |
 | `seconds` | for steps shorter than a minute | 0-59 | Second. |
@@ -115,6 +115,11 @@ connected, CityLearn simulates its SOC and does not read these columns. The
 EV KPIs and the departure audit use the same arrival value. The SOC is a
 fraction of the nominal capacity; after the battery has aged, the EV stores at
 most its reduced capacity.
+
+When the [simulation window](running_simulations.md#choose-the-episode-window)
+starts on the connection row or on the rows with state 2 before it, CityLearn
+also uses the rows with state 2 before the window. It does not use a row with
+state 3 before the window.
 
 ### Trip energy
 
@@ -284,7 +289,7 @@ The other public datasets turn on no bundle.
 
 | Case | What CityLearn does |
 |---|---|
-| Window | It reads only the rows from `simulation_start_time_step` to `simulation_end_time_step`, and keeps their position in the file, so time steps still count from the first row. |
+| Window | It loads only the rows from `simulation_start_time_step` to `simulation_end_time_step`, and keeps their position in the file, so time steps still count from the first row. The [arrival SOC](#arrival-soc) of an EV that connects at the start of the window can come from an earlier row. |
 | CSV | It skips the rows before the window and stops after it. |
 | Parquet | It reads the file in batches and keeps the rows of the window. |
 | Shared files | Buildings that name the same weather, pricing or carbon intensity file share one copy in memory when `noise_std` is 0. |

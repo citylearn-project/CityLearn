@@ -1482,7 +1482,7 @@ file, so a dataset can switch format by changing the file names in its schema.</
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hour</span></code></p></td>
 <td class="text-right"><p>yes</p></td>
 <td class="text-right"><p>1-24</p></td>
-<td><p>Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window and the calendar observations read it this way (<a class="reference internal" href="running_simulations.html#exported-timestamps"><span class="std std-ref">Exported timestamps</span></a>).</p></td>
+<td><p>Hour; hour 1 starts at 00:00 and hour 24 at 23:00. Exported timestamps, the evaluation window, the calendar observations and the <code class="docutils literal notranslate"><span class="pre">start_time_steps</span></code> of random outages read it this way (<a class="reference internal" href="running_simulations.html#exported-timestamps"><span class="std std-ref">Exported timestamps</span></a>).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">day_type</span></code></p></td>
 <td class="text-right"><p>yes</p></td>
@@ -1693,6 +1693,10 @@ connected, CityLearn simulates its SOC and does not read these columns. The
 EV KPIs and the departure audit use the same arrival value. The SOC is a
 fraction of the nominal capacity; after the battery has aged, the EV stores at
 most its reduced capacity.</p>
+<p>When the <a class="reference internal" href="running_simulations.html#choose-the-episode-window"><span class="std std-ref">simulation window</span></a>
+starts on the connection row or on the rows with state 2 before it, CityLearn
+also uses the rows with state 2 before the window. It does not use a row with
+state 3 before the window.</p>
 </section>
 <section id="trip-energy">
 <h3>Trip energy<a class="headerlink" href="#trip-energy" title="Link to this heading"></a></h3>
@@ -2045,7 +2049,7 @@ bundle holds. These public datasets turn bundles on in their schema:</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Window</p></td>
-<td><p>It reads only the rows from <code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code> to <code class="docutils literal notranslate"><span class="pre">simulation_end_time_step</span></code>, and keeps their position in the file, so time steps still count from the first row.</p></td>
+<td><p>It loads only the rows from <code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code> to <code class="docutils literal notranslate"><span class="pre">simulation_end_time_step</span></code>, and keeps their position in the file, so time steps still count from the first row. The <a class="reference internal" href="#arrival-soc"><span class="std std-ref">arrival SOC</span></a> of an EV that connects at the start of the window can come from an earlier row.</p></td>
 </tr>
 <tr class="row-odd"><td><p>CSV</p></td>
 <td><p>It skips the rows before the window and stops after it.</p></td>

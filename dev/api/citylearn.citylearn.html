@@ -1456,7 +1456,8 @@ If list of :int: is provided will include only schema <code class="code docutils
 <code class="code docutils literal notranslate"><span class="pre">buildings</span></code>: instances, names or indices. Names and indices override the schema’s <code class="code docutils literal notranslate"><span class="pre">include</span></code> flags,
 an empty list loads no EV, and an unknown name or out-of-range index raises <code class="code docutils literal notranslate"><span class="pre">ValueError</span></code>.
 Defaults to the EVs whose <code class="code docutils literal notranslate"><span class="pre">include</span></code> flag is true.</p></li>
-<li><p><strong>simulation_start_time_step</strong> (<em>int</em><em>, </em><em>optional</em>) -- Time step to start reading data files contents.</p></li>
+<li><p><strong>simulation_start_time_step</strong> (<em>int</em><em>, </em><em>optional</em>) -- First row that is loaded from the data files. The arrival SOC of an EV that connects at the start can come
+from an earlier row of its charger file.</p></li>
 <li><p><strong>simulation_end_time_step</strong> (<em>int</em><em>, </em><em>optional</em>) -- Time step to end reading from data files contents.</p></li>
 <li><p><strong>episode_time_steps</strong> (<em>Union</em><em>[</em><em>int</em><em>, </em><em>List</em><em>[</em><em>Tuple</em><em>[</em><em>int</em><em>, </em><em>int</em><em>]</em><em>]</em><em>]</em><em>, </em><em>optional</em>) -- If type is <cite>int</cite>, it is the number of time steps in an episode. If type is <cite>List[Tuple[int, int]]]</cite> is provided,
 it is a list of episode start and end time steps between <cite>simulation_start_time_step</cite> and <cite>simulation_end_time_step</cite>.

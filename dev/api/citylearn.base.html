@@ -1447,7 +1447,8 @@
 <li><p><strong>random_seed</strong> (<em>int</em><em>, </em><em>optional</em>) -- Pseudorandom number generator seed for repeatable results.</p></li>
 <li><p><strong>random_stream_version</strong> (<em>str</em><em>, </em><em>optional</em>) -- Derivation of the object’s random streams, <code class="docutils literal notranslate"><span class="pre">'v2'</span></code>, the only version. See <a class="reference internal" href="citylearn.random_streams.html#module-citylearn.random_streams" title="citylearn.random_streams"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.random_streams</span></code></a>.</p></li>
 <li><p><strong>random_stream_key</strong> (<em>Tuple</em><em>[</em><em>Any</em><em>, </em><em>...</em><em>]</em><em>, </em><em>optional</em>) -- Identity of the object in its random streams, so objects that share a seed draw independent values.</p></li>
-<li><p><strong>simulation_start_time_step</strong> (<em>int</em><em>, </em><em>optional</em>) -- Time step to start reading from data files. Should be set at the <a class="reference internal" href="citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv" title="citylearn.citylearn.CityLearnEnv"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.citylearn.CityLearnEnv</span></code></a> level so that it propagates to other descendant objects.</p></li>
+<li><p><strong>simulation_start_time_step</strong> (<em>int</em><em>, </em><em>optional</em>) -- First time step that is loaded from the data files. Should be set at the
+<a class="reference internal" href="citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv" title="citylearn.citylearn.CityLearnEnv"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.citylearn.CityLearnEnv</span></code></a> level so that it propagates to other descendant objects.</p></li>
 <li><p><strong>simulation_end_time_step</strong> (<em>int</em><em>, </em><em>optional</em>) -- Time step to end reading from data files. Should be set at the <a class="reference internal" href="citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv" title="citylearn.citylearn.CityLearnEnv"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.citylearn.CityLearnEnv</span></code></a> level so that it propagates to other descendant objects.</p></li>
 <li><p><strong>episode_tracker</strong> (<a class="reference internal" href="#citylearn.base.EpisodeTracker" title="citylearn.base.EpisodeTracker"><em>EpisodeTracker</em></a><em>, </em><em>optional</em>) -- <a class="reference internal" href="#citylearn.base.EpisodeTracker" title="citylearn.base.EpisodeTracker"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.base.EpisodeTracker</span></code></a> object used to keep track of current episode time steps for reading observations from data files.</p></li>
 </ul>
@@ -1577,7 +1578,7 @@ action and observation space estimation in <code class="xref py py-class docutil
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>simulation_start_time_step</strong> (<em>int</em>) -- Time step to start reading from data files.</p></li>
+<li><p><strong>simulation_start_time_step</strong> (<em>int</em>) -- First time step that is loaded from the data files.</p></li>
 <li><p><strong>simulation_end_time_step</strong> (<em>int</em>) -- Time step to end reading from data files.</p></li>
 </ul>
 </dd>
@@ -1675,7 +1676,7 @@ Unset, it is the episode index.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="citylearn.base.EpisodeTracker.simulation_start_time_step">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">simulation_start_time_step</span></span><a class="headerlink" href="#citylearn.base.EpisodeTracker.simulation_start_time_step" title="Link to this definition"></a></dt>
-<dd><p>Time step to start reading from data files.</p>
+<dd><p>First time step that is loaded from the data files.</p>
 </dd></dl>
 
 <dl class="py property">

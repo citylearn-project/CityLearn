@@ -1454,7 +1454,7 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    simulation_start_time_step: int</span>
-<span class="sd">        Time step to start reading from data files. </span>
+<span class="sd">        First time step that is loaded from the data files.</span>
 <span class="sd">    simulation_end_time_step: int</span>
 <span class="sd">        Time step to end reading from data files.</span>
 <span class="sd">    """</span>
@@ -1514,7 +1514,7 @@
     
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">simulation_start_time_step</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Time step to start reading from data files."""</span>
+<span class="w">        </span><span class="sd">"""First time step that is loaded from the data files."""</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__simulation_start_time_step</span>
     
@@ -1719,7 +1719,8 @@
 <span class="sd">    random_stream_key : Tuple[Any, ...], optional</span>
 <span class="sd">        Identity of the object in its random streams, so objects that share a seed draw independent values.</span>
 <span class="sd">    simulation_start_time_step: int, optional</span>
-<span class="sd">        Time step to start reading from data files. Should be set at the :py:class:`citylearn.citylearn.CityLearnEnv` level so that it propagates to other descendant objects.</span>
+<span class="sd">        First time step that is loaded from the data files. Should be set at the</span>
+<span class="sd">        :py:class:`citylearn.citylearn.CityLearnEnv` level so that it propagates to other descendant objects.</span>
 <span class="sd">    simulation_end_time_step: int, optional</span>
 <span class="sd">        Time step to end reading from data files. Should be set at the :py:class:`citylearn.citylearn.CityLearnEnv` level so that it propagates to other descendant objects.</span>
 <span class="sd">    episode_tracker: EpisodeTracker, optional</span>

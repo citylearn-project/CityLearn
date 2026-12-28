@@ -1546,7 +1546,8 @@
 <span class="sd">        an empty list loads no EV, and an unknown name or out-of-range index raises :code:`ValueError`.</span>
 <span class="sd">        Defaults to the EVs whose :code:`include` flag is true.</span>
 <span class="sd">    simulation_start_time_step: int, optional</span>
-<span class="sd">        Time step to start reading data files contents.</span>
+<span class="sd">        First row that is loaded from the data files. The arrival SOC of an EV that connects at the start can come</span>
+<span class="sd">        from an earlier row of its charger file.</span>
 <span class="sd">    simulation_end_time_step: int, optional</span>
 <span class="sd">        Time step to end reading from data files contents.</span>
 <span class="sd">    episode_time_steps: Union[int, List[Tuple[int, int]]], optional</span>

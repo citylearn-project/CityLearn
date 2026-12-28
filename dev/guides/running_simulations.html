@@ -1516,7 +1516,9 @@ RLlib already read the two flags this way. The KPIs do not depend on them.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code> and <code class="docutils literal notranslate"><span class="pre">simulation_end_time_step</span></code> are the first
 and the last rows of the data that CityLearn loads, both included. The rows
-outside them are not read.</p></li>
+outside them are not loaded. The
+<a class="reference internal" href="dataset_reference.html#arrival-soc"><span class="std std-ref">arrival state of charge (SOC)</span></a> of an EV
+that connects at the start can come from an earlier row.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">episode_time_steps</span></code> splits those rows into episodes. A number <code class="docutils literal notranslate"><span class="pre">N</span></code> gives
 episodes of <code class="docutils literal notranslate"><span class="pre">N</span></code> rows each. A list gives the <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end]</span></code> rows of each
 episode. Without it, one episode covers all the rows.</p></li>
