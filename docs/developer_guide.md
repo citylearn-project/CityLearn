@@ -163,7 +163,6 @@ Write the guides in one style, so that they read as a whole. The style applies t
 | Units and numbers | Give the unit and the default value of every setting. The [data and unit contract](data_unit_contract.md) says which units to use. If a guide shows example numbers or a printed table, they must come from a tested script in the `examples/` folder, checked by `tests/test_documentation_examples.py`. |
 | Links and ending | If a full table of options already exists in [schema_reference.md](schema_reference.md) or [kpis_reference.md](kpis_reference.md), link to it instead of copying it. End each guide with a short `## Next` or `## See also` section that points to the page to read next. |
 
-
 ## Development rules
 
 These rules apply to every change, together with
