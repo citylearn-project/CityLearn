@@ -40,7 +40,12 @@ Call `away()` on an external charger that already holds the vehicle before annou
 - At the end of the simulation, the provider does not write anything else. If a vehicle is still plugged in at the last step, the key performance indicators (KPIs) count it as leaving if its departure counter is 1 or less. This is true for every way of splitting episodes, with or without `ev_soc_carryover`.
 - The `external_charger_ids`, `external_vehicle_ids` and `vehicle_ids` properties list all the known charger and vehicle IDs.
 
-At the start of a session, `connect(..., soc=...)` can supply arrival SOC. Otherwise, CityLearn uses the vehicle's current SOC. `departure_steps` and `required_soc` set the departure forecast and target. The vehicle's `Battery` sets its physical SOC bounds. A `session_id` distinguishes consecutive sessions for the same EV and charger. When the provider omits it, CityLearn generates an episode-specific ID. Reconnecting a vehicle and charger with the previous time step's session ID continues that session, even after clearing the current row. Unknown SOC forecasts and targets use `-1.0`.
+- When a session starts, the provider can give the SOC on the vehicle's arrival with `connect(..., soc=...)`. If the provider does not, CityLearn uses the vehicle's current SOC.
+- `departure_steps` sets when the vehicle will leave, and `required_soc` sets how full the battery should be by then.
+- The vehicle's `Battery` sets the lowest and highest possible SOC.
+- A `session_id` tells two sessions apart when the same vehicle uses the same charger two times in a row. If the provider does not give one, CityLearn makes a `session_id` automatically, unique to that episode.
+- If the provider reconnects the same vehicle to the same charger with the previous time step's session ID, it counts as the same session continuing, not as a new one. This is true even if the current row is cleared.
+- If an SOC forecast or target is not known, it is written as `-1.0`.
 
 The controller sees the usual charger observations after association, and the entity interface shows vehicle SOC while connected. The provider can read a vehicle's SOC while it is away. In `update`, `vehicle_soc()` returns the SOC after the charging and standby loss of the finished time step. CityLearn applies random driving drift after the callback to a vehicle that is neither external nor written in the callback.
 
