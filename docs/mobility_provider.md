@@ -1,6 +1,8 @@
 # External mobility providers
 
-A mobility provider lets a simulator such as SUMO decide where and when electric vehicles park. CityLearn settles each time step's charging and discharging energy. The provider can use the resulting energy and state of charge (SOC) to inform the next routing or parking decision. [EV mobility modes](mobility_modes.md) compares this live coupling with charger schedules and pre-generated SUMO traces.
+This page explains how to connect an outside traffic simulator to CityLearn, so that the simulator decides when and where electric vehicles (EVs) park and charge. You need it when charging decisions should change where cars drive or park while the simulation runs. If the car trips are already fixed, a charger schedule file is enough, and you do not need this page. You also need a traffic simulator such as Simulation of Urban MObility (SUMO), and the example at the end of the page uses the Python package `traci`. [EV mobility modes](mobility_modes.md) compares this live coupling with charger schedules and pre-generated SUMO traces.
+
+CityLearn settles each time step's charging and discharging energy. The provider can use the resulting energy and state of charge (SOC) to inform the next routing or parking decision.
 
 ## Configuration
 
