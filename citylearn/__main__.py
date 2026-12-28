@@ -59,8 +59,18 @@ def run_work_order(work_order_filepath, max_workers=None, start_index=None, end_
     args = args.strip('\n').split('\n')
     start_index = 0 if start_index is None else start_index
     end_index = len(args) - 1 if end_index is None else end_index
-    assert start_index <= end_index, 'start_index must be <= end_index'
-    assert start_index < len(args), 'start_index must be < number of jobs'
+    if start_index < 0:
+        raise ValueError(f'start_index must be >= 0, got {start_index}.')
+
+    if start_index >= len(args):
+        raise ValueError(f'start_index must be < number of work-order lines ({len(args)}), got {start_index}.')
+
+    if end_index < start_index:
+        raise ValueError(f'end_index must be >= start_index ({start_index}), got {end_index}.')
+
+    if max_workers is not None and max_workers < 1:
+        raise ValueError(f'max_workers must be >= 1, got {max_workers}.')
+
     args = args[start_index:end_index + 1]
     args = [a for a in args if not a.startswith('#')]
     args = [f'{virtual_environment_command} && {a}' for a in args]
