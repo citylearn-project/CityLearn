@@ -150,7 +150,7 @@ the set of enforced rules grows over time.
 
 ### Guides
 
-Write the guides under `docs/` in one style, so that they read as a whole.
+Write the guides in one style, so that they read as a whole. The style applies to both the Markdown guides in `docs/` and the reStructuredText pages in `docs/source/`.
 
 | Topic | Convention |
 |---|---|
@@ -158,6 +158,11 @@ Write the guides under `docs/` in one style, so that they read as a whole.
 | Names | Use one name for each concept, the one in the [glossary](https://www.citylearn.net/glossary.html). |
 | Sentences | Write short sentences in the present tense, addressed to the reader ("Set the charger's source", not "The charger's source should be set"). |
 | Opening | Open each guide with one paragraph that says what it covers and who it is for. |
+| Voice | Write in plain English for a reader who does not understand the code. Spell out an acronym the first time it appears on a page, for example "state of charge (SOC)". Do not use contractions: write "do not", not "don't". |
+| Terms | In normal sentences, use the words "community", "building" or "member". Only use the word "district" inside code names and KPI names, for example `district_cost_total_control_eur`. |
+| Units and numbers | Give the unit and the default value of every setting. The [data and unit contract](data_unit_contract.md) says which units to use. If a guide shows example numbers or a printed table, they must come from a tested script in the `examples/` folder, checked by `tests/test_documentation_examples.py`. |
+| Links and ending | If a full table of options already exists in [schema_reference.md](schema_reference.md) or [kpis_reference.md](kpis_reference.md), link to it instead of copying it. End each guide with a short `## Next` or `## See also` section that points to the page to read next. |
+
 
 ## Development rules
 
