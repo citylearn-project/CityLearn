@@ -23,7 +23,7 @@ from citylearn.__init__ import __version__
 # -- Project information -----------------------------------------------------
 
 project = 'CityLearn'
-copyright = 'Contributors to the CityLearn Project'
+copyright = 'CityLearn a Series of LF Projects, LLC'
 author = 'Contributors to the CityLearn Project'
 
 # The full version, including alpha/beta/rc tags

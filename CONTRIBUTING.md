@@ -18,9 +18,10 @@ contribute, what a pull request needs and what happens after you open one.
 
 If you need help to use CityLearn, see
 [Getting help](https://www.citylearn.net/getting_help.html). Everyone who takes
-part in the project follows the [Code of Conduct](CODE_OF_CONDUCT.md). CityLearn
-is distributed under the [MIT license](LICENSE), and contributions are accepted
-under the same license.
+part in the project follows the [Code of Conduct](CODE_OF_CONDUCT.md). The code
+is distributed under the [MIT license](LICENSE) and the documentation under
+[Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/),
+and contributions are accepted under the same licenses.
 [GOVERNANCE.md](GOVERNANCE.md) describes the roles in the project, how someone
 becomes a committer and how decisions are taken.
 
@@ -304,7 +305,7 @@ pull request:
 
 CityLearn uses the [Developer Certificate of Origin](https://developercertificate.org)
 (DCO), as every LF Energy project does. With the sign-off you state that you
-have the right to submit the change under the license of the project.
+have the right to submit the change under the license that applies to it.
 
 Add the sign-off with the `-s` option. Git adds a `Signed-off-by` line with the
 name and the email address of your Git configuration:

@@ -60,4 +60,4 @@ If you use CityLearn in your work, cite the paper given under [Cite CityLearn](h
 
 ## License
 
-CityLearn is distributed under the [MIT license](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE).
+The code is distributed under the [MIT license](https://github.com/citylearn-project/CityLearn/blob/master/LICENSE), and the documentation under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).

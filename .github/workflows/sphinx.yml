@@ -58,6 +58,7 @@ jobs:
       run: |
         mkdir -p docs/source/_static docs/source/_templates
         cp master-docs/docs/source/_templates/layout.html docs/source/_templates/layout.html
+        cp master-docs/docs/source/_templates/footer.html docs/source/_templates/footer.html
         cp master-docs/docs/source/_static/version_switcher.js docs/source/_static/version_switcher.js
         rm -rf master-docs
     - name: Set up Python
