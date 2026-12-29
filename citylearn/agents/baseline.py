@@ -64,6 +64,7 @@ class _RuleBaselineAgent(Agent):
 
     ENGINE_CLASS: ClassVar[type] = engines.NormalTargetPolicy
     DEFINITION_VERSION: ClassVar[str] = ''
+    _physical_action_units = True
     #: HVAC behaviours: ``'off'`` sends zero, ``'dataset_demand'`` delivers the dataset demand.
     HVAC_MODES: ClassVar[Tuple[str, ...]] = ('off', 'dataset_demand')
     _HVAC_ACTIONS: ClassVar[Tuple[str, ...]] = ('heating_device', 'cooling_device', 'cooling_or_heating_device')
@@ -850,6 +851,8 @@ class ZeroActionAgent(Agent):
     Under the entity interface it returns flat-like zero vectors in
     ``env.action_names`` order, which the entity interface accepts.
     """
+
+    _physical_action_units = True
 
     def predict(self, observations: List[List[float]], deterministic: bool = None) -> List[List[float]]:
         self._follow_entity_topology()

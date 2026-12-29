@@ -15,7 +15,7 @@ except ImportError as error:
     from citylearn.internal.optional_dependencies import missing_dependency
     raise missing_dependency('SAC', 'PyTorch', 'rl') from error
 
-from citylearn.agents.base import Agent
+from citylearn.agents.base import Agent, require_physical_action_units
 from citylearn.agents.rbc import RBC
 from citylearn.agents.rlc import RLC
 from citylearn.citylearn import CityLearnEnv
@@ -414,6 +414,11 @@ class SAC(RLC):
 class SACRBC(SAC):
     r"""Uses a rule-based controller to select actions during exploration before using :py:class:`citylearn.agents.sac.SAC`.
 
+    If a wrapper of `env` rescales the actions, the baselines of :py:mod:`citylearn.agents.baseline` and the default
+    schedules of the hour-based controllers raise a `ValueError`. Other controllers are not checked and must return the
+    actions that the wrapper expects. A subclass of the learner can convert the actions of its controller, as
+    `docs/baselines.md` shows.
+
     Parameters
     ----------
     env: CityLearnEnv
@@ -468,7 +473,7 @@ class SACRBC(SAC):
             rbc = RBC(self.env, **rbc_kwargs)
         
         elif isinstance(rbc, Agent):
-            self.__validate_rbc_instance(rbc)
+            pass
 
         elif isinstance(rbc, str):
             rbc = self.env.unwrapped.load_agent(rbc, env=self.env, **rbc_kwargs)
@@ -481,7 +486,8 @@ class SACRBC(SAC):
                 'rbc must be an Agent instance, an Agent class or the import path of an Agent class, '
                 f'got {type(rbc).__name__}.'
             )
-        
+
+        self.__validate_rbc_instance(rbc)
         self.__rbc = rbc
 
     def __validate_rbc_instance(self, rbc: Agent):
@@ -489,8 +495,19 @@ class SACRBC(SAC):
         # to predict(), so one built on another environment would act on that environment's state.
         from citylearn.agents.baseline import _RuleBaselineAgent
 
-        if isinstance(rbc, _RuleBaselineAgent) and rbc.env.unwrapped is not self.env.unwrapped:
+        if (
+            isinstance(rbc, _RuleBaselineAgent)
+            and rbc.env is not None
+            and rbc.env.unwrapped is not self.env.unwrapped
+        ):
             raise ValueError(f'{type(rbc).__name__} passed as rbc must be built on the same environment as the agent.')
+
+        # The actions of the guide pass through the wrappers of the learner's environment. A callable may return an
+        # object that is not an Agent.
+        if isinstance(rbc, Agent) and rbc._physical_action_units and not (
+            rbc.converts_action_units or self.converts_action_units
+        ):
+            require_physical_action_units(self.env, type(rbc).__name__)
 
     def get_exploration_prediction(self, observations: List[float]) -> List[float]:
         """Return the actions of :attr:`rbc`."""

@@ -1139,6 +1139,78 @@ class RLlibMultiAgentObservationWrapper(ObservationWrapper):
 
         return {f'agent_{i}': np.array(o, dtype='float32') for i, o in enumerate(observations)}
 
+def _converts_actions_in_own_way(env: Env) -> bool:
+    """Return whether the wrapper `env` can convert actions in a way that CityLearn does not know.
+
+    This is a wrapper of the user: an `ActionWrapper`, a subclass of a CityLearn wrapper with its own `action()` or
+    with its own `step()` and action space, or a `gymnasium.Wrapper` that changes the action space or states one and
+    has its own `step()`.
+    """
+
+    if isinstance(env, _GymActionWrapper):
+        wrapper = type(env)
+        known = (NormalizedActionWrapper, DiscreteActionWrapper, TabularQLearningActionWrapper)
+        return wrapper.action not in [k.action for k in known] or (
+            wrapper.step is not _GymActionWrapper.step and wrapper.action_space not in [k.action_space for k in known]
+        )
+
+    # Gymnasium 0.28 compares MultiDiscrete spaces of different lengths by broadcasting, so the shapes come first.
+    space, inner_space = [
+        [(s.shape, s) for s in e.action_space] if isinstance(e.action_space, list) else e.action_space
+        for e in (env, env.env)
+    ]
+    # The space can have the values of the inner one and another meaning, for example 0 to 1 with 0 as idle.
+    states_space = type(env).action_space is not _GymWrapper.action_space or env._action_space is not None
+    # The `step()` of these classes of Gymnasium passes the actions on.
+    has_own_step = type(env).step not in (_GymWrapper.step, _GymObservationWrapper.step, _GymRewardWrapper.step)
+    return space != inner_space or (states_space and has_own_step)
+
+
+def _idle_actions(env: Env) -> List[List[float]]:
+    """Return the action of each agent, as `env` expects it, that is closest to requesting nothing from its devices.
+
+    Zero is this action only in the units of `CityLearnEnv`. The normalising and discretising wrappers map 0 to
+    the lower bound, which is full discharge for a battery. The bins of a discretising wrapper can miss zero, so
+    its closest bin is used. Behind a wrapper of the user that converts actions, the meaning of zero is unknown and the
+    number of actions can differ from the inner environment. Zeros are used there.
+    """
+
+    if env is env.unwrapped or _converts_actions_in_own_way(env):
+        return [
+            [0] if isinstance(s, spaces.Discrete) else np.zeros(s.shape, dtype=s.dtype).reshape(-1).tolist()
+            for s in env.action_space
+        ]
+
+    actions = _idle_actions(env.env)
+
+    if isinstance(env, NormalizedActionWrapper):
+        # NormalizedActionWrapper.action() multiplies by the float32 `high - low`, so this divides by the same value.
+        # The result is a np.float64, because NumPy 2 multiplies a Python float with a float32 in float32.
+        return [
+            [
+                np.float64(a - float(low))/np.float64(high - low) if high > low else np.float64(0.0)
+                for a, low, high in zip(values, s.low, s.high)
+            ]
+            for values, s in zip(actions, env.unwrapped.action_space)
+        ]
+
+    if isinstance(env, DiscreteActionWrapper):
+        return [
+            [
+                int(np.argmin(np.abs(env.action_grid(low, high, d.n) - a)))
+                for a, low, high, d in zip(values, s.low, s.high, ds)
+            ]
+            for values, s, ds in zip(actions, env.env.action_space, env.action_space)
+        ]
+
+    if isinstance(env, TabularQLearningActionWrapper):
+        return [
+            [int(np.ravel_multi_index(values, [d.n for d in s]))] for values, s in zip(actions, env.env.action_space)
+        ]
+
+    return actions
+
+
 class RLlibMultiAgentActionWrapper(ActionWrapper):
     """Action wrapper for :code:`RLlib` multi-agent algorithms.
 
@@ -1178,13 +1250,11 @@ class RLlibMultiAgentActionWrapper(ActionWrapper):
         if unknown:
             raise KeyError(f'Unknown agent id(s) in action mapping: {unknown}.')
         parsed = []
-        for i, space in enumerate(agent_spaces):
+        idle = _idle_actions(self.env) if len(actions) < len(agent_spaces) else None
+        for i in range(len(agent_spaces)):
             key = f'agent_{i}'
             if key not in actions:
-                if isinstance(space, spaces.Discrete):
-                    parsed.append([0])
-                else:
-                    parsed.append(np.zeros(space.shape, dtype=space.dtype or 'float32').reshape(-1).tolist())
+                parsed.append(idle[i])
                 continue
             raw = actions[key]
             if np.ndim(raw) == 0:
