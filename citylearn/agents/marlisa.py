@@ -494,7 +494,7 @@ class MARLISA(SAC):
             'direct_solar_irradiance_predicted_2', 'direct_solar_irradiance_predicted_3',
         ]
 
-        for o, s in zip(self.observation_names, self.observation_space):
+        for o, s in zip(self.observation_names, self._get_encoder_observation_space()):
             e = []
 
             for i, n in enumerate(o):

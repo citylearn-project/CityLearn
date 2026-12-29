@@ -350,6 +350,12 @@ class NormalizedObservationWrapper(ObservationWrapper):
         space only changes with the building set, active observations and robustness configuration.
         """
 
+        robustness = getattr(self.env.unwrapped, '_robustness_service', None)
+
+        if robustness is None or not robustness.enabled:
+            # An own cache, so that the space with the events stays the same object while they are disabled.
+            return self._nominal_observation_space()
+
         key = _observation_space_key(self.env.unwrapped)
         cache = self.__dict__.get('_normalized_observation_space_cache')
 

@@ -2,6 +2,7 @@
 # Copyright Contributors to the CityLearn Project
 
 from typing import Any, List
+from gymnasium import spaces
 import numpy as np
 from citylearn.citylearn import CityLearnEnv
 from citylearn.preprocessing import Encoder, PeriodicNormalization, Normalize, OnehotEncoding
@@ -13,7 +14,7 @@ except ImportError as error:
     from citylearn.internal.optional_dependencies import missing_dependency
     raise missing_dependency('The reinforcement learning controllers', 'PyTorch', 'rl') from error
 
-from citylearn.agents.base import Agent, require_flat_interface
+from citylearn.agents.base import Agent, get_env_attr, require_flat_interface
 
 class RLC(Agent):
     r"""Base reinforcement learning controller class.
@@ -218,6 +219,46 @@ class RLC(Agent):
         Agent.random_seed.fset(self, seed)
         torch.manual_seed(self.random_seed)
 
+    def _get_encoder_observation_space(self) -> List[spaces.Box]:
+        """Return the observation spaces whose bounds the encoders use.
+
+        A `noise` event makes the bounds of its target infinite. The bounds that `env` reports without its robustness
+        events replace the infinite ones. If the other bound of the observation lies beyond them, they replace both, as
+        in `DiscreteObservationWrapper`.
+        """
+
+        if all(np.isfinite(s.low).all() and np.isfinite(s.high).all() for s in self.observation_space):
+            return self.observation_space
+
+        names = get_env_attr(self.env, 'observation_names')
+
+        with self.env.unwrapped._robustness_service.events_disabled():
+            nominal_names = get_env_attr(self.env, 'observation_names')
+            nominal_space = self.env.observation_space
+
+        # A wrapper can return the names of an agent as an array.
+        if [list(n) for n in nominal_names] != [list(n) for n in names]:
+            if all(np.isfinite(s.low).all() for s in self.observation_space):
+                # An event makes both bounds infinite, so these observations have no upper bound without it either.
+                return self.observation_space
+
+            raise ValueError(
+                f'{type(self).__name__} found no bounds for an observation that a robustness event makes unbounded: '
+                'a wrapper of the environment has other observations without the robustness events.'
+            )
+
+        finite = []
+
+        for s, n in zip(self.observation_space, nominal_space):
+            low = np.where(np.isfinite(s.low), s.low, n.low)
+            high = np.where(np.isfinite(s.high), s.high, n.high)
+            crossed = low > high
+            finite.append(spaces.Box(
+                low=np.where(crossed, n.low, low), high=np.where(crossed, n.high, high), dtype=s.dtype,
+            ))
+
+        return finite
+
     def set_encoders(self) -> List[List[Encoder]]:
         r"""Get observation value transformers/encoders for use in agent algorithm.
 
@@ -233,7 +274,7 @@ class RLC(Agent):
 
         encoders = []
 
-        for o, s in zip(self.observation_names, self.observation_space):
+        for o, s in zip(self.observation_names, self._get_encoder_observation_space()):
             e = []
 
             for i, n in enumerate(o):
