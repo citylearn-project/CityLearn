@@ -583,7 +583,7 @@ def calendar_export_origin(simulation, seconds_per_time_step, *, start_date=None
     """Time of global row 0 in exported timestamps of a dataset without a calendar file.
 
     The time of day comes from the `hour` (1-24, hour 1 starts at 00:00), `minutes` and `seconds` columns,
-    the same reading as the evaluation window and the calendar observations. The date is `start_date` when
+    the same reading as the calendar observations. The date is `start_date` when
     one is given (the date of global row 0), otherwise it is derived from the `month` and `day_type` columns
     (see `_calendar_date`). With `timezone`, the result is an aware time in that zone and later rows are
     whole steps of elapsed time after it, so exported times follow its daylight-saving changes; otherwise

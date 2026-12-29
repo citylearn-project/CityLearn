@@ -1740,7 +1740,9 @@ class CityLearnLoadingService:
 
             if charger_source and TRIP_ENERGY_COLUMN in dataframe:
                 dataframe[TRIP_ENERGY_COLUMN] = np.nan
-            return self._place_member_rows(dataframe, expected_rows=expected_rows, local_start=0)
+            aligned = self._place_member_rows(dataframe, expected_rows=expected_rows, local_start=0)
+            aligned.attrs['data_rows'] = (0, -1)
+            return aligned
 
         file_start = first - join
         rows = last - first
@@ -1806,6 +1808,8 @@ class CityLearnLoadingService:
                 with pd.option_context('future.no_silent_downcasting', True):
                     aligned[column] = aligned[column].ffill().bfill()
         aligned.attrs['incoming_before_window'] = dataframe.attrs.get('incoming_before_window', False)
+        if rows < expected_rows:
+            aligned.attrs['data_rows'] = (local_start, local_start + rows - 1)
         source = dataframe.attrs.get('trip_energy_source')
         if source is not None:
             # Validate the original states and IDs beside trip records, before topology alignment fills blanks.

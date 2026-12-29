@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -202,18 +203,129 @@ def _interval_overlap_seconds(
     return min(step_duration_sec, max(0.0, overlap))
 
 
+def _covered_rows(simulation: Any, rows: int) -> np.ndarray:
+    """Return for each of the first `rows` rows of the episode whether the file of the building covers it."""
+    first_data_row = getattr(simulation, 'first_data_row', None)
+
+    if first_data_row is None:
+        return np.ones(rows, dtype=bool)
+
+    index = np.arange(rows) + int(getattr(simulation, 'start_time_step', None) or 0)
+    return (index >= first_data_row) & (index <= simulation.last_data_row)
+
+
+def _calendar_stamps(simulation: Any, rows: int) -> Tuple[np.ndarray, float]:
+    """Return the second of the day of each row of the episode, and the resolution of the calendar columns in seconds.
+
+    A finer calendar column counts only if it covers the first `rows` rows. Rows that the file of the building does not
+    cover are NaN, because they repeat the first or the last row of the file.
+    """
+    hours, mins, secs = (getattr(simulation, name, None) for name in ('hour', 'minutes', 'seconds'))
+    rows = min(rows, len(hours))
+    has_mins = mins is not None and len(mins) >= rows
+    has_secs = has_mins and secs is not None and len(secs) >= rows
+    size = min(len(hours), len(mins) if has_mins else len(hours), len(secs) if has_secs else len(hours))
+    # CityLearn dataset hour runs 1..24 where hour=1, minutes=0 is 00:00 (matching _build_calendar_temporal_metrics).
+    h_mod = np.mod(np.rint(np.asarray(hours[:size], dtype='float64')) - 1.0, 24.0)
+    m_mod = np.mod(np.rint(np.asarray(mins[:size], dtype='float64')), 60.0) if has_mins else 0.0
+    s_mod = np.mod(np.asarray(secs[:size], dtype='float64'), 60.0) if has_secs else 0.0
+    stamps = h_mod * 3600.0 + m_mod * 60.0 + s_mod
+    stamps[~_covered_rows(simulation, size)] = np.nan
+    return stamps, 1.0 if has_secs else (60.0 if has_mins else 3600.0)
+
+
+def _steps_since_stamp_start(stamps: np.ndarray, steps_per_stamp: int, count_back: bool) -> np.ndarray:
+    """Count for each of the consecutive rows `stamps` the rows since the start of its hour, or of its minute.
+
+    The rows can start within an hour, so the rows before the first change of the time are counted back from it if
+    `count_back` is set. Without it, or without a change, the first row is taken as the start of an hour, or of a
+    minute.
+    """
+    index = np.arange(stamps.size)
+    changes = 1 + np.flatnonzero(np.diff(stamps))
+    anchors = np.append(0, changes)[np.searchsorted(changes, index, side='right')]
+    if count_back and changes.size > 0:
+        anchors = np.maximum(anchors, changes[0])
+    return (index - anchors) % steps_per_stamp
+
+
+def _data_start_seconds(
+    env: "CityLearnEnv", executed_steps: int, members: Sequence[Tuple[Any, np.ndarray]],
+) -> Optional[np.ndarray]:
+    """Return the start second-of-day of each executed step by the calendar columns of the data.
+
+    `members` holds each building and whether it is active at each step. All files with the same finest column form one
+    calendar, in which an active building comes before another one. The finest calendar that covers a step gives its
+    time. Steps that are shorter than the resolution of a calendar are counted from the start of their hour or minute.
+    The clock advances by one control step at steps that no file covers, and at steps for which the files do not show
+    this start. If they show it for no step, the first row of the finest calendar is taken as one.
+    """
+    step_seconds = max(float(getattr(env, 'seconds_per_time_step', 3600.0) or 3600.0), 1.0e-9)
+    files = [
+        (*_calendar_stamps(building.energy_simulation, executed_steps), active) for building, active in members
+        if getattr(getattr(building, 'energy_simulation', None), 'hour', None) is not None
+    ]
+    # The rows after the executed steps show when the next hour starts.
+    rows = max([executed_steps, *(stamps.size for stamps, _, _ in files)])
+    clock, uncertain_clock = np.full((2, rows), np.nan)
+    # A row covers more or less than a step with `compress`, so the next hour does not tell when the first one started.
+    rows_are_steps = getattr(env, 'time_step_ratio_mode', None) != 'compress'
+
+    for resolution in sorted({resolution for _, resolution, _ in files}):
+        calendar = np.full(rows, np.nan)
+
+        for only_active in (True, False):
+            for stamps, file_resolution, active in files:
+                is_read = np.isfinite(stamps) & np.isnan(calendar[:stamps.size]) & (file_resolution == resolution)
+                if only_active:
+                    is_read[:executed_steps] &= active[:stamps.size]
+                read = np.flatnonzero(is_read)
+                calendar[read] = stamps[read]
+
+        if step_seconds + 1.0e-9 < resolution:
+            for run in np.split(np.arange(rows), 1 + np.flatnonzero(np.diff(np.isnan(calendar)))):
+                stamps = calendar[run]
+                calendar[run] += step_seconds * _steps_since_stamp_start(
+                    stamps, math.ceil(resolution / step_seconds - 1.0e-9), count_back=rows_are_steps,
+                )
+
+                if rows_are_steps and np.all(stamps == stamps[0]):
+                    # These rows do not show when their hour, or their minute, starts. Other rows can tell it.
+                    if np.isnan(uncertain_clock).all():
+                        uncertain_clock[run] = calendar[run]
+
+                    calendar[run] = np.nan
+
+        clock = np.where(np.isnan(clock), calendar, clock)
+
+    if np.isnan(clock).all():
+        clock = uncertain_clock
+
+    known = np.flatnonzero(np.isfinite(clock))
+    if known.size == 0:
+        return None
+
+    index = np.arange(executed_steps)
+    nearest = known[np.maximum(np.searchsorted(known, index, side='right') - 1, 0)]
+    return np.mod(clock[nearest] + (index - nearest) * step_seconds, 86400.0)
+
+
 def _step_start_seconds_array(
     env: "CityLearnEnv",
     parsed_config: Mapping[str, Any],
     executed_steps: int,
     *,
     reference_building: Any = None,
+    members: Optional[Sequence[Tuple[Any, np.ndarray]]] = None,
 ) -> Optional[np.ndarray]:
-    """Return local wall-clock start second-of-day ``[0, 86400)`` for each executed step ``0 .. executed_steps - 1``."""
+    """Return local wall-clock start second-of-day ``[0, 86400)`` for each executed step ``0 .. executed_steps - 1``.
+
+    Without a calendar file, the clock is the one of `reference_building`, or of the community if its `members` are
+    given (:func:`_data_start_seconds`).
+    """
     if executed_steps <= 0:
         return np.zeros(0, dtype='float64')
 
-    step_seconds = max(float(getattr(env, 'seconds_per_time_step', 3600.0) or 3600.0), 1.0e-9)
     axis = getattr(env, '_time_axis', None)
     tracker = getattr(env, 'episode_tracker', None)
     ep_start = int(getattr(tracker, 'episode_start_time_step', 0) or 0)
@@ -235,58 +347,14 @@ def _step_start_seconds_array(
             )
         return starts
 
-    building = reference_building
-    if building is None:
-        buildings = list(getattr(env, '_all_buildings', None) or getattr(env, 'buildings', []) or [])
-        building = buildings[0] if buildings else None
-    if building is None or getattr(building, 'energy_simulation', None) is None:
-        return None
+    if members is None:
+        building = reference_building
+        if building is None:
+            buildings = list(getattr(env, '_all_buildings', None) or getattr(env, 'buildings', []) or [])
+            building = buildings[0] if buildings else None
+        members = [(building, np.ones(executed_steps, dtype=bool))]
 
-    es = building.energy_simulation
-    hours = getattr(es, 'hour', None)
-    if hours is None or len(hours) == 0:
-        return None
-
-    n = min(executed_steps, len(hours))
-    h_arr = np.asarray(hours[:n], dtype='float64')
-    if not np.isfinite(h_arr).all():
-        return None
-    # CityLearn dataset hour runs 1..24 where hour=1, minutes=0 is 00:00 (matching _build_calendar_temporal_metrics).
-    h_mod = np.mod(np.rint(h_arr) - 1.0, 24.0)
-
-    mins = getattr(es, 'minutes', None)
-    secs = getattr(es, 'seconds', None)
-    has_mins = mins is not None and len(mins) >= n
-    has_secs = secs is not None and len(secs) >= n
-
-    m_mod = np.mod(np.rint(np.asarray(mins[:n], dtype='float64')), 60.0) if has_mins else np.zeros(n, dtype='float64')
-    s_mod = np.mod(np.asarray(secs[:n], dtype='float64'), 60.0) if has_secs else np.zeros(n, dtype='float64')
-
-    raw_sec = np.mod(h_mod * 3600.0 + m_mod * 60.0 + s_mod, 86400.0)
-    calendar_resolution = 1.0 if has_secs else (60.0 if has_mins else 3600.0)
-
-    # Sub-minute or sub-hour steps without finer calendar columns repeat coarse stamps across sub-steps.
-    if step_seconds + 1.0e-9 < calendar_resolution and n > 1:
-        adjusted = raw_sec.copy()
-        run_origin = raw_sec[0]
-        run_offset = 0
-        for idx in range(1, n):
-            if abs(raw_sec[idx] - run_origin) <= 1.0e-9 and (run_offset + 1) * step_seconds < calendar_resolution + 1.0e-9:
-                run_offset += 1
-                adjusted[idx] = (run_origin + run_offset * step_seconds) % 86400.0
-            else:
-                run_origin = raw_sec[idx]
-                run_offset = 0
-        raw_sec = adjusted
-
-    if n < executed_steps:
-        pad = np.array(
-            [(raw_sec[-1] + (k + 1) * step_seconds) % 86400.0 for k in range(executed_steps - n)],
-            dtype='float64',
-        )
-        raw_sec = np.concatenate([raw_sec, pad])
-
-    return raw_sec
+    return _data_start_seconds(env, executed_steps, members)
 
 
 def step_overlap_weights(
@@ -295,13 +363,18 @@ def step_overlap_weights(
     executed_steps: int,
     *,
     reference_building: Any = None,
+    members: Optional[Sequence[Tuple[Any, np.ndarray]]] = None,
 ) -> np.ndarray:
-    """Fraction ``w_t in [0, 1]`` of each executed step falling inside ``parsed_config``'s daily window."""
+    """Fraction ``w_t in [0, 1]`` of each executed step falling inside ``parsed_config``'s daily window.
+
+    The clock is the one of `reference_building`, or of the community if its `members` are given
+    (:func:`_step_start_seconds_array`).
+    """
     if not parsed_config or not bool(parsed_config.get('enabled', False)) or executed_steps <= 0:
         return np.zeros(max(executed_steps, 0), dtype='float64')
 
     starts = _step_start_seconds_array(
-        env, parsed_config, executed_steps, reference_building=reference_building
+        env, parsed_config, executed_steps, reference_building=reference_building, members=members,
     )
     if starts is None or starts.size == 0:
         return np.zeros(max(executed_steps, 0), dtype='float64')
@@ -324,6 +397,26 @@ def step_overlap_weights(
         ov_sec = _interval_overlap_seconds(float(starts[t]), step_seconds, win_segments, win_daily_sec)
         weights[t] = ov_sec / step_seconds
     return weights
+
+
+def _active_steps(
+    kpi: "CityLearnKPIService", kpi_buildings: Sequence[Any], executed_steps: int,
+) -> Dict[str, np.ndarray]:
+    """Return whether each building is active at each executed step."""
+    env = kpi.env
+    names = [str(building.name) for building in kpi_buildings]
+
+    if getattr(env, 'topology_mode', 'static') == 'dynamic':
+        population = current_population(kpi)
+        if population is not None:
+            return {name: np.asarray(population.mask(name, executed_steps, energy=True), dtype=bool) for name in names}
+
+        topology = getattr(env, '_topology_service', None)
+        if topology is not None and hasattr(topology, 'active_member_ids_at'):
+            member_ids = [topology.active_member_ids_at(t) for t in range(executed_steps)]
+            return {name: np.array([name in ids for ids in member_ids], dtype=bool) for name in names}
+
+    return {name: np.ones(executed_steps, dtype=bool) for name in names}
 
 
 def compute_evaluation_window_control_records(
@@ -355,8 +448,23 @@ def compute_evaluation_window_control_records(
             'level': level,
         })
 
-    ref_building = kpi_buildings[0] if kpi_buildings else None
-    district_weights = step_overlap_weights(env, parsed, executed_steps, reference_building=ref_building)
+    active_steps = _active_steps(kpi, kpi_buildings, executed_steps)
+    episode_members = [building for building in kpi_buildings if active_steps[str(building.name)].any()]
+    # Each member keeps its own clock if the members do not change in this episode and their files cover it. The rows
+    # outside the episode do not count, because the business-as-usual reference does not load them.
+    has_one_clock = not all(
+        active_steps[str(building.name)].all() and _covered_rows(building.energy_simulation, executed_steps).all()
+        for building in episode_members
+    )
+    if episode_members:
+        district_weights = step_overlap_weights(
+            env, parsed, executed_steps, reference_building=episode_members[0],
+            members=[(b, active_steps[str(b.name)]) for b in kpi_buildings] if has_one_clock else None,
+        )
+    else:
+        # There was no district in this episode.
+        district_weights = np.zeros(executed_steps, dtype='float64')
+
     district_charger_net_kwh = np.zeros(executed_steps, dtype='float64')
 
     for building in kpi_buildings:
@@ -371,21 +479,11 @@ def compute_evaluation_window_control_records(
             add('building', b_name, 'building_ev_window_net_exchange_control_kwh', None)
             continue
 
-        b_weights = step_overlap_weights(env, parsed, executed_steps, reference_building=building)[start:end + 1]
-        active_mask = None
-        if getattr(env, 'topology_mode', 'static') == 'dynamic':
-            population = current_population(kpi)
-            if population is not None:
-                active_mask = np.asarray(population.mask(b_name, executed_steps, energy=True)[start:end + 1], dtype=bool)
-            else:
-                topology = getattr(env, '_topology_service', None)
-                if topology is not None and hasattr(topology, 'active_member_ids_at'):
-                    active_mask = np.array(
-                        [b_name in topology.active_member_ids_at(t) for t in range(start, end + 1)],
-                        dtype=bool,
-                    )
-            if active_mask is not None:
-                b_weights = np.where(active_mask, b_weights, 0.0)
+        active_mask = active_steps[b_name][start:end + 1]
+        b_weights = district_weights if has_one_clock else step_overlap_weights(
+            env, parsed, executed_steps, reference_building=building,
+        )
+        b_weights = np.where(active_mask, b_weights[start:end + 1], 0.0)
         active_len = end - start + 1
         charger_net = np.zeros(active_len, dtype='float64')
         for charger in kpi._chargers_for_metrics(building):
@@ -394,8 +492,7 @@ def compute_evaluation_window_control_records(
             if c_slice.size > 0:
                 valid = np.where(np.isfinite(c_slice), c_slice, 0.0)
                 charger_net[:valid.size] += valid
-        if active_mask is not None:
-            charger_net = np.where(active_mask, charger_net, 0.0)
+        charger_net = np.where(active_mask, charger_net, 0.0)
 
         district_charger_net_kwh[start:end + 1] += charger_net
 
