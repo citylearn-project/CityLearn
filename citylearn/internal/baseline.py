@@ -71,6 +71,14 @@ class CityLearnBusinessAsUsualBaselineService:
         self._progress = None
         self._reference_wanted = False
 
+    def __getstate__(self):
+        # A copy made during an evaluation is outside of it, so it checks the input files itself.
+        return {**self.__dict__, '_inputs_checked': None}
+
+    #: Whether the input files were checked in the current :py:meth:`single_input_check` context, None outside of
+    #: one. Environments that an earlier release saved read this default.
+    _inputs_checked = None
+
     #: Cache of the charger consumption of a lean ``'full'`` BAU run (:py:meth:`ev_charging`): the episode and
     #: time step it was run to, the HVAC behaviour, each building's series and the run's native reference
     #: metadata, which the export manifests record. The run itself is released.
@@ -88,9 +96,15 @@ class CityLearnBusinessAsUsualBaselineService:
     #: baseline takes its EV charging from that run.
     FULL_CHARGING_CACHE = '_business_as_usual_full_charging_cache'
 
+    INPUTS_CHANGED = 'Native BAU inputs changed since loading; restore inputs or evaluate without the native reference'
+
     def run(self, force: bool = False, ev_charge_target: str = None) -> BusinessAsUsualBaselineResult:
         """Run or return the cached BAU sidecar, with the env's EV charge target unless `ev_charge_target` is given."""
 
+        with self.single_input_check():
+            return self._run(force, ev_charge_target)
+
+    def _run(self, force: bool, ev_charge_target: Optional[str]) -> BusinessAsUsualBaselineResult:
         from citylearn.agents.baseline import BusinessAsUsualAgent
 
         env = self.env
@@ -100,9 +114,7 @@ class CityLearnBusinessAsUsualBaselineService:
         # The env's own target keeps the cache that the comparison metadata reads; another target has its own,
         # so that evaluating both does not rebuild each sidecar in turn.
         cache_name = '_business_as_usual_baseline_cache' if ev_charge_target == own_target else self.FULL_CHARGING_CACHE
-        from citylearn.internal.temporal import input_changes
-        if input_changes(getattr(env, '_input_snapshot', {})):
-            raise ValueError('Native BAU inputs changed since loading; restore inputs or evaluate without the native reference')
+        self._raise_if_inputs_changed()
         target_time_step = int(getattr(env, 'time_step', 0))
         episode = int(getattr(env.episode_tracker, 'episode', 0))
         cache_key = (episode, target_time_step)
@@ -150,6 +162,11 @@ class CityLearnBusinessAsUsualBaselineService:
         env = self.env
         selection = self._lean_selection() if lean else None
         baseline_env = self._new_sidecar_env(lean=True, selection=selection) if lean else self._new_sidecar_env()
+        # A file can change after the check of the evaluation and before the sidecar loads it.
+        inputs = getattr(env, '_input_snapshot', {})
+        if any(row['sha256'] != inputs.get(name, row)['sha256']
+               for name, row in getattr(baseline_env, '_input_snapshot', {}).items()):
+            raise ValueError(self.INPUTS_CHANGED)
         baseline_env.random_seed = env.random_seed
         # A freshly constructed sidecar has a different episode index: take the episode key of the
         # evaluated episode, so its occupant, outage and away-EV streams are the same.
@@ -301,9 +318,43 @@ class CityLearnBusinessAsUsualBaselineService:
         self._reference_wanted = bool(include_business_as_usual) and (
             getattr(self.env, 'business_as_usual_ev_charge_target', 'full') == 'full')
         try:
-            yield self
+            with self.single_input_check():
+                yield self
         finally:
             self._progress, self._reference_wanted = previous
+
+    @contextmanager
+    def single_input_check(self):
+        """Context in which only the first check compares the input files with those that were loaded.
+
+        One evaluation reads the baseline EV charging of every building and the BAU reference. Each of these reads
+        asks for the check, which takes the status of every input file.
+        """
+
+        if self._inputs_checked is not None:
+            # A nested context shares the check of the outer one.
+            yield
+            return
+
+        self._inputs_checked = False
+        try:
+            yield
+        finally:
+            self._inputs_checked = None
+
+    def _raise_if_inputs_changed(self):
+        """Raise when an input file changed since loading, once per :py:meth:`single_input_check` context."""
+
+        from citylearn.internal.temporal import input_changes
+
+        if self._inputs_checked:
+            return
+
+        if input_changes(getattr(self.env, '_input_snapshot', {})):
+            raise ValueError(self.INPUTS_CHANGED)
+
+        if self._inputs_checked is not None:
+            self._inputs_checked = True
 
     def _full_charging_series(self) -> Dict[str, np.ndarray]:
         """Charger consumption of every building of the ``'full'`` BAU run up to the env's time step, by name.
@@ -322,9 +373,7 @@ class CityLearnBusinessAsUsualBaselineService:
         cached = full_cache.get(key)
 
         try:
-            from citylearn.internal.temporal import input_changes
-            if input_changes(getattr(env, '_input_snapshot', {})):
-                raise ValueError('Native BAU inputs changed since loading; restore inputs or evaluate without the native reference')
+            self._raise_if_inputs_changed()
 
             if cached is not None and cached.ev_charge_target == 'full' and cached.hvac == hvac:
                 return self._result_series(cached)

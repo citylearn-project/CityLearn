@@ -64,6 +64,13 @@ def baseline_service(env):
     return env._business_as_usual_baseline_service
 
 
+def restore_released_baseline_state(env):
+    """Leave the baseline service only the attributes that it has in an environment saved by 3.10.1 to 3.10.3."""
+    service = env._business_as_usual_baseline_service
+    service.__dict__ = {name: value for name, value in vars(service).items()
+                        if name in ('env', '_progress', '_reference_wanted')}
+
+
 def market_settlement_history(env):
     """Per-step community market settlement rows."""
     return env._community_market_settlement_history
