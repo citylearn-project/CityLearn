@@ -107,3 +107,12 @@ def test_current_release_row_matches_the_package_requirements():
 
     if not others:
         assert row['Other pins'].startswith('none')
+
+
+def test_every_runtime_dependency_has_a_lower_bound():
+    missing = [
+        requirement.name
+        for requirement in requirements()
+        if not any(spec.operator in {'>=', '==', '~='} for spec in requirement.specifier)
+    ]
+    assert not missing, f'requirements.txt dependencies without a lower bound: {missing}'
