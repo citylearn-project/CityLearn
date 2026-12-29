@@ -348,7 +348,7 @@ When `district_electrical_service.enabled` is true (see the [schema reference](s
 P_t = N_t / Δh                             settled district net power at executed step t, in kW
 import exceedance_t = max(P_t − limit_import,t, 0)
 export exceedance_t = max(−P_t − limit_export,t, 0)
-exceedance ≤ 1e-5 kW is set to 0
+exceedance ≤ tolerance is set to 0         tolerance = 1e-5 kW, or 5e-7 · limit for a limit above 100 kW
 
 exceedance_energy_total_control_kwh = Σ_t Δh · exceedance_t
 exceedance_peak_control_kw          = max_t exceedance_t
@@ -605,7 +605,7 @@ Compliance with the declared total and per-phase power limits of the electrical 
 P_t = applied power on the checked quantity (total, or one phase), in kW
 import excess_t = max(P_t − limit_import, 0)
 export excess_t = max(−P_t − limit_export, 0)
-excess ≤ 1e-5 kW is set to 0
+excess ≤ tolerance is set to 0             tolerance = 1e-5 kW, or 5e-7 · limit for a limit above 100 kW
 v_total,t = total import excess_t + total export excess_t
 v_phases,t = Σ_ph (phase import excess_ph,t + phase export excess_ph,t)
 v_t = max(v_total,t, v_phases,t)
@@ -632,7 +632,7 @@ imbalance_district = Σ_b Σ_t u_b,t / Σ_b n_b       n_b = steps counted for bu
 
 So the district value is the mean over all building-steps of the three-phase buildings, not the mean of the building values. It is undefined when no building is three-phase.
 
-The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)` (export), and 0 if the power never has that sign. A building has a row for each phase in its history. The district takes the peak of the per-phase power summed over its members, for each phase that at least one member has.
+The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)` (export), and 0 if the power never has that sign. A building has a row for each phase in its history. The district takes the peak of the per-phase power summed over its members with an `electrical_service`, for each phase that at least one of them has. The power of the other members is not included.
 
 **District.** Energies and counts are sums over buildings; a count is a number of building-steps.
 
@@ -642,6 +642,7 @@ The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)
 
 **Known limits.**
 - Imbalance is defined only for three-phase buildings.
+- The stored power is rounded, and the rounding error grows with the total power of the loads, PV, batteries and chargers behind the limit (consumption plus generation). A step in which a building is held at its limit can therefore count as a violation. At limits up to 100 kW, this is rare while the total power is at most about three times the limit, and more frequent above, for example with a large PV system. At larger limits, it happens only above about six times the limit. Such a step adds 1 to the violation count and almost nothing to the violation energy.
 
 ## Electric vehicles
 
@@ -1810,6 +1811,9 @@ datasets with EV chargers (the EV charger row).
 | Ratios with an undefined control or reference | Undefined (were read as 0, or 1 when both were undefined). | none |
 | `*_deferrable_appliance_ratio_to_business_as_usual_*_ratio` with both totals zero | Undefined (was 1). | none |
 | `*_ev_events_departure_met_count` (legacy `ev_departure_met_events_count`), `*_ev_performance_departure_success_ratio`, `*_ev_performance_departure_success_feasible_ratio`, `*_ev_events_departure_target_{feasible,infeasible}_count`, `*_ev_departure_audit_target_*` | A departure meets its target within 0.005 SOC (was 1e-6), so a car that the rule-based baselines stop 0.001 short of its target counts as served. | none |
+| `*_electrical_service_phase_violations_{energy_total_kwh,event_count}` | The excess of a step is the larger of the total excess and the sum of the phase excesses (was the sum of both, so an overload of both limits counted twice in the energy). For a limit above 100 kW, an excess up to 5e-7 of the limit counts as 0 (was 1e-5 kW), because the stored power is rounded. | none |
+| `district_energy_grid_feeder_limit_{import,export}_exceedance_*` (added in 3.7.0) | For a limit above 100 kW, an excess up to 5e-7 of the limit counts as 0 (was 1e-5 kW), because the stored power is rounded. | none |
+| `district_electrical_service_phase_phase_peaks_*` of a phase that only buildings with the older `charging_constraints` have | Not emitted (was 0). | none |
 | Comfort rows (`*_comfort_resilience_*`, `*_thermal_service_audit_*` discomfort rows, legacy `discomfort_*` and `one_minus_thermal_resilience_proportion`) of a building without set-point columns | Undefined (was judged against a 0 °C cooling set point). | none |
 | `*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio` with both totals zero, and their portfolio values | Undefined (was 1). | none |
 | Total ratios to the baseline or the BAU whose reference total is below 1% of the mean \|reference\| of the members (#403) | Undefined (was the finite, arbitrarily large quotient). | none; the control and reference totals stay in the table |

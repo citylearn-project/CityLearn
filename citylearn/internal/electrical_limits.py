@@ -14,7 +14,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import isfinite
-from typing import Dict, Mapping, Optional, Sequence, Tuple, TypedDict
+from typing import Dict, Mapping, Optional, Sequence, Tuple, TypedDict, Union
+
+import numpy as np
 
 
 class _PowerRequestRequired(TypedDict):
@@ -420,6 +422,16 @@ def allocate_electrical_service(
 
 
 FEEDER_EXCEEDANCE_EPS_KW = 1.0e-5
+# The power is stored in float32, so a large load that is held at its limit can exceed it by a rounding error that
+# grows with the limit. Limits up to 100 kW keep the fixed tolerance, so that the results on the bundled datasets,
+# which have limits up to 82.8 kW, stay the same.
+LARGE_LIMIT_KW = 100.0
+LIMIT_ROUNDING_RATIO = 5.0e-7
+
+
+def limit_tolerance_kw(limit_kw: Union[float, np.ndarray], eps_kw: float) -> np.ndarray:
+    """Return the excess over a power limit (kW) that counts as 0: ``eps_kw``, or a share of a large limit."""
+    return np.where(limit_kw > LARGE_LIMIT_KW, LIMIT_ROUNDING_RATIO * limit_kw, eps_kw)
 
 
 def _parse_district_limit_spec(value, path: str, *, enabled: bool):
@@ -650,13 +662,13 @@ def district_feeder_exceedances_kw(
     imp_exc = 0.0
     if isfinite(imp):
         excess = max(power - imp, 0.0)
-        if excess > eps_kw:
+        if excess > limit_tolerance_kw(imp, eps_kw):
             imp_exc = float(excess)
 
     exp_exc = 0.0
     if isfinite(exp):
         excess = max(-power - exp, 0.0)
-        if excess > eps_kw:
+        if excess > limit_tolerance_kw(exp, eps_kw):
             exp_exc = float(excess)
 
     return imp_exc, exp_exc

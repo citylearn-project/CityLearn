@@ -137,9 +137,9 @@
     - district
     unit: kWh
     en: Energy of settled district net import or export above the declared `district_electrical_service` feeder limit
-      (excesses up to 1e-5 kW ignored; monitored without curtailment), for the controlled run, the BAU run, and
-      control minus BAU; emitted only when `district_electrical_service.enabled` is true and undefined for an
-      unconfigured direction.
+      (excesses up to 1e-5 kW, or 5e-7 of a limit above 100 kW, ignored; monitored without curtailment), for the
+      controlled run, the BAU run, and control minus BAU; emitted only when `district_electrical_service.enabled` is
+      true and undefined for an unconfigured direction.
   - names: energy_grid_feeder_limit_{import,export}_exceedance_peak_{control,business_as_usual,delta_to_business_as_usual}_kw
     levels:
     - district
@@ -399,7 +399,7 @@
     unit: kWh
     en: Energy of the applied power above the declared total and per-phase import and export limits, after constraint
       handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to
-      1e-5 kW are ignored and outage steps record 0.
+      1e-5 kW, or 5e-7 of a limit above 100 kW, are ignored and outage steps record 0.
   - names: electrical_service_phase_violations_event_count
     levels:
     - building
