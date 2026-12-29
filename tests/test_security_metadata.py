@@ -49,6 +49,16 @@ def test_scorecard_workflow_pins_actions_and_targets_master():
     assert scorecard_step['with']['publish_results'] is True
 
 
+def test_every_workflow_declares_least_privilege_top_level_permissions():
+    workflows = sorted((ROOT / '.github' / 'workflows').glob('*.yml'))
+    assert workflows
+
+    for path in workflows:
+        workflow = yaml.safe_load(path.read_text(encoding='utf-8'))
+        assert 'permissions' in workflow, path.name
+        assert workflow['permissions'] in ({}, {'contents': 'read'}), f'{path.name}: {workflow["permissions"]}'
+
+
 def test_security_insights_declares_osps_baseline_fields_over_https():
     insights = yaml.safe_load(SECURITY_INSIGHTS.read_text(encoding='utf-8'))
     assert insights['header']['schema-version'] == '2.2.0'

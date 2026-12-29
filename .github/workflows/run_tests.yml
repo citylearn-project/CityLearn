@@ -11,6 +11,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   scope:
     # A pull request that changes only the documentation runs documentation-tests instead of the jobs that test the
