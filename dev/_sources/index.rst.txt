@@ -57,7 +57,10 @@ Community and sustainability
 ****************************
 
 CityLearn is an `LF Energy <https://lfenergy.org/projects/citylearn/>`_ Sandbox project,
-open source under the MIT license and developed in the open by its community.
+developed in the open by its community. The code is distributed under the
+`MIT license <https://github.com/citylearn-project/CityLearn/blob/master/LICENSE>`_
+and the documentation under
+`Creative Commons Attribution 4.0 International (CC BY 4.0) <https://creativecommons.org/licenses/by/4.0/>`_.
 To ask a question or report a problem, see :doc:`getting_help`. To take part,
 see :doc:`contributing`. :doc:`project` explains how the project is run, and
 the studies that use CityLearn are listed in :doc:`publications`.
