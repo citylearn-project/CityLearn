@@ -6,6 +6,7 @@
 import datetime
 import hashlib
 import math
+import os
 import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -67,9 +68,15 @@ def _cache_key(path):
 
 
 def cached_sha256(path):
-    """SHA-256 of `path`, reused while its size, times, inode and device are unchanged."""
+    """SHA-256 of `path`, reused while metadata is unchanged where the platform exposes change time."""
 
     resolved = str(Path(path).resolve())
+
+    # Windows exposes st_ctime as the creation time, so it cannot distinguish a same-size rewrite
+    # after the old modification time is restored. Hash each file there to keep input snapshots exact.
+    if os.name == "nt":
+        return sha256(resolved)
+
     key = _cache_key(resolved)
     hit = _DIGEST_CACHE.get(resolved)
     if hit is not None and hit[0] == key:

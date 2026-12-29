@@ -283,6 +283,24 @@ def test_run_work_order_activates_windows_virtual_environments_with_activate_bat
     assert commands == [f'call "{os.path.join(str(venv), "Scripts", "activate.bat")}" && echo first']
 
 
+@pytest.mark.parametrize(
+    ('kwargs', 'message'),
+    [
+        ({'start_index': -1}, 'start_index must be >= 0'),
+        ({'start_index': 1}, 'start_index must be < number of work-order lines'),
+        ({'start_index': 1, 'end_index': 0}, 'end_index must be >= start_index'),
+        ({'max_workers': 0}, 'max_workers must be >= 1'),
+    ],
+)
+def test_run_work_order_rejects_invalid_ranges_and_worker_counts(tmp_path, kwargs, message):
+    work_order = tmp_path / 'work_order.txt'
+    work_order_lines = 'echo first\necho second\n' if kwargs.get('end_index') is not None else 'echo first\n'
+    work_order.write_text(work_order_lines, encoding='utf-8')
+
+    with pytest.raises(ValueError, match=message):
+        run_work_order(work_order, **kwargs)
+
+
 @pytest.mark.skipif(os.name != 'nt', reason='runs the work order in cmd.exe')
 def test_run_work_order_runs_jobs_inside_the_windows_virtual_environment(tmp_path):
     venv = tmp_path / 'venv'
