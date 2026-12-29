@@ -1389,12 +1389,8 @@ class _OperationalBaselinePolicy(RulePolicyBase):
             building_name=building_name,
             default=self.flexibility_hours,
         )
-        max_power = 7.4 if charger_info is None else charger_info.max_power or 7.4
-        max_discharge_power = (
-            max_power
-            if charger_info is None
-            else charger_info.max_discharge_power or charger_info.max_power or 7.4
-        )
+        max_power = 7.4 if charger_info is None else charger_info.max_power
+        max_discharge_power = max_power if charger_info is None else charger_info.max_discharge_power or max_power
         min_power = self._get_ev_value(
             obs,
             obs_map,

@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from citylearn.electric_vehicle_charger import Charger
+
 
 _ZERO_BASED_EV_DEPARTURE_CACHE: Dict[Tuple[str, Tuple[Tuple[str, int, int], ...]], bool] = {}
 
@@ -1289,14 +1291,17 @@ class RulePolicyBase:
                 )
 
             for charger_id, charger_data in (data.get("chargers", {}) or {}).items():
-                attributes = charger_data.get("attributes", {})
+                # null means the same as an attribute that is left out. The charging power has the defaults of
+                # Charger, where 0 kW is a charger that is switched off.
+                attributes = (charger_data or {}).get("attributes") or {}
+                max_power_kw = attributes.get("max_charging_power")
+                if max_power_kw is None:
+                    max_power_kw = attributes.get("nominal_power")
+                if max_power_kw is None:
+                    max_power_kw = Charger._DEFAULT_MAX_CHARGING_POWER
                 info = ChargerInfo(
                     charger_id=charger_id,
-                    max_power=float(
-                        attributes.get(
-                            "max_charging_power", attributes.get("nominal_power", 0.0) or 0.0
-                        )
-                    ),
+                    max_power=float(max_power_kw),
                     min_power=float(attributes.get("min_charging_power", 0.0) or 0.0),
                     max_discharge_power=float(attributes.get("max_discharging_power", 0.0) or 0.0),
                     min_discharge_power=float(attributes.get("min_discharging_power", 0.0) or 0.0),
