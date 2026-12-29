@@ -33,9 +33,32 @@
     <link rel="next" title="The command line" href="cli.html" />
     <link rel="prev" title="Train and evaluate a reinforcement learning controller" href="rl_training.html" />
  
+<link rel="alternate" type="text/plain" href="https://www.citylearn.net/llms.txt" title="CityLearn documentation index (llms.txt)">
 <script src="../_static/version_switcher.js" defer></script>
 <style>
   .citylearn-version-note[hidden] { display: none; }
+  .citylearn-llms-directive {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .citylearn-llms-directive:focus-within {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0.25em 0.5em;
+    margin: 0 0 0.75em;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
 </style>
 
 </head>
@@ -1404,7 +1427,8 @@
   </ul>
   <hr/>
 </div>
-          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article"><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note" hidden>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<span class="citylearn-llms-directive"><a href="https://www.citylearn.net/llms.txt">Documentation index for AI agents (llms.txt)</a></span><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note" hidden>
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="true"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
@@ -1467,9 +1491,9 @@ controller</a>.</p>
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-21 09:18:47,782 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-12-21 09:18:49,337 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-[2026-12-21 09:18:49,799 I 3035 3035] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
+2026-12-29 20:24:50,184 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-12-29 20:24:51,872 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+[2026-12-29 20:24:52,367 I 3283 3283] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
 </pre></div></div>
 </div>
 </section>
@@ -1500,7 +1524,7 @@ controller</a>.</p>
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-21 09:18:51,953 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
+2026-12-29 20:24:54,541 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -1600,7 +1624,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>0.000</td>
+      <td>-0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -1620,9 +1644,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.009</td>
-      <td>0.238</td>
-      <td>0.418</td>
+      <td>0.181</td>
+      <td>0.104</td>
+      <td>0.000</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -1637,7 +1661,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>234.979</td>
+      <td>230.889</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
@@ -1669,7 +1693,7 @@ environment steps sampled: 96.0
     </tr>
   </tbody>
 </table>
-<p>949 rows × 4 columns</p>
+<p>955 rows × 4 columns</p>
 </div></div>
 </div>
 </section>
@@ -1778,9 +1802,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.333</td>
-      <td>0.427</td>
-      <td>0.437</td>
+      <td>0.000</td>
+      <td>0.343</td>
+      <td>0.075</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -1795,7 +1819,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>230.782</td>
+      <td>234.056</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
@@ -1827,7 +1851,7 @@ environment steps sampled: 96.0
     </tr>
   </tbody>
 </table>
-<p>949 rows × 4 columns</p>
+<p>955 rows × 4 columns</p>
 </div></div>
 </div>
 <div class="nbinput nblast docutils container">
@@ -1863,7 +1887,15 @@ environment steps sampled: 96.0
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright Contributors to the CityLearn Project.</p>
+  <p>&#169; Copyright CityLearn a Series of LF Projects, LLC. Documentation distributed under
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  <p>For website terms of use, trademark policy and other project policies please see
+    <a href="https://lfprojects.org/policies/">lfprojects.org/policies</a>.
+    The Linux Foundation has registered trademarks and uses trademarks. For a list of trademarks of
+    The Linux Foundation, please see our
+    <a href="https://www.linuxfoundation.org/legal/trademark-usage">Trademark Usage</a> page.
+    Linux is a registered trademark of Linus Torvalds.</p>
+
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
