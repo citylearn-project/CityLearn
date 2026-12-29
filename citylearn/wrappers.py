@@ -3,7 +3,7 @@
 
 import itertools
 from collections.abc import Sequence
-from typing import Any, List, Mapping, Tuple
+from typing import Any, List, Mapping, Tuple, Union
 from gymnasium import (
     ActionWrapper as _GymActionWrapper,
     Env,
@@ -946,6 +946,14 @@ class TabularQLearningWrapper(Wrapper):
         super().__init__(env)
         self.env: CityLearnEnv
 
+def _observation_in_space(observation: List[float], space: spaces.Space) -> Union[np.ndarray, int]:
+    """Return the observation of one agent as its space declares it: an `int` for Discrete, otherwise an array."""
+
+    if isinstance(space, spaces.Discrete):
+        return int(np.asarray(observation).reshape(-1)[0])
+
+    return np.array(observation, dtype=getattr(space, 'dtype', None) or 'float32')
+
 class StableBaselines3ObservationWrapper(ObservationWrapper):
     """Observation wrapper for :code:`stable-baselines3` algorithms.
 
@@ -976,13 +984,7 @@ class StableBaselines3ObservationWrapper(ObservationWrapper):
     def observation(self, observations: List[List[float]]):
         """Returns observations as 1-dimensional numpy array (or scalar int for Discrete spaces)."""
 
-        space = self.observation_space
-        if isinstance(space, spaces.Discrete):
-            inner = observations[0]
-            if isinstance(inner, (list, tuple, np.ndarray)):
-                return int(np.asarray(inner).reshape(-1)[0])
-            return int(inner)
-        return np.array(observations[0], dtype=getattr(space, 'dtype', None) or 'float32')
+        return _observation_in_space(observations[0], self.observation_space)
 
 class StableBaselines3ActionWrapper(ActionWrapper):
     """Action wrapper for :code:`stable-baselines3` algorithms.
@@ -1125,6 +1127,8 @@ class RLlibMultiAgentObservationWrapper(ObservationWrapper):
 
         super().__init__(env)
         self.env: CityLearnEnv
+        # Read once, because the environment builds its spaces again at every access.
+        self._agent_spaces = list(self.env.observation_space)
 
     @property
     def observation_space(self) -> spaces.Dict:
@@ -1134,10 +1138,13 @@ class RLlibMultiAgentObservationWrapper(ObservationWrapper):
 
     def observation(
         self, observations: List[List[float]]
-    ) -> Mapping[str, np.ndarray]:
-        """Parses observation into a dictionary."""
+    ) -> Mapping[str, Union[np.ndarray, int]]:
+        """Parses observation into a dictionary, with the data type of each agent's space."""
 
-        return {f'agent_{i}': np.array(o, dtype='float32') for i, o in enumerate(observations)}
+        return {
+            f'agent_{i}': _observation_in_space(o, s)
+            for i, (o, s) in enumerate(zip(observations, self._agent_spaces))
+        }
 
 class RLlibMultiAgentActionWrapper(ActionWrapper):
     """Action wrapper for :code:`RLlib` multi-agent algorithms.
@@ -1247,6 +1254,11 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
     This wrapper is only compatible with an environment where 
     :py:attr:`citylearn.citylearn.central_agent`=`False` and will initialize the 
     environment as such, overriding any value for `central_agent` in `env_kwargs`.
+
+    The default models of RLlib accept discrete observations, such as those of
+    :py:class:`citylearn.wrappers.DiscreteSpaceWrapper`, only through a connector:
+    ``env_runners(env_to_module_connector=lambda *args, **kwargs: FlattenObservations(multi_agent=True))``, with
+    ``FlattenObservations`` from ``ray.rllib.connectors.env_to_module``.
     """
     
     def __init__(self, env_config: Mapping[str, Any]):
@@ -1305,7 +1317,10 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
 
     def step(
             self, action_dict: Mapping[str, np.ndarray]
-    ) -> Tuple[Mapping[str, np.ndarray], Mapping[str, float], Mapping[str, bool], Mapping[str, bool], Mapping[str, dict]]:
+    ) -> Tuple[
+        Mapping[str, Union[np.ndarray, int]], Mapping[str, float], Mapping[str, bool], Mapping[str, bool],
+        Mapping[str, dict],
+    ]:
         """Calls :py:meth:`citylearn.citylearn.CityLearnEnv.step` and parses returned values into dictionaries."""
 
         observations, reward, terminated, truncated, info = self.env.step(action_dict)
@@ -1343,10 +1358,22 @@ class RLlibMultiAgentEnv(MultiAgentEnv):
 
         return self.env.unwrapped.evaluate_v2(**kwargs)
 
-    def reset(self, *, seed: int = None, options: Mapping[str, Any] = None) -> Tuple[Mapping[str, np.ndarray], Mapping[str, dict]]:
+    def reset(
+        self, *, seed: int = None, options: Mapping[str, Any] = None
+    ) -> Tuple[Mapping[str, Union[np.ndarray, int]], Mapping[str, dict]]:
         """Calls :py:meth:`citylearn.citylearn.CityLearnEnv.reset` and parses returned values into dictionaries."""
 
         observations, info = self.env.reset(seed=seed, options=options)
         info = {a: info for a in self._agent_ids}
 
         return observations, info
+
+    def render(self):
+        """Calls :py:meth:`citylearn.citylearn.CityLearnEnv.render`."""
+
+        return self.env.render()
+
+    def close(self):
+        """Calls :py:meth:`citylearn.citylearn.CityLearnEnv.close`, which writes the export rows still in memory."""
+
+        self.env.close()

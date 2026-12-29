@@ -5,6 +5,7 @@
 
 from pathlib import Path
 
+from gymnasium import spaces
 import numpy as np
 import pytest
 
@@ -15,8 +16,8 @@ from citylearn.reward_function import (
     Electric_Vehicles_Reward_Function, OutageUnservedEnergyReward, RewardFunction, SolarPenaltyReward,
 )
 from citylearn.wrappers import (
-    DiscreteActionWrapper, NormalizedActionWrapper, NormalizedObservationWrapper, StableBaselines3Wrapper,
-    TabularQLearningWrapper,
+    DiscreteActionWrapper, DiscreteSpaceWrapper, NormalizedActionWrapper, NormalizedObservationWrapper,
+    RLlibMultiAgentObservationWrapper, StableBaselines3Wrapper, TabularQLearningWrapper,
 )
 
 SCHEMA = Path(__file__).resolve().parent / "data/minute_ev_demo/schema.json"
@@ -195,5 +196,33 @@ def test_discrete_wrapper_defaults_to_eleven_bins_and_can_stay_idle():
         env.step([idle])
         expected = [0.0 if lo < 0 < hi else float(lo) for lo, hi in zip(cs.low, cs.high)]
         assert _flat(env.unwrapped._last_parsed_actions) == pytest.approx(expected)
+    finally:
+        env.close()
+
+
+# --- RLlib observations ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("wrapper", [None, NormalizedObservationWrapper, DiscreteSpaceWrapper, TabularQLearningWrapper])
+def test_rllib_multi_agent_observations_belong_to_the_space_of_each_agent(wrapper):
+    """The wrapper returned float32 arrays for Discrete and MultiDiscrete spaces too."""
+
+    env = _env(central_agent=False, active_observations=["hour", "electricity_pricing"])
+    env = RLlibMultiAgentObservationWrapper(env if wrapper is None else wrapper(env))
+    try:
+        observations = [env.reset(seed=0)[0]]
+        actions = [space.sample() for space in env.env.action_space]
+        observations.append(env.step(actions)[0])
+        observations.append(env.step_many(actions, repeat_steps=2)[0])
+        for observation in observations:
+            assert set(observation) == set(env.observation_space.spaces)
+            for agent, space in env.observation_space.spaces.items():
+                value = observation[agent]
+                assert space.contains(value), (agent, space, value)
+                # MultiDiscrete.contains() of Gymnasium 0.28.1 also accepts float32 arrays.
+                if isinstance(space, spaces.Discrete):
+                    assert isinstance(value, int)
+                else:
+                    assert isinstance(value, np.ndarray) and value.dtype == space.dtype
     finally:
         env.close()
