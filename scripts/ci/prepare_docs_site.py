@@ -27,10 +27,31 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 RELEASE_DIR_RE = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?$')
 PROTECTED_ROOT_NAMES = frozenset({'.git', 'dev', 'stable', '.nojekyll', 'CNAME', 'versions.json'})
 REDIRECT_MARKER = 'data-citylearn-root-redirect="dev"'
+CITYLEARN_LINK_RE = re.compile(r'\[[^\]]+\]\((https?://(?:www\.)?citylearn\.net[^)\s]*)\)')
+
+
+def filter_llms_txt_for_root(content: str, root_dir: Path) -> str:
+    """Keep ``citylearn.net`` link lines in ``llms.txt`` whose target file exists in ``root_dir``."""
+
+    kept: list[str] = []
+
+    for line in content.splitlines():
+        match = CITYLEARN_LINK_RE.search(line)
+
+        if match:
+            rel_path = unquote(urlsplit(match.group(1)).path).lstrip('/') or 'index.html'
+
+            if not (root_dir / rel_path).is_file():
+                continue
+
+        kept.append(line)
+
+    return '\n'.join(kept) + '\n'
 
 
 def is_protected_root_entry(name: str) -> bool:
@@ -223,6 +244,12 @@ def _sync_root_from_stable(site_dir: Path, prev_stable_files: set[str]) -> list[
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(render_dev_redirect(rel_path), encoding='utf-8')
         written_redirects.append(rel_path)
+
+    if not (site_dir / 'llms.txt').exists() and (dev_dir / 'llms.txt').is_file():
+        (site_dir / 'llms.txt').write_text(
+            filter_llms_txt_for_root((dev_dir / 'llms.txt').read_text(encoding='utf-8'), stable_dir),
+            encoding='utf-8',
+        )
 
     return written_redirects
 

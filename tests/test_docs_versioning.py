@@ -561,3 +561,85 @@ def test_footer_carries_lf_projects_and_cc_by_notices():
     assert 'https://www.linuxfoundation.org/legal/trademark-usage' in footer
     workflow_text = WORKFLOW.read_text(encoding='utf-8')
     assert 'cp master-docs/docs/source/_templates/footer.html docs/source/_templates/footer.html' in workflow_text
+
+
+def test_llms_txt_and_agent_directive_follow_discoverability_rules(tmp_path):
+    llms_source = ROOT / 'docs/source/llms.txt'
+    content = llms_source.read_text(encoding='utf-8')
+    lines = content.splitlines()
+    assert lines[0] == '# CityLearn'
+    assert any(line.startswith('> ') for line in lines)
+    assert sum(1 for line in lines if line.startswith('## ')) >= 6
+    assert 0 < len(content) < check_docs.LLMS_TXT_MAX_CHARS
+
+    conf_text = (ROOT / 'docs/source/conf.py').read_text(encoding='utf-8')
+    assert "html_extra_path = ['llms.txt']" in conf_text
+
+    layout = (ROOT / 'docs/source/_templates/layout.html').read_text(encoding='utf-8')
+    directive_href = 'href="https://www.citylearn.net/llms.txt"'
+    assert layout.count(directive_href) == 2
+    document_block = layout.split('{% block document %}', 1)[1]
+    assert document_block.index(directive_href) < document_block.index('id="citylearn-version-note"')
+
+    workflow_text = WORKFLOW.read_text(encoding='utf-8')
+    assert 'cp master-docs/docs/source/llms.txt docs/source/llms.txt' in workflow_text
+
+    # check_docs validates llms.txt structure and link targets.
+    site = tmp_path / 'site'
+    _write_build(
+        site,
+        pages={'index.html': '<html><body><h1>Home</h1></body></html>'},
+        assets={
+            'llms.txt': (
+                '# CityLearn\n\n> Summary.\n\n## Start\n\n'
+                '- [Home](https://www.citylearn.net/index.html): Landing page.\n'
+                '- [Missing](https://www.citylearn.net/missing.html): Broken link.\n'
+            )
+        },
+    )
+    errors = set()
+    checked = check_docs._check_llms_txt(
+        site / 'llms.txt',
+        site.resolve(),
+        {(site / 'index.html').resolve(): check_docs.Page((site / 'index.html').read_text(encoding='utf-8'))},
+        errors,
+    )
+    assert checked == 2
+    assert errors == {'llms.txt: missing target https://www.citylearn.net/missing.html'}
+
+
+def test_prepare_site_backfills_root_llms_txt_from_dev_filtered_to_stable_pages(tmp_path):
+    site = tmp_path / 'gh-pages'
+    stable_build = _write_build(
+        tmp_path / 'build-stable',
+        pages={
+            'index.html': '<h1>Stable home</h1>',
+            'quickstart.html': '<h1>Stable quickstart</h1>',
+        },
+    )
+    dev_build = _write_build(
+        tmp_path / 'build-dev',
+        pages={
+            'index.html': '<h1>Dev home</h1>',
+            'quickstart.html': '<h1>Dev quickstart</h1>',
+            'usage/new_in_dev.html': '<h1>Dev-only page</h1>',
+        },
+        assets={
+            'llms.txt': (
+                '# CityLearn\n\n> Summary.\n\n## Start\n\n'
+                '- [Quickstart](https://www.citylearn.net/quickstart.html): Stable page.\n'
+                '- [New guide](https://www.citylearn.net/usage/new_in_dev.html): Dev-only page.\n'
+                '- [GitHub](https://github.com/citylearn-project/CityLearn): Repository.\n'
+            )
+        },
+    )
+
+    prepare_docs_site.prepare_site(site, stable_build, version='3.10.3', existing_site_state='absent')
+    assert not (site / 'llms.txt').exists()
+
+    prepare_docs_site.prepare_site(site, dev_build, version='', existing_site_state='present')
+    root_llms = (site / 'llms.txt').read_text(encoding='utf-8')
+    assert 'https://www.citylearn.net/quickstart.html' in root_llms
+    assert 'https://www.citylearn.net/usage/new_in_dev.html' not in root_llms
+    assert 'https://github.com/citylearn-project/CityLearn' in root_llms
+    assert 'https://www.citylearn.net/usage/new_in_dev.html' in (site / 'dev' / 'llms.txt').read_text(encoding='utf-8')

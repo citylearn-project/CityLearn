@@ -6,7 +6,11 @@
 import argparse
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 from urllib.parse import unquote, urlsplit
+
+LLMS_TXT_MAX_CHARS = 50_000
+MARKDOWN_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
 
 # Pages rendered from the notebooks in examples/ (docs/source/usage/*.nblink).
 NOTEBOOK_PAGES = [
@@ -68,7 +72,7 @@ def check_site(root, notebook_outputs=False):
                 if fragment not in pages[target].ids and not fragment.startswith(":~:text="):
                     errors.add(f"{source.relative_to(root)}: missing anchor {link}")
     required = [
-        "index.html", "quickstart.html", "installation.html",
+        "index.html", "llms.txt", "quickstart.html", "installation.html",
         "features.html", "guides/feature_batteries.html", "guides/scorecard.html",
         "guides/scorecard_kpi_names.html", "guides/kpis_reference.html",
         "guides/releases.html", "_images/citylearn-v3-overview.png",
@@ -82,6 +86,9 @@ def check_site(root, notebook_outputs=False):
     for name in required:
         if not (root / name).is_file():
             errors.add(f"Required site asset missing: {name}")
+    llms_path = root / "llms.txt"
+    if llms_path.is_file():
+        checked += _check_llms_txt(llms_path, root, pages, errors)
     if notebook_outputs:
         for name in NOTEBOOK_PAGES:
             page = pages.get((root / name).resolve())
@@ -93,6 +100,42 @@ def check_site(root, notebook_outputs=False):
         if (root / name).exists():
             errors.add(f"Removed website section still published: {name}")
     return len(pages), checked, sorted(errors)
+
+
+def _check_llms_txt(llms_path, root, pages, errors):
+    content = llms_path.read_text(encoding="utf-8")
+    lines = content.splitlines()
+    first_non_empty = next((line for line in lines if line.strip()), "")
+    if not first_non_empty.startswith("# "):
+        errors.add("llms.txt: missing H1 title")
+    if not any(line.lstrip().startswith("> ") for line in lines):
+        errors.add("llms.txt: missing summary blockquote")
+    if not any(line.startswith("## ") for line in lines):
+        errors.add("llms.txt: missing section headings")
+    if not (0 < len(content) < LLMS_TXT_MAX_CHARS):
+        errors.add(f"llms.txt: character count {len(content)} must be under {LLMS_TXT_MAX_CHARS}")
+    checked = 0
+    for link in MARKDOWN_LINK_RE.findall(content):
+        url = urlsplit(link)
+        if url.scheme or url.netloc:
+            if url.netloc not in ("www.citylearn.net", "citylearn.net"):
+                continue
+            target = root / unquote(url.path).lstrip("/")
+        else:
+            target = root / unquote(url.path).lstrip("/")
+        target = target.resolve()
+        if target.is_dir():
+            target /= "index.html"
+        checked += 1
+        if not target.is_file():
+            errors.add(f"llms.txt: missing target {link}")
+        elif url.fragment and target in pages:
+            fragment = unquote(url.fragment)
+            if fragment not in pages[target].ids and not fragment.startswith(":~:text="):
+                errors.add(f"llms.txt: missing anchor {link}")
+    if checked == 0:
+        errors.add("llms.txt: no citylearn.net links found")
+    return checked
 
 
 def main():

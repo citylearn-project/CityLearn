@@ -1,0 +1,150 @@
+# CityLearn
+
+> CityLearn is an open-source Gymnasium environment (`CityLearnEnv`) for energy coordination and demand response in buildings and renewable energy communities, with photovoltaics (PV), batteries, electric vehicles (EVs), heating and cooling, flexible appliances, electrical limits, local markets, controllers and key performance indicators (KPIs). CityLearn is an LF Energy project distributed under the MIT license for code and CC BY 4.0 for documentation.
+
+Install CityLearn in Python 3.10 or newer with `python -m pip install citylearn`. Pass the name of a public dataset or the path to a `schema.json` file to `citylearn.citylearn.CityLearnEnv`, step the simulation with `reset()` and `step(actions)`, and read the results with `env.scorecard()` or `env.evaluate_v2()`.
+
+## Get started
+
+- [Get started](https://www.citylearn.net/get_started.html): Overview of the four steps from installation to writing a custom controller.
+- [Install CityLearn](https://www.citylearn.net/installation.html): Core installation, optional extras (`rl`, `parquet`, `dynamics`, `pysam`, `end_use_load_profiles`) and editable development setup.
+- [Run your first simulation](https://www.citylearn.net/quickstart.html): Simulate one day of a public energy community with a built-in controller.
+- [Read the results](https://www.citylearn.net/read_results.html): Interpret KPI names, baselines, deltas and scorecard tables after an episode.
+- [Write your own controller](https://www.citylearn.net/usage/custom_controller.html): Replace the built-in controller with a custom Python control rule.
+- [Getting help](https://www.citylearn.net/getting_help.html): Where to find answers, open a GitHub Discussion or report a bug.
+
+## How CityLearn works
+
+- [How CityLearn works](https://www.citylearn.net/how_it_works.html): The control loop connecting the schema, the controller and the KPIs from one device to several communities.
+- [The community and the simulation](https://www.citylearn.net/overview/environment.html): Members, equipment, time steps and what happens inside one step of `CityLearnEnv`.
+- [The schema](https://www.citylearn.net/overview/schema.html): Structure of `schema.json` and how to configure buildings, devices and options.
+- [Observations](https://www.citylearn.net/overview/observations.html): What a controller reads at each time step in the flat and entity interfaces.
+- [Actions](https://www.citylearn.net/overview/actions.html): What a controller commands on batteries, heat pumps, storage tanks, EV chargers and appliances.
+- [Controllers](https://www.citylearn.net/overview/agents.html): Built-in rule-based controllers, reinforcement learning agents and external libraries.
+- [Rewards](https://www.citylearn.net/overview/reward_function.html): Built-in reward functions and how to define a custom reward function.
+- [Baselines](https://www.citylearn.net/overview/baselines.html): The `business_as_usual` and `baseline` reference runs used in KPI comparisons.
+- [KPIs](https://www.citylearn.net/kpis.html): How `env.evaluate_v2()` and `env.scorecard()` organise more than 1,200 KPIs across 21 families.
+- [How to read the scorecard](https://www.citylearn.net/guides/scorecard.html): Explanation of each default scorecard row and how to compare two controllers.
+- [Names in the default scorecard](https://www.citylearn.net/guides/scorecard_kpi_names.html): Complete list of community and building KPI names returned by `env.scorecard()`.
+
+## What you can simulate
+
+- [What you can simulate](https://www.citylearn.net/features.html): Overview of building equipment, community markets, grid limits and dynamic conditions.
+- [Heating, cooling and hot water](https://www.citylearn.net/guides/feature_heating_cooling.html): Heat pumps, electric heaters, thermal storage tanks and indoor temperature dynamics.
+- [Photovoltaics (PV)](https://www.citylearn.net/guides/feature_photovoltaics.html): Rooftop solar generation series and PVWatts autosizing.
+- [Batteries](https://www.citylearn.net/guides/feature_batteries.html): Electrical storage capacity, power limits, efficiency, state of charge and degradation.
+- [Electric vehicles and chargers](https://www.citylearn.net/guides/feature_electric_vehicles.html): EV arrivals, departure deadlines, required state of charge, unidirectional charging and vehicle-to-grid (V2G).
+- [Flexible appliances](https://www.citylearn.net/guides/feature_flexible_appliances.html): Deferrable appliance load profiles, operating windows and completion deadlines.
+- [Escalators](https://www.citylearn.net/guides/feature_escalators.html): Station escalators with standby, slow and normal operating states.
+- [Prices, carbon and weather](https://www.citylearn.net/guides/feature_prices_weather.html): Electricity tariffs, grid carbon intensity and weather series with forecasts.
+- [Electrical limits](https://www.citylearn.net/guides/feature_electrical_limits.html): Building import/export power limits and three-phase electrical limits.
+- [Energy sharing](https://www.citylearn.net/guides/feature_energy_sharing.html): Community self-consumption settlement before grid import and export.
+- [Peer-to-peer market](https://www.citylearn.net/guides/community_market_modes.html): Uniform double auction and custom local market clearing modes.
+- [Demand response](https://www.citylearn.net/guides/feature_demand_response.html): Grid operator curtailment or increase requests, rewards and penalties.
+- [Several communities](https://www.citylearn.net/guides/feature_several_communities.html): Running independent energy communities together in one simulation.
+- [Members and equipment that change](https://www.citylearn.net/guides/feature_changing_members.html): Dynamic topology events where members or devices join and leave mid-episode.
+- [Faults and missing data](https://www.citylearn.net/guides/feature_faults.html): Sensor dropouts, forecast errors and communication faults for robustness studies.
+- [Power outages](https://www.citylearn.net/guides/feature_power_outages.html): Deterministic and stochastic grid outages where buildings island on local PV and storage.
+- [Time steps from one hour to one second](https://www.citylearn.net/guides/feature_time_resolution.html): Sub-hourly and multi-rate simulation steps down to 1 second.
+
+## Datasets and benchmarks
+
+- [Datasets and benchmarks](https://www.citylearn.net/datasets.html): Guide to the five public dataset families and how to choose a benchmark.
+- [Dataset catalogue](https://www.citylearn.net/guides/dataset_catalogue.html): Every bundled public dataset with its buildings, EVs, time step, duration, format and features.
+- [Portugal REC datasets](https://www.citylearn.net/guides/portugal_rec_datasets.html): Synthetic Portuguese renewable energy communities of 4, 15, 30 and 100 members (`pt_rec_*`).
+- [Download, cache and offline use](https://www.citylearn.net/dataset_cache.html): Dataset cache paths, environment variables and offline execution.
+- [How a dataset is organised](https://www.citylearn.net/overview/dataset.html): Files in a dataset directory and how `schema.json` references them.
+- [Dataset reference](https://www.citylearn.net/guides/dataset_reference.html): File formats, required columns and validation checklist for custom datasets.
+- [Data and unit contract](https://www.citylearn.net/guides/data_unit_contract.html): Physical units, sign conventions and sampling rules for every input and output series.
+
+## How-to guides and examples
+
+- [How-to guides](https://www.citylearn.net/how_to.html): Task-oriented guides for planning, running and inspecting CityLearn studies.
+- [Plan a study](https://www.citylearn.net/usage/simulate.html): Step-by-step decisions from selecting a dataset and interface to exporting KPIs.
+- [Run simulations](https://www.citylearn.net/guides/running_simulations.html): Running episodes from Python or the command line and exporting reproducible artifacts.
+- [Examples and tutorials](https://www.citylearn.net/usage/index.html): Runnable scripts and notebooks tested in continuous integration.
+- [Load an environment](https://www.citylearn.net/usage/load_environment.html): Notebook showing how to load a community by dataset name, schema path or dictionary.
+- [Read KPIs and the scorecard](https://www.citylearn.net/usage/read_kpis.html): Walkthrough of KPI rows, ratios and scorecard comparisons from a single run.
+- [Controllers and custom datasets](https://www.citylearn.net/usage/agents.html): Notebook covering built-in controllers, reinforcement learning wrappers and dataset generation.
+- [Peer-to-peer market example](https://www.citylearn.net/usage/p2p_market.html): Run the built-in uniform double auction and implement a custom clearing rule.
+- [Electric vehicle charging example](https://www.citylearn.net/usage/ev_charging.html): Schedule EV charging against electricity prices and audit departure service KPIs.
+- [Changing members example](https://www.citylearn.net/usage/changing_members.html): Add a building during an episode using the entity interface.
+- [Train with Stable Baselines3](https://www.citylearn.net/usage/rl_training.html): Notebook training and evaluating a single-agent reinforcement learning policy with Stable Baselines3.
+- [Train with Ray RLlib](https://www.citylearn.net/usage/rllib_training.html): Notebook training single-agent and multi-agent policies with Ray RLlib wrappers.
+- [Command line tutorial](https://www.citylearn.net/usage/cli.html): Notebook demonstrating the `citylearn` command line interface.
+- [External tutorials](https://www.citylearn.net/usage/tutorials.html): Extended tutorials on building energy control and reinforcement learning.
+- [CityLearn UI](https://www.citylearn.net/ui.html): Inspect simulation time series and KPI comparisons in the browser.
+- [Connect with other simulators](https://www.citylearn.net/other_simulators.html): Co-simulation and data preparation with SUMO, EnergyPlus and NREL PVWatts.
+- [EV trips from a traffic simulator](https://www.citylearn.net/guides/mobility_modes.html): Convert recorded SUMO vehicle traces into CityLearn charger schedules.
+- [Live EV mobility](https://www.citylearn.net/guides/mobility_provider.html): Exchange live EV connections and state of charge with SUMO over TraCI.
+
+## Technical reference
+
+- [Technical reference](https://www.citylearn.net/reference.html): Index of all schema, observation, action, reward, KPI and API reference pages.
+- [Schema reference](https://www.citylearn.net/guides/schema_reference.html): Every `schema.json` key, type, unit and default value.
+- [Full reference schema](https://www.citylearn.net/guides/schema_full_reference.html): Complete annotated `schema.json` containing every supported section.
+- [Observations reference](https://www.citylearn.net/guides/observations_reference.html): Every observation available to controllers, with units and availability rules.
+- [Actions reference](https://www.citylearn.net/guides/actions_reference.html): Every action dimension, bound and physical meaning.
+- [Flat and entity interfaces](https://www.citylearn.net/guides/interfaces_flat_entity.html): Side-by-side comparison of flat numeric vectors and structured entity tables.
+- [Entity interface contract](https://www.citylearn.net/overview/entity_v1_contract.html): Formal specification of `entity_v1` observation tables, action tables and timing.
+- [Rewards reference](https://www.citylearn.net/rewards_reference.html): Parameters and formulas of every built-in reward function.
+- [Baselines reference](https://www.citylearn.net/guides/baselines.html): Device-by-device behaviour of the `business_as_usual` and `baseline` reference runs.
+- [KPIs reference](https://www.citylearn.net/guides/kpis_reference.html): Mathematical definitions and shared calculation rules for all 21 KPI families.
+- [KPI catalogue](https://www.citylearn.net/guides/KPI_V2_TREE.html): Searchable listing of every KPI name, level, unit and description.
+- [Multi-community reference](https://www.citylearn.net/guides/multi_community_reference.html): Configuration keys and rules for multi-community simulations.
+- [Robustness reference](https://www.citylearn.net/guides/robustness_reference.html): Fault injection types, parameters and reproducibility seeds.
+- [Glossary](https://www.citylearn.net/glossary.html): Definitions of terms used across CityLearn and its documentation.
+- [Versions and compatibility](https://www.citylearn.net/compatibility.html): Supported Python and dependency versions across CityLearn releases.
+- [Command line interface](https://www.citylearn.net/cli.html): Subcommands and flags of the `citylearn` CLI.
+- [Python API](https://www.citylearn.net/python_api.html): Public Python modules, classes and methods of `citylearn`.
+
+## KPI families
+
+- [KPIs: Cost](https://www.citylearn.net/guides/kpi_family_cost.html): Electricity expenditure for buildings and the community.
+- [KPIs: Grid energy and load shape](https://www.citylearn.net/guides/kpi_family_energy_grid.html): Grid imports, exports, peak demand, ramping and load factor.
+- [KPIs: Emissions](https://www.citylearn.net/guides/kpi_family_emissions.html): Carbon emissions associated with imported electricity.
+- [KPIs: Solar self-consumption](https://www.citylearn.net/guides/kpi_family_solar_self_consumption.html): PV generation and the fraction consumed locally.
+- [KPIs: Community market](https://www.citylearn.net/guides/kpi_family_community_market.html): Local energy traded, market clearing prices and member bill savings.
+- [KPIs: Energy provenance](https://www.citylearn.net/guides/kpi_family_energy_provenance.html): Attribution of end-use energy and emissions to PV, storage and grid imports.
+- [KPIs: Batteries](https://www.citylearn.net/guides/kpi_family_battery.html): Throughput, equivalent full cycles, losses and capacity fade.
+- [KPIs: Electric vehicles](https://www.citylearn.net/guides/kpi_family_ev.html): EV charging energy, V2G discharge and departure state-of-charge service.
+- [KPIs: Flexible appliances](https://www.citylearn.net/guides/kpi_family_deferrable_appliance.html): Completed and missed appliance cycles, start delay and energy served.
+- [KPIs: Escalators](https://www.citylearn.net/guides/kpi_family_escalator.html): Passenger service, state transitions and escalator electricity use.
+- [KPIs: Electrical service and phases](https://www.citylearn.net/guides/kpi_family_electrical_service_phase.html): Import/export limit exceedances and per-phase loads and peaks.
+- [KPIs: Comfort and resilience](https://www.citylearn.net/guides/kpi_family_comfort_resilience.html): Indoor temperature discomfort and unserved energy during outages.
+- [KPIs: Demand response](https://www.citylearn.net/guides/kpi_family_demand_response.html): Requested and delivered demand response, payments and penalties.
+- [KPIs: Equity](https://www.citylearn.net/guides/kpi_family_equity.html): Distribution of financial benefits across community members.
+- [KPIs: Robustness](https://www.citylearn.net/guides/kpi_family_robustness.html): Counts and durations of injected sensor, forecast and actuator faults.
+- [KPIs: EV departure audit](https://www.citylearn.net/guides/kpi_family_ev_departure_audit.html): Departure-by-departure feasibility and service audit for electric vehicles.
+- [KPIs: Flexible-appliance audit](https://www.citylearn.net/guides/kpi_family_deferrable_appliance_audit.html): Cycle-by-cycle metered completion audit for deferrable appliances.
+- [KPIs: Thermal-service audit](https://www.citylearn.net/guides/kpi_family_thermal_service_audit.html): Pooled occupied-step thermal discomfort and unserved heating or cooling.
+- [KPIs: Equity audit](https://www.citylearn.net/guides/kpi_family_equity_audit.html): Benefit inequality metrics with explicit member coverage counts.
+- [KPIs: Demand-response audit](https://www.citylearn.net/guides/kpi_family_demand_response_audit.html): Event-by-event demand-response audit by direction and baseline validity.
+- [KPIs: Dynamic topology](https://www.citylearn.net/guides/kpi_family_topology.html): Membership activity and accounting for buildings that join or leave.
+
+## Contribute and project
+
+- [Contribute](https://www.citylearn.net/contribute.html): Overview of contribution workflows, developer tooling and release management.
+- [How to contribute](https://www.citylearn.net/contributing.html): Reporting issues, proposing changes, DCO sign-off and pull request review.
+- [Contributing with an AI agent](https://www.citylearn.net/contributing_with_agents.html): Contributor responsibilities and how coding agents use `AGENTS.md`.
+- [Developer guide](https://www.citylearn.net/guides/developer_guide.html): Local test commands, linting, documentation builds, audits and code style rules.
+- [Architecture](https://www.citylearn.net/guides/architecture.html): Core modules, internal services and the execution order of a simulation step.
+- [Validation and performance](https://www.citylearn.net/guides/validation.html): Physics invariants, dataset audits and runtime performance benchmarks.
+- [Publishing a release](https://www.citylearn.net/guides/publishing.html): Versioning, release checks, PyPI trusted publishing and versioned documentation deployment.
+- [Project](https://www.citylearn.net/project.html): Governance, roadmap, security policy, LF Energy charter and project history.
+- [Cite CityLearn](https://www.citylearn.net/citing.html): BibTeX citations for CityLearn v3 and earlier foundational papers.
+- [Releases](https://www.citylearn.net/guides/releases.html): Release notes for current versions of CityLearn.
+- [Migration guide](https://www.citylearn.net/guides/migration.html): Upgrade notes and versioned physics or KPI settings across releases.
+- [Publications and applications](https://www.citylearn.net/publications.html): Peer-reviewed studies and benchmarks built with CityLearn.
+
+## Optional
+
+- [CityLearn home](https://www.citylearn.net/index.html): Landing page of the CityLearn documentation website.
+- [Releases archive](https://www.citylearn.net/guides/releases_archive.html): Historical release notes from earlier CityLearn series.
+- [The CityLearn Challenge](https://www.citylearn.net/citylearn_challenge/index.html): Archive of the 2020–2023 CityLearn Challenge competitions.
+- [CityLearn Challenge 2023](https://www.citylearn.net/citylearn_challenge/2023.html): Control and forecasting tracks for six homes with power outages (NeurIPS 2023).
+- [CityLearn Challenge 2022](https://www.citylearn.net/citylearn_challenge/2022.html): Battery control in 17 homes of a zero-net-energy neighbourhood (NeurIPS 2022).
+- [CityLearn Challenge 2021](https://www.citylearn.net/citylearn_challenge/2021.html): Multi-agent storage control in nine buildings over four simulated years.
+- [CityLearn Challenge 2020](https://www.citylearn.net/citylearn_challenge/2020.html): Reinforcement learning for load shaping across four climate zones.
+- [GitHub repository](https://github.com/citylearn-project/CityLearn): Source code, bundled datasets, issue tracker and discussions.
+- [PyPI package](https://pypi.org/project/citylearn/): Official `citylearn` package distributions on PyPI.

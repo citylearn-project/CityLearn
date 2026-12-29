@@ -60,6 +60,7 @@ jobs:
         cp master-docs/docs/source/_templates/layout.html docs/source/_templates/layout.html
         cp master-docs/docs/source/_templates/footer.html docs/source/_templates/footer.html
         cp master-docs/docs/source/_static/version_switcher.js docs/source/_static/version_switcher.js
+        cp master-docs/docs/source/llms.txt docs/source/llms.txt
         rm -rf master-docs
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
@@ -108,6 +109,24 @@ jobs:
         sphinx-apidoc citylearn citylearn/internal -o docs/source/api -e -M
         # docs_is_release marks release builds (published at /<version>/, and at / and /stable/ when latest final).
         sphinx-build -b html ${VERSION:+-A docs_is_release=true} docs/source docs/build/html
+        python - <<'PY'
+        import re
+        from pathlib import Path
+        from urllib.parse import unquote, urlsplit
+
+        src = Path('docs/source/llms.txt')
+        root = Path('docs/build/html')
+        if src.is_file():
+            kept = []
+            for line in src.read_text(encoding='utf-8').splitlines():
+                match = re.search(r'\[[^\]]+\]\((https?://(?:www\.)?citylearn\.net[^)\s]*)\)', line)
+                if match:
+                    rel = unquote(urlsplit(match.group(1)).path).lstrip('/') or 'index.html'
+                    if not (root / rel).is_file():
+                        continue
+                kept.append(line)
+            (root / 'llms.txt').write_text('\n'.join(kept) + '\n', encoding='utf-8')
+        PY
     - name: Check HTML
       # Check links and assets whenever scripts/ci/check_docs.py exists, requiring notebook outputs on builds that
       # support --require-notebook-outputs (master and future releases).

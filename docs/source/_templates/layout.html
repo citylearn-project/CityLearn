@@ -6,12 +6,36 @@
     under /dev/. Inline styles keep older tags readable when the workflow copies this template into them. -#}
 {% block extrahead %}
 {{ super() }}
+<link rel="alternate" type="text/plain" href="https://www.citylearn.net/llms.txt" title="CityLearn documentation index (llms.txt)">
 <script src="{{ pathto('_static/version_switcher.js', 1) }}" defer></script>
 <style>
   .citylearn-version-note[hidden] { display: none; }
+  .citylearn-llms-directive {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .citylearn-llms-directive:focus-within {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0.25em 0.5em;
+    margin: 0 0 0.75em;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
 </style>
 {% endblock %}
 {% block document %}
+<span class="citylearn-llms-directive"><a href="https://www.citylearn.net/llms.txt">Documentation index for AI agents (llms.txt)</a></span>
 {#- On a release build the notice starts hidden; version_switcher.js shows it only on a release that is not the
     latest stable one, so the stable site opens on its content. Development builds always show it. -#}
 <div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note"{% if docs_is_release %} hidden{% endif %}>
