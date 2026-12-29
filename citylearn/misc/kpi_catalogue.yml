@@ -1178,7 +1178,8 @@
     - district
     unit: ratio
     en: Credited energy over valid requested energy, clipped to [0, 1]; undefined without valid requested energy.
-      At building level, the member's credited share over its equal share of the request.
+      At building level, the member's credited share over its equal share of the request, with the credit of each step
+      capped at the equal share of that step.
   - names: demand_response_{revenue,penalty,net_revenue}_total_eur
     levels:
     - building

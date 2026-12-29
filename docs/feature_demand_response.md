@@ -71,6 +71,10 @@ changes the load of the community with the devices that it already controls.
 - **Some requests are settled with zeros.** This happens when the period before
   the request starts before the episode, or when members join or leave during
   the request.
+- **An outage counts as a response.** A building without grid power draws
+  nothing from the grid. In a `down` request, CityLearn then counts the
+  average power of the building before the request as its delivery: a positive
+  amount if the building drew grid power, a negative amount if it exported.
 
 ## How it is measured
 

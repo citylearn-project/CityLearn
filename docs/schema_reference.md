@@ -1036,8 +1036,8 @@ Escalators work with both interfaces. In the entity interface the action is the 
 The CSV requires `time_step`, `passengers_from_trains_15min`,
 `background_pedestrians_15min`, `passengers_expected_15min`, `people_detected`,
 `arriving_trains`, `departing_trains`, `minutes_to_next_train` and `available`.
-`passengers_expected_15min` must equal the sum of the two passenger components, and `time_step` must count the loaded
-rows from 0.
+`passengers_expected_15min` must equal the sum of the two passenger components. `time_step` must hold consecutive whole
+numbers and can start at 0 or at any higher number.
 
 ## Power outages
 
