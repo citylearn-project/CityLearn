@@ -474,6 +474,43 @@ already loaded as dictionaries. Both are in `citylearn.comparison`, and in the
 | `'incompatible'` | A setting that changes the results differs; it is listed in `mismatches`. |
 | `'unknown'` | Evidence is missing from a manifest; it is listed in `missing_evidence`. |
 
+Constructor arguments such as `buildings`, `solar_generation` or
+`simulate_power_outage` change a run without changing its schema. The manifest
+therefore records what they led to at the start of the episode:
+
+- `members` lists the buildings by name, each with its outage switch.
+- `equipment_sha256` identifies the devices, including their autosized and
+  randomly drawn parameters.
+- `active_observations`, a part of `observation`, lists the active observations
+  of each building and, with `interface='entity'`, the features of each table.
+- `episode_split` names the `episode_split_boundary` and records which EV
+  departures the KPIs count at the first and the last step of the episode. With
+  `'disjoint'` or `ev_soc_carryover`, this depends on the episodes before and
+  after it.
+
+Load the same rows of the dataset in both runs. The features of the entity
+tables, the limits of the actions and the EV departures at the first step can
+depend on the loaded rows, and the comparison notices only the features.
+
+With a dynamic topology, these entries cover every loaded building, including a
+building that does not join during the episode. Two manifests that both lack one
+of them compare as `'unknown'`, for example two exports of an earlier release.
+So do runs that received `Building` objects through the `buildings` argument,
+because no input file shows the data of these objects, and runs with a device
+class of your own whose `get_metadata()` returns an object that JSON cannot
+hold. The manifest does not show data that a script changes in memory after
+loading.
+
+Two runs that differ in `active_actions` or `inactive_actions` pair, because
+these arguments limit what the controller may do. Without its action, a heating
+or cooling device follows the demand of the dataset, so its energy use is a part
+of the difference between such runs. If only one of the runs has any heating or
+cooling action, they compare as `'incompatible'`, because the business-as-usual
+reference then has another definition. The reference runs of `evaluate_v2()`
+apply the same arguments, so they differ as well: compare only the `control`
+KPIs of such a pair, and leave out the `baseline` and `business_as_usual` KPIs
+and the differences to them.
+
 CityLearn cannot tell which controller chose the actions, so each run declares
 it with `env.set_experiment_identity(implementation, version, parameters)`.
 **Without it, two otherwise identical runs compare as `status='unknown'` with

@@ -59,6 +59,18 @@ def demand_response_service(env):
     return env._demand_response_service
 
 
+def remove_records_of_later_releases(env):
+    """Leave an environment that was just reset with the comparison records that release 3.10.3 saves."""
+    del env._input_root, env._has_building_objects
+    for row in env._comparison_initial_configuration:
+        del row['active_observations']
+    # That release recorded the devices of the active buildings only.
+    joins_later = {b.name for b in env._all_buildings} - {b.name for b in env.buildings}
+    for key in list(env._comparison_initial_equipment):
+        if key.split('/', 1)[0] in joins_later:
+            del env._comparison_initial_equipment[key]
+
+
 def baseline_service(env):
     """The native business-as-usual baseline service."""
     return env._business_as_usual_baseline_service

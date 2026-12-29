@@ -12,8 +12,9 @@ from pathlib import Path
 DEFINITION_VERSION = 'paired-experiment-v1'
 
 
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+def digest(value, allow_nan=False):
+    text = json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=allow_nan)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def inventory(env):
@@ -51,19 +52,26 @@ def _exact(value):
     return value
 
 
-def equipment(env):
+def saved_by_earlier_release(env):
+    """Whether an earlier release saved `env`. Its records of the last reset then lack some entries."""
+    return any('active_observations' not in row for row in env._comparison_initial_configuration)
+
+
+def equipment(env, later_members=True):
     """Sizes and parameters of every simulated device, keyed by building and device.
 
     :func:`inventory` records stored energy; this records what autosizing and random draws resolve
     (heat pump and heater power, storage capacity, PV, battery curves, chargers, appliances, EV
     batteries), so a reference can show that it simulates the same devices as the evaluated env.
+    With a dynamic topology, the members that join later are included, unless `later_members` is False.
     """
     def parameters(device):
         return _exact({'type': type(device).__name__, **{
             k: v for k, v in device.get_metadata().items() if k not in _NOT_EQUIPMENT}})
 
+    later_members = later_members and getattr(env, 'topology_mode', 'static') == 'dynamic'
     devices = {}
-    for building in env.buildings:
+    for building in (getattr(env, '_all_buildings', None) if later_members else None) or env.buildings:
         for slot in EQUIPMENT_SLOTS:
             device = getattr(building, slot, None)
             if device is not None:
@@ -190,13 +198,65 @@ def mobility_configuration(env):
     )
 
 
+def _whole_floats_as_integers(value):
+    """Copy of `value` in which equal numbers have the same JSON text. A float cannot represent every large integer."""
+    if isinstance(value, dict):
+        return {k: _whole_floats_as_integers(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_whole_floats_as_integers(v) for v in value]
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+def equipment_sha256(env, root, files):
+    """Digest of the devices at the last reset.
+
+    It is None if an earlier release saved the environment or if a device records an object that JSON cannot hold.
+    """
+    if saved_by_earlier_release(env):
+        return None
+    # The PV autosizer records its weather file with the root directory in front of the name in the schema.
+    recorded = {os.path.join(env.root_directory or '', name): key for name, key in files.items()}
+    try:
+        # A PV system without a roof area records an infinite size limit.
+        devices = canonical(env._comparison_initial_equipment, root, recorded)
+        return digest(_whole_floats_as_integers(devices), allow_nan=True)
+    except TypeError:
+        return None
+
+
+def input_root(env):
+    """Folder of the input files. An environment that an earlier release saved does not record it."""
+    root = getattr(env, '_input_root', None)
+    return Path(env.schema.get('root_directory') or '.').resolve() if root is None else root
+
+
+def episode_split(env):
+    """What the KPIs of an episode take from the episodes before and after it: which EV departures they count.
+
+    With `disjoint` or `ev_soc_carryover`, two runs of the same rows can count other departures at the first and the
+    last step.
+    """
+    tracker, kpi, boundary = env.episode_tracker, env._kpi_service, env.episode_split_boundary
+    end = tracker.episode_end_time_step
+    return dict(
+        boundary=boundary,
+        soc_carried_in=kpi._ev_soc_carried_in(),
+        last_step_countdown=kpi._ev_last_step_countdown(end - tracker.episode_start_time_step - 1),
+        # The row between two disjoint episodes, as in `_ev_departs_on_skipped_disjoint_boundary`.
+        next_row_skipped=boundary == 'disjoint' and not env.rolling_episode_split
+        and env._ev_soc_carryover_next_start() == end + 1,
+    )
+
+
 def context(env, data_files):
     from citylearn import __version__
     from citylearn.internal.electrical_limits import serialize_district_electrical_service_config
     from citylearn.internal.evaluation_window import serialize_evaluation_window_config
     from citylearn.internal.observation_contract import configuration
     schema = deepcopy(env.schema)
-    root = str(Path(schema.get('root_directory') or '.').resolve())
+    root = str(input_root(env))
     ignored = {'root_directory', 'reward_function', 'central_agent', 'interface', 'shared_observations',
                'observations', 'actions', 'observation_bundles', 'community_market', 'random_seed', 'random_stream_version',
                'render', 'render_mode', 'render_directory', 'render_file_format', 'debug_timing',
@@ -214,7 +274,16 @@ def context(env, data_files):
     if isinstance(physical.get('robustness'), dict):
         physical['robustness'].pop('agent_observation_contract', None)
     observation = {k: schema.get(k) for k in ('observations', 'observation_bundles', 'derived_forecasts')}
-    observation.update(interface=env.interface, agent_contract=configuration(env))
+    # Constructor arguments can override the schema, so this records what the buildings had at the last reset.
+    initial = env._comparison_initial_configuration
+    active = None if saved_by_earlier_release(env) else dict(
+        buildings={row['name']: row['active_observations'] for row in initial},
+        # The loaded rows can also change the features, such as those of EVs that are on their way to a charger.
+        entity_tables={name: sorted(table['features']) for name, table in env.entity_specs['tables'].items()}
+        if env.interface == 'entity' else None)
+    observation.update(interface=env.interface, agent_contract=configuration(env), active_observations=active)
+    members = None if getattr(env, '_has_building_objects', True) else sorted(
+        ({k: row[k] for k in ('name', 'simulate_power_outage')} for row in initial), key=lambda row: row['name'])
     snapshot = getattr(env, '_input_snapshot', None) or {}
     files = {name: file_key(name, row['path'], root) for name, row in snapshot.items()}
     tracker = env.episode_tracker
@@ -230,9 +299,12 @@ def context(env, data_files):
                 engine=dict(version=__version__, source_sha256=source_sha256(Path(__file__).resolve().parents[1]),
                             runtime_versions=runtime_versions()),
                 physical_configuration_sha256=digest(canonical(physical, root, files)),
+                members=members,
+                equipment_sha256=equipment_sha256(env, root, files),
                 data_files_sha256={canonical(k, root, files): v for k, v in data_files.items()},
                 episode_start_time_step=tracker.episode_start_time_step,
                 episode_end_time_step=tracker.episode_end_time_step,
+                episode_split=episode_split(env),
                 completed_intervals=env._provenance_service.steps,
                 seconds_per_time_step=env.seconds_per_time_step, time_step_ratio=env.time_step_ratio,
                 random_seed=env.random_seed, ev_drift_seed=getattr(env, '_ev_drift_seed', None),
@@ -379,7 +451,8 @@ def compare_manifests(left, right, mode='controller'):
             else:mismatches.append('temporal')
         required = ('physics_version', 'baseline_version', 'engine', 'physical_configuration_sha256', 'data_files_sha256', 'episode_start_time_step',
                     'episode_end_time_step', 'completed_intervals', 'seconds_per_time_step', 'time_step_ratio',
-                    'random_seed', 'ev_drift_seed', 'initial_inventory', 'service_tolerances', 'observation', 'market')
+                    'random_seed', 'ev_drift_seed', 'initial_inventory', 'service_tolerances', 'observation', 'market',
+                    'members', 'equipment_sha256', 'episode_split')
         for key in required:
             if key not in a or key not in b or (key not in ('time_step_ratio',) and (a[key] is None or b[key] is None)):
                 missing.append(key)
@@ -399,6 +472,13 @@ def compare_manifests(left, right, mode='controller'):
                     missing.append('sharing_toggle_difference')
                 else:
                     declared.append('sharing_enabled_flags')
+            elif key == 'observation':
+                aa, bb = dict(a[key]), dict(b[key])
+                active = [x.pop('active_observations', None) for x in (aa, bb)]
+                if None in active:
+                    missing.append('active_observations')
+                if aa != bb or (None not in active and active[0] != active[1]):
+                    mismatches.append(key)
             elif a[key] != b[key]:
                 mismatches.append(key)
         # The feeder monitor changes no simulated quantity: a run with it and the same run without it
@@ -514,11 +594,11 @@ def inventory_differences(left, right):
 
 
 def reference_configuration(env):
-    """Building order and the per-building settings that the native BAU reference must reproduce.
+    """Building order and the per-building settings that the constructor arguments resolve to.
 
-    The reference is rebuilt from the schema and the constructor arguments. This records what they
-    resolve to for each building, in the env's building order: the outage setting and the active
-    actions, which setters can change after loading. :func:`equipment` records the devices.
+    The native BAU reference is rebuilt from the schema and these arguments, and must reproduce the outage setting
+    and the active actions, which setters can change after loading. The active observations identify what the
+    controller of an exported run could read. :func:`equipment` records the devices.
     """
     return [dict(
         name=building.name,
@@ -527,6 +607,7 @@ def reference_configuration(env):
         # actions, which the agent records (CityLearn #309).
         active_actions=sorted(building.active_actions)
         or list(getattr(building, '_no_control_loaded_active_actions', None) or []),
+        active_observations=sorted(building.active_observations),
     ) for building in getattr(env, '_all_buildings', None) or env.buildings]
 
 

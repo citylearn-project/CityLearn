@@ -8,6 +8,7 @@ import hashlib
 import importlib
 import logging
 import os
+from pathlib import Path
 import warnings
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple, Optional, Set, Tuple, Union
 
@@ -146,6 +147,9 @@ class CityLearnLoadingService:
         from citylearn.internal.temporal import TimeAxis, snapshot_inputs
         self.env._initialization_seed = schema['random_seed']
         self.env._input_snapshot = snapshot_inputs(schema)
+        # The manifest names the input files relative to this folder. It is resolved now, because the working
+        # directory can change before an export.
+        self.env._input_root = Path(schema['root_directory'] or '.').resolve()
         self.env._time_axis = TimeAxis(schema)
 
         schema['central_agent'] = parse_bool(
@@ -260,10 +264,13 @@ class CityLearnLoadingService:
 
         buildings_to_include = list(schema['buildings'].keys())
         buildings: List[Building] = []
+        # No input file shows the data of `Building` objects, so an export cannot identify them.
+        self.env._has_building_objects = False
 
         if kwargs.get('buildings') is not None and len(kwargs['buildings']) > 0:
             if isinstance(kwargs['buildings'][0], Building):
                 buildings = kwargs['buildings']
+                self.env._has_building_objects = True
 
                 for building in buildings:
                     building.episode_tracker = episode_tracker
