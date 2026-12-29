@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright Contributors to the CityLearn Project
 
+from copy import deepcopy
 import inspect
 import random
 from typing import Any, Callable, Dict, List, Mapping, Set, Union
@@ -425,6 +426,16 @@ class SACRBC(SAC):
         :py:class:`citylearn.agents.rbc.RBC` and its subclasses and the rule baselines of
         :py:mod:`citylearn.agents.baseline`. Defaults to :py:class:`citylearn.agents.rbc.RBC`.
 
+        If the `env` of the learner is replaced, the learner explores with a copy of its guide that has the new
+        environment, without the wrappers if the environment of the guide had none. It makes the copy when the guide
+        has to act. The guide itself stays as it is, because other learners can use it too. Assign `rbc.env` as well
+        to keep the same guide. A guide that was built on another environment than that of the learner keeps it.
+
+        An agent class of your own must therefore have an assignable `env` and keep its state in ordinary attributes,
+        without `__slots__`. It must read the buildings and their devices through `env`, or take them again when `env`
+        is assigned. The class can refuse an environment by raising an error. The learner can still be evaluated there,
+        and it raises the error when the guide has to act.
+
     Other Parameters
     ----------------
     **kwargs : Any
@@ -433,10 +444,84 @@ class SACRBC(SAC):
         :py:class:`citylearn.agents.rbc.HourRBC` or the hyperparameters of a rule baseline, are also passed to
         the `rbc` constructor. The learner's hyperparameters (e.g. `lr`, `batch_size`, `hidden_dimension`) are not.
     """
-    
+
+    # Whether the guide follows the learner to another environment. A guide that was built on an environment of its own
+    # keeps it. Learners that an older release saved do not have these attributes.
+    _rbc_follows_env = True
+    # Whether the guide was built on the environment without its wrappers.
+    _rbc_env_is_unwrapped = False
+    _rbc_env_is_outdated = False
+    # A learner class of the user can have its guide in a property `rbc` of its own.
+    __rbc = None
+
     def __init__(self, env: CityLearnEnv, rbc: Union[Agent, type, str] = None, **kwargs: Any):
         super().__init__(env, **kwargs)
         self.__set_rbc(rbc, **kwargs)
+
+    @Agent.env.setter
+    def env(self, env: CityLearnEnv):
+        if env is not getattr(self, 'env', None):
+            # The guide gets the environment when it has to act, because it can refuse one that only evaluates the
+            # learner.
+            self._rbc_env_is_outdated = True
+
+        Agent.env.fset(self, env)
+
+    def __setstate__(self, state: Mapping[str, Any]):
+        super().__setstate__(state)
+
+        if '_rbc_follows_env' not in state and getattr(self, 'env', None) is not None:
+            from citylearn.agents.baseline import _RuleBaselineAgent
+
+            # An older release saved the learner. A rule baseline must have the environment of the learner. It has
+            # another one if that release left it behind when the environment was replaced.
+            self._rbc_follows_env = isinstance(self.__rbc, _RuleBaselineAgent) or self.__shares_env(self.__rbc)
+            self._rbc_env_is_outdated = True
+
+    def __shares_env(self, rbc: Any) -> bool:
+        """Return whether the guide has the environment of the learner, or none."""
+
+        rbc_env = getattr(rbc, 'env', None)
+        return rbc_env is None or getattr(rbc_env, 'unwrapped', None) is self.env.unwrapped
+
+    def __update_rbc(self):
+        """Continue with a copy of the guide on the environment of the learner, unless the guide has it already."""
+
+        rbc = self.__rbc
+        # A guide has no `env` if its class leaves out the environment when it is saved, or if it never had one. The
+        # constructor of Agent sets a `uid`. A guide without both usually needs no environment, so it stays as it is.
+        needs_env = isinstance(rbc, Agent) and (hasattr(rbc, 'env') or hasattr(rbc, 'uid'))
+        rbc_env = getattr(rbc, 'env', None)
+
+        if self._rbc_follows_env and needs_env and (rbc_env is None or rbc_env.unwrapped is not self.env.unwrapped):
+            is_unwrapped = self._rbc_env_is_unwrapped if rbc_env is None else rbc_env is rbc_env.unwrapped
+            rbc = self.__copy_rbc()
+            rbc.env = self.env.unwrapped if is_unwrapped else self.env
+
+        self.__validate_rbc_instance(rbc)
+        self.__rbc = rbc
+        self._rbc_env_is_outdated = False
+
+    def __copy_rbc(self) -> Agent:
+        """Return an independent copy of the guide, because other learners can have the same guide."""
+
+        guide = self.__rbc
+        environments = (self.env, getattr(guide, 'env', None))
+        shared = [self, *(e for env in environments if env is not None for e in (env, env.unwrapped))]
+
+        while True:
+            rbc = object.__new__(type(guide))
+            memo = {id(guide): rbc, **{id(value): value for value in shared}}
+
+            try:
+                for name, value in vars(guide).items():
+                    vars(rbc)[name] = deepcopy(value, memo)
+            except Exception:
+                # The copy shares an attribute that cannot be copied, for example a lock. The other attributes are
+                # copied anew, because they can refer to parts of this one.
+                shared.append(value)
+            else:
+                return rbc
 
     @property
     def rbc(self) -> Agent:
@@ -483,6 +568,10 @@ class SACRBC(SAC):
             )
         
         self.__rbc = rbc
+        self._rbc_follows_env = self.__shares_env(rbc)
+        rbc_env = getattr(rbc, 'env', None)
+        self._rbc_env_is_unwrapped = rbc_env is not None and rbc_env is getattr(rbc_env, 'unwrapped', None)
+        self._rbc_env_is_outdated = False
 
     def __validate_rbc_instance(self, rbc: Agent):
         # The rule baselines read the entity observations of their own environment, not the observations passed
@@ -494,5 +583,8 @@ class SACRBC(SAC):
 
     def get_exploration_prediction(self, observations: List[float]) -> List[float]:
         """Return the actions of :attr:`rbc`."""
+
+        if self._rbc_env_is_outdated and self.env is not None:
+            self.__update_rbc()
 
         return self.rbc.predict(observations)

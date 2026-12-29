@@ -74,6 +74,8 @@ class _RuleBaselineAgent(Agent):
     #: them out; the layout, and with it the observation names the engine sees, does not change.
     UNREAD_OBSERVATION_GROUPS: ClassVar[Tuple[str, ...]] = ()
     _use_current_step_load = False
+    # There is no engine before the constructor builds it, and none in agents that release 3.3 or older saved.
+    _engine = None
     # Values the Algorithms configuration layer resolves for every rule policy;
     # without them the engines fall back to the BAU self-consumption threshold.
     DEFAULT_HYPERPARAMETERS: ClassVar[Mapping[str, Any]] = {
@@ -92,6 +94,32 @@ class _RuleBaselineAgent(Agent):
         self._load_positions: List[Optional[int]] = []
         self._attached_topology_version: Optional[int] = None
         super().__init__(env)
+        self._start_engine()
+
+    @Agent.env.setter
+    def env(self, env: CityLearnEnv):
+        """Assign an environment. The agent starts anew on another one; None detaches it, for example to save it."""
+
+        # A class of the user can leave out the environment when it is saved.
+        keep = self._engine is None or env is None or env is getattr(self, 'env', None)
+        Agent.env.fset(self, env)
+
+        if keep:
+            return
+
+        self._read_environment_layout()
+        self.seconds_per_time_step = env.unwrapped.seconds_per_time_step
+        self.time_step_ratio = env.unwrapped.time_step_ratio
+        self.episode_tracker = env.unwrapped.episode_tracker
+        self.random_seed = env.unwrapped.random_seed
+        # The random streams start anew too, as in a new agent.
+        self.__dict__.pop('_random_generators', None)
+        self._seed_action_spaces()
+        self._start_engine()
+
+    def _start_engine(self):
+        """Build the engine for :attr:`env` and clear the action history."""
+
         # Entity-interface envs also accept flat-like action payloads. Keep
         # agent bookkeeping in flat space so the policy works in both modes.
         self.observation_space = self.env.unwrapped.flat_observation_space
@@ -410,7 +438,9 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
     action. That is a thermostat that meets the
     load without optimisation. The demand is used only in the steps whose ``hvac_mode`` allows that service.
     The default, ``None``, is ``'dataset_demand'`` when the environment has HVAC actions, and ``'off'``
-    without HVAC actions, which keeps the definition and identity of earlier releases there.
+    without HVAC actions, which keeps the definition and identity of earlier releases there. With ``None``, the agent
+    chooses again when its `env` is replaced, also if :py:attr:`hvac` was changed in between. Pass the mode here to
+    keep it.
 
     Choose the BAU that ``evaluate_v2()`` uses with the environment's
     ``business_as_usual_ev_charge_target`` and ``baseline_version``.
@@ -426,6 +456,9 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
     ENGINE_CLASS = engines.NormalPolicy
     DEFINITION_VERSION = 'immediate-full-charge-v4'
     _use_current_step_load = False
+    # Whether `hvac` was left at None, so that it follows the environment. An agent that an older release saved keeps
+    # the behaviour that it was saved with.
+    _hvac_follows_environment = False
     # NormalPolicy and NormalTargetPolicy read no derived forecast, temporal or flexible-capacity feature and no action
     # feedback of the chargers and appliances: building these features was the largest part of the BAU sidecar's
     # observation time (#498). They read the storage action feedback, which stays.
@@ -435,10 +468,17 @@ class BusinessAsUsualAgent(_RuleBaselineAgent):
 
     def __init__(self, env: CityLearnEnv, ev_charge_target: str = 'full', hvac: Optional[str] = None,
                  **hyperparameters: Any):
+        self._hvac_follows_environment = hvac is None
         self.hvac = self.hvac_mode_for(env) if hvac is None else self._validate_hvac(hvac)
-        self.ENGINE_CLASS, self.DEFINITION_VERSION = self.definition(ev_charge_target, self.hvac)
         self.ev_charge_target = str(ev_charge_target)
         super().__init__(env, **hyperparameters)
+
+    def _start_engine(self):
+        if self._hvac_follows_environment:
+            self.hvac = self.hvac_mode_for(self.env)
+
+        self.ENGINE_CLASS, self.DEFINITION_VERSION = self.definition(self.ev_charge_target, self.hvac)
+        super()._start_engine()
 
     @classmethod
     def definition(cls, ev_charge_target: str, hvac: str = 'off') -> Tuple[type, str]:

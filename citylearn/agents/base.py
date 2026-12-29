@@ -64,6 +64,21 @@ class Agent(Environment):
 
     def __init__(self, env: CityLearnEnv, **kwargs: Any):
         self.env = env
+        self._read_environment_layout()
+        super().__init__(
+            seconds_per_time_step=self.env.unwrapped.seconds_per_time_step,
+            random_seed=self.env.unwrapped.random_seed,
+            episode_tracker=self.env.unwrapped.episode_tracker,
+            time_step_ratio=self.env.unwrapped.time_step_ratio
+        )
+        # Random actions follow `random_seed`; a space the caller has already seeded keeps its stream. The layout
+        # generation is stored only once a dynamic topology changes it, so agents load as saved by older releases.
+        self._seed_action_spaces()
+        self.reset()
+
+    def _read_environment_layout(self):
+        """Take the names and spaces, the episode length and the building metadata from :attr:`env`."""
+
         self.observation_names = get_env_attr(self.env, 'observation_names')
         self.action_names = self.env.unwrapped.action_names
 
@@ -76,16 +91,6 @@ class Agent(Environment):
 
         self.episode_time_steps = self.env.unwrapped.time_steps
         self.building_metadata = self.env.unwrapped.get_metadata()['buildings']
-        super().__init__(
-            seconds_per_time_step=self.env.unwrapped.seconds_per_time_step,
-            random_seed=self.env.unwrapped.random_seed,
-            episode_tracker=self.env.unwrapped.episode_tracker,
-            time_step_ratio=self.env.unwrapped.time_step_ratio
-        )
-        # Random actions follow `random_seed`; a space the caller has already seeded keeps its stream. The layout
-        # generation is stored only once a dynamic topology changes it, so agents load as saved by older releases.
-        self._seed_action_spaces()
-        self.reset()
 
     @property
     def env(self) -> CityLearnEnv:
@@ -436,7 +441,8 @@ class NoControlAgent(Agent):
 
     @Agent.env.setter
     def env(self, env: CityLearnEnv):
-        Agent.env.fset(self, self.__deactivate_actions(env))
+        # Setting None detaches the agent from its environment, for example to save it.
+        Agent.env.fset(self, None if env is None else self.__deactivate_actions(env))
 
     def __deactivate_actions(self, env: CityLearnEnv) -> CityLearnEnv:
         unwrapped = env.unwrapped
