@@ -551,3 +551,13 @@ def test_menu_does_not_list_the_versions():
     assert '{% block menu %}' not in layout
     assert layout.count('id="citylearn-version-select"') == 1
     assert layout.index('id="citylearn-version-note"') < layout.index('id="citylearn-version-select"')
+
+
+def test_footer_carries_lf_projects_and_cc_by_notices():
+    footer = (ROOT / 'docs/source/_templates/footer.html').read_text(encoding='utf-8')
+    assert 'CityLearn a Series of LF Projects, LLC' in footer
+    assert 'https://creativecommons.org/licenses/by/4.0/' in footer
+    assert 'https://lfprojects.org/policies/' in footer
+    assert 'https://www.linuxfoundation.org/legal/trademark-usage' in footer
+    workflow_text = WORKFLOW.read_text(encoding='utf-8')
+    assert 'cp master-docs/docs/source/_templates/footer.html docs/source/_templates/footer.html' in workflow_text
