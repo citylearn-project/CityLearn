@@ -51,7 +51,8 @@ that bought 2 kWh but needs only 1 kWh sells the extra 1 kWh to the grid at the
 export price.
 
 **Teams.** `participants` groups several buildings into one bidder. Their bids
-are added up before the auction. After the time step, the gaps between the
+are added up before the auction: at each price, the members' orders that stand
+at that price offset each other. After the time step, the gaps between the
 contracts and the real flows of the members are balanced inside the team
 first, and only the rest goes to the grid.
 
