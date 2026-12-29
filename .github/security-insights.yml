@@ -1,0 +1,120 @@
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-29'
+  last-reviewed: '2026-12-29'
+  url: https://github.com/citylearn-project/CityLearn/blob/master/.github/security-insights.yml
+  comment: Security Insights metadata for CityLearn, an LF Energy project.
+
+project:
+  name: CityLearn
+  homepage: https://www.citylearn.net/
+  roadmap: https://github.com/citylearn-project/CityLearn/blob/master/ROADMAP.md
+  steward:
+    uri: https://lfenergy.org/projects/citylearn/
+    cybersecurity-policy: https://www.linuxfoundation.org/security
+    comment: >-
+      CityLearn is hosted by LF Energy, a directed fund of The Linux Foundation,
+      as CityLearn a Series of LF Projects, LLC.
+  administrators:
+    - name: Zoltan Nagy
+      affiliation: Eindhoven University of Technology
+      primary: true
+  repositories:
+    - name: CityLearn
+      url: https://github.com/citylearn-project/CityLearn
+      comment: Core simulation library, bundled datasets and documentation.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/citylearn-project/CityLearn/blob/master/SECURITY.md
+    comment: >-
+      Report suspected vulnerabilities privately through GitHub private vulnerability
+      reporting at https://github.com/citylearn-project/CityLearn/security/advisories/new.
+  documentation:
+    detailed-guide: https://www.citylearn.net/
+    quickstart-guide: https://www.citylearn.net/quickstart.html
+    code-of-conduct: https://github.com/citylearn-project/CityLearn/blob/master/CODE_OF_CONDUCT.md
+    release-process: https://www.citylearn.net/guides/publishing.html
+    support-policy: https://github.com/citylearn-project/CityLearn/blob/master/SECURITY.md#supported-versions
+    ai-contribution-policy: https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md#ai-assisted-contributions
+
+repository:
+  url: https://github.com/citylearn-project/CityLearn
+  status: active
+  bug-fixes-only: false
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  no-third-party-packages: false
+  core-team:
+    - name: Zoltan Nagy
+      affiliation: Eindhoven University of Technology
+      primary: true
+    - name: Tiago Fonseca
+      affiliation: ISEP, Polytechnic of Porto
+      email: calof@isep.ipp.pt
+      primary: false
+    - name: Ava Mohammadi
+      affiliation: Eindhoven University of Technology
+      primary: false
+  license:
+    url: https://github.com/citylearn-project/CityLearn/blob/master/LICENSE
+    expression: MIT AND CC-BY-4.0
+  documentation:
+    contributing-guide: https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md
+    dependency-management-policy: https://github.com/citylearn-project/CityLearn/blob/master/.github/dependabot.yml
+    governance: https://github.com/citylearn-project/CityLearn/blob/master/GOVERNANCE.md
+    review-policy: https://github.com/citylearn-project/CityLearn/blob/master/CONTRIBUTING.md#what-every-pull-request-needs
+    security-policy: https://github.com/citylearn-project/CityLearn/blob/master/SECURITY.md
+  release:
+    automated-pipeline: true
+    changelog: https://www.citylearn.net/guides/releases.html
+    license:
+      url: https://github.com/citylearn-project/CityLearn/blob/master/LICENSE
+      expression: MIT
+    distribution-points:
+      - uri: https://pypi.org/project/citylearn/
+        comment: Official Python package on PyPI, published via GitHub Actions trusted publishing.
+      - uri: https://github.com/citylearn-project/CityLearn/releases
+        comment: Tagged source releases and release notes on GitHub.
+  security:
+    assessments:
+      self:
+        evidence: https://www.bestpractices.dev/projects/18396
+        date: '2026-12-19'
+        comment: OpenSSF Best Practices passing self-assessment and documented trust boundaries in SECURITY.md.
+    champions:
+      - name: Tiago Fonseca
+        affiliation: ISEP, Polytechnic of Porto
+        email: calof@isep.ipp.pt
+        primary: true
+    tools:
+      - name: GitHub Secret Scanning
+        type: secret
+        rulesets:
+          - default
+        comment: GitHub secret scanning enabled in repository security settings.
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+      - name: Dependabot
+        type: SCA
+        rulesets:
+          - default
+        comment: Dependabot monitors Python requirements and GitHub Actions workflows (.github/dependabot.yml).
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+      - name: OpenSSF Scorecard
+        type: SAST
+        rulesets:
+          - default
+        comment: OpenSSF Scorecard runs on master pushes and weekly via .github/workflows/scorecard.yml.
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
