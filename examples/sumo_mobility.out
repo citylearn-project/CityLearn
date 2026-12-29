@@ -1,0 +1,9 @@
+Recorded trips
+             leaves home, s    charged, Wh    driving, Wh    battery, Wh      error, Wh
+full power              150          687.5           77.4        39610.1            0.0
+half power              150          343.8           77.4        39266.3            0.0
+
+SUMO beside CityLearn
+             leaves home, s    charged, Wh    driving, Wh    battery, Wh      error, Wh
+full power               60          733.3           77.4        39655.9            0.0
+half power              120          366.7           77.4        39289.2            0.0

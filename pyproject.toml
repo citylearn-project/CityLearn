@@ -32,6 +32,8 @@ classifiers = [
 [project.optional-dependencies]
 parquet = ["pyarrow"]
 pysam = ["nrel-pysam"]
+# Live coupling with the SUMO traffic simulator (docs/mobility_modes.md). SUMO itself is installed separately.
+sumo = ["traci"]
 # LSTM thermal dynamics (LSTMDynamics), used by the 2023 challenge, Quebec, baeda_3dem and EULP neighbourhood datasets.
 dynamics = ["torch"]
 # The bundled SAC and MARLISA controllers.

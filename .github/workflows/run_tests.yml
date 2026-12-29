@@ -96,6 +96,15 @@ jobs:
           pip install -c constraints.txt -e .
           # Ray is not a test dependency; one job installs it so that the RLlib wrappers run against Ray too.
           if [ "${{ matrix.python-version }}" = "3.11" ]; then pip install -c constraints.txt "ray[rllib]"; fi
+          # SUMO is not a test dependency either; one job installs it so that the live EV mobility example runs. The test
+          # compares the printed numbers, so a new SUMO version is a change of its own. The programs of eclipse-sumo load
+          # their libraries from sumo-data, which must have the same version.
+          # Without traci or SUMO the test is skipped, so this step checks that both load.
+          if [ "${{ matrix.python-version }}" = "3.12" ]; then
+            pip install -c constraints.txt -e ".[sumo]" eclipse-sumo==1.29.0 sumo-data==1.29.0
+            python -c "import traci"
+            sumo --version
+          fi
           python -c "import numpy; print('NumPy', numpy.__version__)"
 
       - name: Run tests
@@ -148,7 +157,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r test_requirements.txt -e .
+          # With SUMO, so that the live EV mobility example runs. Without traci or SUMO its test is skipped, so this
+          # step checks that both load.
+          pip install -r requirements.txt -r test_requirements.txt -e ".[sumo]" eclipse-sumo==1.29.0 sumo-data==1.29.0
+          python -c "import traci"
+          sumo --version
 
       - name: Run the tests that read the documentation
         env:

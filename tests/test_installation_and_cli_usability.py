@@ -47,6 +47,11 @@ def test_missing_dependency_names_the_extra_and_the_cpu_only_pytorch():
     assert 'download.pytorch.org' not in str(missing_dependency('MARLISA', 'scikit-learn', 'rl'))
 
 
+def test_core_requirements_leave_sumo_to_an_extra():
+    assert not _requirements(ROOT / 'requirements.txt') & {'traci', 'sumolib', 'eclipse-sumo'}
+    assert 'sumo = ["traci"]' in (ROOT / 'pyproject.toml').read_text()
+
+
 @pytest.mark.parametrize('render_mode', ['none', 'during'], ids=['kpis', 'time_series'])
 def test_parquet_export_without_pyarrow_names_the_parquet_extra(tmp_path, no_parquet_engine, render_mode):
     env = CityLearnEnv(

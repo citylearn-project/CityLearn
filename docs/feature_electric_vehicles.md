@@ -34,10 +34,12 @@ money.
 
 By default the schedule file of a charger fixes the arrivals and the
 departures. When the trips themselves matter, the schedule can come from the
-SUMO traffic simulator, recorded once and replayed for every controller.
-[EV trips from a traffic simulator](mobility_modes.md) shows how. Running SUMO
-at the same time as CityLearn, so that a charging decision changes a route,
-needs code of your own; that page says what it involves.
+traffic simulator SUMO (Simulation of Urban MObility). You can record the trips
+once and replay them for every controller, or run SUMO beside CityLearn, so
+that a charging decision changes a departure or a route.
+[EV trips from a traffic simulator](mobility_modes.md) compares the two ways and
+has an example of each. [External mobility providers](mobility_provider.md)
+describes the interface of the live coupling.
 
 ## In the schema
 
@@ -125,6 +127,8 @@ charged and the energy given back, `district_ev_total_v2g_export_kwh`.
   in the dataset reference.
 - [EV trips from a traffic simulator](mobility_modes.md), to take arrivals and
   trips from SUMO.
+- [External mobility providers](mobility_provider.md), to connect EVs from
+  another simulator while CityLearn runs.
 
 ## Next
 

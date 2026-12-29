@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="475" viewBox="0 0 1000 475" role="img" aria-labelledby="title desc">
+  <title id="title">Three ways to give CityLearn the trips of electric vehicles</title>
+  <desc id="desc">Three ways to give CityLearn the trips of electric vehicles. First, the charger files of a dataset are loaded into CityLearnEnv. Second, one SUMO run with charging stations at zero power writes stops and battery levels, convert_sumo_trace turns them into charger files, and CityLearnEnv loads them. In both, every controller gets the same trips. Third, SUMO runs beside CityLearn: a MobilityProvider reads parking and the state of charge after driving from SUMO through TraCI, reports connections to CityLearnEnv, reads the charged energy, and sends the state of charge and the next route or stop to SUMO. Each controller then needs its own SUMO run.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1A1A1A"/></marker>
+  </defs>
+  <rect width="1000" height="475" fill="#FFFFFF"/>
+  <rect x="15" y="15" width="970" height="125" rx="24" fill="#FFF2CC" stroke="#D6B656" stroke-width="1.6" stroke-dasharray="10 6"/>
+  <text x="38" y="42" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1A1A1A">1. Charger files of a dataset</text>
+  <text x="962" y="42" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#1A1A1A">The same trips for every controller</text>
+  <rect x="425" y="62" width="130" height="58" rx="8" fill="#F5F5F5" stroke="#666666" stroke-width="1.2"/>
+  <text x="490" y="87.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Charger files</text>
+  <text x="490" y="103.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">CSV or Parquet</text>
+  <path d="M555 91 L628 91" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="592" y="83" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" font-weight="normal" fill="#1A1A1A">load</text>
+  <rect x="630" y="62" width="130" height="58" rx="8" fill="#FFFFFF" stroke="#3333CC" stroke-width="1.2"/>
+  <text x="695" y="87.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">CityLearnEnv</text>
+  <text x="695" y="103.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">charges the EVs</text>
+  <polygon points="861,62 949,62 965,91.0 949,120 861,120 845,91.0" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="905" y="95.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Controller</text>
+  <path d="M760 82.0 L850 82.0" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M850 100.0 L760 100.0" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="802.5" y="76" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">observations</text>
+  <text x="802.5" y="114" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">actions</text>
+  <rect x="15" y="155" width="970" height="125" rx="24" fill="#FFF2CC" stroke="#D6B656" stroke-width="1.6" stroke-dasharray="10 6"/>
+  <text x="38" y="182" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1A1A1A">2. Recorded SUMO trips</text>
+  <text x="962" y="182" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#1A1A1A">One SUMO run, and the same trips for every controller</text>
+  <rect x="35" y="202" width="120" height="58" rx="8" fill="#E1D5E7" stroke="#9673A6" stroke-width="1.2"/>
+  <text x="95" y="227.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">SUMO</text>
+  <text x="95" y="243.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">stations at 0 kW</text>
+  <path d="M155 231 L198 231" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <rect x="200" y="202" width="140" height="58" rx="8" fill="#F5F5F5" stroke="#666666" stroke-width="1.2"/>
+  <text x="270" y="227.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">SUMO output</text>
+  <text x="270" y="243.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">stops, battery levels</text>
+  <path d="M340 231 L423 231" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="381" y="223" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">convert_</text>
+  <text x="381" y="247" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">sumo_trace</text>
+  <rect x="425" y="202" width="130" height="58" rx="8" fill="#F5F5F5" stroke="#666666" stroke-width="1.2"/>
+  <text x="490" y="227.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Charger files</text>
+  <text x="490" y="243.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">with trip energy</text>
+  <path d="M555 231 L628 231" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="592" y="223" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" font-weight="normal" fill="#1A1A1A">load</text>
+  <rect x="630" y="202" width="130" height="58" rx="8" fill="#FFFFFF" stroke="#3333CC" stroke-width="1.2"/>
+  <text x="695" y="227.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">CityLearnEnv</text>
+  <text x="695" y="243.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">charges the EVs</text>
+  <polygon points="861,202 949,202 965,231.0 949,260 861,260 845,231.0" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="905" y="235.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Controller</text>
+  <path d="M760 222.0 L850 222.0" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M850 240.0 L760 240.0" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="802.5" y="216" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">observations</text>
+  <text x="802.5" y="254" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">actions</text>
+  <rect x="15" y="295" width="970" height="165" rx="24" fill="#FFF2CC" stroke="#D6B656" stroke-width="1.6" stroke-dasharray="10 6"/>
+  <text x="38" y="322" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1A1A1A">3. SUMO beside CityLearn</text>
+  <text x="962" y="322" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#1A1A1A">One SUMO run for each controller</text>
+  <rect x="35" y="352" width="120" height="70" rx="8" fill="#E1D5E7" stroke="#9673A6" stroke-width="1.2"/>
+  <text x="95" y="383.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">SUMO</text>
+  <text x="95" y="399.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">drives and parks</text>
+  <rect x="335" y="352" width="140" height="70" rx="8" fill="#D5E8D4" stroke="#82B366" stroke-width="1.2"/>
+  <text x="405" y="383.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">MobilityProvider</text>
+  <text x="405" y="399.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">your code</text>
+  <path d="M155 376 L333 376" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M335 398 L157 398" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="244" y="368" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">parking, SOC after driving</text>
+  <text x="244" y="414" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">SOC, next route or stop</text>
+  <text x="244" y="436" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" font-weight="normal" fill="#1A1A1A">TraCI</text>
+  <path d="M475 376 L628 376" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M630 398 L477 398" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="552" y="368" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">connections, SOC</text>
+  <text x="552" y="414" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">charged energy, SOC</text>
+  <text x="552" y="436" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="11" text-anchor="middle" font-weight="normal" fill="#1A1A1A">env.mobility</text>
+  <rect x="630" y="352" width="130" height="70" rx="8" fill="#FFFFFF" stroke="#3333CC" stroke-width="1.2"/>
+  <text x="695" y="383.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">CityLearnEnv</text>
+  <text x="695" y="399.2" font-family="Helvetica, Arial, sans-serif" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">charges the EVs</text>
+  <polygon points="861,352 949,352 965,387.0 949,422 861,422 845,387.0" fill="#DAE8FC" stroke="#6C8EBF" stroke-width="1.2"/>
+  <text x="905" y="391.2" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1A1A1A">Controller</text>
+  <path d="M760 378.0 L850 378.0" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <path d="M850 396.0 L760 396.0" fill="none" stroke="#1A1A1A" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="802.5" y="372" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">observations</text>
+  <text x="802.5" y="410" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#1A1A1A">actions</text>
+</svg>
