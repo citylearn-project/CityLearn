@@ -32,11 +32,23 @@ def test_core_requirements_leave_pytorch_and_scikit_learn_to_extras():
     pyproject = (ROOT / 'pyproject.toml').read_text()
     core = _requirements(ROOT / 'requirements.txt')
 
-    assert not core & {'torch', 'scikit-learn', 'sklearn'}
+    assert 'urllib3' in core
+    assert not core & {'torch', 'scikit-learn', 'sklearn', 'stable-baselines3', 'ray'}
     assert 'dynamics = ["torch"]' in pyproject
     assert 'rl = ["torch", "scikit-learn"]' in pyproject
+    assert 'sb3 = ["stable-baselines3>=2.4"]' in pyproject
+    assert 'rllib = ["ray[rllib]"]' in pyproject
     assert {'torch', 'scikit-learn'} <= _requirements(ROOT / 'test_requirements.txt')
     assert 'ray' not in _requirements(ROOT / 'test_requirements.txt')
+
+
+def test_rllib_multi_agent_env_without_ray_names_the_rllib_extra(monkeypatch):
+    import citylearn.wrappers
+
+    monkeypatch.setattr(citylearn.wrappers, 'MultiAgentEnv', citylearn.wrappers.Env)
+
+    with pytest.raises(ImportError, match=re.escape('pip install "citylearn[rllib]"')):
+        citylearn.wrappers.RLlibMultiAgentEnv({'env_kwargs': {'schema': 'unused'}})
 
 
 def test_missing_dependency_names_the_extra_and_the_cpu_only_pytorch():

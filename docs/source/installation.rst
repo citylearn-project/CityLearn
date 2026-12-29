@@ -62,7 +62,8 @@ Optional dependencies
 The installation above runs most simulations. Some features need more
 packages, which you install as an *extra*. Skip this section until a feature
 asks for one: without its extra, the feature stops with an ``ImportError``. For
-the first three extras below, the message names the command to run.
+the ``dynamics``, ``rl``, ``parquet`` and ``rllib`` extras below, the message
+names the command to run.
 
 .. list-table::
    :header-rows: 1
@@ -78,6 +79,14 @@ the first three extras below, the message names the command to run.
      - PyTorch and scikit-learn
      - The ``SAC`` and ``MARLISA`` controllers that come with CityLearn. It
        also covers the learned model of the indoor temperature.
+   * - ``sb3``
+     - ``stable-baselines3>=2.4``
+     - Training and evaluating Stable Baselines3 agents through
+       ``StableBaselines3Wrapper`` and the ``citylearn simulate`` command.
+   * - ``rllib``
+     - ``ray[rllib]``
+     - Training single-agent and multi-agent controllers with
+       ``RLlibSingleAgentWrapper`` and ``RLlibMultiAgentEnv``.
    * - ``parquet``
      - pyarrow
      - Datasets stored as Parquet files, such as the Portugal REC datasets and
@@ -90,8 +99,8 @@ the first three extras below, the message names the command to run.
      - ``doe_xstock``, OpenStudio, eppy, PyTorch and scikit-learn
      - Building new datasets with ``citylearn.end_use_load_profiles``.
 
-The last two extras connect CityLearn with other tools; see
-:doc:`other_simulators`.
+The ``pysam`` and ``end_use_load_profiles`` extras connect CityLearn with other
+tools; see :doc:`other_simulators`.
 
 Install an extra by adding its name in brackets. Separate several extras with
 commas:
@@ -116,21 +125,27 @@ keeps it:
 Stable Baselines3 and RLlib
 ===========================
 
-These two libraries are not extras. Install them yourself when you train with
-them:
+Install the matching extra when you train with either library:
 
-* Stable Baselines3 2.4 or newer, to use ``StableBaselines3Wrapper``. See
+.. code-block:: console
+
+   python -m pip install "citylearn[sb3]"
+   python -m pip install "citylearn[rllib]"
+
+* ``sb3`` installs Stable Baselines3 2.4 or newer, for
+  ``StableBaselines3Wrapper`` and Stable Baselines3 CLI agents. See
   :doc:`usage/rl_training`.
-* ``ray[rllib]``, to use the RLlib wrappers. See :doc:`usage/rllib_training`.
-  The wrappers are tested with Ray 2.60.0, which supports Python 3.10 to 3.14
-  and pins gymnasium 1.2.2. Other Ray releases pin other gymnasium versions.
+* ``rllib`` installs ``ray[rllib]``, for the RLlib wrappers. See
+  :doc:`usage/rllib_training`. The wrappers are tested with Ray 2.60.0, which
+  supports Python 3.10 to 3.14 and pins gymnasium 1.2.2. Other Ray releases pin
+  other gymnasium versions.
 
 If the installation fails
 *************************
 
-``ImportError`` naming ``citylearn[dynamics]``, ``citylearn[rl]`` or ``citylearn[parquet]``
-   PyTorch, scikit-learn and pyarrow are optional. Install the extra that the
-   message names; see `Optional dependencies`_.
+``ImportError`` naming ``citylearn[dynamics]``, ``citylearn[rl]``, ``citylearn[rllib]`` or ``citylearn[parquet]``
+   PyTorch, scikit-learn, Ray RLlib and pyarrow are optional. Install the extra
+   that the message names; see `Optional dependencies`_.
 
 A dataset does not download
    Public datasets are downloaded on first use, which needs internet access.
