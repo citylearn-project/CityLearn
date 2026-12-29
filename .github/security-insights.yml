@@ -118,3 +118,15 @@ repository:
           ci: true
           release: false
         results: {}
+      - name: CodeQL
+        type: SAST
+        rulesets:
+          - default
+        comment: >-
+          GitHub CodeQL analyses Python code on master pushes, pull requests and weekly
+          via .github/workflows/codeql.yml.
+        integration:
+          adhoc: false
+          ci: true
+          release: false
+        results: {}

@@ -9,6 +9,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+CODEQL_WORKFLOW = ROOT / '.github' / 'workflows' / 'codeql.yml'
 SCORECARD_WORKFLOW = ROOT / '.github' / 'workflows' / 'scorecard.yml'
 SECURITY_INSIGHTS = ROOT / '.github' / 'security-insights.yml'
 PINNED_ACTION_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}$')
@@ -22,6 +23,35 @@ def _collect_strings(node):
     elif isinstance(node, list):
         for item in node:
             yield from _collect_strings(item)
+
+
+def test_codeql_workflow_pins_actions_and_analyses_python_on_master_and_pull_requests():
+    workflow = yaml.safe_load(CODEQL_WORKFLOW.read_text(encoding='utf-8'))
+    triggers = workflow.get('on') or workflow.get(True)
+    assert triggers['push']['branches'] == ['master']
+    assert triggers['pull_request']['branches'] == ['master']
+    assert 'schedule' in triggers
+    assert workflow['permissions'] == {'contents': 'read'}
+
+    job = workflow['jobs']['analyze']
+    assert job['permissions'] == {
+        'actions': 'read',
+        'contents': 'read',
+        'security-events': 'write',
+    }
+
+    steps = job['steps']
+    assert len(steps) == 3
+
+    for step in steps:
+        assert PINNED_ACTION_RE.match(step['uses']), step['uses']
+
+    init_step = next(step for step in steps if step['uses'].startswith('github/codeql-action/init@'))
+    assert init_step['with']['languages'] == 'python'
+    assert init_step['with']['build-mode'] == 'none'
+
+    analyze_step = next(step for step in steps if step['uses'].startswith('github/codeql-action/analyze@'))
+    assert analyze_step['with']['category'] == '/language:python'
 
 
 def test_scorecard_workflow_pins_actions_and_targets_master():
@@ -75,6 +105,10 @@ def test_security_insights_declares_osps_baseline_fields_over_https():
     assert repository['status'] == 'active'
     assert len(repository['release']['distribution-points']) >= 2
     assert any(c.get('email') for c in repository['security']['champions'])
+
+    tools = {tool['name']: tool for tool in repository['security']['tools']}
+    assert tools['CodeQL']['type'] == 'SAST'
+    assert tools['CodeQL']['integration']['ci'] is True
 
     for key, value in _collect_strings(insights):
         if isinstance(value, str) and (key in ('url', 'uri', 'homepage', 'roadmap', 'policy', 'evidence') or value.startswith('http')):
