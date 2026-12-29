@@ -894,6 +894,8 @@ class CityLearnTopologyService:
             storage_prefix if storage_prefix is not None else (None, None)
         )
         self._set_building_time_step(building, time_step)
+        for escalator in building.escalators or []:
+            escalator._activated_at_step = int(time_step)
         if rejoining and prev_storage_lineage is not None and building.electrical_storage is not None:
             rejoined_storage = building.electrical_storage
             rejoined_storage._rejoined_storage_lineage_id = prev_storage_lineage
@@ -929,7 +931,7 @@ class CityLearnTopologyService:
 
     @staticmethod
     def _capture_member_energy_prefix(building, time_step):
-        """Preserve completed electrical/thermal flows, not recommissioned SoC.
+        """Preserve completed electrical/thermal flows and escalator service, not recommissioned SoC.
 
         The charging-constraint and electrical-service histories (requested pressure, total and
         per-phase power) are kept as well: the electrical-service KPIs read them over the member's
@@ -937,13 +939,21 @@ class CityLearnTopologyService:
         """
         objects = [building, building.cooling_device, building.heating_device,
                    building.dhw_device, building.non_shiftable_load_device,
-                   building.cooling_storage, building.heating_storage, building.dhw_storage]
+                   building.cooling_storage, building.heating_storage, building.dhw_storage,
+                   *(building.escalators or [])]
+        # Only the series of `Escalator` itself, because an escalator class of the user can have arrays that its reset
+        # removes or resizes.
+        escalator_series = (
+            '_ElectricDevice__electricity_consumption', 'state_history', 'requested_state_history', 'state_changes',
+            'action_applied', 'service_required', 'service_met', 'unserved_passengers',
+        )
         prefixes = []
         seen = set()
         for obj in objects:
             if id(obj) in seen:
                 continue
             seen.add(id(obj))
+            is_escalator = any(obj is escalator for escalator in building.escalators or [])
             for key, values in vars(obj).items():
                 if key.startswith('_archived_storage'):
                     # The series of replaced batteries are part of `storage_prefix`.
@@ -951,6 +961,8 @@ class CityLearnTopologyService:
                 is_flow = key in ('_charging_constraint_violation_history', '_charging_total_power_history_kw') or any(
                     token in key for token in ('electricity_consumption', 'solar_generation',
                     'energy_balance', 'energy_from_', 'energy_to_', 'power_outage_signal', 'pv_curtailment'))
+                if is_escalator:
+                    is_flow = key in escalator_series
                 if is_flow and isinstance(values, np.ndarray) and values.ndim == 1:
                     prefixes.append((obj, key, values[:time_step].copy()))
         phase_prefix = {

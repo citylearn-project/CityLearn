@@ -3148,6 +3148,9 @@ class Escalator(ElectricDevice):
     STATE_NORMAL = 2
     STATE_NAMES = ('standby', 'slow', 'normal')
 
+    # Time step in which the member joined the community. The topology service sets it.
+    _activated_at_step = 0
+
     def __init__(
         self,
         escalator_simulation: EscalatorSimulation,
@@ -3203,6 +3206,15 @@ class Escalator(ElectricDevice):
     def state_name(self) -> str:
         return self.STATE_NAMES[self.state]
 
+    @property
+    def state_start_time_step(self) -> int:
+        """Time step in which an action last changed the state.
+
+        It is negative until an action changes the state after a reset. A member that joins again is reset.
+        """
+
+        return int(self.__state_start_time_step)
+
     def reset(self):
         super().reset()
         steps = self.episode_tracker.episode_time_steps
@@ -3218,6 +3230,7 @@ class Escalator(ElectricDevice):
         self.unserved_passengers = np.zeros(steps, dtype='float32')
         self.state_changes = np.zeros(steps, dtype=bool)
         self.action_applied = np.zeros(steps, dtype=bool)
+        self._activated_at_step = 0
 
     def _value(self, name: str, default: float = 0.0, time_step: Optional[int] = None) -> float:
         values = getattr(self.escalator_simulation, name, None)
@@ -3364,7 +3377,9 @@ class Escalator(ElectricDevice):
         current = min(int(self.time_step), len(self.state_history) - 1)
         if self.action_applied[current]:
             settled_idx = current
-        elif current > 0 and self.action_applied[current - 1]:
+        elif current > 0 and current >= self._activated_at_step and self.action_applied[current - 1]:
+            # At the last observation of an episode, the clock still shows the step before it. A member that joins there
+            # was away in this step, so it has no completed step to show.
             settled_idx = current - 1
         else:
             settled_idx = None
