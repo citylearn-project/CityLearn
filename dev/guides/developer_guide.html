@@ -1101,7 +1101,10 @@
 <li class="toctree-l3"><a class="reference internal" href="#checks-by-type-of-change">Checks by type of change</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#what-the-automatic-checks-run">What the automatic checks run</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#build-and-check-the-documentation">Build and check the documentation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#code-style">Code style</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#code-style">Code style</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#guides">Guides</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="#development-rules">Development rules</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#measure-performance">Measure performance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#portable-experiment-evidence">Portable experiment evidence</a></li>
@@ -1691,6 +1694,43 @@ through. When a lint rule does not apply to a line, silence it on that line with
 the rule and the reason (<code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">noqa:</span> <span class="pre">S301</span> <span class="pre">-</span> <span class="pre">trusted</span> <span class="pre">file,</span> <span class="pre">see</span> <span class="pre">the</span> <span class="pre">security</span> <span class="pre">policy</span></code>),
 never for a whole file or without a reason. New code adds no lint finding, and
 the set of enforced rules grows over time.</p>
+<section id="guides">
+<h3>Guides<a class="headerlink" href="#guides" title="Link to this heading"></a></h3>
+<p>Write the guides in one style, so that they read as a whole. The style applies to both the Markdown guides in <code class="docutils literal notranslate"><span class="pre">docs/</span></code> and the reStructuredText pages in <code class="docutils literal notranslate"><span class="pre">docs/source/</span></code>.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Topic</p></th>
+<th class="head"><p>Convention</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Headings</p></td>
+<td><p>Use sentence case: capitalise only the first word and proper nouns (“Photovoltaics and batteries”, not “Photovoltaics And Batteries”).</p></td>
+</tr>
+<tr class="row-odd"><td><p>Names</p></td>
+<td><p>Use one name for each concept, the one in the <a class="reference external" href="../glossary.html">glossary</a>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Sentences</p></td>
+<td><p>Write short sentences in the present tense, addressed to the reader (“Set the charger’s source”, not “The charger’s source should be set”).</p></td>
+</tr>
+<tr class="row-odd"><td><p>Opening</p></td>
+<td><p>Open each guide with one paragraph that says what it covers and who it is for.</p></td>
+</tr>
+<tr class="row-even"><td><p>Voice</p></td>
+<td><p>Write in plain English for a reader who has not read the source code. Spell out an acronym the first time it appears on a page, for example “state of charge (SOC)”. Do not use contractions: write “do not”, not “don’t”.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Terms</p></td>
+<td><p>In normal sentences, use the words “community”, “building” or “member”. Only use the word “district” inside code names and KPI names, for example <code class="docutils literal notranslate"><span class="pre">district_cost_total_control_eur</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Units and numbers</p></td>
+<td><p>Give the unit and the default value of every setting. The <a class="reference internal" href="data_unit_contract.html"><span class="std std-doc">data and unit contract</span></a> says which units to use. If a guide shows example numbers or a printed table, they must come from a tested script in the <code class="docutils literal notranslate"><span class="pre">examples/</span></code> folder, checked by <code class="docutils literal notranslate"><span class="pre">tests/test_documentation_examples.py</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Links and ending</p></td>
+<td><p>If a full table of options already exists in <a class="reference internal" href="schema_reference.html"><span class="std std-doc">schema_reference.md</span></a> or <a class="reference internal" href="kpis_reference.html"><span class="std std-doc">kpis_reference.md</span></a>, link to it instead of copying it. End each guide with a short <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">Next</span></code> or <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">See</span> <span class="pre">also</span></code> section that points to the page to read next.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="development-rules">
 <h2>Development rules<a class="headerlink" href="#development-rules" title="Link to this heading"></a></h2>

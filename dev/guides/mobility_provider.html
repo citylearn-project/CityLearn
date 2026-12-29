@@ -1101,7 +1101,10 @@
 <li class="toctree-l3"><a class="reference internal" href="developer_guide.html#checks-by-type-of-change">Checks by type of change</a></li>
 <li class="toctree-l3"><a class="reference internal" href="developer_guide.html#what-the-automatic-checks-run">What the automatic checks run</a></li>
 <li class="toctree-l3"><a class="reference internal" href="developer_guide.html#build-and-check-the-documentation">Build and check the documentation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="developer_guide.html#code-style">Code style</a></li>
+<li class="toctree-l3"><a class="reference internal" href="developer_guide.html#code-style">Code style</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="developer_guide.html#guides">Guides</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="developer_guide.html#development-rules">Development rules</a></li>
 <li class="toctree-l3"><a class="reference internal" href="developer_guide.html#measure-performance">Measure performance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="developer_guide.html#portable-experiment-evidence">Portable experiment evidence</a></li>
@@ -1434,10 +1437,18 @@
              
   <section id="external-mobility-providers">
 <h1>External mobility providers<a class="headerlink" href="#external-mobility-providers" title="Link to this heading"></a></h1>
-<p>A mobility provider lets a simulator such as SUMO decide where and when electric vehicles park. CityLearn settles each interval’s charging and discharging energy. The provider can use the resulting energy and state of charge (SOC) to inform the next routing or parking decision. <a class="reference internal" href="mobility_modes.html"><span class="std std-doc">EV mobility modes</span></a> compares this live coupling with charger schedules and pre-generated SUMO traces.</p>
+<p>This page explains how to connect an outside traffic simulator to CityLearn, so that the simulator decides when and where electric vehicles (EVs) park and charge. You need it when charging decisions should change where vehicles drive or park while the simulation runs. If the vehicle trips are already fixed, a charger schedule file is enough, and you do not need this page. You also need a traffic simulator such as Simulation of Urban MObility (SUMO), and the example at the end of the page uses the Python package <code class="docutils literal notranslate"><span class="pre">traci</span></code>. <a class="reference internal" href="mobility_modes.html"><span class="std std-doc">EV trips from a traffic simulator</span></a> compares this live coupling with charger schedules and pre-generated SUMO traces.</p>
+<p>CityLearn settles each time step’s charging and discharging energy. The provider can use the resulting energy and state of charge (SOC) to inform the next routing or parking decision.</p>
 <section id="configuration">
 <h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading"></a></h2>
-<p>CityLearn uses the charger schedule file by default. In a static topology, set <code class="docutils literal notranslate"><span class="pre">&quot;charger_simulation&quot;:</span> <span class="pre">{&quot;source&quot;:</span> <span class="pre">&quot;external&quot;}</span></code> on each charger the provider should control. Give each charger a unique ID and each vehicle a name in <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def</span></code>. Set <code class="docutils literal notranslate"><span class="pre">&quot;external&quot;:</span> <span class="pre">true</span></code> on vehicles whose SOC the provider tracks during driving. CityLearn applies charging and standby loss to these vehicles and skips random driving SOC drift. A vehicle whose charger schedule replays fixed trip energy (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) follows that schedule, so the provider cannot connect it, announce it or set its SOC. <code class="docutils literal notranslate"><span class="pre">topology_mode=&quot;dynamic&quot;</span></code> rejects external chargers, external vehicles and a provider.</p>
+<p>By default, each charger reads its connections from a schedule file in <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code>. To hand chargers and vehicles to an external mobility provider:</p>
+<ul class="simple">
+<li><p>Keep the community in a static topology (<code class="docutils literal notranslate"><span class="pre">topology_mode=&quot;static&quot;</span></code>, the default), because <code class="docutils literal notranslate"><span class="pre">topology_mode=&quot;dynamic&quot;</span></code> rejects external chargers, external vehicles and a mobility provider.</p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">&quot;charger_simulation&quot;:</span> <span class="pre">{&quot;source&quot;:</span> <span class="pre">&quot;external&quot;}</span></code> on each charger that the provider controls.</p></li>
+<li><p>Give each charger a unique ID and declare each vehicle by name in <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def</span></code>.</p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">&quot;external&quot;:</span> <span class="pre">true</span></code> on vehicles whose SOC the provider tracks while driving (the default is <code class="docutils literal notranslate"><span class="pre">false</span></code>). CityLearn still applies charging and standby loss to these vehicles, and skips random driving SOC drift.</p></li>
+<li><p>Leave any vehicle whose charger schedule replays fixed trip energy (<code class="docutils literal notranslate"><span class="pre">electric_vehicle_trip_energy_kwh</span></code>) on its schedule file; the provider cannot connect it, announce it or set its SOC.</p></li>
+</ul>
 <p>Implement <code class="docutils literal notranslate"><span class="pre">citylearn.mobility.MobilityProvider</span></code> and assign the integration object to <code class="docutils literal notranslate"><span class="pre">env.mobility_provider</span></code> before <code class="docutils literal notranslate"><span class="pre">env.reset()</span></code>. Passing <code class="docutils literal notranslate"><span class="pre">mobility_provider</span></code> to the <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code> constructor also calls the provider during the constructor’s reset.</p>
 </section>
 <section id="control-step">
@@ -1453,10 +1464,10 @@
 <td><p>After CityLearn resets buildings and EVs and before it associates chargers for step 0.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">update(env,</span> <span class="pre">time_step)</span></code></p></td>
-<td><p>After CityLearn settles the previous interval and before it associates chargers and builds observations for the new interval.</p></td>
+<td><p>After CityLearn settles the previous time step and before it associates chargers and builds observations for the new time step.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">finalize(env)</span></code></p></td>
-<td><p>Optional. Reads the final interval’s settled energy and SOC after the terminal transition.</p></td>
+<td><p>Optional. Reads the final time step’s settled energy and SOC after the terminal transition.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1475,44 +1486,84 @@
 <td><p>Connects a vehicle to a charger.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">incoming(charger_id,</span> <span class="pre">ev_id,</span> <span class="pre">arrival_steps=...,</span> <span class="pre">soc_on_arrival=...)</span></code></p></td>
-<td><p>Reports an expected arrival. If this EV was connected to the charger, its session ends.</p></td>
+<td><p>Reports an expected arrival, with <code class="docutils literal notranslate"><span class="pre">arrival_steps</span></code> in non-negative whole time steps and <code class="docutils literal notranslate"><span class="pre">soc_on_arrival</span></code> as a fraction between 0 and 1 (both default to <code class="docutils literal notranslate"><span class="pre">None</span></code>). If this EV was connected to the charger, its session ends.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">away(charger_id)</span></code></p></td>
 <td><p>Clears the charger. Use this before assigning its connected EV to a different charger.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_vehicle_soc(ev_id,</span> <span class="pre">soc)</span></code></p></td>
-<td><p>Sets a vehicle’s SOC between charging sessions.</p></td>
+<td><p>Sets a vehicle’s SOC between charging sessions, as a fraction between 0 and 1.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">vehicle_soc(ev_id)</span></code></p></td>
 <td><p>Reads the battery SOC at the callback boundary as a fraction between 0 and 1.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">charger_energy_kwh(charger_id)</span></code></p></td>
-<td><p>Reads signed AC energy settled in the last finished interval. Positive values are charging.</p></td>
+<td><p>Reads signed AC energy settled in the last finished time step, in kWh. Positive values are charging.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">charger_power_kw(charger_id)</span></code></p></td>
-<td><p>Reads the average AC power over the last finished CityLearn interval.</p></td>
+<td><p>Reads the average AC power over the last finished CityLearn time step, in kW.</p></td>
 </tr>
 </tbody>
 </table>
 <p>Call <code class="docutils literal notranslate"><span class="pre">away()</span></code> on an external charger that already holds the vehicle before announcing it at a different charger. If a schedule file shows the vehicle connected, wait until that schedule releases it.</p>
-<p>Every reset clears the provider-owned schedules. A connection then persists until a provider write releases or replaces it. Arrival and departure countdowns decrease to zero. The provider controls when a vehicle disconnects. The provider writes no row at the terminal transition, so the KPIs count a session that is still connected at the last control step as a departure when its departure countdown is 1 or less, for every episode split and with or without <code class="docutils literal notranslate"><span class="pre">ev_soc_carryover</span></code>. The <code class="docutils literal notranslate"><span class="pre">external_charger_ids</span></code>, <code class="docutils literal notranslate"><span class="pre">external_vehicle_ids</span></code> and <code class="docutils literal notranslate"><span class="pre">vehicle_ids</span></code> properties list the known identifiers.</p>
-<p>At the start of a session, <code class="docutils literal notranslate"><span class="pre">connect(...,</span> <span class="pre">soc=...)</span></code> can supply arrival SOC. Otherwise, CityLearn uses the vehicle’s current SOC. <code class="docutils literal notranslate"><span class="pre">departure_steps</span></code> and <code class="docutils literal notranslate"><span class="pre">required_soc</span></code> set the departure forecast and target. The vehicle’s <code class="docutils literal notranslate"><span class="pre">Battery</span></code> sets its physical SOC bounds. A <code class="docutils literal notranslate"><span class="pre">session_id</span></code> distinguishes consecutive sessions for the same EV and charger. When the provider omits it, CityLearn generates an episode-specific ID. Reconnecting a vehicle and charger with the previous interval’s session ID continues that session, even after clearing the current row. Unknown SOC forecasts and targets use <code class="docutils literal notranslate"><span class="pre">-1.0</span></code>.</p>
-<p>The controller sees the usual charger observations after association, and the entity interface shows vehicle SOC while connected. The provider can read a vehicle’s SOC while it is away. In <code class="docutils literal notranslate"><span class="pre">update</span></code>, <code class="docutils literal notranslate"><span class="pre">vehicle_soc()</span></code> returns the SOC after the charging and standby loss of the finished interval. CityLearn applies random driving drift after the callback to a vehicle that is neither external nor written in the callback.</p>
+<p>The provider owns each connection:</p>
+<ul class="simple">
+<li><p>After a reset, all connection states written by the provider are cleared.</p></li>
+<li><p>After the provider connects a vehicle to a charger, it stays connected until the provider disconnects it or connects a different vehicle.</p></li>
+<li><p>The “time until arrival” and “time until departure” counters count down to 0. Only the provider decides when the vehicle actually unplugs.</p></li>
+<li><p>At the end of the simulation, the provider does not write anything else. If a vehicle is still plugged in at the last step, the key performance indicators (KPIs) count it as leaving if its departure counter is 1 or less. This is true for every way of splitting episodes, with or without <code class="docutils literal notranslate"><span class="pre">ev_soc_carryover</span></code>.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">external_charger_ids</span></code>, <code class="docutils literal notranslate"><span class="pre">external_vehicle_ids</span></code> and <code class="docutils literal notranslate"><span class="pre">vehicle_ids</span></code> properties list all the known charger and vehicle IDs.</p></li>
+</ul>
+<p>Each charging session works as follows:</p>
+<ul class="simple">
+<li><p>When a session starts, the provider can give the SOC on the vehicle’s arrival as a fraction between 0 and 1 with <code class="docutils literal notranslate"><span class="pre">connect(...,</span> <span class="pre">soc=...)</span></code> (default <code class="docutils literal notranslate"><span class="pre">None</span></code>, which keeps the vehicle’s current SOC).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">departure_steps</span></code> sets the expected time until departure in non-negative whole time steps, and <code class="docutils literal notranslate"><span class="pre">required_soc</span></code> sets the target departure SOC as a fraction between 0 and 1 (both default to <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p>The vehicle’s <code class="docutils literal notranslate"><span class="pre">Battery</span></code> sets the lowest and highest possible SOC.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">session_id</span></code> tells two sessions apart when the same vehicle uses the same charger two times in a row. If the provider does not give one, CityLearn generates a <code class="docutils literal notranslate"><span class="pre">session_id</span></code> automatically, unique to that episode.</p></li>
+<li><p>If the provider reconnects the same vehicle to the same charger with the previous time step’s session ID, it counts as the same session continuing, not as a new one. This holds even if the current row was cleared first.</p></li>
+<li><p>Omitted step countdowns and omitted SOC forecasts or targets are stored as <code class="docutils literal notranslate"><span class="pre">-1</span></code> and <code class="docutils literal notranslate"><span class="pre">-1.0</span></code>.</p></li>
+</ul>
+<p>The controller and the provider see the SOC as follows:</p>
+<ul class="simple">
+<li><p>When a vehicle is plugged in, the controller sees the usual charger information, and the entity interface shows the SOC of the vehicle.</p></li>
+<li><p>The provider can read a vehicle’s SOC even when it is away.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">update</span></code>, <code class="docutils literal notranslate"><span class="pre">vehicle_soc()</span></code> gives the SOC after the charging and standby loss of the last time step.</p></li>
+<li><p>After the callback, CityLearn adds random driving drift only to vehicles that are not external and that the provider did not set in the callback.</p></li>
+</ul>
 </section>
 <section id="evaluation">
 <h2>Evaluation<a class="headerlink" href="#evaluation" title="Link to this heading"></a></h2>
-<p>CityLearn’s business-as-usual reference replays the observed connections and applies the provider’s recorded SOC changes to its own charging history. This comparison holds the observed mobility fixed. For a counterfactual that lets a different charging policy change routing or parking, run a separate live SUMO episode with that policy.</p>
+<p>CityLearn compares each run with a business-as-usual reference. The reference replays the same connections as the run, so every vehicle arrives, parks and leaves at the same times. It also applies the provider’s recorded SOC changes to its own charging history. The comparison therefore keeps the mobility fixed, and only the charging differs.</p>
+<p>This comparison does not show whether a different charging policy would change routing or parking. Running a separate live SUMO episode with that policy can test this counterfactual.</p>
 <p>Export comparison evidence records the provider class and the identifiers of the external chargers and vehicles. It records that the business-as-usual reference replays observed mobility. A provider can define <code class="docutils literal notranslate"><span class="pre">comparison_identity()</span></code>, which returns JSON data that identifies its mobility inputs, for example a hash of the SUMO configuration and the seed. The evidence records this value, and <code class="docutils literal notranslate"><span class="pre">compare_manifests</span></code> does not pair runs whose providers report different identities. Without it, <code class="docutils literal notranslate"><span class="pre">compare_manifests</span></code> lists <code class="docutils literal notranslate"><span class="pre">mobility_provider_identity</span></code> as missing evidence and reports the comparison as <code class="docutils literal notranslate"><span class="pre">unknown</span></code>.</p>
 </section>
 <section id="sampling-connections">
 <h2>Sampling connections<a class="headerlink" href="#sampling-connections" title="Link to this heading"></a></h2>
-<p>The provider supplies one connection state for each CityLearn control interval. Use a step that matches the building input data. CityLearn supports datasets at 15-second intervals. With fixed power, sampling an isolated parking stop at the start of each 15-second interval can shift its total energy by less than one interval of energy. At 11 kW, that is about 0.046 kWh for 15-second intervals and up to 11 kWh for hourly intervals. A stop can fall entirely between two samples.</p>
-<p>Recorded mobility counts intervals that lie entirely within a parking stop. The live example samples the start of each interval. The two methods can give different charging times for the same stop.</p>
+<p>The provider supplies one connection state for each CityLearn time step. Use a step that matches the building input data. CityLearn supports datasets at 15-second time steps. With fixed power, sampling an isolated parking stop at the start of each 15-second time step can shift its total energy by less than one time step of energy. At 11 kW, that is about 0.046 kWh for 15-second time steps and up to 11 kWh for hourly time steps. A stop can fall entirely between two samples.</p>
+<p>Recorded mobility counts time steps that lie entirely within a parking stop. The live example samples the start of each time step. The two methods can give different charging times for the same stop.</p>
 </section>
 <section id="optional-traci-example">
 <h2>Optional TraCI example<a class="headerlink" href="#optional-traci-example" title="Link to this heading"></a></h2>
-<p>Install SUMO, put its executable on <code class="docutils literal notranslate"><span class="pre">PATH</span></code> and install the Python package <code class="docutils literal notranslate"><span class="pre">traci</span></code>. Configure CityLearn with an external charger named <code class="docutils literal notranslate"><span class="pre">charger_1_1</span></code>. In <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def</span></code>, declare <code class="docutils literal notranslate"><span class="pre">EV_1</span></code> with <code class="docutils literal notranslate"><span class="pre">&quot;external&quot;:</span> <span class="pre">true</span></code>. Give the SUMO scenario a parking area named <code class="docutils literal notranslate"><span class="pre">home</span></code> and a vehicle named <code class="docutils literal notranslate"><span class="pre">EV_1</span></code> with a battery device and a planned stop there. Use the same battery capacity and initial state of charge (SOC) in both simulators. Disable native SUMO charging at that stop. Use a SUMO step that divides the CityLearn interval.</p>
-<p>CityLearn models charging at <code class="docutils literal notranslate"><span class="pre">home</span></code>. SUMO supplies the SOC while the vehicle is away. At each boundary, the provider copies the settled CityLearn SOC to SUMO, reports the interval energy, and advances SUMO. It reads the new SUMO SOC while the vehicle is away or when it first parks. See the <a class="reference external" href="https://eclipse.dev/sumo/docs/Models/Electric.html#traci">SUMO battery device parameters</a>. A study can replace <code class="docutils literal notranslate"><span class="pre">report</span></code> with a callback that updates a SUMO vehicle’s routing or parking plan using those settled values. A trip during the final interval can change SUMO’s SOC after the last CityLearn observation. Compare terminal SOC after an interval in which the vehicle stays parked.</p>
+<p>Before you run the example:</p>
+<ol class="arabic simple">
+<li><p>Install SUMO.</p></li>
+<li><p>Put its executable on <code class="docutils literal notranslate"><span class="pre">PATH</span></code> and install the Python package <code class="docutils literal notranslate"><span class="pre">traci</span></code>.</p></li>
+<li><p>Configure CityLearn with an external charger named <code class="docutils literal notranslate"><span class="pre">charger_1_1</span></code>.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def</span></code>, declare <code class="docutils literal notranslate"><span class="pre">EV_1</span></code> with <code class="docutils literal notranslate"><span class="pre">&quot;external&quot;:</span> <span class="pre">true</span></code>.</p></li>
+<li><p>Give the SUMO scenario a parking area named <code class="docutils literal notranslate"><span class="pre">home</span></code> and a vehicle named <code class="docutils literal notranslate"><span class="pre">EV_1</span></code> with a battery device and a planned stop there.</p></li>
+<li><p>Use the same battery capacity and initial SOC in both simulators.</p></li>
+<li><p>Disable native SUMO charging at that stop.</p></li>
+<li><p>Use a SUMO step that divides the CityLearn time step.</p></li>
+</ol>
+<p>CityLearn models charging at <code class="docutils literal notranslate"><span class="pre">home</span></code>, and SUMO supplies the SOC while the vehicle is away. At each boundary between time steps, the provider:</p>
+<ol class="arabic simple">
+<li><p>Copies the settled CityLearn SOC to SUMO.</p></li>
+<li><p>Reports the energy of that time step.</p></li>
+<li><p>Advances SUMO to the next boundary.</p></li>
+</ol>
+<p>The provider reads the new SUMO SOC while the vehicle is away or when it first parks. See the <a class="reference external" href="https://eclipse.dev/sumo/docs/Models/Electric.html#traci">SUMO battery device parameters</a>.</p>
+<p>A study can replace <code class="docutils literal notranslate"><span class="pre">report</span></code> with a callback that uses those settled values to update a SUMO vehicle’s routing or parking plan.</p>
+<p>A trip during the final time step can change SUMO’s SOC after the last CityLearn observation. To compare the final SOC of both simulators, use a time step in which the vehicle stays parked.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">traci</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
@@ -1589,6 +1640,14 @@
     <span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </pre></div>
 </div>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="feature_electric_vehicles.html"><span class="std std-doc">Electric vehicles and chargers</span></a>: how CityLearn models EVs and chargers.</p></li>
+<li><p><a class="reference internal" href="mobility_modes.html"><span class="std std-doc">EV trips from a traffic simulator</span></a>: compares charger schedules, pre-generated SUMO traces and live coupling.</p></li>
+<li><p><a class="reference internal" href="schema_reference.html"><span class="std std-doc">Schema reference</span></a>: every schema option, with its unit and default.</p></li>
+</ul>
 </section>
 </section>
 
