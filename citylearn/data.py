@@ -11,6 +11,7 @@ from filelock import FileLock
 from platformdirs import user_cache_dir
 import shutil
 import tempfile
+import time
 from urllib.parse import quote
 from typing import Any, Dict, Iterable, Mapping, List, NamedTuple, Optional, Union
 import numpy as np
@@ -587,6 +588,24 @@ class DataSet:
             'https://raw.githubusercontent.com', self.github_account, self.repository, self.tag, quote(path)
         )
 
+    @staticmethod
+    def _move_directory(source: str, target: str) -> None:
+        """Rename a folder, and try again for up to 3 s when the system refuses it.
+
+        Windows refuses to rename a folder while a program has one of its files open. A virus scanner can do this
+        for a moment with files that were just written.
+        """
+
+        for delay_s in (0.1, 0.2, 0.4, 0.8, 1.5):
+            try:
+                os.rename(source, target)
+                return
+
+            except PermissionError:
+                time.sleep(delay_s)
+
+        os.rename(source, target)
+
     @classmethod
     def _publish_directory(cls, target_directory: str, populate) -> None:
         """Fill a dataset folder in a private staging folder, then move it into place.
@@ -622,9 +641,9 @@ class DataSet:
                         # Incomplete folder, e.g. left by an interrupted download of an earlier version. Move it
                         # aside in one step (it is either gone or untouched), delete it after the lock.
                         stale = tempfile.mkdtemp(prefix=f'.{name}-stale-', dir=parent)
-                        os.rename(target_directory, os.path.join(stale, name))
+                        cls._move_directory(target_directory, os.path.join(stale, name))
 
-                    os.rename(staging, target_directory)
+                    cls._move_directory(staging, target_directory)
                     staging = None
 
         finally:

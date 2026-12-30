@@ -9,7 +9,9 @@ another one's run made its `evaluate_v2()` raise "Native BAU inputs changed sinc
 """
 
 import json
+import os
 import shutil
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -160,3 +162,36 @@ def test_a_local_copy_that_changes_while_it_is_cached_is_not_published(roots, mo
     content = cache/DataSet.CONTENT_CACHE_DIRECTORY/DataSet._content_key(source)
     assert not (content/'demo').exists()
     assert not any(content.iterdir())
+
+
+@pytest.mark.parametrize('refusals, published', [(2, True), (100, False)])
+def test_a_folder_that_the_system_holds_for_a_moment_is_still_cached(roots, monkeypatch, refusals, published):
+    """Windows refuses to rename a folder while a virus scanner reads one of its files."""
+
+    # An incomplete copy in the cache is moved aside first, so two folders are moved.
+    content = roots[0]/DataSet.CONTENT_CACHE_DIRECTORY/DataSet._content_key(MINUTE_EV_DEMO)
+    (content/MINUTE_EV_DEMO.name).mkdir(parents=True)
+    rename, attempts, waits = os.rename, [], []
+
+    def held(source, target):
+        attempts.append(source)
+
+        if attempts.count(source) <= refusals:
+            raise PermissionError(13, 'Access is denied')
+
+        rename(source, target)
+
+    monkeypatch.setattr(os, 'rename', held)
+
+    if published:
+        cached = Path(DataSet(offline=True).get_dataset(str(MINUTE_EV_DEMO))).parent
+        assert (cached/'Building_1.csv').is_file()
+
+    else:
+        monkeypatch.setattr(time, 'sleep', waits.append)
+
+        with pytest.raises(PermissionError):
+            DataSet(offline=True).get_dataset(str(MINUTE_EV_DEMO))
+
+        assert sum(waits) == pytest.approx(3.0)
+        assert len(attempts) == len(waits) + 1
