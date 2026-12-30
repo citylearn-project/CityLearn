@@ -907,19 +907,11 @@ class CityLearnRuntimeService:
                 if bool(getattr(building, 'power_outage', False)) and applied_state is not None:
                     applied_int = int(round(applied_state))
                     requested_int = None if requested_state is None else int(round(requested_state))
-                    held_by_dwell = False
+                    # The minimum duration holds a state that began in an earlier step. A rejoin clears it but keeps
+                    # `state_changes`, so the start of the state is read from the escalator.
+                    state_start = getattr(escalator, 'state_start_time_step', None)
                     min_steps = int(getattr(escalator, 'minimum_state_steps', 1) or 1)
-                    if time_step > 0 and min_steps > 1 and state_differs:
-                        prev_state = self._series_value(getattr(escalator, 'state_history', None), time_step - 1)
-                        state_changes = getattr(escalator, 'state_changes', None)
-                        if prev_state is not None and int(round(prev_state)) == applied_int and state_changes is not None:
-                            last_change = -min_steps
-                            for idx in range(time_step - 1, -1, -1):
-                                if bool(state_changes[idx]):
-                                    last_change = idx
-                                    break
-                            if (time_step - last_change) < min_steps:
-                                held_by_dwell = True
+                    held_by_dwell = state_start is not None and 0 < time_step - state_start < min_steps
                     state_power = escalator._power_for_state(applied_int) if hasattr(escalator, '_power_for_state') else None
                     power_curtailed = (
                         not unavailable

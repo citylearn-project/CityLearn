@@ -47,6 +47,8 @@ def _build_env(
     profiles: list[dict] | None = None,
     escalator_attrs: dict | None = None,
     escalator_passengers: float = 12.0,
+    escalator_type: str = 'citylearn.energy_model.Escalator',
+    leave_and_rejoin: tuple[int, int] | None = None,
 ) -> CityLearnEnv:
     dataset = tmp_path / 'case'
     shutil.copytree(MINUTE_DATASET, dataset)
@@ -134,10 +136,21 @@ def _build_env(
         schema['actions']['escalator'] = {'active': True}
         building['escalators'] = {
             'esc_1': {
+                'type': escalator_type,
                 'simulation': 'escalator.csv',
                 'attributes': dict(escalator_attrs),
             }
         }
+
+    topology = {}
+    if leave_and_rejoin is not None:
+        # A second building stays in the community while the first one is away.
+        schema['buildings']['Building_2'] = {**building, 'chargers': {}, 'escalators': {}}
+        schema['topology_events'] = [
+            {'id': operation, 'time_step': time_step, 'operation': operation, 'target_member_id': 'Building_1'}
+            for operation, time_step in zip(('remove_member', 'add_member'), leave_and_rejoin)
+        ]
+        topology = {'interface': 'entity', 'topology_mode': 'dynamic'}
 
     env = CityLearnEnv(
         schema,
@@ -147,6 +160,7 @@ def _build_env(
         offline=True,
         render_mode='none',
         export_kpis_on_episode_end=False,
+        **topology,
     )
     env.reset(seed=0)
     return env
@@ -713,3 +727,184 @@ def test_outage_prospective_start_respects_non_flat_battery_efficiency_curve(tmp
     finally:
         env.close()
 
+
+def _step_escalator(env: CityLearnEnv, action: float) -> dict:
+    """Send `action` to the escalator while its building is a member. Return the info of the step."""
+
+    tables = {name: np.zeros(space.shape, dtype='float32') for name, space in env.action_space['tables'].items()}
+    features = env.entity_specs['actions']['building']['features']
+    if 'escalator_esc_1' in features:
+        tables['building'][:, features.index('escalator_esc_1')] = action
+    return env.step({'tables': tables})[-1]
+
+
+class _EscalatorWithOtherArrays(Escalator):
+    """A user class with a read-only array, one that grows with each action and two that a reset removes."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.weights = np.ones(8)
+        self.weights.flags.writeable = False
+
+    def reset(self):
+        super().reset()
+        self.actions = np.zeros(0)
+        self.forecast = self.electricity_consumption_forecast = None
+
+    def set_state(self, action_value, **kwargs):
+        super().set_state(action_value, **kwargs)
+        self.actions = np.append(self.actions, action_value)
+        self.forecast = self.electricity_consumption_forecast = np.zeros(8)
+
+
+@pytest.mark.parametrize('leave_and_rejoin, member_steps, escalator_class', [
+    ((2, 5), 4, Escalator), ((2, 2), 7, Escalator), ((2, 5), 4, _EscalatorWithOtherArrays),
+])
+def test_escalator_kpis_keep_the_steps_before_a_member_rejoins(
+    tmp_path, leave_and_rejoin, member_steps, escalator_class,
+):
+    """A rejoin resets the member. The escalator KPIs then counted only the steps after it."""
+
+    env = _build_env(
+        tmp_path,
+        steps=8,
+        escalator_attrs={'standby_power': 0.0, 'slow_power': 2.0, 'normal_power': 6.0},
+        escalator_passengers=10.0,
+        escalator_type=f'{escalator_class.__module__}.{escalator_class.__name__}',
+        leave_and_rejoin=leave_and_rejoin,
+    )
+    try:
+        # The building is a member in the steps 0 and 1 and from its rejoin to step 6. The escalator stands still in
+        # step 1.
+        for action in (1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0):
+            _step_escalator(env, action)
+        assert env.terminated
+
+        escalator = next(building for building in env.buildings if building.name == 'Building_1').escalators[0]
+        assert type(escalator) is escalator_class
+        for history in (escalator.state_history, escalator.requested_state_history):
+            assert history[:2].tolist() == [Escalator.STATE_NORMAL, Escalator.STATE_STANDBY]
+        assert escalator.service_required[:2].tolist() == [True, True]
+        assert escalator.service_met[:2].tolist() == [True, False]
+
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+        values = kpis[kpis['name'] == 'Building_1'].set_index('cost_function')['value']
+        running_steps = member_steps - 1
+        # 6 kW for a quarter of an hour in each step in which the escalator runs.
+        assert values['building_escalator_energy_electricity_consumption_total_kwh'] == pytest.approx(
+            1.5 * running_steps
+        )
+        assert values['building_escalator_service_served_passengers_total_count'] == pytest.approx(
+            10.0 * running_steps
+        )
+        assert values['building_escalator_service_unserved_passengers_total_count'] == pytest.approx(10.0)
+        assert values['building_escalator_service_service_level_ratio'] == pytest.approx(running_steps / member_steps)
+        assert values['building_escalator_operation_state_changes_count'] == pytest.approx(3.0)
+    finally:
+        env.close()
+
+
+def test_escalator_observations_show_the_step_before_only_to_a_member_that_was_there(tmp_path):
+    env = _build_env(
+        tmp_path,
+        steps=8,
+        escalator_attrs={'standby_power': 0.0, 'slow_power': 2.0, 'normal_power': 6.0},
+        leave_and_rejoin=(6, 7),
+    )
+    try:
+        _step_escalator(env, 1.0)
+        # A controller of the user can also ask for the demand of a later row.
+        for time_step in (None, 2):
+            assert env.buildings[0].escalators[0].observations(time_step=time_step)['power_kw'] == 6.0
+
+        for _ in range(6):
+            _step_escalator(env, 1.0)
+        assert env.terminated
+
+        # The member was away in the last step.
+        escalator = next(building for building in env.buildings if building.name == 'Building_1').escalators[0]
+        observations = escalator.observations(time_step=env.time_step)
+        assert observations['power_kw'] == observations['service_met'] == 0.0
+        assert observations['unserved_passengers_15min'] == pytest.approx(12.0)
+
+        # The rejoin has no effect on the next episode.
+        env.reset(seed=0)
+        _step_escalator(env, 1.0)
+        assert env.buildings[0].escalators[0].observations()['power_kw'] == 6.0
+    finally:
+        env.close()
+
+
+def test_escalator_observations_show_the_step_before_to_a_member_that_rejoins_at_once(tmp_path):
+    env = _build_env(
+        tmp_path,
+        steps=8,
+        escalator_attrs={'standby_power': 0.0, 'slow_power': 2.0, 'normal_power': 6.0},
+        leave_and_rejoin=(2, 2),
+    )
+    try:
+        for _ in range(2):
+            _step_escalator(env, 1.0)
+
+        escalator = next(building for building in env.buildings if building.name == 'Building_1').escalators[0]
+        observations = escalator.observations()
+        assert observations['power_kw'] == 6.0
+        assert observations['service_met'] == 1.0
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize('leave_and_rejoin, expected', [
+    # The escalator runs slowly since step 0, so its minimum duration of three steps ends before step 3.
+    ((6, 7), [['outage'], ['outage'], ['outage']]),
+    # The rejoin in step 3 resets the escalator. It starts to run slowly in this step, which holds it afterwards.
+    ((3, 3), [['outage'], [], []]),
+])
+def test_action_feedback_names_an_outage_that_allows_only_the_slow_state(tmp_path, leave_and_rejoin, expected):
+    env = _build_env(
+        tmp_path,
+        steps=8,
+        outage_steps=(2, 3, 4, 5, 6),
+        # 0.75 kWh in 15 minutes are 3 kW.
+        solar_generation=0.75,
+        escalator_attrs={'standby_power': 0.0, 'slow_power': 2.0, 'normal_power': 6.0, 'minimum_state_steps': 3},
+        leave_and_rejoin=leave_and_rejoin,
+    )
+    try:
+        entries = [
+            entry
+            for action in (0.5, 0.5, 0.5, 1.0, 1.0, 1.0)
+            for entry in _step_escalator(env, action)['entity_action_execution']['entries']
+            if entry['action_name'] == 'escalator_esc_1'
+        ]
+        assert [entry['applied_value'] for entry in entries] == [0.5]*6
+        assert [entry['limitation_reasons'] for entry in entries[3:]] == expected
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize('knows_the_start_of_its_state', [True, False])
+def test_action_feedback_names_an_outage_after_a_member_rejoins(tmp_path, monkeypatch, knows_the_start_of_its_state):
+    """A rejoin clears the minimum duration of the state, so the outage alone keeps the escalator in standby."""
+
+    if not knows_the_start_of_its_state:
+        # An escalator class of the user that was written for an earlier release.
+        monkeypatch.delattr(Escalator, 'state_start_time_step', raising=False)
+
+    env = _build_env(
+        tmp_path,
+        steps=8,
+        outage_steps=(5, 6),
+        escalator_attrs={'standby_power': 0.0, 'slow_power': 2.0, 'normal_power': 6.0, 'minimum_state_steps': 6},
+        leave_and_rejoin=(2, 5),
+    )
+    try:
+        reasons = [
+            entry['limitation_reasons']
+            for _ in range(7)
+            for entry in _step_escalator(env, 1.0)['entity_action_execution']['entries']
+            if entry['action_name'] == 'escalator_esc_1'
+        ]
+        assert reasons == [[], [], ['outage'], ['outage']]
+    finally:
+        env.close()
