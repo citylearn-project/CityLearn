@@ -509,9 +509,10 @@ class UniformDoubleAuction(MarketMechanism):
         steps: Sequence[Tuple[float, float]],
         price_grid: np.ndarray,
     ) -> np.ndarray:
-        vec = np.zeros(price_grid.size, dtype='float64')
+        buys = np.zeros(price_grid.size, dtype='float64')
+        sells = np.zeros(price_grid.size, dtype='float64')
         if price_grid.size == 0:
-            return vec
+            return buys
         low_grid = float(price_grid[0])
         high_grid = float(price_grid[-1])
         grid_step = float(price_grid[1] - price_grid[0]) if price_grid.size > 1 else 1.0
@@ -526,14 +527,28 @@ class UniformDoubleAuction(MarketMechanism):
                     continue
                 idx = int(np.searchsorted(price_grid, price + price_tol, side='right')) - 1
                 idx = min(max(idx, 0), price_grid.size - 1)
-                vec[idx] += qty
+                buys[idx] += qty
             else:
                 if price > high_grid + price_tol:
                     continue
                 idx = int(np.searchsorted(price_grid, price - price_tol, side='left'))
                 idx = min(max(idx, 0), price_grid.size - 1)
-                vec[idx] += qty
-        return vec
+                sells[idx] -= qty
+        return UniformDoubleAuction._net_orders(buys, sells)
+
+    @staticmethod
+    def _net_orders(buys: np.ndarray, sells: np.ndarray) -> np.ndarray:
+        """Combine one participant's buy and sell quantities [kWh] per price level into one signed vector.
+
+        A buy stands at every price up to its level and a sell at every price from its level, so a buy and a sell on
+        the same level offset each other at that price only. A signed vector holds one of them per level, so in that
+        case the net demand at each price is converted to the orders that give the same net demand.
+        """
+        if not np.any((buys > 0.0) & (sells > 0.0)):
+            return buys - sells
+        net = np.cumsum(buys[::-1])[::-1] - np.cumsum(sells)
+        demand, supply = np.maximum(net, 0.0), np.maximum(-net, 0.0)
+        return (demand - np.append(demand[1:], 0.0)) - (supply - np.insert(supply[:-1], 0, 0.0))
 
     def price_bounds(self, grid_min: float, grid_max: float) -> Tuple[float, float]:
         return (min(0.0, float(grid_min)), max(0.0, float(grid_max)))
@@ -581,10 +596,15 @@ class UniformDoubleAuction(MarketMechanism):
         }
         participant_vectors: Dict[str, np.ndarray] = {}
         for pid, members in participants.items():
-            total_vec = np.zeros(price_grid.size, dtype='float64')
+            if len(members) == 1:
+                participant_vectors[pid] = building_vectors[members[0]]
+                continue
+            buys = np.zeros(price_grid.size, dtype='float64')
+            sells = np.zeros(price_grid.size, dtype='float64')
             for name in members:
-                total_vec += building_vectors[name]
-            participant_vectors[pid] = total_vec
+                buys += np.maximum(building_vectors[name], 0.0)
+                sells += np.maximum(-building_vectors[name], 0.0)
+            participant_vectors[pid] = self._net_orders(buys, sells)
 
         price, volume, p_quantities, demand, supply, level_idx = clear_price_grid(participant_vectors, price_grid)
         if price is None or volume <= TOL or level_idx is None:
