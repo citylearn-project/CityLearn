@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -550,6 +551,18 @@ class CityLearnRobustnessService:
             return observation_space
         from citylearn.internal.robustness_spaces import adjusted_normalized_space
         return adjusted_normalized_space(self, observation_space)
+
+    @contextmanager
+    def events_disabled(self):
+        """Disable the events for a moment, for example to read the spaces that the environment has without them."""
+
+        enabled = self.enabled
+        self.enabled = False
+
+        try:
+            yield
+        finally:
+            self.enabled = enabled
 
     def audit_summary(self):
         from citylearn.internal.robustness_audit import summary
