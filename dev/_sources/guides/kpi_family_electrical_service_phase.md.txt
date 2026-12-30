@@ -59,7 +59,7 @@ violation energy = Σ_t Δh · v_t
 violation count  = number of steps with Δh · v_t > 1e-9 kWh
 ```
 
-Taking `max(v_total,t, v_phases,t)` ensures that a single physical overload crossing both a phase limit and the site total limit is not counted twice. The total import limit follows the grid-availability series when one is configured; a step without a value has no import limit. During a `power_outage`, grid connection limits do not apply and both grid power and grid exceedance are recorded as 0. Requested pressure `r_t` uses the same `max(total, sum of phases)` rule on the controller's request before projection onto the limits:
+Taking `max(v_total,t, v_phases,t)` ensures that a single physical overload crossing both a phase limit and the site total limit is not counted twice. With a grid-availability series, the total import limit of a step is the smaller of the static limit and the value of the series; a step without a value keeps the static limit. During a `power_outage`, grid connection limits do not apply and both grid power and grid exceedance are recorded as 0. Requested pressure `r_t` uses the same `max(total, sum of phases)` rule on the controller's request before projection onto the limits:
 
 ```text
 requested pressure energy = Σ_t max(r_t, 0)

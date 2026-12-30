@@ -48,7 +48,7 @@ the community contains.
 
 `demand_response_compliance_ratio`
 
-> ratio; building and district rows. Credited energy over valid requested energy, clipped to [0, 1]; undefined without valid requested energy. At building level, the member's credited share over its equal share of the request.
+> ratio; building and district rows. Credited energy over valid requested energy, clipped to [0, 1]; undefined without valid requested energy. At building level, the member's credited share over its equal share of the request, with the credit of each step capped at the equal share of that step.
 
 `demand_response_{revenue,penalty,net_revenue}_total_eur`
 
@@ -116,7 +116,7 @@ w-_i = max(-c_i,0) / sum_j max(-c_j,0);  else |P_base,i| / sum_j |P_base,j|;  el
 credited_i = C_t * w+_i      revenue_i = revenue_t * w+_i
 shortfall_i = S_t * w-_i     penalty_i = penalty_t * w-_i
 uncapped contribution_i = max(c_i, 0) * h
-building compliance = clip(sum credited_i / sum valid requested_i, 0, 1)
+building compliance = sum_t min(credited_i, valid requested_i) / sum_t valid requested_i
 ```
 
 Requested, delivered, credited and shortfall energy, revenue, penalty and net revenue add up from the members to the district. The counts do not add up: a building counts each event and each active or invalid step at which it was a member. The uncapped contribution is a building-only diagnostic and adds up to nothing. Valid requested and credited energy are emitted at district level only; they are the additive components of compliance.
@@ -129,10 +129,11 @@ Portfolio:
 Which KPI to use:
 - Use the district compliance ratio for performance, and `net_revenue_total_eur` for economics.
 - To check how much of the request could be judged at all, use the [demand-response audit](kpis_reference.md#demand-response-audit) coverage ratios.
-- A building compliance is the member's credited share over its equal share of the request, capped at 1. Every member that delivered more than its equal share therefore reads 1. To compare the members' own movement, use `uncapped_contribution_total_kwh`.
+- A building compliance is the member's credited share over its equal share of the request, with the credit of each step capped at the equal share of that step. A surplus at one step does not make up for a shortfall at another, so a member reads 1 only when its credit reaches its equal share at every valid step. To compare the members' own movement, use `uncapped_contribution_total_kwh`.
 
 Known limits:
 - The baseline is measured on the controlled run itself. A controller that changes its consumption before an event also changes its baseline.
+- A building exchanges no power with the grid during a `power_outage`. During a `down` request, its `delivered_i` is then `P_base,i * h`: positive if the building drew grid power before the request, negative if it exported.
 - With stable membership, the mean of the building compliance ratios cannot exceed the district ratio. With dynamic topology, this bound does not hold, because members have different valid requested energy.
 - If the district net is not finite at an active step, delivered, credited and shortfall energy and the cash terms count as 0, while valid requested energy still counts.
 

@@ -1467,6 +1467,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">platformdirs</span><span class="w"> </span><span class="kn">import</span> <span class="n">user_cache_dir</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -2063,6 +2064,24 @@
         <span class="p">)</span></div>
 
 
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_move_directory</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Rename a folder, and try again for up to 3 s when the system refuses it.</span>
+
+<span class="sd">        Windows refuses to rename a folder while a program has one of its files open. A virus scanner can do this</span>
+<span class="sd">        for a moment with files that were just written.</span>
+<span class="sd">        """</span>
+
+        <span class="k">for</span> <span class="n">delay_s</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+                <span class="k">return</span>
+
+            <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
+                <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">delay_s</span><span class="p">)</span>
+
+        <span class="n">os</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_publish_directory</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">target_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">populate</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Fill a dataset folder in a private staging folder, then move it into place.</span>
@@ -2098,9 +2117,9 @@
                         <span class="c1"># Incomplete folder, e.g. left by an interrupted download of an earlier version. Move it</span>
                         <span class="c1"># aside in one step (it is either gone or untouched), delete it after the lock.</span>
                         <span class="n">stale</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="sa">f</span><span class="s1">'.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">-stale-'</span><span class="p">,</span> <span class="nb">dir</span><span class="o">=</span><span class="n">parent</span><span class="p">)</span>
-                        <span class="n">os</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">target_directory</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">stale</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+                        <span class="bp">cls</span><span class="o">.</span><span class="n">_move_directory</span><span class="p">(</span><span class="n">target_directory</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">stale</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
 
-                    <span class="n">os</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">staging</span><span class="p">,</span> <span class="n">target_directory</span><span class="p">)</span>
+                    <span class="bp">cls</span><span class="o">.</span><span class="n">_move_directory</span><span class="p">(</span><span class="n">staging</span><span class="p">,</span> <span class="n">target_directory</span><span class="p">)</span>
                     <span class="n">staging</span> <span class="o">=</span> <span class="kc">None</span>
 
         <span class="k">finally</span><span class="p">:</span>

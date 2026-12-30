@@ -1541,6 +1541,10 @@ not bid, and it cannot refuse a request.</p></li>
 <li><p><strong>Some requests are settled with zeros.</strong> This happens when the period before
 the request starts before the episode, or when members join or leave during
 the request.</p></li>
+<li><p><strong>An outage counts as a response.</strong> A building without grid power draws
+nothing from the grid. In a <code class="docutils literal notranslate"><span class="pre">down</span></code> request, CityLearn then counts the
+average power of the building before the request as its delivery: a positive
+amount if the building drew grid power, a negative amount if it exported.</p></li>
 </ul>
 </section>
 <section id="how-it-is-measured">

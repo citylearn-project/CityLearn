@@ -1235,7 +1235,7 @@ Equations and rules: [Demand response](kpis_reference.md#demand-response).
 | `demand_response_delivered_total_kwh` | building, district | kWh | Signed movement from the baseline in the requested direction, uncapped and without tolerance, over valid steps; at building level, the member's own movement. |
 | `demand_response_credited_total_kwh` | district | kWh | Delivery credited against the requests: positive delivery capped at the target, without the tolerance; the numerator of the compliance ratio. |
 | `demand_response_shortfall_total_kwh` | building, district | kWh | `max(target − delivery − tolerance, 0)` energy over valid steps; at building level, the district shortfall allocated by penalty weight. |
-| `demand_response_compliance_ratio` | building, district | ratio | Credited energy over valid requested energy, clipped to [0, 1]; undefined without valid requested energy. At building level, the member's credited share over its equal share of the request. |
+| `demand_response_compliance_ratio` | building, district | ratio | Credited energy over valid requested energy, clipped to [0, 1]; undefined without valid requested energy. At building level, the member's credited share over its equal share of the request, with the credit of each step capped at the equal share of that step. |
 | `demand_response_{revenue,penalty,net_revenue}_total_eur` | building, district | EUR | Revenue (credited energy · activation price), penalty (shortfall · penalty price) and their difference. |
 | `demand_response_uncapped_contribution_total_kwh` | building | kWh | Diagnostic: the member's own positive movement in the requested direction, without tolerance or cap; it does not add up to any district value. |
 

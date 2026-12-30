@@ -4000,8 +4000,8 @@ connection row sets the arriving EV’s SOC. See <a class="reference internal" h
 <p>The CSV requires <code class="docutils literal notranslate"><span class="pre">time_step</span></code>, <code class="docutils literal notranslate"><span class="pre">passengers_from_trains_15min</span></code>,
 <code class="docutils literal notranslate"><span class="pre">background_pedestrians_15min</span></code>, <code class="docutils literal notranslate"><span class="pre">passengers_expected_15min</span></code>, <code class="docutils literal notranslate"><span class="pre">people_detected</span></code>,
 <code class="docutils literal notranslate"><span class="pre">arriving_trains</span></code>, <code class="docutils literal notranslate"><span class="pre">departing_trains</span></code>, <code class="docutils literal notranslate"><span class="pre">minutes_to_next_train</span></code> and <code class="docutils literal notranslate"><span class="pre">available</span></code>.
-<code class="docutils literal notranslate"><span class="pre">passengers_expected_15min</span></code> must equal the sum of the two passenger components, and <code class="docutils literal notranslate"><span class="pre">time_step</span></code> must count the loaded
-rows from 0.</p>
+<code class="docutils literal notranslate"><span class="pre">passengers_expected_15min</span></code> must equal the sum of the two passenger components. <code class="docutils literal notranslate"><span class="pre">time_step</span></code> must hold consecutive whole
+numbers and can start at 0 or at any higher number.</p>
 </section>
 <section id="power-outages">
 <h2>Power outages<a class="headerlink" href="#power-outages" title="Link to this heading"></a></h2>
