@@ -281,9 +281,12 @@ that episode.
 
 Every exported time series has a `timestamp` column. With a calendar file (`time_axis.calendar_file`) it is the
 calendar instant converted to `timezone`, unless `start_date` is passed to `CityLearnEnv`. Otherwise it is built
-from the calendar columns of the data, read as the evaluation window and the calendar observations read them:
+from the calendar columns of the first building in the schema, read as the calendar observations read them:
 
 - The time of day of row 0 of the data is `hour − 1` hours (hour 1 starts at 00:00), plus `minutes` and `seconds`.
+  The file of the building must cover the first simulated row (`simulation_start_time_step`). Data with several
+  steps per hour need the `minutes` column if this row lies within an hour. Without it, the export takes the row as
+  the start of its hour, while the evaluation window counts back from the start of the next hour.
 - Its date is `start_date` (argument or schema key). Without one, the date comes from the `month` and `day_type`
   columns: if the month changes within 32 days, the first row of the new month is on its first day, otherwise
   the first row is on the first day of its month; the year is the latest up to 2024 in which that date falls on

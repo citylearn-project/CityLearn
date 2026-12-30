@@ -1457,6 +1457,7 @@
 <span></span><span class="c1"># SPDX-License-Identifier: MIT</span>
 <span class="c1"># Copyright Contributors to the CityLearn Project</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Set</span><span class="p">,</span> <span class="n">Union</span>
@@ -1471,7 +1472,7 @@
     <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.optional_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_dependency</span>
     <span class="k">raise</span> <span class="n">missing_dependency</span><span class="p">(</span><span class="s1">'SAC'</span><span class="p">,</span> <span class="s1">'PyTorch'</span><span class="p">,</span> <span class="s1">'rl'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span><span class="p">,</span> <span class="n">require_physical_action_units</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.rbc</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBC</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.rlc</span><span class="w"> </span><span class="kn">import</span> <span class="n">RLC</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
@@ -1908,6 +1909,11 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">SACRBC</span><span class="p">(</span><span class="n">SAC</span><span class="p">):</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""Uses a rule-based controller to select actions during exploration before using :py:class:`citylearn.agents.sac.SAC`.</span>
 
+<span class="sd">    If a wrapper of `env` rescales the actions, the baselines of :py:mod:`citylearn.agents.baseline` and the default</span>
+<span class="sd">    schedules of the hour-based controllers raise a `ValueError`. Other controllers are not checked and must return the</span>
+<span class="sd">    actions that the wrapper expects. A subclass of the learner can convert the actions of its controller, as</span>
+<span class="sd">    `docs/baselines.md` shows.</span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    env: CityLearnEnv</span>
@@ -1919,6 +1925,16 @@
 <span class="sd">        :py:class:`citylearn.agents.rbc.RBC` and its subclasses and the rule baselines of</span>
 <span class="sd">        :py:mod:`citylearn.agents.baseline`. Defaults to :py:class:`citylearn.agents.rbc.RBC`.</span>
 
+<span class="sd">        If the `env` of the learner is replaced, the learner explores with a copy of its guide that has the new</span>
+<span class="sd">        environment, without the wrappers if the environment of the guide had none. It makes the copy when the guide</span>
+<span class="sd">        has to act. The guide itself stays as it is, because other learners can use it too. Assign `rbc.env` as well</span>
+<span class="sd">        to keep the same guide. A guide that was built on another environment than that of the learner keeps it.</span>
+
+<span class="sd">        An agent class of your own must therefore have an assignable `env` and keep its state in ordinary attributes,</span>
+<span class="sd">        without `__slots__`. It must read the buildings and their devices through `env`, or take them again when `env`</span>
+<span class="sd">        is assigned. The class can refuse an environment by raising an error. The learner can still be evaluated there,</span>
+<span class="sd">        and it raises the error when the guide has to act.</span>
+
 <span class="sd">    Other Parameters</span>
 <span class="sd">    ----------------</span>
 <span class="sd">    **kwargs : Any</span>
@@ -1927,10 +1943,84 @@
 <span class="sd">        :py:class:`citylearn.agents.rbc.HourRBC` or the hyperparameters of a rule baseline, are also passed to</span>
 <span class="sd">        the `rbc` constructor. The learner's hyperparameters (e.g. `lr`, `batch_size`, `hidden_dimension`) are not.</span>
 <span class="sd">    """</span>
-    
+
+    <span class="c1"># Whether the guide follows the learner to another environment. A guide that was built on an environment of its own</span>
+    <span class="c1"># keeps it. Learners that an older release saved do not have these attributes.</span>
+    <span class="n">_rbc_follows_env</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="c1"># Whether the guide was built on the environment without its wrappers.</span>
+    <span class="n">_rbc_env_is_unwrapped</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">_rbc_env_is_outdated</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1"># A learner class of the user can have its guide in a property `rbc` of its own.</span>
+    <span class="n">__rbc</span> <span class="o">=</span> <span class="kc">None</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">,</span> <span class="n">rbc</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">Agent</span><span class="p">,</span> <span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__set_rbc</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="nd">@Agent</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">env</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="c1"># The guide gets the environment when it has to act, because it can refuse one that only evaluates the</span>
+            <span class="c1"># learner.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_env_is_outdated</span> <span class="o">=</span> <span class="kc">True</span>
+
+        <span class="n">Agent</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">fset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__setstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__setstate__</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">'_rbc_follows_env'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">state</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">_RuleBaselineAgent</span>
+
+            <span class="c1"># An older release saved the learner. A rule baseline must have the environment of the learner. It has</span>
+            <span class="c1"># another one if that release left it behind when the environment was replaced.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_follows_env</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__rbc</span><span class="p">,</span> <span class="n">_RuleBaselineAgent</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">__shares_env</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__rbc</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_env_is_outdated</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__shares_env</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rbc</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return whether the guide has the environment of the learner, or none."""</span>
+
+        <span class="n">rbc_env</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">rbc_env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rbc_env</span><span class="p">,</span> <span class="s1">'unwrapped'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__update_rbc</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Continue with a copy of the guide on the environment of the learner, unless the guide has it already."""</span>
+
+        <span class="n">rbc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__rbc</span>
+        <span class="c1"># A guide has no `env` if its class leaves out the environment when it is saved, or if it never had one. The</span>
+        <span class="c1"># constructor of Agent sets a `uid`. A guide without both usually needs no environment, so it stays as it is.</span>
+        <span class="n">needs_env</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">Agent</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="s1">'uid'</span><span class="p">))</span>
+        <span class="n">rbc_env</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_follows_env</span> <span class="ow">and</span> <span class="n">needs_env</span> <span class="ow">and</span> <span class="p">(</span><span class="n">rbc_env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">rbc_env</span><span class="o">.</span><span class="n">unwrapped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">):</span>
+            <span class="n">is_unwrapped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_env_is_unwrapped</span> <span class="k">if</span> <span class="n">rbc_env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rbc_env</span> <span class="ow">is</span> <span class="n">rbc_env</span><span class="o">.</span><span class="n">unwrapped</span>
+            <span class="n">rbc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__copy_rbc</span><span class="p">()</span>
+            <span class="n">rbc</span><span class="o">.</span><span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span> <span class="k">if</span> <span class="n">is_unwrapped</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">__validate_rbc_instance</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__rbc</span> <span class="o">=</span> <span class="n">rbc</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_env_is_outdated</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__copy_rbc</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Agent</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return an independent copy of the guide, because other learners can have the same guide."""</span>
+
+        <span class="n">guide</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__rbc</span>
+        <span class="n">environments</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">guide</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+        <span class="n">shared</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">e</span> <span class="k">for</span> <span class="n">env</span> <span class="ow">in</span> <span class="n">environments</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">))]</span>
+
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">rbc</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">guide</span><span class="p">))</span>
+            <span class="n">memo</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">guide</span><span class="p">):</span> <span class="n">rbc</span><span class="p">,</span> <span class="o">**</span><span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">):</span> <span class="n">value</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">}}</span>
+
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">guide</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                    <span class="nb">vars</span><span class="p">(</span><span class="n">rbc</span><span class="p">)[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">memo</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="c1"># The copy shares an attribute that cannot be copied, for example a lock. The other attributes are</span>
+                <span class="c1"># copied anew, because they can refer to parts of this one.</span>
+                <span class="n">shared</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">rbc</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">rbc</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Agent</span><span class="p">:</span>
@@ -1962,7 +2052,7 @@
             <span class="n">rbc</span> <span class="o">=</span> <span class="n">RBC</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="o">**</span><span class="n">rbc_kwargs</span><span class="p">)</span>
         
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">Agent</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__validate_rbc_instance</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span>
+            <span class="k">pass</span>
 
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="n">rbc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">load_agent</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="o">**</span><span class="n">rbc_kwargs</span><span class="p">)</span>
@@ -1975,21 +2065,40 @@
                 <span class="s1">'rbc must be an Agent instance, an Agent class or the import path of an Agent class, '</span>
                 <span class="sa">f</span><span class="s1">'got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">.'</span>
             <span class="p">)</span>
-        
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">__validate_rbc_instance</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__rbc</span> <span class="o">=</span> <span class="n">rbc</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_follows_env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__shares_env</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span>
+        <span class="n">rbc_env</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_env_is_unwrapped</span> <span class="o">=</span> <span class="n">rbc_env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">rbc_env</span> <span class="ow">is</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rbc_env</span><span class="p">,</span> <span class="s1">'unwrapped'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_env_is_outdated</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__validate_rbc_instance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rbc</span><span class="p">:</span> <span class="n">Agent</span><span class="p">):</span>
         <span class="c1"># The rule baselines read the entity observations of their own environment, not the observations passed</span>
         <span class="c1"># to predict(), so one built on another environment would act on that environment's state.</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">_RuleBaselineAgent</span>
 
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">_RuleBaselineAgent</span><span class="p">)</span> <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">_RuleBaselineAgent</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
+        <span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1"> passed as rbc must be built on the same environment as the agent.'</span><span class="p">)</span>
+
+        <span class="c1"># The actions of the guide pass through the wrappers of the learner's environment. A callable may return an</span>
+        <span class="c1"># object that is not an Agent.</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">Agent</span><span class="p">)</span> <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">_physical_action_units</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+            <span class="n">rbc</span><span class="o">.</span><span class="n">converts_action_units</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">converts_action_units</span>
+        <span class="p">):</span>
+            <span class="n">require_physical_action_units</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
 
 <div class="viewcode-block" id="SACRBC.get_exploration_prediction">
 <a class="viewcode-back" href="../../../api/citylearn.agents.sac.html#citylearn.agents.sac.SACRBC.get_exploration_prediction">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_exploration_prediction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observations</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Return the actions of :attr:`rbc`."""</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_env_is_outdated</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__update_rbc</span><span class="p">()</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rbc</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span></div>
 </div>

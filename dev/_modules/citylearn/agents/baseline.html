@@ -1520,6 +1520,7 @@
 
     <span class="n">ENGINE_CLASS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">type</span><span class="p">]</span> <span class="o">=</span> <span class="n">engines</span><span class="o">.</span><span class="n">NormalTargetPolicy</span>
     <span class="n">DEFINITION_VERSION</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s1">''</span>
+    <span class="n">_physical_action_units</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="c1">#: HVAC behaviours: ``'off'`` sends zero, ``'dataset_demand'`` delivers the dataset demand.</span>
     <span class="n">HVAC_MODES</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'off'</span><span class="p">,</span> <span class="s1">'dataset_demand'</span><span class="p">)</span>
     <span class="n">_HVAC_ACTIONS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'heating_device'</span><span class="p">,</span> <span class="s1">'cooling_device'</span><span class="p">,</span> <span class="s1">'cooling_or_heating_device'</span><span class="p">)</span>
@@ -1530,6 +1531,8 @@
     <span class="c1">#: them out; the layout, and with it the observation names the engine sees, does not change.</span>
     <span class="n">UNREAD_OBSERVATION_GROUPS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">_use_current_step_load</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1"># There is no engine before the constructor builds it, and none in agents that release 3.3 or older saved.</span>
+    <span class="n">_engine</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="c1"># Values the Algorithms configuration layer resolves for every rule policy;</span>
     <span class="c1"># without them the engines fall back to the BAU self-consumption threshold.</span>
     <span class="n">DEFAULT_HYPERPARAMETERS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
@@ -1548,6 +1551,32 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_load_positions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_attached_topology_version</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_start_engine</span><span class="p">()</span>
+
+    <span class="nd">@Agent</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">env</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Assign an environment. The agent starts anew on another one; None detaches it, for example to save it."""</span>
+
+        <span class="c1"># A class of the user can leave out the environment when it is saved.</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">env</span> <span class="ow">is</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">Agent</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">fset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">keep</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_read_environment_layout</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seconds_per_time_step</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">seconds_per_time_step</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">time_step_ratio</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">time_step_ratio</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">episode_tracker</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">episode_tracker</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">random_seed</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">random_seed</span>
+        <span class="c1"># The random streams start anew too, as in a new agent.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'_random_generators'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_seed_action_spaces</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_start_engine</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_start_engine</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Build the engine for :attr:`env` and clear the action history."""</span>
+
         <span class="c1"># Entity-interface envs also accept flat-like action payloads. Keep</span>
         <span class="c1"># agent bookkeeping in flat space so the policy works in both modes.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">observation_space</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">flat_observation_space</span>
@@ -1868,7 +1897,9 @@
 <span class="sd">    action. That is a thermostat that meets the</span>
 <span class="sd">    load without optimisation. The demand is used only in the steps whose ``hvac_mode`` allows that service.</span>
 <span class="sd">    The default, ``None``, is ``'dataset_demand'`` when the environment has HVAC actions, and ``'off'``</span>
-<span class="sd">    without HVAC actions, which keeps the definition and identity of earlier releases there.</span>
+<span class="sd">    without HVAC actions, which keeps the definition and identity of earlier releases there. With ``None``, the agent</span>
+<span class="sd">    chooses again when its `env` is replaced, also if :py:attr:`hvac` was changed in between. Pass the mode here to</span>
+<span class="sd">    keep it.</span>
 
 <span class="sd">    Choose the BAU that ``evaluate_v2()`` uses with the environment's</span>
 <span class="sd">    ``business_as_usual_ev_charge_target`` and ``baseline_version``.</span>
@@ -1884,6 +1915,9 @@
     <span class="n">ENGINE_CLASS</span> <span class="o">=</span> <span class="n">engines</span><span class="o">.</span><span class="n">NormalPolicy</span>
     <span class="n">DEFINITION_VERSION</span> <span class="o">=</span> <span class="s1">'immediate-full-charge-v4'</span>
     <span class="n">_use_current_step_load</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1"># Whether `hvac` was left at None, so that it follows the environment. An agent that an older release saved keeps</span>
+    <span class="c1"># the behaviour that it was saved with.</span>
+    <span class="n">_hvac_follows_environment</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="c1"># NormalPolicy and NormalTargetPolicy read no derived forecast, temporal or flexible-capacity feature and no action</span>
     <span class="c1"># feedback of the chargers and appliances: building these features was the largest part of the BAU sidecar's</span>
     <span class="c1"># observation time (#498). They read the storage action feedback, which stays.</span>
@@ -1893,10 +1927,17 @@
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">CityLearnEnv</span><span class="p">,</span> <span class="n">ev_charge_target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'full'</span><span class="p">,</span> <span class="n">hvac</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
                  <span class="o">**</span><span class="n">hyperparameters</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_hvac_follows_environment</span> <span class="o">=</span> <span class="n">hvac</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">hvac</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hvac_mode_for</span><span class="p">(</span><span class="n">env</span><span class="p">)</span> <span class="k">if</span> <span class="n">hvac</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_hvac</span><span class="p">(</span><span class="n">hvac</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">ENGINE_CLASS</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">DEFINITION_VERSION</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">definition</span><span class="p">(</span><span class="n">ev_charge_target</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hvac</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ev_charge_target</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">ev_charge_target</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="o">**</span><span class="n">hyperparameters</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_start_engine</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hvac_follows_environment</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">hvac</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hvac_mode_for</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">ENGINE_CLASS</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">DEFINITION_VERSION</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">definition</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ev_charge_target</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hvac</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_start_engine</span><span class="p">()</span>
 
 <div class="viewcode-block" id="BusinessAsUsualAgent.definition">
 <a class="viewcode-back" href="../../../api/citylearn.agents.baseline.html#citylearn.agents.baseline.BusinessAsUsualAgent.definition">[docs]</a>
@@ -2335,6 +2376,8 @@
 <span class="sd">    Under the entity interface it returns flat-like zero vectors in</span>
 <span class="sd">    ``env.action_names`` order, which the entity interface accepts.</span>
 <span class="sd">    """</span>
+
+    <span class="n">_physical_action_units</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="ZeroActionAgent.predict">
 <a class="viewcode-back" href="../../../api/citylearn.agents.baseline.html#citylearn.agents.baseline.ZeroActionAgent.predict">[docs]</a>

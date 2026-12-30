@@ -1772,9 +1772,12 @@ that episode.</p>
 <h3>Exported timestamps<a class="headerlink" href="#exported-timestamps" title="Link to this heading"></a></h3>
 <p>Every exported time series has a <code class="docutils literal notranslate"><span class="pre">timestamp</span></code> column. With a calendar file (<code class="docutils literal notranslate"><span class="pre">time_axis.calendar_file</span></code>) it is the
 calendar instant converted to <code class="docutils literal notranslate"><span class="pre">timezone</span></code>, unless <code class="docutils literal notranslate"><span class="pre">start_date</span></code> is passed to <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code>. Otherwise it is built
-from the calendar columns of the data, read as the evaluation window and the calendar observations read them:</p>
+from the calendar columns of the first building in the schema, read as the calendar observations read them:</p>
 <ul class="simple">
-<li><p>The time of day of row 0 of the data is <code class="docutils literal notranslate"><span class="pre">hour</span> <span class="pre">−</span> <span class="pre">1</span></code> hours (hour 1 starts at 00:00), plus <code class="docutils literal notranslate"><span class="pre">minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">seconds</span></code>.</p></li>
+<li><p>The time of day of row 0 of the data is <code class="docutils literal notranslate"><span class="pre">hour</span> <span class="pre">−</span> <span class="pre">1</span></code> hours (hour 1 starts at 00:00), plus <code class="docutils literal notranslate"><span class="pre">minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">seconds</span></code>.
+The file of the building must cover the first simulated row (<code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code>). Data with several
+steps per hour need the <code class="docutils literal notranslate"><span class="pre">minutes</span></code> column if this row lies within an hour. Without it, the export takes the row as
+the start of its hour, while the evaluation window counts back from the start of the next hour.</p></li>
 <li><p>Its date is <code class="docutils literal notranslate"><span class="pre">start_date</span></code> (argument or schema key). Without one, the date comes from the <code class="docutils literal notranslate"><span class="pre">month</span></code> and <code class="docutils literal notranslate"><span class="pre">day_type</span></code>
 columns: if the month changes within 32 days, the first row of the new month is on its first day, otherwise
 the first row is on the first day of its month; the year is the latest up to 2024 in which that date falls on
