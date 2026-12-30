@@ -16,7 +16,7 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.baseline import CityLearnBusinessAsUsualBaselineService
 from citylearn.internal.comparison import configuration_differences, inventory
 from test_market_phase_invariants import _rollout_zero_actions, _write_residual_market_schema
-from private_access import baseline_service
+from private_access import baseline_service, member_pool
 
 BAU_DATASET = 'citylearn_challenge_2023_phase_1'
 OVERRIDES = dict(simulate_power_outage=True, inactive_actions=['electrical_storage'], solar_generation=False)
@@ -212,6 +212,22 @@ def test_business_as_usual_reference_rejects_devices_changed_after_loading():
         env.evaluate_v2()
 
     assert not env.evaluate_v2(include_business_as_usual=False).empty
+
+
+def test_business_as_usual_reference_rejects_changed_devices_of_a_member_that_joins_later():
+    env = CityLearnEnv(
+        'citylearn_three_phase_dynamic_topology_demo', random_seed=0,
+        simulation_start_time_step=998, episode_time_steps=5,
+    )
+    # Building_18 joins at time step 1000.
+    member_pool(env)['Building_18'].pv.nominal_power += 1.0
+    env.reset(seed=0)
+
+    while not env.terminated:
+        env.step([[0.0] * space.shape[0] for space in env.flat_action_space])
+
+    with pytest.raises(ValueError, match='equipment differs .* Building_18/pv: nominal_power'):
+        env.evaluate_v2()
 
 
 def test_business_as_usual_reference_loads_only_the_episode_without_autosizing():

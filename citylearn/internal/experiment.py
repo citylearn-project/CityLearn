@@ -68,10 +68,10 @@ def _schema_file(env, root):
 
 def experiment_manifest(env):
     from citylearn import __version__
-    from citylearn.internal.comparison import context, inventory, native_reference
+    from citylearn.internal.comparison import context, input_root, inventory, native_reference
     from citylearn.agents.baseline import BusinessAsUsualAgent
     schema = env.schema
-    root = Path(schema.get('root_directory') or '.').resolve()
+    root = input_root(env)
     files = {}
     missing = []
     def collect(value):

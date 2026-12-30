@@ -191,6 +191,7 @@ class CityLearnBusinessAsUsualBaselineService:
         from citylearn import __version__
         from citylearn.internal.comparison import (
             configuration_differences, equipment, equipment_differences, inventory, reference_configuration,
+            saved_by_earlier_release,
         )
         # A sidecar of some members and EVs is compared with those members and EVs of the evaluated env.
         loaded = None if selection is None else set(selection[0]) | set(selection[1])
@@ -218,7 +219,9 @@ class CityLearnBusinessAsUsualBaselineService:
         initial_equipment = env._comparison_initial_equipment if loaded is None else {
             key: value for key, value in env._comparison_initial_equipment.items()
             if key.split('/', 1)[0] not in left_out}
-        differences = equipment_differences(initial_equipment, equipment(baseline_env))
+        # An environment that an earlier release saved has no record of the devices of members that join later.
+        reference_equipment = equipment(baseline_env, later_members=not saved_by_earlier_release(env))
+        differences = equipment_differences(initial_equipment, reference_equipment)
         if differences:
             shown = '; '.join(differences[:3]) + ('; ...' if len(differences) > 3 else '')
             raise ValueError(

@@ -3,14 +3,17 @@
 
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
+import shutil
 import numpy as np
 import pytest
 from citylearn.internal.comparison import compare_manifests, compare_exports
 from citylearn.internal.experiment import experiment_manifest
 from citylearn.citylearn import CityLearnEnv
+from citylearn.energy_model import Battery
 from test_deferrable_appliance_integration import _schema_with_deferrable_appliance, _zero_flat_actions
-from private_access import ev_drift_seed
+from private_access import ev_drift_seed, remove_records_of_later_releases
 
 
 def export_run(path, output, *, seed=0, ratio=.8, identity='controller-a'):
@@ -65,6 +68,227 @@ def test_relocated_exports_pair_with_distinct_controller_identity(tmp_path):
     assert 'data_files_sha256' in compare_manifests(manifest,other)['mismatches']
     other=deepcopy(manifest);other['comparison_context']['observation']['interface']='entity'
     assert 'observation' in compare_manifests(manifest,other)['mismatches']
+
+
+def _dataset_schema(dataset):
+    return Path(__file__).resolve().parents[1]/'data'/'datasets'/dataset/'schema.json'
+
+
+def _constructed_run_manifest(schema_path, after_reset=None, **kwargs):
+    env=CityLearnEnv(schema_path, episode_time_steps=kwargs.pop('episode_time_steps',4), random_seed=0, **kwargs)
+    env.reset()
+    if after_reset is not None:
+        after_reset(env)
+    env.set_experiment_identity('controller-a','test-v1',{})
+    while not (env.terminated or env.truncated):
+        env.step([[0.]*space.shape[0] for space in env.flat_action_space])
+    manifest=json.loads(json.dumps(experiment_manifest(env)))
+    env.close()
+    return manifest
+
+
+@pytest.mark.parametrize('dataset, common, changed, mismatch', [
+    ('citylearn_challenge_2022_phase_1',{},{},None),
+    ('citylearn_challenge_2022_phase_1',{'seconds_per_time_step':3600},{'seconds_per_time_step':3600.},None),
+    ('citylearn_challenge_2022_phase_1',{},{'simulate_power_outage':True},'members'),
+    ('citylearn_challenge_2022_phase_1',{},{'solar_generation':False},'equipment_sha256'),
+    ('citylearn_challenge_2022_phase_1',{},{'inactive_observations':['carbon_intensity']},'observation'),
+    ('baeda_3dem',{},{'buildings':[0,1]},'members'),
+    ('baeda_3dem',{},{'buildings':[3,2,1,0]},None),
+    ('citylearn_challenge_2020_climate_zone_1',{'episode_time_steps':[[0,3]]},{'simulation_end_time_step':1000},
+     'equipment_sha256'),
+    # The first rows contain no EV on its way to a charger, so the charger table has fewer features.
+    ('pt_rec_4',{'episode_time_steps':[[0,3]],'interface':'entity'},{'simulation_end_time_step':3},'observation'),
+    ('citylearn_challenge_2022_phase_1',{},{'episode_time_steps':[[0,3]]},None),
+    ('citylearn_challenge_2022_phase_1',{'episode_time_steps':[[0,3]]},{'episode_split_boundary':'disjoint'},
+     'episode_split'),
+    ('citylearn_challenge_2022_phase_1',{'episode_split_boundary':'disjoint'},{'episode_time_steps':[[0,3]]},
+     'episode_split'),
+    ('citylearn_challenge_2022_phase_1',{'episode_split_boundary':'disjoint','episode_time_steps':[[0,3]]},
+     {'episode_time_steps':[[0,3],[4,7]]},'episode_split'),
+    # The same episodes, but only a number of steps counts the departures in the row between two episodes.
+    ('citylearn_challenge_2022_phase_1',{'episode_split_boundary':'disjoint'},
+     {'episode_time_steps':[[0,3],[4,7]]},'episode_split'),
+    ('citylearn_challenge_2022_phase_1',{'episode_split_boundary':'disjoint'},
+     {'simulation_end_time_step':7},None),
+    ('citylearn_challenge_2022_phase_1',{'episode_split_boundary':'disjoint','episode_time_steps':[[0,3],[4,7]]},
+     {'random_episode_split':True},'episode_split'),
+    ('citylearn_challenge_2022_phase_1',{'episode_split_boundary':'disjoint','episode_time_steps':[[0,3],[4,7]]},
+     {'rolling_episode_split':True},'episode_split'),
+    ('citylearn_challenge_2022_phase_1',{'ev_soc_carryover':True},{'episode_time_steps':[[0,3]]},'episode_split'),
+],ids=['same','equal-numbers','outage','no-solar','observations','fewer-buildings','other-order','autosized',
+       'entity-features','shared-list','disjoint','disjoint-list','disjoint-longer-list','disjoint-same-list',
+       'disjoint-fewer-rows','disjoint-random','disjoint-rolling','carryover-list'])
+def test_constructor_arguments_that_change_the_simulation_do_not_pair(dataset, common, changed, mismatch):
+    path=_dataset_schema(dataset)
+    report=compare_manifests(_constructed_run_manifest(path,**common),
+                             _constructed_run_manifest(path,**{**common,**changed}))
+    assert report['status']==('paired' if mismatch is None else 'incompatible'),report
+    assert mismatch is None or mismatch in report['mismatches']
+
+
+def test_an_episode_that_continues_the_ev_soc_of_the_previous_one_pairs_only_with_such_an_episode():
+    def run_next_episode(env):
+        while not env.terminated:
+            env.step([[0.]*space.shape[0] for space in env.action_space])
+        env.reset()
+
+    path = _dataset_schema('citylearn_challenge_2022_phase_1')
+    # The second episode starts at row 3. It continues an episode that ends there.
+    continued, also_continued, separate = (
+        _constructed_run_manifest(
+            path, after_reset=run_next_episode, ev_soc_carryover=True, episode_time_steps=[first, [3, 6]],
+        )
+        for first in ([0, 3], [1, 3], [0, 2])
+    )
+    assert compare_manifests(continued, also_continued)['status'] == 'paired'
+    assert compare_manifests(continued, separate)['mismatches'] == ['episode_split']
+
+
+def test_a_changed_device_of_a_member_that_joins_later_does_not_pair():
+    # Building_18, the last of 18 buildings, joins at time step 1000.
+    path = _dataset_schema('citylearn_three_phase_dynamic_topology_demo')
+    manifests = [
+        _constructed_run_manifest(path, simulation_start_time_step=998, solar_generation=[True]*17 + [has_pv])
+        for has_pv in (True, False)
+    ]
+    assert compare_manifests(*manifests)['mismatches'] == ['equipment_sha256']
+
+
+def test_a_relocated_run_with_a_pv_that_is_sized_from_a_weather_file_pairs(tmp_path, monkeypatch):
+    pytest.importorskip('PySAM')
+    pytest.importorskip('torch')
+    source = _dataset_schema('ca_alameda_county_neighborhood')
+    schema = json.loads(source.read_text(encoding='utf-8'))
+    name, building = next(iter(schema['buildings'].items()))
+    schema['buildings'] = {name: building}
+    sizing = building['pv']['autosize_attributes']
+    # Without a roof area, the size of the PV has no limit, which its metadata record as infinity.
+    del sizing['roof_area']
+    files = [building['energy_simulation'], building['weather'], sizing['epw_filepath'],
+             building['dynamics']['attributes']['filename']]
+    source_folder = source.parent
+    monkeypatch.chdir(tmp_path)
+
+    for folder in ('first', 'second'):
+        Path(folder).mkdir()
+        (Path(folder)/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
+        for file in files:
+            shutil.copy(source_folder/file, folder)
+
+    manifest = _constructed_run_manifest(tmp_path/'first'/'schema.json')
+    absolute_weather = {**building, 'weather': str(tmp_path/'second'/building['weather'])}
+    epw = str(tmp_path/'second'/sizing['epw_filepath'])
+    # Windows ignores the case of a path and accepts both separators.
+    epw_spellings = [epw, epw.replace(os.sep, '/').upper()] if os.name == 'nt' else [epw]
+    absolute_epw = [
+        {**building, 'pv': {**building['pv'], 'autosize_attributes': {**sizing, 'epw_filepath': spelling}}}
+        for spelling in epw_spellings
+    ]
+
+    for source, arguments in (
+        (Path('second')/'schema.json', {}),
+        ({**schema, 'root_directory': 'second'}, {}),
+        ({**schema, 'buildings': {name: absolute_weather}}, {'root_directory': tmp_path/'second'}),
+        *(({**schema, 'buildings': {name: changed}, 'root_directory': 'second'}, {}) for changed in absolute_epw),
+        (tmp_path/'first'/'schema.json', {'root_directory': 'second'}),
+    ):
+        # The working directory changes after loading.
+        report = compare_manifests(manifest, _constructed_run_manifest(
+            source, after_reset=lambda env: monkeypatch.chdir(source_folder), **arguments))
+        monkeypatch.chdir(tmp_path)
+        assert report['status'] == 'paired', report
+
+
+def test_the_data_of_building_objects_are_missing_evidence():
+    path = _dataset_schema('citylearn_challenge_2022_phase_1')
+    buildings = CityLearnEnv(path, episode_time_steps=4, random_seed=0).buildings
+    buildings[0].energy_simulation.non_shiftable_load = 2*np.array(buildings[0].energy_simulation.non_shiftable_load)
+    report = compare_manifests(_constructed_run_manifest(path), _constructed_run_manifest(path, buildings=buildings))
+    assert (report['status'], report['missing_evidence']) == ('unknown', ['members'])
+
+
+def test_a_device_that_records_an_object_is_missing_evidence(monkeypatch):
+    path = _dataset_schema('citylearn_challenge_2022_phase_1')
+    get_metadata = Battery.get_metadata
+
+    class Curve:
+        def __eq__(self, other):
+            return isinstance(other, Curve)
+
+    def evaluate(env):
+        # The reference is built from the same class, so its devices are equal.
+        env.step([[0.]*space.shape[0] for space in env.action_space])
+        assert not env.evaluate_v2().empty
+
+    monkeypatch.setattr(Battery, 'get_metadata', lambda self: {**get_metadata(self), 'curve': Curve()})
+    report = compare_manifests(*(_constructed_run_manifest(path, after_reset=evaluate) for _ in range(2)))
+    assert (report['status'], report['missing_evidence']) == ('unknown', ['equipment_sha256'])
+
+
+@pytest.mark.parametrize('numbers, status', [
+    (([0, 1], [-0.0, 1.0]), 'paired'),
+    ((0.25, 0.5), 'incompatible'),
+    # A float cannot represent the second number of these pairs.
+    ((2**53, 2**53 + 1), 'incompatible'),
+    ((2**1024, 2**1024 + 1), 'incompatible'),
+], ids=['equal', 'fractions', 'large', 'larger-than-a-float'])
+def test_numbers_that_a_device_records_are_compared_exactly(monkeypatch, numbers, status):
+    path = _dataset_schema('citylearn_challenge_2022_phase_1')
+    get_metadata = Battery.get_metadata
+    manifests = []
+
+    for number in numbers:
+        metadata = {'user_parameter': number}
+        monkeypatch.setattr(Battery, 'get_metadata', lambda self: {**get_metadata(self), **metadata})
+        manifests.append(_constructed_run_manifest(path))
+
+    assert compare_manifests(*manifests)['status'] == status
+
+
+@pytest.mark.parametrize('dataset', [
+    'citylearn_challenge_2022_phase_1', 'citylearn_three_phase_dynamic_topology_demo',
+])
+def test_a_run_of_an_environment_that_an_earlier_release_saved_is_missing_evidence(dataset):
+    def evaluate(env):
+        remove_records_of_later_releases(env)
+        env.step([[0.]*space.shape[0] for space in env.flat_action_space])
+        assert not env.evaluate_v2().empty
+
+    path = _dataset_schema(dataset)
+    saved, new = (_constructed_run_manifest(path, after_reset=after_reset) for after_reset in (evaluate, None))
+    for other in (saved, new):
+        report = compare_manifests(saved, other)
+        assert report['status'] == 'unknown', report
+        assert report['missing_evidence'] == ['active_observations', 'equipment_sha256', 'members']
+
+
+@pytest.mark.parametrize('sides', [(0,), (1,), (0, 1)])
+def test_manifests_that_lack_the_new_records_are_unknown(sides):
+    manifest = _constructed_run_manifest(_dataset_schema('citylearn_challenge_2022_phase_1'))
+    manifests = [manifest, deepcopy(manifest)]
+
+    for side in sides:
+        context = manifests[side]['comparison_context']
+        del context['members'], context['equipment_sha256'], context['episode_split']
+        del context['observation']['active_observations']
+
+    report = compare_manifests(*manifests)
+    assert report['status'] == 'unknown'
+    assert report['missing_evidence'] == ['active_observations', 'episode_split', 'equipment_sha256', 'members']
+    manifests[0]['comparison_context']['observation']['interface'] = 'entity'
+    assert compare_manifests(*manifests)['mismatches'] == ['observation']
+
+
+def test_a_controller_that_reads_fewer_observations_after_reset_still_pairs():
+    def read_no_carbon_intensity(env):
+        for building in env.buildings:
+            building.observation_metadata={**building.observation_metadata,'carbon_intensity':False}
+
+    path=_dataset_schema('citylearn_challenge_2022_phase_1')
+    report=compare_manifests(_constructed_run_manifest(path),
+                             _constructed_run_manifest(path,after_reset=read_no_carbon_intensity))
+    assert report['status']=='paired',report
 
 
 def test_schema_hash_depends_on_content_not_on_dataset_folder(tmp_path):
