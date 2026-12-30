@@ -1883,63 +1883,6 @@ with the learner, and the remaining keyword arguments go to the baseline:</p>
 the hour-based controllers of <code class="docutils literal notranslate"><span class="pre">citylearn.agents.rbc</span></code> (<code class="docutils literal notranslate"><span class="pre">BasicRBC</span></code>,
 <code class="docutils literal notranslate"><span class="pre">OptimizedRBC</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicBatteryRBC</span></code>). The baselines of <code class="docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code>,
 <code class="docutils literal notranslate"><span class="pre">ZeroActionAgent</span></code> included, and the random <code class="docutils literal notranslate"><span class="pre">Agent</span></code> work with both interfaces.</p>
-<p>The baselines of <code class="docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code> and the default schedules of
-<code class="docutils literal notranslate"><span class="pre">BasicRBC</span></code>, <code class="docutils literal notranslate"><span class="pre">OptimizedRBC</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicBatteryRBC</span></code> and
-<code class="docutils literal notranslate"><span class="pre">BasicElectricVehicleRBC_ReferenceController</span></code> return actions in the units of
-<code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code>, where 0 leaves a battery idle. These wrappers read 0 as the
-lower bound of an action, which is full discharge for a battery:
-<code class="docutils literal notranslate"><span class="pre">NormalizedActionWrapper</span></code>, <code class="docutils literal notranslate"><span class="pre">NormalizedSpaceWrapper</span></code>, <code class="docutils literal notranslate"><span class="pre">DiscreteActionWrapper</span></code>,
-<code class="docutils literal notranslate"><span class="pre">DiscreteSpaceWrapper</span></code>, <code class="docutils literal notranslate"><span class="pre">TabularQLearningActionWrapper</span></code> and
-<code class="docutils literal notranslate"><span class="pre">TabularQLearningWrapper</span></code>. The controllers therefore raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on an
-environment with such a wrapper, also as the guide of <code class="docutils literal notranslate"><span class="pre">SACRBC</span></code> or <code class="docutils literal notranslate"><span class="pre">MARLISARBC</span></code>.
-The check has these exceptions:</p>
-<ul class="simple">
-<li><p>The normalizing wrappers are accepted where the bounds of every action are 0
-and 1, or both 0, because they then leave the actions as they are.</p></li>
-<li><p>An <code class="docutils literal notranslate"><span class="pre">action_map</span></code> that you pass to <code class="docutils literal notranslate"><span class="pre">HourRBC</span></code> or its subclasses can hold
-normalized values for <code class="docutils literal notranslate"><span class="pre">NormalizedActionWrapper</span></code>.</p></li>
-<li><p>A subclass that converts its actions for the wrapper itself sets the class
-attribute <code class="docutils literal notranslate"><span class="pre">converts_action_units</span> <span class="pre">=</span> <span class="pre">True</span></code>, which turns the check off. If a
-subclass of <code class="docutils literal notranslate"><span class="pre">SACRBC</span></code> converts the actions of its guide, set the attribute
-there and build the guide on <code class="docutils literal notranslate"><span class="pre">env.unwrapped</span></code>, as in the example below. For
-<code class="docutils literal notranslate"><span class="pre">MARLISARBC</span></code>, convert the actions in a subclass of the guide, because
-<code class="docutils literal notranslate"><span class="pre">MARLISA</span></code> predicts the demand of the buildings from the actions before the
-learner returns them.</p></li>
-<li><p>A wrapper of your own that converts actions, and every wrapper inside it, is
-not checked, because your wrapper can restore the units. CityLearn recognizes
-it if it is a <code class="docutils literal notranslate"><span class="pre">gymnasium.ActionWrapper</span></code>, if it changes the values of
-<code class="docutils literal notranslate"><span class="pre">action_space</span></code>, or if it has its own <code class="docutils literal notranslate"><span class="pre">step()</span></code> and <code class="docutils literal notranslate"><span class="pre">action_space</span></code>. A wrapper
-that converts the actions in <code class="docutils literal notranslate"><span class="pre">step()</span></code> must therefore state the action space
-that it accepts. A subclass of one of the wrappers above is recognized if it
-replaces <code class="docutils literal notranslate"><span class="pre">action()</span></code>, or <code class="docutils literal notranslate"><span class="pre">step()</span></code> and <code class="docutils literal notranslate"><span class="pre">action_space</span></code>.</p></li>
-<li><p>An hour-based controller that was saved with CityLearn 3.10.3 or older is not
-checked. Build it again.</p></li>
-</ul>
-<p>This learner scales the actions of its guide to the range from 0 to 1, which
-<code class="docutils literal notranslate"><span class="pre">NormalizedSpaceWrapper</span></code> expects:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBCBasicPolicy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.sac</span><span class="w"> </span><span class="kn">import</span> <span class="n">SACRBC</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.wrappers</span><span class="w"> </span><span class="kn">import</span> <span class="n">NormalizedSpaceWrapper</span>
-
-<span class="k">class</span><span class="w"> </span><span class="nc">ScaledGuideSACRBC</span><span class="p">(</span><span class="n">SACRBC</span><span class="p">):</span>
-    <span class="n">converts_action_units</span> <span class="o">=</span> <span class="kc">True</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_exploration_prediction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observations</span><span class="p">):</span>
-        <span class="n">actions</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_exploration_prediction</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span>
-        <span class="n">spaces</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">action_space</span>
-        <span class="k">return</span> <span class="p">[((</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">-</span> <span class="n">s</span><span class="o">.</span><span class="n">low</span><span class="p">)</span><span class="o">/</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">high</span> <span class="o">-</span> <span class="n">s</span><span class="o">.</span><span class="n">low</span><span class="p">))</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">actions</span><span class="p">,</span> <span class="n">spaces</span><span class="p">)]</span>
-
-<span class="n">env</span> <span class="o">=</span> <span class="n">NormalizedSpaceWrapper</span><span class="p">(</span><span class="n">CityLearnEnv</span><span class="p">(</span><span class="s1">'citylearn_challenge_2022_phase_1'</span><span class="p">,</span> <span class="n">central_agent</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
-<span class="n">agent</span> <span class="o">=</span> <span class="n">ScaledGuideSACRBC</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">rbc</span><span class="o">=</span><span class="n">RBCBasicPolicy</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">))</span>
-</pre></div>
-</div>
-<p>The baselines of <code class="docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code> read the state of their own
-environment, so they can guide a learner behind any wrapper. The hour-based
-controllers read the hour from the observations of the learner. They are
-therefore no guide for this example, because <code class="docutils literal notranslate"><span class="pre">NormalizedSpaceWrapper</span></code> also
-changes the observations. Behind <code class="docutils literal notranslate"><span class="pre">NormalizedActionWrapper</span></code> alone they work.</p>
 </section>
 <section id="automatic-bau-evaluation">
 <h3>Automatic BAU evaluation<a class="headerlink" href="#automatic-bau-evaluation" title="Link to this heading"></a></h3>

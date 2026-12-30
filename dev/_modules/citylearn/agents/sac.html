@@ -1472,7 +1472,7 @@
     <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.optional_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_dependency</span>
     <span class="k">raise</span> <span class="n">missing_dependency</span><span class="p">(</span><span class="s1">'SAC'</span><span class="p">,</span> <span class="s1">'PyTorch'</span><span class="p">,</span> <span class="s1">'rl'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span><span class="p">,</span> <span class="n">require_physical_action_units</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.rbc</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBC</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.rlc</span><span class="w"> </span><span class="kn">import</span> <span class="n">RLC</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
@@ -1909,11 +1909,6 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">SACRBC</span><span class="p">(</span><span class="n">SAC</span><span class="p">):</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""Uses a rule-based controller to select actions during exploration before using :py:class:`citylearn.agents.sac.SAC`.</span>
 
-<span class="sd">    If a wrapper of `env` rescales the actions, the baselines of :py:mod:`citylearn.agents.baseline` and the default</span>
-<span class="sd">    schedules of the hour-based controllers raise a `ValueError`. Other controllers are not checked and must return the</span>
-<span class="sd">    actions that the wrapper expects. A subclass of the learner can convert the actions of its controller, as</span>
-<span class="sd">    `docs/baselines.md` shows.</span>
-
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    env: CityLearnEnv</span>
@@ -2052,7 +2047,7 @@
             <span class="n">rbc</span> <span class="o">=</span> <span class="n">RBC</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="o">**</span><span class="n">rbc_kwargs</span><span class="p">)</span>
         
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">Agent</span><span class="p">):</span>
-            <span class="k">pass</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__validate_rbc_instance</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span>
 
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="n">rbc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">load_agent</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="o">**</span><span class="n">rbc_kwargs</span><span class="p">)</span>
@@ -2065,8 +2060,7 @@
                 <span class="s1">'rbc must be an Agent instance, an Agent class or the import path of an Agent class, '</span>
                 <span class="sa">f</span><span class="s1">'got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">.'</span>
             <span class="p">)</span>
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">__validate_rbc_instance</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span>
+        
         <span class="bp">self</span><span class="o">.</span><span class="n">__rbc</span> <span class="o">=</span> <span class="n">rbc</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_rbc_follows_env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__shares_env</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span>
         <span class="n">rbc_env</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -2078,19 +2072,8 @@
         <span class="c1"># to predict(), so one built on another environment would act on that environment's state.</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">_RuleBaselineAgent</span>
 
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">_RuleBaselineAgent</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span>
-        <span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">_RuleBaselineAgent</span><span class="p">)</span> <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1"> passed as rbc must be built on the same environment as the agent.'</span><span class="p">)</span>
-
-        <span class="c1"># The actions of the guide pass through the wrappers of the learner's environment. A callable may return an</span>
-        <span class="c1"># object that is not an Agent.</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rbc</span><span class="p">,</span> <span class="n">Agent</span><span class="p">)</span> <span class="ow">and</span> <span class="n">rbc</span><span class="o">.</span><span class="n">_physical_action_units</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
-            <span class="n">rbc</span><span class="o">.</span><span class="n">converts_action_units</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">converts_action_units</span>
-        <span class="p">):</span>
-            <span class="n">require_physical_action_units</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">rbc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
 
 <div class="viewcode-block" id="SACRBC.get_exploration_prediction">
 <a class="viewcode-back" href="../../../api/citylearn.agents.sac.html#citylearn.agents.sac.SACRBC.get_exploration_prediction">[docs]</a>

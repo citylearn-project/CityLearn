@@ -1522,13 +1522,6 @@ centralized history has a single <code class="docutils literal notranslate"><spa
 <dd><p>Building(s) metadata.</p>
 </dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="citylearn.agents.base.Agent.converts_action_units">
-<span class="sig-name descname"><span class="pre">converts_action_units</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></em><a class="headerlink" href="#citylearn.agents.base.Agent.converts_action_units" title="Link to this definition"></a></dt>
-<dd><p>Set to True in a subclass that converts its actions, or those of its guide, to the units that the wrappers of
-its environment expect.</p>
-</dd></dl>
-
 <dl class="py property">
 <dt class="sig sig-object py" id="citylearn.agents.base.Agent.env">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">env</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv" title="citylearn.citylearn.CityLearnEnv"><span class="pre">CityLearnEnv</span></a></em><a class="headerlink" href="#citylearn.agents.base.Agent.env" title="Link to this definition"></a></dt>
@@ -1696,12 +1689,6 @@ business-as-usual baseline that charges EVs, starts deferrables, and controls BE
 <dt class="sig sig-object py" id="citylearn.agents.base.require_flat_interface">
 <span class="sig-prename descclassname"><span class="pre">citylearn.agents.base.</span></span><span class="sig-name descname"><span class="pre">require_flat_interface</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">env</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agent_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/agents/base.html#require_flat_interface"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.agents.base.require_flat_interface" title="Link to this definition"></a></dt>
 <dd><p>Raise a clear error for agents that read flat observation vectors.</p>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="citylearn.agents.base.require_physical_action_units">
-<span class="sig-prename descclassname"><span class="pre">citylearn.agents.base.</span></span><span class="sig-name descname"><span class="pre">require_physical_action_units</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">env</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agent_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/citylearn/agents/base.html#require_physical_action_units"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.agents.base.require_physical_action_units" title="Link to this definition"></a></dt>
-<dd><p>Raise a clear error when a wrapper of <cite>env</cite> changes the meaning of actions in the units of <cite>CityLearnEnv</cite>.</p>
 </dd></dl>
 
 </section>

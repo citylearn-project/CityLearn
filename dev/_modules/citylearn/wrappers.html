@@ -1847,12 +1847,6 @@
 <span class="sd">        space only changes with the building set, active observations and robustness configuration.</span>
 <span class="sd">        """</span>
 
-        <span class="n">robustness</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">,</span> <span class="s1">'_robustness_service'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">robustness</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">robustness</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
-            <span class="c1"># An own cache, so that the space with the events stays the same object while they are disabled.</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nominal_observation_space</span><span class="p">()</span>
-
         <span class="n">key</span> <span class="o">=</span> <span class="n">_observation_space_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="p">)</span>
         <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_normalized_observation_space_cache'</span><span class="p">)</span>
 
@@ -2724,78 +2718,6 @@
 </div>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_converts_actions_in_own_way</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">Env</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Return whether the wrapper `env` can convert actions in a way that CityLearn does not know.</span>
-
-<span class="sd">    This is a wrapper of the user: an `ActionWrapper`, a subclass of a CityLearn wrapper with its own `action()` or</span>
-<span class="sd">    with its own `step()` and action space, or a `gymnasium.Wrapper` that changes the action space or states one and</span>
-<span class="sd">    has its own `step()`.</span>
-<span class="sd">    """</span>
-
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">_GymActionWrapper</span><span class="p">):</span>
-        <span class="n">wrapper</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
-        <span class="n">known</span> <span class="o">=</span> <span class="p">(</span><span class="n">NormalizedActionWrapper</span><span class="p">,</span> <span class="n">DiscreteActionWrapper</span><span class="p">,</span> <span class="n">TabularQLearningActionWrapper</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">action</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="n">k</span><span class="o">.</span><span class="n">action</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">known</span><span class="p">]</span> <span class="ow">or</span> <span class="p">(</span>
-            <span class="n">wrapper</span><span class="o">.</span><span class="n">step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_GymActionWrapper</span><span class="o">.</span><span class="n">step</span> <span class="ow">and</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">action_space</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="n">k</span><span class="o">.</span><span class="n">action_space</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">known</span><span class="p">]</span>
-        <span class="p">)</span>
-
-    <span class="c1"># Gymnasium 0.28 compares MultiDiscrete spaces of different lengths by broadcasting, so the shapes come first.</span>
-    <span class="n">space</span><span class="p">,</span> <span class="n">inner_space</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="p">[(</span><span class="n">s</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">e</span><span class="o">.</span><span class="n">action_space</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">action_space</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="n">e</span><span class="o">.</span><span class="n">action_space</span>
-        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">env</span><span class="p">)</span>
-    <span class="p">]</span>
-    <span class="c1"># The space can have the values of the inner one and another meaning, for example 0 to 1 with 0 as idle.</span>
-    <span class="n">states_space</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">action_space</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_GymWrapper</span><span class="o">.</span><span class="n">action_space</span> <span class="ow">or</span> <span class="n">env</span><span class="o">.</span><span class="n">_action_space</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-    <span class="c1"># The `step()` of these classes of Gymnasium passes the actions on.</span>
-    <span class="n">has_own_step</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">step</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_GymWrapper</span><span class="o">.</span><span class="n">step</span><span class="p">,</span> <span class="n">_GymObservationWrapper</span><span class="o">.</span><span class="n">step</span><span class="p">,</span> <span class="n">_GymRewardWrapper</span><span class="o">.</span><span class="n">step</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">space</span> <span class="o">!=</span> <span class="n">inner_space</span> <span class="ow">or</span> <span class="p">(</span><span class="n">states_space</span> <span class="ow">and</span> <span class="n">has_own_step</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_idle_actions</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">Env</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Return the action of each agent, as `env` expects it, that is closest to requesting nothing from its devices.</span>
-
-<span class="sd">    Zero is this action only in the units of `CityLearnEnv`. The normalising and discretising wrappers map 0 to</span>
-<span class="sd">    the lower bound, which is full discharge for a battery. The bins of a discretising wrapper can miss zero, so</span>
-<span class="sd">    its closest bin is used. Behind a wrapper of the user that converts actions, the meaning of zero is unknown and the</span>
-<span class="sd">    number of actions can differ from the inner environment. Zeros are used there.</span>
-<span class="sd">    """</span>
-
-    <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span> <span class="ow">or</span> <span class="n">_converts_actions_in_own_way</span><span class="p">(</span><span class="n">env</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">spaces</span><span class="o">.</span><span class="n">Discrete</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">action_space</span>
-        <span class="p">]</span>
-
-    <span class="n">actions</span> <span class="o">=</span> <span class="n">_idle_actions</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">env</span><span class="p">)</span>
-
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">NormalizedActionWrapper</span><span class="p">):</span>
-        <span class="c1"># NormalizedActionWrapper.action() multiplies by the float32 `high - low`, so this divides by the same value.</span>
-        <span class="c1"># The result is a np.float64, because NumPy 2 multiplies a Python float with a float32 in float32.</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="p">[</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="n">a</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">low</span><span class="p">))</span><span class="o">/</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="n">high</span> <span class="o">-</span> <span class="n">low</span><span class="p">)</span> <span class="k">if</span> <span class="n">high</span> <span class="o">&gt;</span> <span class="n">low</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">low</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">high</span><span class="p">)</span>
-            <span class="p">]</span>
-            <span class="k">for</span> <span class="n">values</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">actions</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">action_space</span><span class="p">)</span>
-        <span class="p">]</span>
-
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">DiscreteActionWrapper</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="p">[</span>
-                <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">action_grid</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">,</span> <span class="n">d</span><span class="o">.</span><span class="n">n</span><span class="p">)</span> <span class="o">-</span> <span class="n">a</span><span class="p">)))</span>
-                <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">low</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">high</span><span class="p">,</span> <span class="n">ds</span><span class="p">)</span>
-            <span class="p">]</span>
-            <span class="k">for</span> <span class="n">values</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">ds</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">actions</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">action_space</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">action_space</span><span class="p">)</span>
-        <span class="p">]</span>
-
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">TabularQLearningActionWrapper</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ravel_multi_index</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="p">[</span><span class="n">d</span><span class="o">.</span><span class="n">n</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">s</span><span class="p">]))]</span> <span class="k">for</span> <span class="n">values</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">actions</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">action_space</span><span class="p">)</span>
-        <span class="p">]</span>
-
-    <span class="k">return</span> <span class="n">actions</span>
-
-
 <div class="viewcode-block" id="RLlibMultiAgentActionWrapper">
 <a class="viewcode-back" href="../../api/citylearn.wrappers.html#citylearn.wrappers.RLlibMultiAgentActionWrapper">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RLlibMultiAgentActionWrapper</span><span class="p">(</span><span class="n">ActionWrapper</span><span class="p">):</span>
@@ -2839,11 +2761,13 @@
         <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Unknown agent id(s) in action mapping: </span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s1">.'</span><span class="p">)</span>
         <span class="n">parsed</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="n">idle</span> <span class="o">=</span> <span class="n">_idle_actions</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">actions</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">agent_spaces</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">agent_spaces</span><span class="p">)):</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">space</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">agent_spaces</span><span class="p">):</span>
             <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'agent_</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">'</span>
             <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">actions</span><span class="p">:</span>
-                <span class="n">parsed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">idle</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">spaces</span><span class="o">.</span><span class="n">Discrete</span><span class="p">):</span>
+                    <span class="n">parsed</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="mi">0</span><span class="p">])</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">parsed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">space</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">space</span><span class="o">.</span><span class="n">dtype</span> <span class="ow">or</span> <span class="s1">'float32'</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
                 <span class="k">continue</span>
             <span class="n">raw</span> <span class="o">=</span> <span class="n">actions</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>

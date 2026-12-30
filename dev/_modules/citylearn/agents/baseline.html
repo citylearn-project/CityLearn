@@ -1520,7 +1520,6 @@
 
     <span class="n">ENGINE_CLASS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">type</span><span class="p">]</span> <span class="o">=</span> <span class="n">engines</span><span class="o">.</span><span class="n">NormalTargetPolicy</span>
     <span class="n">DEFINITION_VERSION</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s1">''</span>
-    <span class="n">_physical_action_units</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="c1">#: HVAC behaviours: ``'off'`` sends zero, ``'dataset_demand'`` delivers the dataset demand.</span>
     <span class="n">HVAC_MODES</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'off'</span><span class="p">,</span> <span class="s1">'dataset_demand'</span><span class="p">)</span>
     <span class="n">_HVAC_ACTIONS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'heating_device'</span><span class="p">,</span> <span class="s1">'cooling_device'</span><span class="p">,</span> <span class="s1">'cooling_or_heating_device'</span><span class="p">)</span>
@@ -2376,8 +2375,6 @@
 <span class="sd">    Under the entity interface it returns flat-like zero vectors in</span>
 <span class="sd">    ``env.action_names`` order, which the entity interface accepts.</span>
 <span class="sd">    """</span>
-
-    <span class="n">_physical_action_units</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="ZeroActionAgent.predict">
 <a class="viewcode-back" href="../../../api/citylearn.agents.baseline.html#citylearn.agents.baseline.ZeroActionAgent.predict">[docs]</a>
