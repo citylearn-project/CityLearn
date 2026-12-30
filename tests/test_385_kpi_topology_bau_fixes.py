@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,6 +23,10 @@ pytest.importorskip("gymnasium")
 from citylearn.agents.baseline import BusinessAsUsualAgent, RBCBasicPolicy
 from citylearn.citylearn import CityLearnEnv
 from citylearn.internal import kpi_equipment
+from citylearn.internal.evaluation_window import (
+    _step_start_seconds_array,
+    compute_evaluation_window_control_records,
+)
 from citylearn.reward_function import MultiBuildingRewardFunction
 from private_access import kpi_service, member_pool
 
@@ -464,6 +469,488 @@ def test_issue_514_evaluation_window_masks_absent_dynamic_topology_intervals(tmp
         assert avg_kw == pytest.approx(4.0, abs=1e-4)
     finally:
         env.close()
+
+
+@pytest.mark.parametrize("end, repeated_hour, events", [
+    (1024, None, None),
+    (1024, 990, None),
+    (1072, None, [("remove_member", "Building_1", 990), ("add_member", "Building_18", 1024)]),
+], ids=["join", "join-after-the-repeated-hour", "gap-without-members"])
+def test_district_evaluation_window_does_not_depend_on_the_building_order(tmp_path, end, repeated_hour, events):
+    """The series of Building_18 repeat one row, with one hour, until it joins at 15:00."""
+    data = pd.read_csv(DYNAMIC_DEMO_SCHEMA.parent / "Building_1.csv")
+
+    if repeated_hour is not None:
+        data.loc[:repeated_hour - 1, "hour"] = data["hour"] % 24 + 1
+
+    data.to_csv(tmp_path / "Building_1.csv", index=False)
+    kpis = []
+
+    for order in (["Building_1", "Building_18"], ["Building_18", "Building_1"]):
+        schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+        schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+        schema["evaluation_window"] = {"enabled": True, "start": "16:00", "end": "19:00"}
+        schema["buildings"]["Building_1"]["energy_simulation"] = str(tmp_path / "Building_1.csv")
+        schema["buildings"] = {name: schema["buildings"][name] for name in order}
+
+        if events is not None:
+            schema["topology_events"] = [
+                {"id": operation, "operation": operation, "target_member_id": member, "time_step": time_step}
+                for operation, member, time_step in events
+            ]
+
+        env = CityLearnEnv(
+            schema, simulation_start_time_step=976, simulation_end_time_step=end, episode_time_steps=end - 975,
+            random_seed=0,
+        )
+        env.reset()
+
+        while not env.terminated:
+            env.step(_zero_entity_actions(env))
+
+        table = env.evaluate_v2(include_business_as_usual=False)
+        kpis.append([_kpi_value(table, cost_function, level="district", name="District") for cost_function in (
+            "district_energy_grid_window_average_power_control_kw", "district_ev_window_net_exchange_control_kwh",
+        )])
+
+        if order[0] == "Building_1":
+            # Hour 17 starts at 16:00. Steps without a member count with 0 kW.
+            net = np.asarray(env.net_electricity_consumption[:env.time_step], dtype="float64")
+            expected_kw = float(net[data["hour"].iloc[976:976 + net.size].isin([17, 18, 19])].mean())
+
+        env.close()
+
+    assert kpis[0][0] == pytest.approx(expected_kw, rel=1e-6)
+    assert kpis[1] == pytest.approx(kpis[0], rel=1e-6)
+
+
+def _clock_times(seconds):
+    return [f"{int(s) // 3600:02d}:{int(s) % 3600 // 60:02d}:{int(s) % 60:02d}" for s in seconds]
+
+
+@pytest.mark.parametrize("step_seconds, clock, steps, expected", [
+    (900, {"hour": [16, 16, 17, 17, 17, 17]}, 5, ["15:30:00", "15:45:00", "16:00:00", "16:15:00", "16:30:00"]),
+    (900, {"hour": [16, 17, 17]}, 1, ["15:45:00"]),
+    (900, {"hour": [16, 16, 16, 16, 17]}, 5, ["15:00:00", "15:15:00", "15:30:00", "15:45:00", "16:00:00"]),
+    (900, {"hour": [24, 0, 1, 1, 1, 1]}, 3, ["23:30:00", "23:45:00", "00:00:00"]),
+    (900, {"hour": [16, 16, np.nan, 17]}, 2, ["15:00:00", "15:15:00"]),
+    (900, {"hour": [2] * 8 + [3]}, 9, ["01:00:00", "01:15:00", "01:30:00", "01:45:00"] * 2 + ["02:00:00"]),
+    (
+        900, {"hour": [1] * 4 + [2] * 8 + [3]}, 13,
+        [f"{hour:02d}:{minute:02d}:00" for hour in (0, 1, 1) for minute in (0, 15, 30, 45)] + ["02:00:00"],
+    ),
+    (900, {"hour": [16, 16, 17], "seconds": [0, 0, 0]}, 3, ["15:30:00", "15:45:00", "16:00:00"]),
+    (420, {"hour": [1] * 9 + [2]}, 10, [f"00:{7 * step:02d}:00" for step in range(9)] + ["01:00:00"]),
+    (900, {"hour": [16, 16, 17, 18], "mode": "compress"}, 4, ["15:00:00", "15:15:00", "16:00:00", "17:00:00"]),
+    (15, {"hour": [16] * 6, "minutes": [30, 30, 31, 31, 31, 31]}, 3, ["15:30:30", "15:30:45", "15:31:00"]),
+    (15, {"hour": [16] * 6, "minutes": [30, 30, 31]}, 3, ["15:30:30", "15:30:45", "15:31:00"]),
+    (15, {"hour": [16] * 5, "minutes": [60, 60, 0, 0, 1]}, 3, ["15:00:00", "15:00:15", "15:00:30"]),
+], ids=[
+    "starts-at-15:30", "one-step", "starts-at-15:00", "hours-0-and-24", "missing-hour-after-the-episode",
+    "starts-with-the-repeated-hour", "repeated-hour-in-autumn", "seconds-without-minutes",
+    "steps-of-7-minutes", "compress", "minutes", "fewer-minutes-than-hours", "minutes-0-and-60",
+])
+def test_window_clock_counts_the_steps_of_an_hour_or_minute(step_seconds, clock, steps, expected):
+    series = {name: np.asarray(values, dtype="float64") for name, values in clock.items() if name != "mode"}
+    building = SimpleNamespace(energy_simulation=SimpleNamespace(**series))
+    env = SimpleNamespace(seconds_per_time_step=step_seconds, time_step_ratio_mode=clock.get("mode", "reject"))
+    actual = _step_start_seconds_array(env, {}, steps, reference_building=building)
+    assert _clock_times(actual) == expected
+
+
+@pytest.mark.parametrize("dataset, columns", [
+    ("pt_rec_4", ["hour"]),
+    ("citylearn_three_phase_electrical_service_demo_15s_parquet", ["hour", "minutes"]),
+])
+def test_window_clock_equals_the_exported_timestamps_without_the_finer_calendar_columns(dataset, columns):
+    pytest.importorskip("pyarrow")
+    schema_path = DYNAMIC_DEMO_SCHEMA.parents[1] / dataset / "schema.json"
+
+    for start in (0, 1, 2, 7):
+        env = CityLearnEnv(
+            str(schema_path), simulation_start_time_step=start, simulation_end_time_step=start + 9, random_seed=0,
+        )
+        first = datetime.fromisoformat(env._get_iso_timestamp())
+        expected = [(first + timedelta(seconds=env.seconds_per_time_step * step)).time() for step in range(8)]
+        series = {column: getattr(env.buildings[0].energy_simulation, column) for column in columns}
+        building = SimpleNamespace(energy_simulation=SimpleNamespace(**series))
+        actual = _step_start_seconds_array(env, {}, 8, reference_building=building)
+        assert [(datetime.min + timedelta(seconds=float(seconds))).time() for seconds in actual] == expected
+        env.close()
+
+
+def test_window_reads_the_hours_of_the_data_when_steps_are_compressed():
+    """A step of 15 minutes reads one hour of the data, from its start. Building_18 joins at step 26, at 15:00."""
+    schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+    schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+    env = CityLearnEnv(
+        schema, simulation_start_time_step=974, simulation_end_time_step=1072, seconds_per_time_step=900,
+        time_step_ratio_mode="compress", evaluation_window={"enabled": True, "start": "15:00", "end": "15:15"},
+        random_seed=0,
+    )
+    env.reset()
+
+    while not env.terminated:
+        env.step(_zero_entity_actions(env))
+
+    building = member_pool(env)["Building_18"]
+    hour_of_day = np.asarray(building.energy_simulation.hour[26:env.time_step]) - 1
+    net = np.asarray(building.net_electricity_consumption[26:env.time_step], dtype="float64")
+    assert hour_of_day[0] == 15
+    actual = _kpi_value(
+        env.evaluate_v2(include_business_as_usual=False), "building_energy_grid_window_average_power_control_kw",
+        level="building", name="Building_18",
+    )
+    assert actual == pytest.approx(net[hour_of_day == 15].mean() / 0.25, rel=1e-6)
+    env.close()
+
+
+def _community_clocks(env, hours, members, expected):
+    """Return the window clock of a community, which must be the same for both orders of the buildings.
+
+    `members` holds for each building its first step, the step after its last one, and the first and the last row of its
+    file, or `None` for all rows. The other rows repeat the first or the last row of the file. Hour 16 starts at 15:00.
+    """
+    steps = np.arange(len(expected.split()))
+    items = []
+
+    for start, end, rows in members.values():
+        first, last = rows or (0, len(hours) - 1)
+        # The episode starts at row 5 of the loaded data.
+        simulation = SimpleNamespace(
+            hour=np.asarray(hours)[np.clip(np.arange(len(hours)), first, last)], start_time_step=5,
+            first_data_row=rows and first + 5, last_data_row=rows and last + 5,
+        )
+        items.append((SimpleNamespace(energy_simulation=simulation), (steps >= start) & (steps < end)))
+
+    clocks = [_clock_times(_step_start_seconds_array(env, {}, steps.size, members=m)) for m in (items, items[::-1])]
+    assert clocks[0] == clocks[1]
+    return clocks[0]
+
+
+@pytest.mark.parametrize("step_seconds, hours, members, expected", [
+    (3600, [3, 4, 5, 6, 7], {"A": (2, 5, (2, 4))}, "02:00 03:00 04:00 05:00 06:00"),
+    (3600, [5, 6, 7, 8, 9], {"A": (0, 3, (0, 2))}, "04:00 05:00 06:00 07:00 08:00"),
+    (3600, [5, 6, 7, 8, 9], {"A": (0, 5, (0, 1))}, "04:00 05:00 06:00 07:00 08:00"),
+    (3600, [5, 6, 7, 8, 9], {"A": (0, 5, (0, 1)), "B": (0, 5, None)}, "04:00 05:00 06:00 07:00 08:00"),
+    (3600, [1, 3, 4], {"A": (1, 2, None)}, "00:00 02:00 03:00"),
+    (3600, [2, 2, 3], {"A": (0, 1, (0, 0)), "B": (0, 2, None)}, "01:00 01:00 02:00"),
+    (900, [16] * 3 + [17] * 4, {"A": (0, 7, None), "B": (2, 7, (2, 6))}, "15:15 15:30 15:45 16:00 16:15 16:30 16:45"),
+    (900, [16] * 2 + [17] * 4, {"A": (0, 3, (0, 2)), "B": (3, 6, (3, 5))}, "15:30 15:45 16:00 16:15 16:30 16:45"),
+    (900, [16] + [17] * 4 + [18], {"A": (0, 2, (0, 1)), "B": (3, 6, (3, 5))}, "15:45 16:00 16:15 16:30 16:45 17:00"),
+    (900, [24] * 2 + [1] * 4 + [2], {"A": (3, 6, (3, 6))}, "23:30 23:45 00:00 00:15 00:30 00:45"),
+    (900, [16] * 4, {"A": (0, 2, (0, 1)), "B": (2, 4, (2, 3))}, "15:00 15:15 15:30 15:45"),
+    (900, [16] * 4, {"A": (0, 1, (0, 0)), "B": (2, 4, (2, 3))}, "15:00 15:15 15:30 15:45"),
+    (900, [16] * 2 + [17] * 4, {"A": (0, 3, (0, 2)), "B": (4, 6, (4, 5))}, "15:30 15:45 16:00 16:15 16:30 16:45"),
+    (
+        900, [2] * 8 + [3], {"A": (0, 3, (0, 2)), "B": (3, 9, (3, 8))},
+        "01:00 01:15 01:30 01:45 01:00 01:15 01:30 01:45 02:00",
+    ),
+], ids=[
+    "file-starts-at-the-join", "file-ends-at-the-leave", "file-ends-before-the-leave",
+    "file-ends-before-the-one-of-another-building", "joins-after-the-skipped-hour", "leaves-in-the-repeated-hour",
+    "joins-within-the-first-hour", "joins-in-the-last-hour", "steps-without-a-building", "starts-on-the-day-before",
+    "no-start-of-an-hour", "no-start-of-an-hour-and-a-gap", "joins-within-an-hour-after-a-gap",
+    "joins-in-the-repeated-hour",
+])
+def test_community_window_clock_equals_the_complete_hours(step_seconds, hours, members, expected):
+    env = SimpleNamespace(seconds_per_time_step=step_seconds, time_step_ratio_mode="reject")
+    assert _community_clocks(env, hours, members, expected) == [f"{time}:00" for time in expected.split()]
+
+
+@pytest.mark.parametrize("rows, expected", [
+    (None, "16:00 17:00 18:00 19:00 20:00"), ((0, 0), "16:00 16:15 16:30 19:00 20:00"),
+], ids=["a-file-covers-the-steps-without-a-building", "no-file-covers-them"])
+def test_community_window_clock_reads_the_hours_of_the_data_when_steps_are_compressed(rows, expected):
+    """A step of 15 minutes reads one hour of the data."""
+    env = SimpleNamespace(seconds_per_time_step=900, time_step_ratio_mode="compress")
+    members = {"A": (0, 1, rows), "B": (3, 5, (3, 4))}
+    assert _community_clocks(env, [17, 18, 19, 20, 21], members, expected) == [f"{t}:00" for t in expected.split()]
+
+
+@pytest.mark.parametrize("step_seconds, members, expected", [
+    (3600, {"A": (0, 2, None, [5, 6, 6, 6]), "B": (2, 4, None, [7, 7, 7, 8])}, "04:00 05:00 06:00 07:00"),
+    (900, {"A": (0, 4, None, [17] * 4), "B": (0, 2, (0, 1), [17] * 4, [0, 15, 15, 15])}, "16:00 16:15 16:30 16:45"),
+    (900, {"A": (0, 2, (0, 1), [17] * 4), "B": (2, 4, (2, 3), [17] * 4, [30, 30, 30, 45])}, "16:00 16:15 16:30 16:45"),
+    (3600, {"A": (0, 4, None, [1, 2, 2, 3]), "B": (0, 2, (0, 1), [1, 2, 2, 2], [0] * 4)}, "00:00 01:00 01:00 02:00"),
+    (900, {"A": (0, 3, None, [17] * 3), "B": (1, 2, (1, 1), [17] * 3, [30] * 3)}, "16:15 16:30 16:45"),
+    (900, {"A": (0, 2, None, [17] * 2), "B": (0, 1, None, [17] * 2, [30, 45])}, "16:30 16:45"),
+    (900, {"A": (0, 2, None, [17] * 2), "B": (0, 2, None, [17] * 2, [30, 45])}, "16:30 16:45"),
+    (30, {"A": (0, 2, None, [17] * 2), "B": (0, 2, None, [17] * 2, [45] * 2)}, "16:45:00 16:45:30"),
+    (30, {"A": (0, 3, None, [17] * 3), "B": (1, 2, (1, 1), [17] * 3, [45] * 3)}, "16:44:30 16:45:00 16:45:30"),
+    (420, {"A": (0, 3, None, [17, 17, 18]), "B": (0, 3, None, [17, 17, 18], [50, 57, 4])}, "16:50 16:57 17:04"),
+], ids=[
+    "repeated-rows-in-complete-files", "building-with-minutes-leaves", "building-with-minutes-joins",
+    "hour-occurs-twice-after-the-minutes", "hours-without-their-start", "building-with-minutes-is-inactive",
+    "two-active-buildings", "minutes-without-their-start", "minutes-for-one-step", "steps-of-seven-minutes",
+])
+def test_community_window_clock_reads_the_finest_time_and_then_the_active_building(step_seconds, members, expected):
+    """Each building has its first step, the step after its last one, the rows of its file, its hours and minutes."""
+    expected = [f"{time}:00"[:8] for time in expected.split()]
+    index = np.arange(len(expected))
+    env = SimpleNamespace(seconds_per_time_step=step_seconds, time_step_ratio_mode="reject")
+    items = []
+
+    for start, end, rows, *columns in members.values():
+        first, last = rows or (None, None)
+        series = dict(zip(("hour", "minutes"), columns), first_data_row=first, last_data_row=last)
+        items.append((SimpleNamespace(energy_simulation=SimpleNamespace(**series)), (index >= start) & (index < end)))
+
+    for order in (items, items[::-1]):
+        assert _clock_times(_step_start_seconds_array(env, {}, len(expected), members=order)) == expected
+
+
+@pytest.mark.parametrize("order, topology_events, has_one_clock", [
+    (("Building_3", "Building_1", "Building_2"), [], False),
+    (("Building_3", "Building_1", "Building_2"), [{
+        "id": "remove", "operation": "remove_asset", "target_member_id": "Building_1", "target_asset_type": "pv",
+        "target_asset_id": "pv", "time_step": 1010,
+    }], False),
+    (("Building_3", "Building_1", "Building_2"), [
+        {"id": "leave", "operation": "remove_member", "target_member_id": "Building_3", "time_step": 500},
+    ], False),
+    (("Building_1", "Building_2", "Building_3"), [
+        {"id": "leave", "operation": "remove_member", "target_member_id": "Building_3", "time_step": 1010},
+    ], True),
+], ids=["no-event", "asset-event", "left-before-the-simulation", "leaves-in-the-episode"])
+def test_window_rows_share_one_clock_only_if_a_member_changes(
+    tmp_path, order, topology_events, has_one_clock,
+):
+    """The clocks of Building_2 and Building_3 are one hour ahead, as they can be without dynamic topology."""
+    schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+    schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+    schema["buildings"] = {name: schema["buildings"][name] for name in order}
+    schema["topology_events"] = topology_events
+
+    for name in ("Building_2", "Building_3"):
+        data = pd.read_csv(DYNAMIC_DEMO_SCHEMA.parent / f"{name}.csv")
+        data["hour"] = data["hour"] % 24 + 1
+        data.to_csv(tmp_path / f"{name}.csv", index=False)
+        schema["buildings"][name]["energy_simulation"] = str(tmp_path / f"{name}.csv")
+
+    env = CityLearnEnv(
+        schema, simulation_start_time_step=976, simulation_end_time_step=1047, random_seed=0,
+        evaluation_window={"enabled": True, "start": "16:00", "end": "19:00"},
+    )
+    env.reset()
+
+    while not env.terminated:
+        env.step(_zero_entity_actions(env))
+
+    table = env.evaluate_v2(include_business_as_usual=False)
+
+    # The district takes the clock of the first building that is a member, and so do all rows that share one clock.
+    first = env.buildings[0]
+    for level, name, item, building in (
+        ("district", "District", env, first), *(("building", b.name, b, b) for b in env.buildings),
+    ):
+        net = np.asarray(item.net_electricity_consumption[:env.time_step], dtype="float64")
+        clock = first if has_one_clock else building
+        in_window = np.isin(clock.energy_simulation.hour[:env.time_step], (17, 18, 19))
+        assert _kpi_value(
+            table, f"{level}_energy_grid_window_average_power_control_kw", level=level, name=name,
+        ) == pytest.approx(net[in_window].mean(), rel=1e-6)
+
+    env.close()
+
+
+def test_window_rows_of_a_run_and_of_its_reference_have_the_same_clock(tmp_path):
+    """The evaluated run loads the whole simulation, and its business-as-usual reference only the episode.
+
+    The file of Building_18 starts at its join, before the episode. Its clock is one hour ahead.
+    """
+    schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+    schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+    schema["buildings"] = {
+        name: {**schema["buildings"][name], "chargers": {}} for name in ("Building_1", "Building_18")
+    }
+    schema["topology_events"] = [
+        {"id": "join", "operation": "add_member", "target_member_id": "Building_18", "time_step": 1000},
+    ]
+    data = pd.read_csv(DYNAMIC_DEMO_SCHEMA.parent / "Building_18.csv")
+    data["hour"] = data["hour"] % 24 + 1
+    data.to_csv(tmp_path / "Building_18.csv", index=False)
+    schema["buildings"]["Building_18"]["energy_simulation"] = str(tmp_path / "Building_18.csv")
+    env = CityLearnEnv(
+        schema, simulation_start_time_step=950, simulation_end_time_step=1150, episode_time_steps=[[1010, 1081]],
+        random_seed=0, evaluation_window={"enabled": True, "start": "16:00", "end": "19:00"},
+    )
+    agent = BusinessAsUsualAgent(env)
+    observations, _ = env.reset()
+
+    while not env.terminated:
+        observations, *_ = env.step(agent.predict(observations))
+
+    table = env.evaluate_v2()
+
+    for level, name in (("district", "District"), ("building", "Building_1"), ("building", "Building_18")):
+        cost_function = f"{level}_energy_grid_window_average_power_delta_to_business_as_usual_kw"
+        assert _kpi_value(table, cost_function, level=level, name=name) == pytest.approx(0.0, abs=1e-6)
+
+    env.close()
+
+
+def test_window_has_no_clock_without_a_building_or_a_row_of_its_file():
+    env = SimpleNamespace(seconds_per_time_step=3600, buildings=[])
+    simulation = SimpleNamespace(hour=[16, 16, 16], first_data_row=0, last_data_row=-1)
+    assert _step_start_seconds_array(env, {}, 3) is None
+    assert _step_start_seconds_array(
+        env, {}, 3, reference_building=SimpleNamespace(energy_simulation=simulation),
+    ) is None
+
+
+@pytest.mark.parametrize("window, rows", [
+    ((0, 1100), (1000, 1100)), ((976, 1024), (24, 48)), ((1010, 1024), (None, None)), ((0, 990), (0, -1)),
+], ids=["whole-membership", "joins-later", "joined-before", "joins-after-the-window"])
+def test_loader_records_the_rows_that_a_member_file_covers(window, rows):
+    """The file of Building_18 starts at its join, at step 1000. The other files are complete."""
+    env = CityLearnEnv(
+        str(DYNAMIC_DEMO_SCHEMA), simulation_start_time_step=window[0], simulation_end_time_step=window[1],
+        random_seed=0,
+    )
+    simulation = member_pool(env)["Building_18"].energy_simulation
+    assert (simulation.first_data_row, simulation.last_data_row) == rows
+    simulation = member_pool(env)["Building_1"].energy_simulation
+    assert (simulation.first_data_row, simulation.last_data_row) == (None, None)
+    env.close()
+
+
+def test_window_clock_goes_on_after_the_file_of_the_only_building_ends(tmp_path):
+    """The file of Building_1 ends at 17:00 in the second episode. Building_2 has a complete file and joins later."""
+    data = pd.read_csv(DYNAMIC_DEMO_SCHEMA.parent / "Building_1.csv")
+    data.iloc[:43].to_csv(tmp_path / "Building_1.csv", index=False)
+    schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+    schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+    schema["buildings"] = {name: schema["buildings"][name] for name in ("Building_1", "Building_2")}
+    schema["buildings"]["Building_1"]["energy_simulation"] = str(tmp_path / "Building_1.csv")
+    schema["buildings"]["Building_2"]["include"] = False
+    schema["topology_events"] = [
+        {"id": "join", "operation": "add_member", "target_member_id": "Building_2", "time_step": 100},
+    ]
+    env = CityLearnEnv(
+        schema, episode_time_steps=[[0, 23], [24, 71]], random_seed=0,
+        evaluation_window={"enabled": True, "start": "16:00", "end": "19:00"},
+    )
+
+    for start in (0, 24):
+        env.reset()
+
+        while not env.terminated:
+            env.step(_zero_entity_actions(env))
+
+        net = np.asarray(env.net_electricity_consumption[:env.time_step], dtype="float64")
+        in_window = data["hour"].iloc[start:start + net.size].isin([17, 18, 19])
+        table = env.evaluate_v2(include_business_as_usual=False)
+
+        for level, name, cost_function in (
+            ("district", "District", "district_energy_grid_window_average_power_control_kw"),
+            ("building", "Building_1", "building_energy_grid_window_average_power_control_kw"),
+        ):
+            assert _kpi_value(table, cost_function, level=level, name=name) == pytest.approx(
+                net[in_window].mean(), rel=1e-6,
+            )
+
+    env.close()
+
+
+@pytest.mark.parametrize("order, topology_events", [
+    (("Building_1", "Building_2"), []),
+    (("Building_2", "Building_1"), []),
+    (("Building_2", "Building_1"), [
+        {"id": "leave", "operation": "remove_member", "target_member_id": "Building_2", "time_step": 0},
+    ]),
+], ids=["complete-file-last", "complete-file-first", "complete-file-of-an-earlier-member"])
+def test_window_clock_reads_another_file_after_the_file_of_a_building_ends(tmp_path, order, topology_events):
+    """Building_1 stays, and its file covers the first day. One hour is skipped in the next night.
+
+    The batteries make the consumption of Building_1 vary after its file ends.
+    """
+    data = {name: pd.read_csv(DYNAMIC_DEMO_SCHEMA.parent / f"{name}.csv") for name in order}
+    data["Building_1"] = data["Building_1"].iloc[:24]
+    data["Building_2"].loc[26:, "hour"] = data["Building_2"]["hour"] % 24 + 1
+    schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+    schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+    schema["buildings"] = {name: schema["buildings"][name] for name in order}
+    schema["topology_events"] = topology_events
+
+    for name in order:
+        data[name].to_csv(tmp_path / f"{name}.csv", index=False)
+        schema["buildings"][name]["energy_simulation"] = str(tmp_path / f"{name}.csv")
+
+    env = CityLearnEnv(
+        schema, episode_time_steps=72, random_seed=0,
+        evaluation_window={"enabled": True, "start": "16:00", "end": "19:00"},
+    )
+    env.reset()
+
+    while not env.terminated:
+        actions = _zero_entity_actions(env)
+        storage = env.entity_specs["actions"]["building"]["features"].index("electrical_storage")
+        actions["tables"]["building"][:, storage] = 0.1 if env.time_step % 24 < 18 else -0.1
+        env.step(actions)
+
+    in_window = data["Building_2"]["hour"].iloc[:env.time_step].isin([17, 18, 19])
+    table = env.evaluate_v2(include_business_as_usual=False)
+
+    for level, name, item in (("district", "District", env), *(("building", b.name, b) for b in env.buildings)):
+        net = np.asarray(item.net_electricity_consumption[:env.time_step], dtype="float64")
+        assert _kpi_value(
+            table, f"{level}_energy_grid_window_average_power_control_kw", level=level, name=name,
+        ) == pytest.approx(net[in_window].mean(), rel=1e-6)
+
+    env.close()
+
+
+def test_community_window_clock_reads_the_calendar_at_steps_without_a_building():
+    """The clocks go back in the second hour."""
+    start = datetime(2023, 10, 29, tzinfo=timezone.utc)
+    axis = SimpleNamespace(utc=[start], timezone="Europe/Lisbon", at=lambda step: start + timedelta(hours=step))
+    building = SimpleNamespace(energy_simulation=SimpleNamespace(hour=[2, 2, 2]))
+    env = SimpleNamespace(seconds_per_time_step=3600, _time_axis=axis)
+    actual = _step_start_seconds_array(env, {}, 3, members=[(building, np.array([True, False, False]))])
+    assert _clock_times(actual) == ["01:00:00", "01:00:00", "02:00:00"]
+
+
+def test_district_window_has_no_weight_without_buildings():
+    """The window rows are undefined, although a building that never joins has hours in the window."""
+    building = SimpleNamespace(energy_simulation=SimpleNamespace(hour=[16, 17, 18]))
+    env = SimpleNamespace(
+        seconds_per_time_step=3600, topology_mode="dynamic", _all_buildings=[building], time_step=3,
+        net_electricity_consumption=[0.0] * 3,
+        _evaluation_window_parsed={"enabled": True, "start_seconds": 16 * 3600, "end_seconds": 19 * 3600},
+    )
+    rows = compute_evaluation_window_control_records(SimpleNamespace(env=env), kpi_buildings=[], building_windows={})
+    assert [(row["name"], row["value"]) for row in rows] == [("District", None)] * 2
+
+
+def test_district_window_is_undefined_if_the_only_member_left_before_the_episode():
+    """The data of the building go on, so the district had 0 kW in the window."""
+    schema = json.loads(DYNAMIC_DEMO_SCHEMA.read_text(encoding="utf-8"))
+    schema["root_directory"] = str(DYNAMIC_DEMO_SCHEMA.parent)
+    schema["buildings"] = {"Building_1": schema["buildings"]["Building_1"]}
+    schema["topology_events"] = [
+        {"id": "leave", "operation": "remove_member", "target_member_id": "Building_1", "time_step": 24},
+    ]
+    env = CityLearnEnv(
+        schema, simulation_start_time_step=0, simulation_end_time_step=48, episode_time_steps=25, random_seed=0,
+        evaluation_window={"enabled": True, "start": "16:00", "end": "19:00"},
+    )
+    values = []
+
+    for _ in range(2):
+        env.reset()
+
+        while not env.terminated:
+            env.step(_zero_entity_actions(env))
+
+        values.append(_kpi_value(
+            env.evaluate_v2(include_business_as_usual=False),
+            "district_energy_grid_window_average_power_control_kw", level="district", name="District",
+        ))
+
+    env.close()
+    assert np.isfinite(values[0])
+    assert np.isnan(values[1])
 
 
 def test_issue_514_pv_curtailment_alignment_and_non_finite_safety():
