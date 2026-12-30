@@ -2128,3 +2128,42 @@ def test_postfix_blind_audit_float32_and_edge_invariants(tmp_path):
         while not env_sm.terminated:
             env_sm.step([[], []])
         assert audit_sm.finish()["status"] == "pass"
+
+
+@pytest.mark.parametrize("bid_levels", [1, 2])
+def test_buyer_with_an_import_price_below_the_export_price_takes_the_grid(tmp_path, bid_levels):
+    """A buy bid was raised to the export price, so the buyer paid 0.08 EUR/kWh for energy that costs it 0.03."""
+
+    schema = _write_synthetic_p2p_dataset(
+        tmp_path,
+        building_specs=[{"name": name, "load_kwh": 2.0, "pv_nominal_power_kw": 0.0} for name in ("Buyer", "Seller")],
+        n_steps=2,
+        community_market={
+            "enabled": True,
+            "type": "uniform_double_auction",
+            "attributes": {"bid_levels": bid_levels, "grid_export_price": 0.08, "max_bid_quantity_kwh": 2.0},
+        },
+        prices=[0.30, 0.30, 0.30],
+    )
+    pricing = pd.read_csv(tmp_path / "pricing.csv")
+    pricing[:] = 0.03
+    pricing.to_csv(tmp_path / "cheap.csv", index=False)
+    schema["buildings"]["Buyer"]["pricing"] = "cheap.csv"
+    env = CityLearnEnv(schema)
+    try:
+        env.reset()
+
+        # The buyer accepts the highest price it can state, and the seller the lowest.
+        bids = {"Buyer": {"quantity": 1.0, "price": 1.0}, "Seller": {"quantity": -1.0, "price": 0.0}}
+        actions = [
+            [bids[building.name]["price" if "price" in action else "quantity"] for action in names]
+            for building, names in zip(env.buildings, env.action_names)
+        ]
+        observations, *_ = env.step(actions)
+        cleared = [o[n.index("market_cleared_quantity_kwh")] for o, n in zip(observations, env.observation_names)]
+        assert cleared == pytest.approx([0.0, 0.0])
+
+        env.step(actions)
+        assert env.buildings[0].net_electricity_consumption_cost[1] == pytest.approx(2.0 * 0.03)
+    finally:
+        env.close()

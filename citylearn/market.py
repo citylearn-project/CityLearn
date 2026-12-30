@@ -1016,6 +1016,9 @@ class CityLearnCommunityMarketService:
                 q_norm = float(np.clip(float(bid_actions.get(f'market_bid_quantity_{level}', 0.0)), -1.0, 1.0))
                 p_norm = float(np.clip(float(bid_actions.get(f'market_bid_price_{level}', 0.0)), 0.0, 1.0))
                 decoded.append((q_norm * scale, float(grid_export_price) + p_norm * spread))
+        if grid_import_price < grid_export_price:
+            # No buyer pays more than the grid charges it.
+            decoded = [(qty, float(grid_import_price) if qty > 0.0 else price) for qty, price in decoded]
         return decoded
 
     def clear_next_time_step(self, bid_actions_by_building: Mapping[str, Optional[Mapping[str, float]]]) -> Optional[MarketClearingResult]:

@@ -41,8 +41,9 @@ at that one price. If the buyers want more than the sellers offer, every seller
 sells all that it offered, and the buyers share that energy in proportion to
 their bids; the reverse holds when the sellers offer more. A building never
 trades with itself. Because a bid price lies between the grid prices of the
-building, no buyer pays more than its grid import price, and no seller receives
-less than the grid export price.
+building, a building that bids alone never buys above its grid import price or
+sells below the grid export price. If its import price is below the export
+price, it can only sell, because the grid is cheaper than any seller.
 
 **A contract is a promise, not energy.** The devices do what the controller
 commands, whatever the contract says. A building that sold 2 kWh but exports
@@ -54,7 +55,10 @@ export price.
 are added up before the auction: at each price, the members' orders that stand
 at that price offset each other. After the time step, the gaps between the
 contracts and the real flows of the members are balanced inside the team
-first, and only the rest goes to the grid.
+first, and only the rest goes to the grid. The energy inside a team has one
+price, halfway between the mean import price and the mean export price of its
+members. A member can therefore pay more than its own import price or, when
+import prices are below the export price, receive less than the export price.
 
 ## In the schema
 
@@ -82,7 +86,7 @@ adds to the schema of `citylearn_challenge_2022_phase_all_plus_evs`:
 | `type` | The kind of sharing. `"uniform_double_auction"` is the auction that this page describes. |
 | `price_step` | The step between two possible prices, in EUR/kWh. The default is 0.01. |
 | `bid_levels` | The number of price and quantity pairs in the bid of each building. The default is 1. |
-| `grid_export_price` | What the grid pays for exports, in EUR/kWh, and the lowest price of a bid. The default is 0. |
+| `grid_export_price` | What the grid pays for exports, in EUR/kWh, and the lowest price of the auction. The default is 0. |
 | `participants` | Teams of buildings that bid as one, for example `{"team_a": ["Building_1", "Building_2"]}`. By default each building bids alone. |
 | `max_bid_quantity_kwh` | The energy of a bid of 1, in kWh. By default CityLearn sets it for each building from the most energy that the building can exchange with the grid in one time step. |
 
@@ -102,7 +106,7 @@ With `bid_levels` at 1, each building has two more actions:
 | Action | What it does |
 |---|---|
 | `market_bid_quantity` | From -1 to 1. A positive value buys and a negative value sells. CityLearn multiplies it by `max_bid_quantity_kwh` of the building. |
-| `market_bid_price` | From 0 to 1. 0 is the grid export price and 1 the grid import price of the next time step. For a buyer it is the highest price it accepts, and for a seller the lowest. |
+| `market_bid_price` | From 0 to 1. 0 is the grid export price and 1 the grid import price of the next time step. For a buyer it is the highest price it accepts, and for a seller the lowest. The price of a buy bid is never above the import price, also when that is below the export price. |
 
 With `bid_levels` above 1, the pairs are numbered, `market_bid_quantity_1`,
 `market_bid_price_1` and so on, and make a curve: for example, one price for
