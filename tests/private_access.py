@@ -73,6 +73,12 @@ def ev_drift_seed(env):
     return env._ev_drift_seed
 
 
+def remove_attributes(agent, *names):
+    """Remove attributes from an agent, as in one that a release without them saved."""
+    for name in names:
+        vars(agent).pop(name, None)
+
+
 def charging_constraints_state(building):
     return building._charging_constraints_state
 
