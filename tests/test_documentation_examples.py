@@ -6,8 +6,11 @@
 import ast
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import shutil
+import textwrap
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -576,12 +579,16 @@ def test_entry_page_cards_point_to_pages_and_icons_that_exist():
     assert cards >= 40
 
 
-@pytest.mark.parametrize("name", ["pv-storage-flow", "ev-service-window"])
+@pytest.mark.parametrize("name", ["pv-storage-flow", "ev-service-window", "mobility-modes-architecture"])
 def test_feature_diagrams(name):
     path = ROOT / "assets/images" / (name + ".svg")
     svg = ET.parse(path).getroot()
     assert svg.find("{http://www.w3.org/2000/svg}title") is not None
-    page = {"pv-storage-flow": "feature_batteries", "ev-service-window": "feature_electric_vehicles"}[name]
+    page = {
+        "pv-storage-flow": "feature_batteries",
+        "ev-service-window": "feature_electric_vehicles",
+        "mobility-modes-architecture": "mobility_modes",
+    }[name]
     assert f"../assets/images/{name}.svg" in (ROOT / "docs" / f"{page}.md").read_text(encoding="utf-8")
 
 
@@ -986,6 +993,110 @@ def test_read_kpis_page_shows_what_the_example_prints(monkeypatch, tmp_path, cap
     assert "literalinclude:: ../../../examples/read_kpis.py" in page
     assert "literalinclude:: ../../../examples/read_kpis.out" in page
     assert all(f"``{name}``" in page for name in ROWS_TO_READ)
+
+
+def test_mobility_modes_examples_run_without_sumo(monkeypatch, tmp_path, capsys):
+    page = (ROOT / "docs/mobility_modes.md").read_text(encoding="utf-8")
+    charger_files, recorded, _ = python_blocks(ROOT / "docs/mobility_modes.md")
+    monkeypatch.chdir(tmp_path)
+
+    exec(compile(charger_files, "mobility_modes.md", "exec"), {})
+    printed = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert len(printed) == 8
+    assert all(0 < int(hours) <= 167 and float(energy_kwh) > 0.0 for _, hours, _, energy_kwh, _ in printed)
+
+    recorded_part = page.split("\n## Live SUMO coupling\n")[0]
+    stops, battery = re.findall(r"^```xml\n(.*?)^```", recorded_part, re.M | re.S)
+    (tmp_path / "stops.xml").write_text(stops, encoding="utf-8")
+    (tmp_path / "battery.xml").write_text(battery, encoding="utf-8")
+    scope = {}
+    exec(compile(recorded, "mobility_modes.md", "exec"), scope)
+    documented = re.search(r"```text\n(electric_vehicle_charger_state.*?)```", page, re.S).group(1)
+    assert (tmp_path / "charger_depot.csv").read_text(encoding="utf-8").startswith(documented)
+    values = scope["kpis"].query("name == 'District'").set_index("cost_function")["value"]
+    assert values["district_ev_energy_accounting_unserved_trip_energy_kwh"] == 0.0
+    assert values["district_ev_total_charge_kwh"] > 0.0
+
+
+def test_mobility_modes_page_shows_the_sumo_example():
+    page = (ROOT / "docs/mobility_modes.md").read_text(encoding="utf-8")
+    source = (ROOT / "examples/sumo_mobility.py").read_text(encoding="utf-8")
+    assert (ROOT / "examples/sumo_mobility.out").read_text(encoding="utf-8") in page
+    provider = re.search(r"^class SumoParking:.*?(?=^\S)", source, re.M | re.S).group(0)
+    live = python_blocks(ROOT / "docs/mobility_modes.md")[2]
+    assert provider in live
+    compile(live, "mobility_modes.md", "exec")
+
+
+def _sumo_program():
+    """Path of the ``sumo`` program. Skips the test when SUMO or ``traci`` is missing."""
+    pytest.importorskip("traci", reason="the live EV mobility example needs the sumo extra")
+    from sumolib import checkBinary
+
+    program = shutil.which(checkBinary("sumo"))
+    if program is None:
+        pytest.skip("the live EV mobility example needs SUMO")
+    return Path(program)
+
+
+def test_sumo_example_prints_what_the_page_shows(monkeypatch, tmp_path, capsys):
+    def printed():
+        # TraCI prints these lines while SUMO is still starting, so they depend on the computer.
+        waiting = (" Retrying in ", "Could not connect to TraCI server at ")
+        return "".join(line for line in capsys.readouterr().out.splitlines(True) if not line.startswith(waiting))
+
+    _sumo_program()
+    from examples.sumo_mobility import SCENARIO, run
+
+    monkeypatch.chdir(tmp_path)
+    run()
+    assert printed() == (ROOT / "examples/sumo_mobility.out").read_text(encoding="utf-8")
+
+    # The live example of the page runs on the scenario of the script, whose vehicle the page shows.
+    page = (ROOT / "docs/mobility_modes.md").read_text(encoding="utf-8")
+    assert textwrap.indent(SCENARIO["trips.rou.xml"], "   ") in page
+    monkeypatch.syspath_prepend(str(ROOT / "examples"))
+    exec(re.search(r'python -c "(import sumo_mobility; .*)"', page).group(1), {})
+    live = python_blocks(ROOT / "docs/mobility_modes.md")[2]
+    exec(compile(live, "mobility_modes.md", "exec"), {})
+    assert printed() == page.split(live)[1].split("```text\n")[1].split("```")[0]
+
+
+def test_mobility_provider_example_releases_the_vehicle_when_its_charging_ends(monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(_sumo_program().parent), prepend=os.pathsep)
+    from citylearn.data import DataSet
+    from examples.sumo_mobility import CAPACITY_WH, DATASET, EV, LEAVE_SOC, START_WH, STEPS, write_scenario
+
+    # The files that the page asks for: a scenario with the vehicle EV_1, and a schema with its external charger.
+    monkeypatch.chdir(tmp_path)
+    write_scenario(tmp_path)
+    trips = tmp_path / "trips.rou.xml"
+    trips.write_text(trips.read_text(encoding="utf-8").replace(EV, "EV_1"), encoding="utf-8")
+    schema = DataSet().get_schema(DATASET)
+    schema["simulation_end_time_step"] = STEPS
+    schema["buildings"] = {"Building_1": schema["buildings"]["Building_1"]}
+    schema["buildings"]["Building_1"]["chargers"]["charger_1_1"]["charger_simulation"] = {"source": "external"}
+    battery = {"capacity": CAPACITY_WH / 1000, "nominal_power": 50, "initial_soc": START_WH / CAPACITY_WH}
+    schema["electric_vehicles_def"] = {
+        "EV_1": {"external": True, "battery": {"type": "citylearn.energy_model.Battery", "attributes": battery}}
+    }
+    (tmp_path / "schema.json").write_text(json.dumps(schema, default=str), encoding="utf-8")
+
+    released_at_s = []
+
+    def release(connection, soc, ac_kwh):
+        if soc >= LEAVE_SOC and not released_at_s:
+            released_at_s.append(connection.simulation.getTime())
+            connection.vehicle.resume("EV_1")
+
+    (example,) = python_blocks(ROOT / "docs/mobility_provider.md")
+    assert 'SumoParking("scenario.sumocfg", report)' in example
+    scope = {"release": release}
+    exec(compile(example.replace('.sumocfg", report)', '.sumocfg", release)'), "mobility_provider.md", "exec"), scope)
+    env = scope["env"]
+    energy_kwh = env.buildings[0].electric_vehicle_chargers[0].electricity_consumption[: env.time_step]
+    last_charging_step = max(step for step, energy in enumerate(energy_kwh) if energy > 0.0)
+    assert released_at_s == [(last_charging_step + 1) * env.seconds_per_time_step]
 
 
 GETTING_HELP_URL = "https://www.citylearn.net/getting_help.html"

@@ -16,10 +16,11 @@ produce.
      - What it simulates
      - What CityLearn takes from it
      - What to install
-   * - `SUMO <https://sumo.dlr.de/>`_
+   * - `SUMO <https://eclipse.dev/sumo/>`_ (Simulation of Urban MObility)
      - Road traffic: the routes, the stops and the battery of each vehicle.
      - Recorded trips or live EV connection and battery updates.
-     - SUMO. The live example also uses the Python package ``traci``.
+     - SUMO, tested with 1.29.0. Running it beside CityLearn also needs the
+       ``sumo`` extra.
    * - `EnergyPlus <https://energyplus.net/>`_, through OpenStudio
      - The heating and cooling loads of a building from its construction and
        the weather.
@@ -31,7 +32,8 @@ produce.
      - The size of a PV system, when the schema asks CityLearn to size it.
      - The ``pysam`` extra.
 
-:doc:`installation` explains how to install an extra.
+:doc:`installation` explains how to install an extra. An extra adds Python
+packages; install SUMO and EnergyPlus themselves separately.
 
 Traffic: SUMO
 *************
@@ -40,14 +42,15 @@ Use SUMO when the trips of the electric vehicles matter to your study, for
 example when the energy of each trip should follow a real route. The command
 ``citylearn convert_sumo_trace`` turns the trips that SUMO recorded into the
 charger files of a dataset. The live mobility provider lets CityLearn run beside
-SUMO, so a charging decision can influence routing or parking. The guide shows
-how to connect the provider to SUMO through TraCI.
+SUMO, so a charging decision can influence routing or parking. The first guide
+compares the two ways, shows how to install SUMO on each system and has an
+example that runs both.
 
 .. citylearn-cards::
    :columns: 1
 
-   guides/mobility_modes | EV trips from a traffic simulator | Convert recorded SUMO trips into charger files, step by step.
-   guides/mobility_provider | Live EV mobility | Exchange charger connections and battery state with SUMO through TraCI.
+   guides/mobility_modes | EV trips from a traffic simulator | Record SUMO trips and replay them, or run SUMO beside CityLearn, step by step.
+   guides/mobility_provider | Live EV mobility | The interface that connects another simulator while CityLearn runs.
 
 Buildings: EnergyPlus
 *********************

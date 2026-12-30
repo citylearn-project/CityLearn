@@ -86,11 +86,16 @@ the first three extras below, the message names the command to run.
      - NREL-PySAM
      - Sizing a PV system from a weather file, when the schema asks CityLearn
        to size it.
+   * - ``sumo``
+     - ``traci``
+     - Running the traffic simulator SUMO (Simulation of Urban MObility)
+       beside CityLearn. It leaves out SUMO itself; see
+       :doc:`how to install SUMO <guides/mobility_modes>`.
    * - ``end_use_load_profiles``
      - ``doe_xstock``, OpenStudio, eppy, PyTorch and scikit-learn
      - Building new datasets with ``citylearn.end_use_load_profiles``.
 
-The last two extras connect CityLearn with other tools; see
+The last three extras connect CityLearn with other tools; see
 :doc:`other_simulators`.
 
 Install an extra by adding its name in brackets. Separate several extras with
