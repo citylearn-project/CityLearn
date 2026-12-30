@@ -1541,9 +1541,7 @@ file), clipped to the action bounds; the device limits (nominal power, outage su
 action. That is a thermostat that meets the
 load without optimisation. The demand is used only in the steps whose <code class="docutils literal notranslate"><span class="pre">hvac_mode</span></code> allows that service.
 The default, <code class="docutils literal notranslate"><span class="pre">None</span></code>, is <code class="docutils literal notranslate"><span class="pre">'dataset_demand'</span></code> when the environment has HVAC actions, and <code class="docutils literal notranslate"><span class="pre">'off'</span></code>
-without HVAC actions, which keeps the definition and identity of earlier releases there. With <code class="docutils literal notranslate"><span class="pre">None</span></code>, the agent
-chooses again when its <cite>env</cite> is replaced, also if <code class="xref py py-attr docutils literal notranslate"><span class="pre">hvac</span></code> was changed in between. Pass the mode here to
-keep it.</p>
+without HVAC actions, which keeps the definition and identity of earlier releases there.</p>
 <p>Choose the BAU that <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code> uses with the environment’s
 <code class="docutils literal notranslate"><span class="pre">business_as_usual_ev_charge_target</span></code> and <code class="docutils literal notranslate"><span class="pre">baseline_version</span></code>.</p>
 <dl class="py attribute">

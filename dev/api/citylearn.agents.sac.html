@@ -1601,20 +1601,11 @@ moves to the time step before standardization. Schedules that already meet it ar
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>env</strong> (<a class="reference internal" href="citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv" title="citylearn.citylearn.CityLearnEnv"><em>CityLearnEnv</em></a>) -- CityLearn environment.</p></li>
-<li><p><strong>rbc</strong> (<em>Union</em><em>[</em><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent" title="citylearn.agents.base.Agent"><em>Agent</em></a><em>, </em><em>type</em><em>, </em><em>str</em><em>]</em><em>, </em><em>optional</em>) -- <p>Controller used to select actions during exploration: an <a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent" title="citylearn.agents.base.Agent"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.base.Agent</span></code></a> instance
+<li><p><strong>rbc</strong> (<em>Union</em><em>[</em><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent" title="citylearn.agents.base.Agent"><em>Agent</em></a><em>, </em><em>type</em><em>, </em><em>str</em><em>]</em><em>, </em><em>optional</em>) -- Controller used to select actions during exploration: an <a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent" title="citylearn.agents.base.Agent"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.base.Agent</span></code></a> instance
 built on the same <cite>env</cite>, an agent class, or the import path of an agent class, e.g.
 <cite>‘citylearn.agents.baseline.RBCBasicPolicy’</cite>. Any agent qualifies, including
 <a class="reference internal" href="citylearn.agents.rbc.html#citylearn.agents.rbc.RBC" title="citylearn.agents.rbc.RBC"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.rbc.RBC</span></code></a> and its subclasses and the rule baselines of
-<a class="reference internal" href="citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>. Defaults to <a class="reference internal" href="citylearn.agents.rbc.html#citylearn.agents.rbc.RBC" title="citylearn.agents.rbc.RBC"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.rbc.RBC</span></code></a>.</p>
-<p>If the <cite>env</cite> of the learner is replaced, the learner explores with a copy of its guide that has the new
-environment, without the wrappers if the environment of the guide had none. It makes the copy when the guide
-has to act. The guide itself stays as it is, because other learners can use it too. Assign <cite>rbc.env</cite> as well
-to keep the same guide. A guide that was built on another environment than that of the learner keeps it.</p>
-<p>An agent class of your own must therefore have an assignable <cite>env</cite> and keep its state in ordinary attributes,
-without <cite>__slots__</cite>. It must read the buildings and their devices through <cite>env</cite>, or take them again when <cite>env</cite>
-is assigned. The class can refuse an environment by raising an error. The learner can still be evaluated there,
-and it raises the error when the guide has to act.</p>
-</p></li>
+<a class="reference internal" href="citylearn.agents.baseline.html#module-citylearn.agents.baseline" title="citylearn.agents.baseline"><code class="xref py py-mod docutils literal notranslate"><span class="pre">citylearn.agents.baseline</span></code></a>. Defaults to <a class="reference internal" href="citylearn.agents.rbc.html#citylearn.agents.rbc.RBC" title="citylearn.agents.rbc.RBC"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.rbc.RBC</span></code></a>.</p></li>
 <li><p><strong>**kwargs</strong> (<em>Any</em>) -- Other keyword arguments used to initialize super class. When <cite>rbc</cite> is a class or an import path, the
 keyword arguments that the learner’s own constructors do not declare, such as <cite>action_map</cite> for
 <a class="reference internal" href="citylearn.agents.rbc.html#citylearn.agents.rbc.HourRBC" title="citylearn.agents.rbc.HourRBC"><code class="xref py py-class docutils literal notranslate"><span class="pre">citylearn.agents.rbc.HourRBC</span></code></a> or the hyperparameters of a rule baseline, are also passed to
@@ -1622,12 +1613,6 @@ the <cite>rbc</cite> constructor. The learner’s hyperparameters (e.g. <cite>lr
 </ul>
 </dd>
 </dl>
-<dl class="py property">
-<dt class="sig sig-object py" id="citylearn.agents.sac.SACRBC.env">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">env</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv" title="citylearn.citylearn.CityLearnEnv"><span class="pre">CityLearnEnv</span></a></em><a class="headerlink" href="#citylearn.agents.sac.SACRBC.env" title="Link to this definition"></a></dt>
-<dd><p>CityLearn environment.</p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="citylearn.agents.sac.SACRBC.get_exploration_prediction">
 <span class="sig-name descname"><span class="pre">get_exploration_prediction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">observations</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/citylearn/agents/sac.html#SACRBC.get_exploration_prediction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#citylearn.agents.sac.SACRBC.get_exploration_prediction" title="Link to this definition"></a></dt>
