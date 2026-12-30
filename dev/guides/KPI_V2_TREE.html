@@ -1701,7 +1701,7 @@ district_cost_total_delta_to_business_as_usual_eur
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">energy_grid_feeder_limit_{import,export}_exceedance_energy_total_{control,business_as_usual,delta_to_business_as_usual}_kwh</span></code></p></td>
 <td><p>district</p></td>
 <td><p>kWh</p></td>
-<td><p>Energy of settled district net import or export above the declared <code class="docutils literal notranslate"><span class="pre">district_electrical_service</span></code> feeder limit (excesses up to 1e-5 kW ignored; monitored without curtailment), for the controlled run, the BAU run, and control minus BAU; emitted only when <code class="docutils literal notranslate"><span class="pre">district_electrical_service.enabled</span></code> is true and undefined for an unconfigured direction.</p></td>
+<td><p>Energy of settled district net import or export above the declared <code class="docutils literal notranslate"><span class="pre">district_electrical_service</span></code> feeder limit (excesses up to 1e-5 kW, or 5e-7 of a limit above 100 kW, ignored; monitored without curtailment), for the controlled run, the BAU run, and control minus BAU; emitted only when <code class="docutils literal notranslate"><span class="pre">district_electrical_service.enabled</span></code> is true and undefined for an unconfigured direction.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">energy_grid_feeder_limit_{import,export}_exceedance_peak_{control,business_as_usual,delta_to_business_as_usual}_kw</span></code></p></td>
 <td><p>district</p></td>
@@ -2260,7 +2260,7 @@ district_battery_total_throughput_kwh
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service_phase_violations_energy_total_kwh</span></code></p></td>
 <td><p>building, district</p></td>
 <td><p>kWh</p></td>
-<td><p>Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW are ignored and outage steps record 0.</p></td>
+<td><p>Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW, or 5e-7 of a limit above 100 kW, are ignored and outage steps record 0.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">electrical_service_phase_violations_event_count</span></code></p></td>
 <td><p>building, district</p></td>

@@ -1513,9 +1513,9 @@ controller</a>.</p>
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-30 01:57:54,888 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-2026-12-30 01:57:56,569 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
-[2026-12-30 01:57:57,067 I 3236 3236] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
+2026-12-30 01:58:46,416 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+2026-12-30 01:58:48,048 INFO util.py:155 -- Missing packages: [&#39;ipywidgets&#39;]. Run `pip install -U ipywidgets`, then restart the notebook server for rich notebook output.
+[2026-12-30 01:58:48,527 I 3094 3094] authentication_token_loader.cc:421: Generated new authentication token and saved to /home/runner/.ray/auth_token
 </pre></div></div>
 </div>
 </section>
@@ -1531,6 +1531,7 @@ controller</a>.</p>
     <span class="o">.</span><span class="n">environment</span><span class="p">(</span><span class="n">RLlibSingleAgentWrapper</span><span class="p">,</span> <span class="n">env_config</span><span class="o">=</span><span class="n">env_config</span><span class="p">)</span>
     <span class="o">.</span><span class="n">env_runners</span><span class="p">(</span><span class="n">num_env_runners</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="o">.</span><span class="n">training</span><span class="p">(</span><span class="n">train_batch_size_per_learner</span><span class="o">=</span><span class="mi">48</span><span class="p">,</span> <span class="n">minibatch_size</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">num_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">debugging</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="p">)</span>
 <span class="n">algo</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">build_algo</span><span class="p">()</span>
 
@@ -1546,7 +1547,7 @@ controller</a>.</p>
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-2026-12-30 01:57:59,250 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
+2026-12-30 01:58:50,705 WARNING algorithm_config.py:5340 -- You are running PPO on the new API stack! This is the new default behavior for this algorithm. If you don&#39;t want to use the new API stack, set `config.api_stack(enable_rl_module_and_learner=False,enable_env_runner_and_connector_v2=False)`. For a detailed migration guide, see here: https://docs.ray.io/en/latest/rllib/new-api-stack-migration-guide.html
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
@@ -1646,7 +1647,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>-0.000</td>
+      <td>0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -1666,9 +1667,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.255</td>
-      <td>0.064</td>
-      <td>0.437</td>
+      <td>0.169</td>
+      <td>0.298</td>
+      <td>0.000</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -1683,45 +1684,47 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>234.28</td>
+      <td>243.481</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>1.00</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unknown_outage_intervals_count</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.00</td>
+      <td>0.000</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_energy_kwh</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.00</td>
+      <td>0.000</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_unserved_service_ratio</th>
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>0.00</td>
+      <td>0.000</td>
     </tr>
   </tbody>
 </table>
-<p>955 rows × 4 columns</p>
+<p>949 rows × 4 columns</p>
 </div></div>
 </div>
 </section>
 <section id="Multiple-agents">
 <h2>Multiple agents<a class="headerlink" href="#Multiple-agents" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">RLlibMultiAgentEnv</span></code> sets <code class="docutils literal notranslate"><span class="pre">central_agent=False</span></code> and exposes one agent per building, named <code class="docutils literal notranslate"><span class="pre">agent_0</span></code>, <code class="docutils literal notranslate"><span class="pre">agent_1</span></code>, … in <code class="docutils literal notranslate"><span class="pre">possible_agents</span></code>. The policy mapping below gives every building its own policy.</p>
+<p>Set the seed with <code class="docutils literal notranslate"><span class="pre">.debugging(seed=...)</span></code>, which seeds the policies and the environments. RLlib first checks a multi-agent environment with <code class="docutils literal notranslate"><span class="pre">reset(seed=42)</span></code>, and CityLearn keeps the seed of the last seeded reset. Without <code class="docutils literal notranslate"><span class="pre">.debugging(seed=...)</span></code>, random episode windows (<code class="docutils literal notranslate"><span class="pre">random_episode_split</span></code>) are therefore the same in every run. With <code class="docutils literal notranslate"><span class="pre">.debugging(seed=...)</span></code>, that seed selects the windows. The <code class="docutils literal notranslate"><span class="pre">random_seed</span></code> in <code class="docutils literal notranslate"><span class="pre">env_kwargs</span></code> does not affect them in either case. The training of several
+policies also depends on the hash seed of Python. To repeat a run exactly in a new process, set the environment variable <code class="docutils literal notranslate"><span class="pre">PYTHONHASHSEED</span></code> to a fixed value, such as <code class="docutils literal notranslate"><span class="pre">0</span></code>, before Python starts.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[4]:
 </pre></div>
@@ -1735,6 +1738,7 @@ environment steps sampled: 96.0
     <span class="o">.</span><span class="n">multi_agent</span><span class="p">(</span><span class="n">policies</span><span class="o">=</span><span class="nb">set</span><span class="p">(</span><span class="n">agent_ids</span><span class="p">),</span> <span class="n">policy_mapping_fn</span><span class="o">=</span><span class="k">lambda</span> <span class="n">agent_id</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">agent_id</span><span class="p">)</span>
     <span class="o">.</span><span class="n">env_runners</span><span class="p">(</span><span class="n">num_env_runners</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="o">.</span><span class="n">training</span><span class="p">(</span><span class="n">train_batch_size_per_learner</span><span class="o">=</span><span class="mi">48</span><span class="p">,</span> <span class="n">minibatch_size</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">num_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">debugging</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="p">)</span>
 <span class="n">multi_algo</span> <span class="o">=</span> <span class="n">multi_config</span><span class="o">.</span><span class="n">build_algo</span><span class="p">()</span>
 
@@ -1804,7 +1808,7 @@ environment steps sampled: 96.0
     <tr>
       <th>building_battery_health_capacity_fade_delta_to_business_as_usual_ratio</th>
       <td>-0.000</td>
-      <td>-0.000</td>
+      <td>0.000</td>
       <td>-0.000</td>
       <td>NaN</td>
     </tr>
@@ -1824,9 +1828,9 @@ environment steps sampled: 96.0
     </tr>
     <tr>
       <th>building_battery_health_equivalent_full_cycles_count</th>
-      <td>0.000</td>
-      <td>0.063</td>
-      <td>0.439</td>
+      <td>0.193</td>
+      <td>0.656</td>
+      <td>0.039</td>
       <td>NaN</td>
     </tr>
     <tr>
@@ -1841,7 +1845,7 @@ environment steps sampled: 96.0
       <td>NaN</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>220.002</td>
+      <td>225.981</td>
     </tr>
     <tr>
       <th>district_thermal_service_audit_thermal_coverage_ratio</th>
@@ -1873,7 +1877,7 @@ environment steps sampled: 96.0
     </tr>
   </tbody>
 </table>
-<p>955 rows × 4 columns</p>
+<p>953 rows × 4 columns</p>
 </div></div>
 </div>
 <div class="nbinput nblast docutils container">

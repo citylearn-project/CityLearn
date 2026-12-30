@@ -64,6 +64,7 @@ nothing when its feature is off.
 | Robustness | Faults on observations, forecasts, commands and equipment | [Faults and missing data](feature_faults.md) |
 | Community market | Local energy sharing and its settlement | [Energy sharing](feature_energy_sharing.md), [peer-to-peer market](community_market_modes.md) |
 | Demand response | Requests to reduce or shift load | [Demand response](feature_demand_response.md) |
+| Mobility | Electric vehicles whose arrivals, departures and driving come from another simulator during the run | [EV trips from a traffic simulator](mobility_modes.md#live-sumo-coupling), [mobility providers](mobility_provider.md) |
 | Provenance | The origin of each kWh of electricity: own PV, the PV of a neighbour or the grid | [KPIs reference](kpis_reference.md) |
 | Physics invariants | Optional checks of the energy balance at each step | [Validation and performance](validation.md#check-the-physics-of-your-own-run) |
 

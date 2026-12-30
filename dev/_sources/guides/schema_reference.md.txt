@@ -457,7 +457,7 @@ entity-interface only; see [observation bundles](#entity-interface-observation-b
 | `deferrable_appliance` | `deferrable_appliance_<appliance>` | [0, 1] | start the next feasible cycle when the value exceeds `trigger_threshold` | deferrable appliances |
 | `escalator` | `escalator_<escalator>` | [0, 1] | below 1/3 standby, below 2/3 slow, else normal | escalators |
 | `market_bid_quantity` | `market_bid_quantity` (`bid_levels == 1`) or `market_bid_quantity_<level>` (`bid_levels > 1`) | [-1, 1] | normalized step-ahead buy (+) or sell (-) quantity, scaled by `max_bid_quantity_kwh` (or the building's physical single-step exchange bound) | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`) |
-| `market_bid_price` | `market_bid_price` (`bid_levels == 1`) or `market_bid_price_<level>` (`bid_levels > 1`) | [0, 1] | normalized step-ahead limit price mapped to `[grid_export_price, grid_import_price]` for the target step | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`) |
+| `market_bid_price` | `market_bid_price` (`bid_levels == 1`) or `market_bid_price_<level>` (`bid_levels > 1`) | [0, 1] | normalized step-ahead limit price mapped to `[grid_export_price, grid_import_price]` for the target step; the price of a buy bid is never above `grid_import_price`, also when that is below `grid_export_price` | auto-activated when `community_market` uses a bid-clearing mechanism (`uses_bids: true`) |
 
 See the [actions reference](actions_reference.md#physical-conversion) for the conversion to energy and the order in
 which actions are applied.

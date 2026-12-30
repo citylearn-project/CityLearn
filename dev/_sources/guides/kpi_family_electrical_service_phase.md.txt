@@ -16,7 +16,7 @@ the community contains.
 
 `electrical_service_phase_violations_energy_total_kwh`
 
-> kWh; building and district rows. Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW are ignored and outage steps record 0.
+> kWh; building and district rows. Energy of the applied power above the declared total and per-phase import and export limits, after constraint handling, computed per step as max(total excess, sum of phase excesses) without double-counting; excesses up to 1e-5 kW, or 5e-7 of a limit above 100 kW, are ignored and outage steps record 0.
 
 `electrical_service_phase_violations_event_count`
 
@@ -50,7 +50,7 @@ Compliance with the declared total and per-phase power limits of the electrical 
 P_t = applied power on the checked quantity (total, or one phase), in kW
 import excess_t = max(P_t − limit_import, 0)
 export excess_t = max(−P_t − limit_export, 0)
-excess ≤ 1e-5 kW is set to 0
+excess ≤ tolerance is set to 0             tolerance = 1e-5 kW, or 5e-7 · limit for a limit above 100 kW
 v_total,t = total import excess_t + total export excess_t
 v_phases,t = Σ_ph (phase import excess_ph,t + phase export excess_ph,t)
 v_t = max(v_total,t, v_phases,t)
@@ -77,7 +77,7 @@ imbalance_district = Σ_b Σ_t u_b,t / Σ_b n_b       n_b = steps counted for bu
 
 So the district value is the mean over all building-steps of the three-phase buildings, not the mean of the building values. It is undefined when no building is three-phase.
 
-The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)` (export), and 0 if the power never has that sign. A building has a row for each phase in its history. The district takes the peak of the per-phase power summed over its members, for each phase that at least one member has.
+The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)` (export), and 0 if the power never has that sign. A building has a row for each phase in its history. The district takes the peak of the per-phase power summed over its members with an `electrical_service`, for each phase that at least one of them has. The power of the other members is not included.
 
 **District.** Energies and counts are sums over buildings; a count is a number of building-steps.
 
@@ -87,6 +87,7 @@ The phase peaks are `max_t max(P_ph,t, 0)` (import) and `max_t max(−P_ph,t, 0)
 
 **Known limits.**
 - Imbalance is defined only for three-phase buildings.
+- The stored power is rounded, and the rounding error grows with the total power of the loads, PV, batteries and chargers behind the limit (consumption plus generation). A step in which a building is held at its limit can therefore count as a violation. At limits up to 100 kW, this is rare while the total power is at most about three times the limit, and more frequent above, for example with a large PV system. At larger limits, it happens only above about six times the limit. Such a step adds 1 to the violation count and almost nothing to the violation energy.
 
 ## Every name
 

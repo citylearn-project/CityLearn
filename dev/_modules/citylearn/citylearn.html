@@ -2858,6 +2858,7 @@
 
 <span class="sd">        Empty ``[]`` right after :meth:`reset` until :meth:`step` executes, and ``0.0`` per step</span>
 <span class="sd">        when ``district_electrical_service`` is disabled or ``import_kw`` is unset at that step.</span>
+<span class="sd">        An exceedance up to 1e-5 kW, or up to 5e-7 of a limit above 100 kW, is ``0.0`` too.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'district_electrical_service_enabled'</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feeder_import_exceedance_kw</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feeder_import_exceedance_kw</span><span class="p">[:</span><span class="bp">self</span><span class="o">.</span><span class="n">_feeder_recorded_length</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -2870,6 +2871,7 @@
 
 <span class="sd">        Empty ``[]`` right after :meth:`reset` until :meth:`step` executes, and ``0.0`` per step</span>
 <span class="sd">        when ``district_electrical_service`` is disabled or ``export_kw`` is unset at that step.</span>
+<span class="sd">        An exceedance up to 1e-5 kW, or up to 5e-7 of a limit above 100 kW, is ``0.0`` too.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'district_electrical_service_enabled'</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feeder_export_exceedance_kw</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feeder_export_exceedance_kw</span><span class="p">[:</span><span class="bp">self</span><span class="o">.</span><span class="n">_feeder_recorded_length</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>

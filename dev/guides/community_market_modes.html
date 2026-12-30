@@ -1513,8 +1513,9 @@ at that one price. If the buyers want more than the sellers offer, every seller
 sells all that it offered, and the buyers share that energy in proportion to
 their bids; the reverse holds when the sellers offer more. A building never
 trades with itself. Because a bid price lies between the grid prices of the
-building, no buyer pays more than its grid import price, and no seller receives
-less than the grid export price.</p>
+building, a building that bids alone never buys above its grid import price or
+sells below the grid export price. If its import price is below the export
+price, it can only sell, because the grid is cheaper than any seller.</p>
 <p><strong>A contract is a promise, not energy.</strong> The devices do what the controller
 commands, whatever the contract says. A building that sold 2 kWh but exports
 only 1 kWh buys the missing 1 kWh from the grid at the import price. A building
@@ -1524,7 +1525,10 @@ export price.</p>
 are added up before the auction: at each price, the members’ orders that stand
 at that price offset each other. After the time step, the gaps between the
 contracts and the real flows of the members are balanced inside the team
-first, and only the rest goes to the grid.</p>
+first, and only the rest goes to the grid. The energy inside a team has one
+price, halfway between the mean import price and the mean export price of its
+members. A member can therefore pay more than its own import price or, when
+import prices are below the export price, receive less than the export price.</p>
 </section>
 <section id="in-the-schema">
 <h2>In the schema<a class="headerlink" href="#in-the-schema" title="Link to this heading"></a></h2>
@@ -1564,7 +1568,7 @@ adds to the schema of <code class="docutils literal notranslate"><span class="pr
 <td><p>The number of price and quantity pairs in the bid of each building. The default is 1.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">grid_export_price</span></code></p></td>
-<td><p>What the grid pays for exports, in EUR/kWh, and the lowest price of a bid. The default is 0.</p></td>
+<td><p>What the grid pays for exports, in EUR/kWh, and the lowest price of the auction. The default is 0.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">participants</span></code></p></td>
 <td><p>Teams of buildings that bid as one, for example <code class="docutils literal notranslate"><span class="pre">{&quot;team_a&quot;:</span> <span class="pre">[&quot;Building_1&quot;,</span> <span class="pre">&quot;Building_2&quot;]}</span></code>. By default each building bids alone.</p></td>
@@ -1597,7 +1601,7 @@ has a complete example, a midpoint auction with a fee for the market operator.</
 <td><p>From -1 to 1. A positive value buys and a negative value sells. CityLearn multiplies it by <code class="docutils literal notranslate"><span class="pre">max_bid_quantity_kwh</span></code> of the building.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">market_bid_price</span></code></p></td>
-<td><p>From 0 to 1. 0 is the grid export price and 1 the grid import price of the next time step. For a buyer it is the highest price it accepts, and for a seller the lowest.</p></td>
+<td><p>From 0 to 1. 0 is the grid export price and 1 the grid import price of the next time step. For a buyer it is the highest price it accepts, and for a seller the lowest. The price of a buy bid is never above the import price, also when that is below the export price.</p></td>
 </tr>
 </tbody>
 </table>

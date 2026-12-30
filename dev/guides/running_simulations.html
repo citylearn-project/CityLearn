@@ -1995,6 +1995,40 @@ already loaded as dictionaries. Both are in <code class="docutils literal notran
 </tr>
 </tbody>
 </table>
+<p>Constructor arguments such as <code class="docutils literal notranslate"><span class="pre">buildings</span></code>, <code class="docutils literal notranslate"><span class="pre">solar_generation</span></code> or
+<code class="docutils literal notranslate"><span class="pre">simulate_power_outage</span></code> change a run without changing its schema. The manifest
+therefore records what they led to at the start of the episode:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">members</span></code> lists the buildings by name, each with its outage switch.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">equipment_sha256</span></code> identifies the devices, including their autosized and
+randomly drawn parameters.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">active_observations</span></code>, a part of <code class="docutils literal notranslate"><span class="pre">observation</span></code>, lists the active observations
+of each building and, with <code class="docutils literal notranslate"><span class="pre">interface='entity'</span></code>, the features of each table.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">episode_split</span></code> names the <code class="docutils literal notranslate"><span class="pre">episode_split_boundary</span></code> and records which EV
+departures the KPIs count at the first and the last step of the episode. With
+<code class="docutils literal notranslate"><span class="pre">'disjoint'</span></code> or <code class="docutils literal notranslate"><span class="pre">ev_soc_carryover</span></code>, this depends on the episodes before and
+after it.</p></li>
+</ul>
+<p>Load the same rows of the dataset in both runs. The features of the entity
+tables, the limits of the actions and the EV departures at the first step can
+depend on the loaded rows, and the comparison notices only the features.</p>
+<p>With a dynamic topology, these entries cover every loaded building, including a
+building that does not join during the episode. Two manifests that both lack one
+of them compare as <code class="docutils literal notranslate"><span class="pre">'unknown'</span></code>, for example two exports of an earlier release.
+So do runs that received <code class="docutils literal notranslate"><span class="pre">Building</span></code> objects through the <code class="docutils literal notranslate"><span class="pre">buildings</span></code> argument,
+because no input file shows the data of these objects, and runs with a device
+class of your own whose <code class="docutils literal notranslate"><span class="pre">get_metadata()</span></code> returns an object that JSON cannot
+hold. The manifest does not show data that a script changes in memory after
+loading.</p>
+<p>Two runs that differ in <code class="docutils literal notranslate"><span class="pre">active_actions</span></code> or <code class="docutils literal notranslate"><span class="pre">inactive_actions</span></code> pair, because
+these arguments limit what the controller may do. Without its action, a heating
+or cooling device follows the demand of the dataset, so its energy use is a part
+of the difference between such runs. If only one of the runs has any heating or
+cooling action, they compare as <code class="docutils literal notranslate"><span class="pre">'incompatible'</span></code>, because the business-as-usual
+reference then has another definition. The reference runs of <code class="docutils literal notranslate"><span class="pre">evaluate_v2()</span></code>
+apply the same arguments, so they differ as well: compare only the <code class="docutils literal notranslate"><span class="pre">control</span></code>
+KPIs of such a pair, and leave out the <code class="docutils literal notranslate"><span class="pre">baseline</span></code> and <code class="docutils literal notranslate"><span class="pre">business_as_usual</span></code> KPIs
+and the differences to them.</p>
 <p>CityLearn cannot tell which controller chose the actions, so each run declares
 it with <code class="docutils literal notranslate"><span class="pre">env.set_experiment_identity(implementation,</span> <span class="pre">version,</span> <span class="pre">parameters)</span></code>.
 <strong>Without it, two otherwise identical runs compare as <code class="docutils literal notranslate"><span class="pre">status='unknown'</span></code> with

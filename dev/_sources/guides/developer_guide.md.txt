@@ -23,6 +23,7 @@ A few tools are installed only when you need them:
 |---|---|
 | Run the example notebooks | `python -m pip install nbclient nbformat ipykernel`, and `"ray[rllib]"` for the RLlib tutorial |
 | Run the tests of the RLlib wrappers | `python -m pip install "ray[rllib]"` (`tests/test_rllib_wrappers.py` skips without it) |
+| Run the example with the traffic simulator SUMO (Simulation of Urban MObility) | `python -m pip install -e ".[sumo]" eclipse-sumo` (its test in `tests/test_documentation_examples.py` skips without it) |
 | Build the package | `python -m pip install build twine` |
 | Build the documentation | `python -m pip install -r docs/requirements.txt` |
 

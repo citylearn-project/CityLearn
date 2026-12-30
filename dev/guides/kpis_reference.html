@@ -1874,7 +1874,7 @@ penalty   L = mean over windows w of (1 − mean_{t∈w} x_t / max_{t∈w} x_t)
 P_t = N_t / Δh                             settled district net power at executed step t, in kW
 import exceedance_t = max(P_t − limit_import,t, 0)
 export exceedance_t = max(−P_t − limit_export,t, 0)
-exceedance ≤ 1e-5 kW is set to 0
+exceedance ≤ tolerance is set to 0         tolerance = 1e-5 kW, or 5e-7 · limit for a limit above 100 kW
 
 exceedance_energy_total_control_kwh = Σ_t Δh · exceedance_t
 exceedance_peak_control_kw          = max_t exceedance_t
@@ -2103,7 +2103,7 @@ fade_district = Σ_b max(capacity_start,b − capacity_end,b, 0) / Σ_b capacity
 P_t = applied power on the checked quantity (total, or one phase), in kW
 import excess_t = max(P_t − limit_import, 0)
 export excess_t = max(−P_t − limit_export, 0)
-excess ≤ 1e-5 kW is set to 0
+excess ≤ tolerance is set to 0             tolerance = 1e-5 kW, or 5e-7 · limit for a limit above 100 kW
 v_total,t = total import excess_t + total export excess_t
 v_phases,t = Σ_ph (phase import excess_ph,t + phase export excess_ph,t)
 v_t = max(v_total,t, v_phases,t)
@@ -2125,13 +2125,14 @@ imbalance_district = Σ_b Σ_t u_b,t / Σ_b n_b       n_b = steps counted for bu
 </pre></div>
 </div>
 <p>So the district value is the mean over all building-steps of the three-phase buildings, not the mean of the building values. It is undefined when no building is three-phase.</p>
-<p>The phase peaks are <code class="docutils literal notranslate"><span class="pre">max_t</span> <span class="pre">max(P_ph,t,</span> <span class="pre">0)</span></code> (import) and <code class="docutils literal notranslate"><span class="pre">max_t</span> <span class="pre">max(−P_ph,t,</span> <span class="pre">0)</span></code> (export), and 0 if the power never has that sign. A building has a row for each phase in its history. The district takes the peak of the per-phase power summed over its members, for each phase that at least one member has.</p>
+<p>The phase peaks are <code class="docutils literal notranslate"><span class="pre">max_t</span> <span class="pre">max(P_ph,t,</span> <span class="pre">0)</span></code> (import) and <code class="docutils literal notranslate"><span class="pre">max_t</span> <span class="pre">max(−P_ph,t,</span> <span class="pre">0)</span></code> (export), and 0 if the power never has that sign. A building has a row for each phase in its history. The district takes the peak of the per-phase power summed over its members with an <code class="docutils literal notranslate"><span class="pre">electrical_service</span></code>, for each phase that at least one of them has. The power of the other members is not included.</p>
 <p><strong>District.</strong> Energies and counts are sums over buildings; a count is a number of building-steps.</p>
 <p><strong>Portfolio.</strong> Energies and counts are summed. The imbalance is a mean weighted by community <code class="docutils literal notranslate"><span class="pre">weight</span></code>. The phase peaks in kW are not carried over.</p>
 <p><strong>Which KPI.</strong> Use the violation energy to judge whether applied power respected the limits. Requested pressure measures how often and how far the controller asked for more than the limits allow; it is not a violation.</p>
 <p><strong>Known limits.</strong></p>
 <ul class="simple">
 <li><p>Imbalance is defined only for three-phase buildings.</p></li>
+<li><p>The stored power is rounded, and the rounding error grows with the total power of the loads, PV, batteries and chargers behind the limit (consumption plus generation). A step in which a building is held at its limit can therefore count as a violation. At limits up to 100 kW, this is rare while the total power is at most about three times the limit, and more frequent above, for example with a large PV system. At larger limits, it happens only above about six times the limit. Such a step adds 1 to the violation count and almost nothing to the violation energy.</p></li>
 </ul>
 </section>
 <section id="electric-vehicles">
@@ -3415,47 +3416,59 @@ datasets with EV chargers (the EV charger row).</p>
 <td><p>A departure meets its target within 0.005 SOC (was 1e-6), so a car that the rule-based baselines stop 0.001 short of its target counts as served.</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-odd"><td><p>Comfort rows (<code class="docutils literal notranslate"><span class="pre">*_comfort_resilience_*</span></code>, <code class="docutils literal notranslate"><span class="pre">*_thermal_service_audit_*</span></code> discomfort rows, legacy <code class="docutils literal notranslate"><span class="pre">discomfort_*</span></code> and <code class="docutils literal notranslate"><span class="pre">one_minus_thermal_resilience_proportion</span></code>) of a building without set-point columns</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">*_electrical_service_phase_violations_{energy_total_kwh,event_count}</span></code></p></td>
+<td><p>The excess of a step is the larger of the total excess and the sum of the phase excesses (was the sum of both, so an overload of both limits counted twice in the energy). For a limit above 100 kW, an excess up to 5e-7 of the limit counts as 0 (was 1e-5 kW), because the stored power is rounded.</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">district_energy_grid_feeder_limit_{import,export}_exceedance_*</span></code> (added in 3.7.0)</p></td>
+<td><p>For a limit above 100 kW, an excess up to 5e-7 of the limit counts as 0 (was 1e-5 kW), because the stored power is rounded.</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">district_electrical_service_phase_phase_peaks_*</span></code> of a phase that only buildings with the older <code class="docutils literal notranslate"><span class="pre">charging_constraints</span></code> have</p></td>
+<td><p>Not emitted (was 0).</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-even"><td><p>Comfort rows (<code class="docutils literal notranslate"><span class="pre">*_comfort_resilience_*</span></code>, <code class="docutils literal notranslate"><span class="pre">*_thermal_service_audit_*</span></code> discomfort rows, legacy <code class="docutils literal notranslate"><span class="pre">discomfort_*</span></code> and <code class="docutils literal notranslate"><span class="pre">one_minus_thermal_resilience_proportion</span></code>) of a building without set-point columns</p></td>
 <td><p>Undefined (was judged against a 0 °C cooling set point).</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio</span></code> with both totals zero, and their portfolio values</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">*_{cost,emissions}_ratio_to_{baseline,business_as_usual}_total_ratio</span></code> with both totals zero, and their portfolio values</p></td>
 <td><p>Undefined (was 1).</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-odd"><td><p>Total ratios to the baseline or the BAU whose reference total is below 1% of the mean |reference| of the members (#403)</p></td>
+<tr class="row-even"><td><p>Total ratios to the baseline or the BAU whose reference total is below 1% of the mean |reference| of the members (#403)</p></td>
 <td><p>Undefined (was the finite, arbitrarily large quotient).</p></td>
 <td><p>none; the control and reference totals stay in the table</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">building_demand_response_{shortfall_total_kwh,compliance_ratio}</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">building_demand_response_{shortfall_total_kwh,compliance_ratio}</span></code></p></td>
 <td><p>Allocated from the district settlement.</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">building_demand_response_uncapped_contribution_total_kwh</span></code> (diagnostic)</p></td>
 </tr>
-<tr class="row-odd"><td><p>Portfolio EV departure rates and means, deferrable and escalator service levels, start delay and solar self-consumption (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>)</p></td>
+<tr class="row-even"><td><p>Portfolio EV departure rates and means, deferrable and escalator service levels, start delay and solar self-consumption (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>)</p></td>
 <td><p>Pooled from their additive denominators.</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-even"><td><p>Portfolio community-market local shares, demand-response compliance and demand-response audit coverage ratios (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #285)</p></td>
+<tr class="row-odd"><td><p>Portfolio community-market local shares, demand-response compliance and demand-response audit coverage ratios (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #285)</p></td>
 <td><p>Pooled from local plus grid energy, valid requested energy, requested energy and active intervals.</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-odd"><td><p>Portfolio stationary-battery equivalent full cycles and their BAU comparisons (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #330)</p></td>
+<tr class="row-even"><td><p>Portfolio stationary-battery equivalent full cycles and their BAU comparisons (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #330)</p></td>
 <td><p>Total throughput over twice the total nominal capacity, with BAU delta and ratio derived from the two portfolio values.</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-even"><td><p>Portfolio EV departure audit, thermal-service audit and flexible-appliance audit ratios, equity audit coverage and losers percentage, useful PV ratios and stationary-battery capacity fade, with their BAU comparisons (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #428)</p></td>
+<tr class="row-odd"><td><p>Portfolio EV departure audit, thermal-service audit and flexible-appliance audit ratios, equity audit coverage and losers percentage, useful PV ratios and stationary-battery capacity fade, with their BAU comparisons (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #428)</p></td>
 <td><p>Pooled from the counts, energies and nominal capacities the audits report, instead of means weighted by community <code class="docutils literal notranslate"><span class="pre">weight</span></code>.</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-odd"><td><p>Portfolio <code class="docutils literal notranslate"><span class="pre">energy_provenance_{storage,bus}_max_residual_kwh</span></code> and their BAU and delta rows (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #428)</p></td>
+<tr class="row-even"><td><p>Portfolio <code class="docutils literal notranslate"><span class="pre">energy_provenance_{storage,bus}_max_residual_kwh</span></code> and their BAU and delta rows (<code class="docutils literal notranslate"><span class="pre">MultiCommunityEnv</span></code>, #428)</p></td>
 <td><p>Largest community value instead of the sum.</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-even"><td><p>On datasets with EV chargers: every <code class="docutils literal notranslate"><span class="pre">*_baseline_*</span></code>, <code class="docutils literal notranslate"><span class="pre">*_delta_*</span></code> (not <code class="docutils literal notranslate"><span class="pre">*_delta_to_business_as_usual_*</span></code>) and <code class="docutils literal notranslate"><span class="pre">*_ratio_to_baseline_*</span></code> row, the equity KPIs built on them, and the whole legacy <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> table (#365)</p></td>
+<tr class="row-odd"><td><p>On datasets with EV chargers: every <code class="docutils literal notranslate"><span class="pre">*_baseline_*</span></code>, <code class="docutils literal notranslate"><span class="pre">*_delta_*</span></code> (not <code class="docutils literal notranslate"><span class="pre">*_delta_to_business_as_usual_*</span></code>) and <code class="docutils literal notranslate"><span class="pre">*_ratio_to_baseline_*</span></code> row, the equity KPIs built on them, and the whole legacy <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> table (#365)</p></td>
 <td><p>The baseline charges the EVs as the native BAU with the <code class="docutils literal notranslate"><span class="pre">'full'</span></code> target does, instead of not charging them (<code class="docutils literal notranslate"><span class="pre">baseline_version=2</span></code>).</p></td>
 <td><p>none (<code class="docutils literal notranslate"><span class="pre">baseline_version=1</span></code> was removed in 3.8.1)</p></td>
 </tr>
-<tr class="row-odd"><td><p>On datasets with HVAC actions: every <code class="docutils literal notranslate"><span class="pre">*_business_as_usual</span></code> row and every <code class="docutils literal notranslate"><span class="pre">*_delta_to_business_as_usual_*</span></code> and <code class="docutils literal notranslate"><span class="pre">*_ratio_to_business_as_usual_*</span></code> value (#362)</p></td>
+<tr class="row-even"><td><p>On datasets with HVAC actions: every <code class="docutils literal notranslate"><span class="pre">*_business_as_usual</span></code> row and every <code class="docutils literal notranslate"><span class="pre">*_delta_to_business_as_usual_*</span></code> and <code class="docutils literal notranslate"><span class="pre">*_ratio_to_business_as_usual_*</span></code> value (#362)</p></td>
 <td><p>The native BAU delivers the dataset heating and cooling demand instead of sending zero to the HVAC actions (<code class="docutils literal notranslate"><span class="pre">baseline_version=2</span></code>).</p></td>
 <td><p>none (<code class="docutils literal notranslate"><span class="pre">baseline_version=1</span></code> was removed in 3.8.1)</p></td>
 </tr>

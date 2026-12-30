@@ -94,8 +94,10 @@ Before you run the example:
 CityLearn models charging at `home`, and SUMO supplies the SOC while the vehicle is away. At each boundary between time steps, the provider:
 
 1. Copies the settled CityLearn SOC to SUMO.
-2. Reports the energy of that time step.
-3. Advances SUMO to the next boundary.
+2. Advances SUMO to this boundary.
+3. Reports the energy of the finished time step.
+
+CityLearn has charged the vehicle until this boundary, so SUMO must reach it before a callback lets the vehicle leave. Called before `simulationStep`, the callback would release the vehicle one time step too early.
 
 The provider reads the new SUMO SOC while the vehicle is away or when it first parks. See the [SUMO battery device parameters](https://eclipse.dev/sumo/docs/Models/Electric.html#traci).
 
@@ -137,8 +139,8 @@ class SumoParking:
             capacity_wh = float(vehicle.getParameter("EV_1", "device.battery.capacity"))
             vehicle.setParameter("EV_1", "device.battery.chargeLevel", str(soc * capacity_wh))
 
-        self.on_settled(self.connection, soc, env.mobility.charger_energy_kwh("charger_1_1"))
         self.connection.simulationStep(self.start_s + time_step * env.seconds_per_time_step)
+        self.on_settled(self.connection, soc, env.mobility.charger_energy_kwh("charger_1_1"))
 
     def _publish(self, env):
         vehicle = self.connection.vehicle
@@ -176,8 +178,8 @@ try:
     while not env.terminated:
         env.step(actions)
 finally:
-    provider.close()
     env.close()
+    provider.close()
 ```
 
 ## See also

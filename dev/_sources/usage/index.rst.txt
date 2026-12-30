@@ -45,6 +45,10 @@ explains how.
      - Charge electric vehicles when electricity is cheap, and compare their
        KPIs with business as usual.
      - Nothing more
+   * - :doc:`../guides/mobility_modes`
+     - Take the trips of electric vehicles from the traffic simulator SUMO
+       (Simulation of Urban MObility): recorded once, or live beside CityLearn.
+     - SUMO; the ``sumo`` and ``parquet`` extras
    * - :doc:`changing_members`
      - Add a building to a community partway through an episode and watch the
        observation tables change.

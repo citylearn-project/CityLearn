@@ -1503,10 +1503,12 @@ money.</p>
 <h3>Trips from a traffic simulator<a class="headerlink" href="#trips-from-a-traffic-simulator" title="Link to this heading"></a></h3>
 <p>By default the schedule file of a charger fixes the arrivals and the
 departures. When the trips themselves matter, the schedule can come from the
-SUMO traffic simulator, recorded once and replayed for every controller.
-<a class="reference internal" href="mobility_modes.html"><span class="std std-doc">EV trips from a traffic simulator</span></a> shows how. Running SUMO
-at the same time as CityLearn, so that a charging decision changes a route,
-needs code of your own; that page says what it involves.</p>
+traffic simulator SUMO (Simulation of Urban MObility). You can record the trips
+once and replay them for every controller, or run SUMO beside CityLearn, so
+that a charging decision changes a departure or a route.
+<a class="reference internal" href="mobility_modes.html"><span class="std std-doc">EV trips from a traffic simulator</span></a> compares the two ways and
+has an example of each. <a class="reference internal" href="mobility_provider.html"><span class="std std-doc">External mobility providers</span></a>
+describes the interface of the live coupling.</p>
 </section>
 </section>
 <section id="in-the-schema">
@@ -1611,6 +1613,8 @@ charged and the energy given back, <code class="docutils literal notranslate"><s
 in the dataset reference.</p></li>
 <li><p><a class="reference internal" href="mobility_modes.html"><span class="std std-doc">EV trips from a traffic simulator</span></a>, to take arrivals and
 trips from SUMO.</p></li>
+<li><p><a class="reference internal" href="mobility_provider.html"><span class="std std-doc">External mobility providers</span></a>, to connect EVs from
+another simulator while CityLearn runs.</p></li>
 </ul>
 </section>
 <section id="next">

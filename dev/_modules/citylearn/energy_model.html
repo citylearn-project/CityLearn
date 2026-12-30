@@ -4801,6 +4801,9 @@
     <span class="n">STATE_NORMAL</span> <span class="o">=</span> <span class="mi">2</span>
     <span class="n">STATE_NAMES</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'standby'</span><span class="p">,</span> <span class="s1">'slow'</span><span class="p">,</span> <span class="s1">'normal'</span><span class="p">)</span>
 
+    <span class="c1"># Time step in which the member joined the community. The topology service sets it.</span>
+    <span class="n">_activated_at_step</span> <span class="o">=</span> <span class="mi">0</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">escalator_simulation</span><span class="p">:</span> <span class="n">EscalatorSimulation</span><span class="p">,</span>
@@ -4856,6 +4859,15 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">state_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">STATE_NAMES</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">]</span>
 
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">state_start_time_step</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Time step in which an action last changed the state.</span>
+
+<span class="sd">        It is negative until an action changes the state after a reset. A member that joins again is reset.</span>
+<span class="sd">        """</span>
+
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__state_start_time_step</span><span class="p">)</span>
+
 <div class="viewcode-block" id="Escalator.reset">
 <a class="viewcode-back" href="../../api/citylearn.energy_model.html#citylearn.energy_model.Escalator.reset">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -4872,7 +4884,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">service_met</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">unserved_passengers</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">state_changes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_activated_at_step</span> <span class="o">=</span> <span class="mi">0</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">time_step</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -5034,7 +5047,9 @@
         <span class="n">current</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">time_step</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state_history</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span><span class="p">[</span><span class="n">current</span><span class="p">]:</span>
             <span class="n">settled_idx</span> <span class="o">=</span> <span class="n">current</span>
-        <span class="k">elif</span> <span class="n">current</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span><span class="p">[</span><span class="n">current</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]:</span>
+        <span class="k">elif</span> <span class="n">current</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">current</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_activated_at_step</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_applied</span><span class="p">[</span><span class="n">current</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]:</span>
+            <span class="c1"># At the last observation of an episode, the clock still shows the step before it. A member that joins there</span>
+            <span class="c1"># was away in this step, so it has no completed step to show.</span>
             <span class="n">settled_idx</span> <span class="o">=</span> <span class="n">current</span> <span class="o">-</span> <span class="mi">1</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">settled_idx</span> <span class="o">=</span> <span class="kc">None</span>

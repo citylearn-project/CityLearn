@@ -1546,7 +1546,7 @@ the community contains.</p>
 </div></blockquote>
 <p><code class="docutils literal notranslate"><span class="pre">energy_grid_feeder_limit_{import,export}_exceedance_energy_total_{control,business_as_usual,delta_to_business_as_usual}_kwh</span></code></p>
 <blockquote>
-<div><p>kWh; district rows. Energy of settled district net import or export above the declared <code class="docutils literal notranslate"><span class="pre">district_electrical_service</span></code> feeder limit (excesses up to 1e-5 kW ignored; monitored without curtailment), for the controlled run, the BAU run, and control minus BAU; emitted only when <code class="docutils literal notranslate"><span class="pre">district_electrical_service.enabled</span></code> is true and undefined for an unconfigured direction.</p>
+<div><p>kWh; district rows. Energy of settled district net import or export above the declared <code class="docutils literal notranslate"><span class="pre">district_electrical_service</span></code> feeder limit (excesses up to 1e-5 kW, or 5e-7 of a limit above 100 kW, ignored; monitored without curtailment), for the controlled run, the BAU run, and control minus BAU; emitted only when <code class="docutils literal notranslate"><span class="pre">district_electrical_service.enabled</span></code> is true and undefined for an unconfigured direction.</p>
 </div></blockquote>
 <p><code class="docutils literal notranslate"><span class="pre">energy_grid_feeder_limit_{import,export}_exceedance_peak_{control,business_as_usual,delta_to_business_as_usual}_kw</span></code></p>
 <blockquote>
@@ -1621,7 +1621,7 @@ penalty   L = mean over windows w of (1 − mean_{t∈w} x_t / max_{t∈w} x_t)
 P_t = N_t / Δh                             settled district net power at executed step t, in kW
 import exceedance_t = max(P_t − limit_import,t, 0)
 export exceedance_t = max(−P_t − limit_export,t, 0)
-exceedance ≤ 1e-5 kW is set to 0
+exceedance ≤ tolerance is set to 0         tolerance = 1e-5 kW, or 5e-7 · limit for a limit above 100 kW
 
 exceedance_energy_total_control_kwh = Σ_t Δh · exceedance_t
 exceedance_peak_control_kw          = max_t exceedance_t

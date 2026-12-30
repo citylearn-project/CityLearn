@@ -1461,42 +1461,127 @@
              
   <section id="ev-trips-from-a-traffic-simulator">
 <h1>EV trips from a traffic simulator<a class="headerlink" href="#ev-trips-from-a-traffic-simulator" title="Link to this heading"></a></h1>
-<p>In a dataset, the charger files fix when each electric vehicle arrives, when
-it leaves and how much charge it has. This page shows how to take those trips
-from the <a class="reference external" href="https://sumo.dlr.de/">SUMO</a> traffic simulator instead: you record
-the trips once, convert them into charger files with
-<code class="docutils literal notranslate"><span class="pre">citylearn</span> <span class="pre">convert_sumo_trace</span></code>, and every controller then replays the same
-trips. You need SUMO and a SUMO scenario with electric vehicles; CityLearn
-needs no extra.</p>
+<p>In a dataset, the charger files fix when each electric vehicle (EV) arrives,
+when it leaves and how much charge it has. This page shows how to take those
+trips from the traffic simulator <a class="reference external" href="https://eclipse.dev/sumo/">SUMO</a> (Simulation
+of Urban MObility). You can record the trips once and replay them, or run SUMO
+beside CityLearn. An example at the end runs both on a small scenario.</p>
 <section id="choose-how-the-trips-reach-citylearn">
 <h2>Choose how the trips reach CityLearn<a class="headerlink" href="#choose-how-the-trips-reach-citylearn" title="Link to this heading"></a></h2>
+<p><img alt="Three ways to give CityLearn the trips of electric vehicles: the charger files of a dataset, SUMO trips that are recorded and converted into charger files, and SUMO running beside CityLearn through a mobility provider." src="../_images/mobility-modes-architecture.svg" /></p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Way</p></th>
-<th class="head"><p>Choose it when</p></th>
-<th class="head"><p>Data flow</p></th>
+<th class="head"><p>Use it for</p></th>
+<th class="head"><p>Choose another way when</p></th>
+<th class="head"><p>You need</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Charger files of a dataset</p></td>
-<td><p>You use a public dataset, or compare with results that used its trips.</p></td>
-<td><p>Charger CSV → CityLearn</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#charger-files-of-a-dataset"><span class="std std-ref">Charger files of a dataset</span></a></p></td>
+<td><p>Comparing controllers on a public dataset, or with published results.</p></td>
+<td><p>The routes or the energy of the trips matter.</p></td>
+<td><p>CityLearn</p></td>
 </tr>
-<tr class="row-odd"><td><p>Recorded SUMO trips</p></td>
-<td><p>You want realistic routes and parking times, the same for every controller.</p></td>
-<td><p>SUMO run → <code class="docutils literal notranslate"><span class="pre">citylearn</span> <span class="pre">convert_sumo_trace</span></code> → charger CSV → CityLearn</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pre-generated-sumo-trace"><span class="std std-ref">Recorded SUMO trips</span></a></p></td>
+<td><p>Comparing controllers on realistic routes and parking times.</p></td>
+<td><p>A charging decision should change a trip.</p></td>
+<td><p>SUMO, to record the trips</p></td>
 </tr>
-<tr class="row-even"><td><p>SUMO running beside CityLearn</p></td>
-<td><p>A charging decision can change a route, a parking time or the choice of a charger.</p></td>
-<td><p>SUMO ⇄ <code class="docutils literal notranslate"><span class="pre">MobilityProvider</span></code> ⇄ CityLearn</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#live-sumo-coupling"><span class="std std-ref">SUMO beside CityLearn</span></a></p></td>
+<td><p>Questions in which charging changes the traffic, such as when a vehicle leaves, which route it takes or which charger it uses.</p></td>
+<td><p>Every controller must face the same trips.</p></td>
+<td><p>SUMO and the <code class="docutils literal notranslate"><span class="pre">sumo</span></code> extra</p></td>
 </tr>
 </tbody>
 </table>
-<p><strong>Charger files of a dataset.</strong> Each charger of the schema names its file
-under <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code>. The file gives, for each time step, the state of
-the charger, the EV that is connected, its departure time and the charge it
-needs (<a class="reference internal" href="dataset_reference.html#charger-simulation-columns"><span class="std std-ref">Charger simulation columns</span></a>).
-Nothing else is needed.</p>
+<p>With the first two ways, every controller faces the same trips. A difference
+between two runs then comes from the controllers alone. With the third way,
+each controller has its own traffic, so a difference also contains the changed
+trips.</p>
+</section>
+<section id="install-sumo">
+<h2>Install SUMO<a class="headerlink" href="#install-sumo" title="Link to this heading"></a></h2>
+<p>The first way needs no SUMO. For the other two, install SUMO. The examples of
+this page are tested with SUMO 1.29.0.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>System</p></th>
+<th class="head"><p>Installation</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Linux (x86-64 or 64-bit ARM, glibc 2.28 or newer)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">eclipse-sumo</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Windows (64-bit)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">eclipse-sumo</span></code>, or the installer from the <a class="reference external" href="https://eclipse.dev/sumo/docs/Downloads.html">SUMO downloads</a></p></td>
+</tr>
+<tr class="row-even"><td><p>macOS (Apple silicon)</p></td>
+<td><p>The package file from the <a class="reference external" href="https://eclipse.dev/sumo/docs/Downloads.html">SUMO downloads</a>, and the two settings below</p></td>
+</tr>
+</tbody>
+</table>
+<p>On Linux, <code class="docutils literal notranslate"><span class="pre">ldd</span> <span class="pre">--version</span></code> prints the version of glibc, the C library of the
+system. The <code class="docutils literal notranslate"><span class="pre">sumo</span></code> program also needs a few system libraries that a server or a
+container often lacks. On Debian and Ubuntu, this command installs them:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">sudo apt-get install libgl1 libx11-6 libxext6 libxrender1 libatomic1 libexpat1</span>
+</pre></div>
+</div>
+<p>The macOS package leaves two settings to you. Add these lines to <code class="docutils literal notranslate"><span class="pre">~/.zshrc</span></code> and
+open a new terminal:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">export SUMO_HOME="/Library/Frameworks/EclipseSUMO.framework/Versions/Current/EclipseSUMO/share/sumo"</span>
+<span class="go">export PATH="/Library/Frameworks/EclipseSUMO.framework/Versions/Current/EclipseSUMO/bin:$PATH"</span>
+</pre></div>
+</div>
+<p>For any other system, follow the
+<a class="reference external" href="https://eclipse.dev/sumo/docs/Installing/index.html">SUMO installation page</a>.
+<code class="docutils literal notranslate"><span class="pre">sumo</span> <span class="pre">--version</span></code> prints the installed version. The live coupling also needs the
+Python package <code class="docutils literal notranslate"><span class="pre">traci</span></code>, which the <code class="docutils literal notranslate"><span class="pre">sumo</span></code> extra installs:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python -m pip install "citylearn[sumo]"</span>
+</pre></div>
+</div>
+<p>The extra leaves out the simulator itself. <code class="docutils literal notranslate"><span class="pre">sumolib</span></code>, which comes with <code class="docutils literal notranslate"><span class="pre">traci</span></code>,
+looks for the <code class="docutils literal notranslate"><span class="pre">sumo</span></code> program in the folder that the environment variable
+<code class="docutils literal notranslate"><span class="pre">SUMO_HOME</span></code> names, then in the <code class="docutils literal notranslate"><span class="pre">eclipse-sumo</span></code> package, and then on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. When
+<code class="docutils literal notranslate"><span class="pre">SUMO_HOME</span></code> names an older SUMO, the example below runs that one.</p>
+</section>
+<section id="charger-files-of-a-dataset">
+<h2>Charger files of a dataset<a class="headerlink" href="#charger-files-of-a-dataset" title="Link to this heading"></a></h2>
+<p>Each charger of the schema names its file under <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code>. The file
+gives, for each time step, the state of the charger, the EV that is connected,
+its departure time and the charge it needs
+(<a class="reference internal" href="dataset_reference.html#charger-simulation-columns"><span class="std std-ref">Charger simulation columns</span></a>).</p>
+<p>This example runs one week of a public dataset and prints how long each charger
+had an EV and how much electricity it used:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">BusinessAsUsualAgent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span>
+    <span class="s2">"citylearn_challenge_2022_phase_all_plus_evs"</span><span class="p">,</span>
+    <span class="n">central_agent</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">interface</span><span class="o">=</span><span class="s2">"flat"</span><span class="p">,</span>
+    <span class="n">episode_time_steps</span><span class="o">=</span><span class="mi">168</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">BusinessAsUsualAgent</span><span class="p">(</span><span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">learn</span><span class="p">(</span><span class="n">episodes</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">buildings</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">charger</span> <span class="ow">in</span> <span class="n">building</span><span class="o">.</span><span class="n">electric_vehicle_chargers</span> <span class="ow">or</span> <span class="p">[]:</span>
+        <span class="n">connected</span> <span class="o">=</span> <span class="n">charger</span><span class="o">.</span><span class="n">charger_simulation</span><span class="o">.</span><span class="n">electric_vehicle_charger_state</span><span class="p">[:</span> <span class="n">env</span><span class="o">.</span><span class="n">time_step</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span>
+        <span class="n">energy_kwh</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">charger</span><span class="o">.</span><span class="n">electricity_consumption</span><span class="p">[:</span> <span class="n">env</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">charger</span><span class="o">.</span><span class="n">charger_id</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">connected</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> h"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">energy_kwh</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> kWh"</span><span class="p">)</span>
+
+<span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Two points to know:</p>
+<ul class="simple">
+<li><p><strong>The arrival charge can be fixed.</strong> When the file gives a state of charge
+(SOC) on arrival, every EV arrives with it, whatever the controller charged
+before (<a class="reference internal" href="dataset_reference.html#arrival-soc"><span class="std std-ref">Arrival SOC</span></a>).</p></li>
+<li><p><strong>The times are whole time steps.</strong> A file with hourly rows cannot hold a stop
+of 20 minutes.</p></li>
+</ul>
 </section>
 <section id="pre-generated-sumo-trace">
 <h2>Pre-generated SUMO trace<a class="headerlink" href="#pre-generated-sumo-trace" title="Link to this heading"></a></h2>
@@ -1505,10 +1590,11 @@ battery levels into one charger file for each charger. Every controller then
 replays the same trips.</p>
 <ol class="arabic">
 <li><p><strong>Prepare the SUMO scenario.</strong> Give each EV a battery device and an electric
-emission class. Set the charging power of every SUMO charging station to
-zero: the reference run must not charge, so the initial charge of each EV
-must cover all its trips, over several days if the trace has several. Map
-each CityLearn charger to one SUMO parking area or charging station.</p></li>
+<a class="reference external" href="https://eclipse.dev/sumo/docs/Models/Emissions.html">emission class</a>, which
+is the model of its energy use. Set the charging power of every SUMO charging
+station to zero: the reference run must not charge, so the initial charge of
+each EV must cover all its trips, over several days if the trace has several.
+Map each CityLearn charger to one SUMO parking area or charging station.</p></li>
 <li><p><strong>Run SUMO</strong> until the mapped stops have ended, and record the stops and
 the battery levels:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">sumo -c scenario.sumocfg --precision 6 --stop-output stops.xml --stop-output.write-unfinished true --battery-output battery.xml --battery-output.precision 6</span>
@@ -1535,7 +1621,8 @@ step is not 1 second.</p>
 </pre></div>
 </div>
 <p>The command prints nothing when it succeeds. It checks every input before
-it writes any file.</p>
+it writes any file. <a class="reference internal" href="#what-the-converter-writes"><span class="std std-ref">What the converter writes</span></a>
+shows the same conversion from Python.</p>
 </li>
 <li><p><strong>Point the schema to the files.</strong> Set the <code class="docutils literal notranslate"><span class="pre">charger_simulation</span></code> of each
 charger to its CSV. Define the EVs with their SUMO vehicle IDs, with the
@@ -1545,9 +1632,9 @@ run each controller on the schema, as
 </ol>
 <section id="what-the-converter-writes">
 <h3>What the converter writes<a class="headerlink" href="#what-the-converter-writes" title="Link to this heading"></a></h3>
-<p>These two files are cut down to one EV, one charger and the battery readings
-that the converter reads. <code class="docutils literal notranslate"><span class="pre">ev_1</span></code> parks at <code class="docutils literal notranslate"><span class="pre">depot</span></code> from 0 s to 7,200 s, drives,
-and parks again from 18,000 s:</p>
+<p>These two files, <code class="docutils literal notranslate"><span class="pre">stops.xml</span></code> and <code class="docutils literal notranslate"><span class="pre">battery.xml</span></code>, are cut down to one EV, one
+charger and the battery readings that the converter reads. <code class="docutils literal notranslate"><span class="pre">ev_1</span></code> parks at
+<code class="docutils literal notranslate"><span class="pre">depot</span></code> from 0 s to 7,200 s, drives, and parks again from 18,000 s:</p>
 <div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;stops&gt;</span>
 <span class="nt">&lt;stopinfo</span><span class="w"> </span><span class="na">id=</span><span class="s">"ev_1"</span><span class="w"> </span><span class="na">parkingArea=</span><span class="s">"depot"</span><span class="w"> </span><span class="na">started=</span><span class="s">"0"</span><span class="w"> </span><span class="na">ended=</span><span class="s">"7200"</span><span class="nt">/&gt;</span>
 <span class="nt">&lt;stopinfo</span><span class="w"> </span><span class="na">id=</span><span class="s">"ev_1"</span><span class="w"> </span><span class="na">parkingArea=</span><span class="s">"depot"</span><span class="w"> </span><span class="na">started=</span><span class="s">"18000"</span><span class="w"> </span><span class="na">ended=</span><span class="s">"86400"</span><span class="nt">/&gt;</span>
@@ -1582,6 +1669,46 @@ hourly rows:</p>
 14,500 Wh of its 40,000 Wh, a state of charge of 0.3625, after a trip of
 5.5 kWh: the 20,000 Wh it left with minus the 14,500 Wh it arrived with. The
 first visit has a trip energy of 0, because the EV starts there.</p>
+<p>The same conversion from Python, followed by a run that replays the file at
+<code class="docutils literal notranslate"><span class="pre">charger_1_1</span></code> of a public dataset:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.baseline</span><span class="w"> </span><span class="kn">import</span> <span class="n">BusinessAsUsualAgent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataSet</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.mobility.sumo_trace</span><span class="w"> </span><span class="kn">import</span> <span class="n">convert</span>
+
+<span class="n">convert</span><span class="p">(</span>
+    <span class="s2">"stops.xml"</span><span class="p">,</span>
+    <span class="s2">"battery.xml"</span><span class="p">,</span>
+    <span class="p">{</span><span class="s2">"depot"</span><span class="p">:</span> <span class="s2">"charger_depot.csv"</span><span class="p">},</span>
+    <span class="n">initial_charge_wh</span><span class="o">=</span><span class="p">{</span><span class="s2">"ev_1"</span><span class="p">:</span> <span class="mi">20000</span><span class="p">},</span>
+    <span class="n">step_seconds</span><span class="o">=</span><span class="mi">3600</span><span class="p">,</span>
+    <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span>
+    <span class="n">required_soc_departure</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">schema</span> <span class="o">=</span> <span class="n">DataSet</span><span class="p">()</span><span class="o">.</span><span class="n">get_schema</span><span class="p">(</span><span class="s2">"citylearn_challenge_2022_phase_all_plus_evs"</span><span class="p">)</span>
+<span class="n">charger</span> <span class="o">=</span> <span class="n">schema</span><span class="p">[</span><span class="s2">"buildings"</span><span class="p">][</span><span class="s2">"Building_1"</span><span class="p">][</span><span class="s2">"chargers"</span><span class="p">][</span><span class="s2">"charger_1_1"</span><span class="p">]</span>
+<span class="n">charger</span><span class="p">[</span><span class="s2">"charger_simulation"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"charger_depot.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+<span class="n">schema</span><span class="p">[</span><span class="s2">"electric_vehicles_def"</span><span class="p">][</span><span class="s2">"ev_1"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"battery"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"citylearn.energy_model.Battery"</span><span class="p">,</span>
+        <span class="c1"># The capacity and the initial charge of the SUMO run.</span>
+        <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"capacity"</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"nominal_power"</span><span class="p">:</span> <span class="mi">50</span><span class="p">,</span> <span class="s2">"initial_soc"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">},</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">central_agent</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="s2">"flat"</span><span class="p">,</span> <span class="n">simulation_end_time_step</span><span class="o">=</span><span class="mi">23</span><span class="p">)</span>
+<span class="n">BusinessAsUsualAgent</span><span class="p">(</span><span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">learn</span><span class="p">(</span><span class="n">episodes</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">kpis</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">evaluate_v2</span><span class="p">()</span>
+<span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+<span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"district_ev_total_charge_kwh"</span><span class="p">,</span> <span class="s2">"district_ev_energy_accounting_unserved_trip_energy_kwh"</span><span class="p">]</span>
+<span class="n">rows</span> <span class="o">=</span> <span class="n">kpis</span><span class="p">[</span><span class="n">kpis</span><span class="p">[</span><span class="s2">"cost_function"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">kpis</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"District"</span><span class="p">)]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rows</span><span class="p">[[</span><span class="s2">"cost_function"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">]]</span><span class="o">.</span><span class="n">to_string</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+</pre></div>
+</div>
 </section>
 <section id="how-the-converter-reads-the-run">
 <h3>How the converter reads the run<a class="headerlink" href="#how-the-converter-reads-the-run" title="Link to this heading"></a></h3>
@@ -1593,7 +1720,7 @@ more of the parking time. Each mapped stop serves at most one EV per time
 step.</p></li>
 <li><p>The trip energy is the stored charge when the EV left its previous mapped
 stop minus the stored charge when it arrives, as in the
-<a class="reference external" href="https://sumo.dlr.de/docs/Models/Electric.html#recording_fixed_trips_and_charging_stops">SUMO guide for external energy simulators</a>.
+<a class="reference external" href="https://eclipse.dev/sumo/docs/Models/Electric.html#recording_fixed_trips_and_charging_stops">SUMO guide for external energy simulators</a>.
 The first trip starts from the initial charge. Regenerated energy can make it
 negative. The battery in the reference run stores regenerated energy only up
 to its capacity, so start that run below full charge.</p></li>
@@ -1604,15 +1731,15 @@ state of charge in <code class="docutils literal notranslate"><span class="pre">
 during a visit takes the state of charge of the EV from there.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--required-soc-departure</span></code> writes a departure target on every connected
 row: one ratio for all EVs, or a JSON file that maps each EV ID to a ratio or
-to <code class="docutils literal notranslate"><span class="pre">null</span></code> for no target. Without a target, the departure KPIs skip the
-session, and the baselines that charge to the target (<code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>,
-<code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> and
+to <code class="docutils literal notranslate"><span class="pre">null</span></code> for no target. Without a target, the key performance indicators
+(KPIs) of departures skip the session, and the baselines that charge to the
+target (<code class="docutils literal notranslate"><span class="pre">RBCBasicPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCSmartPolicy</span></code>, <code class="docutils literal notranslate"><span class="pre">RBCCommunityPolicy</span></code> and
 <code class="docutils literal notranslate"><span class="pre">BusinessAsUsualAgent(ev_charge_target='requested')</span></code>) leave the EV
 uncharged.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--incoming-steps</span> <span class="pre">N</span></code> marks up to N rows before each arrival as incoming
-(state <code class="docutils literal notranslate"><span class="pre">2</span></code>), with the estimated arrival time and state of charge. These rows
-start after the previous visit of the EV and after the previous session at
-the charger.</p></li>
+(state <code class="docutils literal notranslate"><span class="pre">2</span></code>), with the estimated arrival time and state of charge. The default
+is 0. These rows start after the previous visit of the EV and after the
+previous session at the charger.</p></li>
 <li><p>The converter ignores waypoints and skipped on-demand stops, and reads
 <code class="docutils literal notranslate"><span class="pre">.xml.gz</span></code> files as well.</p></li>
 <li><p>It rejects a run in which an EV charges in SUMO, including while driving, or
@@ -1622,6 +1749,22 @@ shorter than they are. It also rejects vehicle IDs with spaces around them,
 and IDs that pandas reads as missing values, such as <code class="docutils literal notranslate"><span class="pre">NA</span></code>.</p></li>
 <li><p>It warns about each <code class="docutils literal notranslate"><span class="pre">--charger</span></code> stop ID that matches no stop in the stop
 output.</p></li>
+</ul>
+</section>
+<section id="common-mistakes-with-recorded-trips">
+<h3>Common mistakes with recorded trips<a class="headerlink" href="#common-mistakes-with-recorded-trips" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>A charging station of SUMO has power.</strong> SUMO then charges the EV as well,
+and the converter rejects the run. Set the power of every station to zero, or
+use parking areas.</p></li>
+<li><p><strong>An EV runs empty in the reference run.</strong> SUMO holds the battery at 0 Wh, so
+the converter rejects the run. Start with enough charge for all the trips.</p></li>
+<li><p><strong>The first visit starts one row late.</strong> SUMO inserts a vehicle in its first
+step, so a stop at the start of the run can begin after time zero. The first
+row then does not lie entirely within the stop and stays empty.</p></li>
+<li><p><strong>Short stops disappear.</strong> A visit without a whole time step is left out. At
+hourly steps, that can be a stop of almost two hours. Compare the number of
+sessions in the charger files with the stops of SUMO.</p></li>
 </ul>
 </section>
 <section id="when-a-controller-leaves-an-ev-short">
@@ -1641,25 +1784,246 @@ state of charge at arrival. So report
 </section>
 <section id="live-sumo-coupling">
 <h2>Live SUMO coupling<a class="headerlink" href="#live-sumo-coupling" title="Link to this heading"></a></h2>
-<p>A <a class="reference internal" href="mobility_provider.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">MobilityProvider</span></code></span></a> couples the two simulators when
-charging decisions affect routes, parking times or charger choices. On reset,
-the provider starts SUMO and reports the parked vehicles. At each CityLearn
-step, the provider reads the previous interval’s charging energy and state of
-charge, advances SUMO through <a class="reference external" href="https://sumo.dlr.de/docs/TraCI/Interfacing_TraCI_from_Python.html">TraCI</a>
-and publishes the current connections before the next observation.</p>
-<ol class="arabic simple">
-<li><p>Map each SUMO vehicle and charging station to one CityLearn EV and charger,
-and set the power of the SUMO stations to zero, so that only CityLearn
-counts the charging energy.</p></li>
-<li><p>Advance both simulators by whole CityLearn time steps, so that each settled
-step informs the next SUMO decision.</p></li>
-<li><p>Give each controller its own SUMO run, because its charging decisions
-change the traffic.</p></li>
+<p>A <a class="reference internal" href="mobility_provider.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">MobilityProvider</span></code></span></a> is an object of yours that
+CityLearn calls at every time step. On reset, it starts SUMO and reports the
+parked EVs. After each time step, it reads the state of charge (SOC), advances
+SUMO and reports the connections for the next time step. It controls SUMO through
+<a class="reference external" href="https://eclipse.dev/sumo/docs/TraCI/Interfacing_TraCI_from_Python.html">TraCI</a>
+(Traffic Control Interface), the interface of SUMO for other programs.
+<a class="reference internal" href="mobility_provider.html"><span class="std std-doc">External mobility providers</span></a> lists every method, when
+each call is allowed and how the EV looks in the observations.</p>
+<ol class="arabic">
+<li><p><strong>Prepare the SUMO scenario.</strong> Give each EV a
+<a class="reference external" href="https://eclipse.dev/sumo/docs/Models/Electric.html">battery device</a> and an
+electric emission class. Let it stop at parking areas without a charging
+station, so that only CityLearn charges it. This EV stands at <code class="docutils literal notranslate"><span class="pre">home</span></code>, drives
+and stands at <code class="docutils literal notranslate"><span class="pre">work</span></code>:</p>
+<div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;routes&gt;</span>
+<span class="w">    </span><span class="nt">&lt;vType</span><span class="w"> </span><span class="na">id=</span><span class="s">"car"</span><span class="w"> </span><span class="na">vClass=</span><span class="s">"passenger"</span><span class="w"> </span><span class="na">emissionClass=</span><span class="s">"Energy/unknown"</span><span class="w"> </span><span class="na">sigma=</span><span class="s">"0"</span><span class="nt">&gt;</span>
+<span class="w">        </span><span class="nt">&lt;param</span><span class="w"> </span><span class="na">key=</span><span class="s">"has.battery.device"</span><span class="w"> </span><span class="na">value=</span><span class="s">"true"</span><span class="nt">/&gt;</span>
+<span class="w">        </span><span class="nt">&lt;param</span><span class="w"> </span><span class="na">key=</span><span class="s">"device.battery.capacity"</span><span class="w"> </span><span class="na">value=</span><span class="s">"65000"</span><span class="nt">/&gt;</span>
+<span class="w">        </span><span class="nt">&lt;param</span><span class="w"> </span><span class="na">key=</span><span class="s">"device.battery.chargeLevel"</span><span class="w"> </span><span class="na">value=</span><span class="s">"39000"</span><span class="nt">/&gt;</span>
+<span class="w">        </span><span class="nt">&lt;param</span><span class="w"> </span><span class="na">key=</span><span class="s">"constantPowerIntake"</span><span class="w"> </span><span class="na">value=</span><span class="s">"0"</span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;/vType&gt;</span>
+<span class="w">    </span><span class="nt">&lt;vehicle</span><span class="w"> </span><span class="na">id=</span><span class="s">"Electric_Vehicle_1"</span><span class="w"> </span><span class="na">type=</span><span class="s">"car"</span><span class="w"> </span><span class="na">depart=</span><span class="s">"0"</span><span class="w"> </span><span class="na">departPos=</span><span class="s">"stop"</span><span class="nt">&gt;</span>
+<span class="w">        </span><span class="nt">&lt;route</span><span class="w"> </span><span class="na">edges=</span><span class="s">"road"</span><span class="nt">/&gt;</span>
+<span class="w">        </span><span class="nt">&lt;stop</span><span class="w"> </span><span class="na">parkingArea=</span><span class="s">"home"</span><span class="w"> </span><span class="na">until=</span><span class="s">"150"</span><span class="nt">/&gt;</span>
+<span class="w">        </span><span class="nt">&lt;stop</span><span class="w"> </span><span class="na">parkingArea=</span><span class="s">"work"</span><span class="w"> </span><span class="na">until=</span><span class="s">"600"</span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;/vehicle&gt;</span>
+<span class="nt">&lt;/routes&gt;</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">until</span></code> is the latest departure, in seconds. The example
+<a class="reference internal" href="#run-both-on-a-small-scenario"><span class="std std-ref">below</span></a> contains the road, the two parking
+areas and the configuration that belong to this EV.</p>
+</li>
+<li><p><strong>Prepare the schema.</strong> Set <code class="docutils literal notranslate"><span class="pre">&quot;charger_simulation&quot;:</span> <span class="pre">{&quot;source&quot;:</span> <span class="pre">&quot;external&quot;}</span></code>
+on each charger that the provider controls, and <code class="docutils literal notranslate"><span class="pre">&quot;external&quot;:</span> <span class="pre">true</span></code> on each EV
+in <code class="docutils literal notranslate"><span class="pre">electric_vehicles_def</span></code>. Name the EVs as in SUMO, and give them the same
+battery capacity and initial SOC.</p></li>
+<li><p><strong>Write the provider.</strong> This one connects one EV at two chargers. The EV
+leaves home as soon as its battery holds enough, so the controller decides
+when the trip starts. The code runs on two buildings of a public dataset and
+reads the SUMO scenario from <code class="docutils literal notranslate"><span class="pre">scenario.sumocfg</span></code>. To try it, install
+<code class="docutils literal notranslate"><span class="pre">&quot;citylearn[sumo,parquet]&quot;</span></code>, save
+<a class="reference external" href="https://github.com/citylearn-project/CityLearn/blob/master/examples/sumo_mobility.py"><code class="docutils literal notranslate"><span class="pre">sumo_mobility.py</span></code></a>
+and write its scenario to the same folder:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python -c "import sumo_mobility; sumo_mobility.write_scenario('.')"</span>
+</pre></div>
+</div>
+</li>
 </ol>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sumolib</span><span class="w"> </span><span class="kn">import</span> <span class="n">checkBinary</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">traci</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataSet</span>
+
+<span class="n">EV</span> <span class="o">=</span> <span class="s2">"Electric_Vehicle_1"</span>
+<span class="n">CAPACITY_WH</span> <span class="o">=</span> <span class="mi">65000</span>
+<span class="c1"># SUMO parking area: the building and the charger that stand there in CityLearn.</span>
+<span class="n">CHARGERS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"home"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"Building_1"</span><span class="p">,</span> <span class="s2">"charger_1_1"</span><span class="p">),</span> <span class="s2">"work"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"Building_4"</span><span class="p">,</span> <span class="s2">"charger_4_1"</span><span class="p">)}</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SumoParking</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Connect the vehicle where SUMO parks it, and let it leave home when it is charged."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sumocfg</span><span class="p">,</span> <span class="n">leave_soc</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sumocfg</span> <span class="o">=</span> <span class="n">sumocfg</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">leave_soc</span> <span class="o">=</span> <span class="n">leave_soc</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+        <span class="c1"># A label of its own, so that several environments can each run their SUMO.</span>
+        <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"citylearn-</span><span class="si">{</span><span class="nb">id</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">traci</span><span class="o">.</span><span class="n">start</span><span class="p">([</span><span class="n">checkBinary</span><span class="p">(</span><span class="s2">"sumo"</span><span class="p">),</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sumocfg</span><span class="p">)],</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span> <span class="o">=</span> <span class="n">traci</span><span class="o">.</span><span class="n">getConnection</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+        <span class="c1"># SUMO inserts the vehicle in its first step and parks it in the second.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">start_s</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">simulation</span><span class="o">.</span><span class="n">getTime</span><span class="p">()</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">simulation</span><span class="o">.</span><span class="n">getDeltaT</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">simulationStep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_s</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">area</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_publish</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">time_step</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_advance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">time_step</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_publish</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">finalize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_advance</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">driving_wh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_battery</span><span class="p">(</span><span class="s2">"totalEnergyConsumed"</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_battery</span><span class="p">(</span><span class="s2">"totalEnergyRegenerated"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_advance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">time_step</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Send the settled state of charge to SUMO and run SUMO to the start of the new time step."""</span>
+        <span class="n">soc</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">mobility</span><span class="o">.</span><span class="n">vehicle_soc</span><span class="p">(</span><span class="n">EV</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">vehicle</span><span class="o">.</span><span class="n">setParameter</span><span class="p">(</span><span class="n">EV</span><span class="p">,</span> <span class="s2">"device.battery.chargeLevel"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">soc</span> <span class="o">*</span> <span class="n">CAPACITY_WH</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">simulationStep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_s</span> <span class="o">+</span> <span class="n">time_step</span> <span class="o">*</span> <span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="c1"># SUMO has now reached the time at which the battery holds this charge, so the vehicle can leave.</span>
+        <span class="k">if</span> <span class="n">soc</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">leave_soc</span> <span class="ow">and</span> <span class="n">EV</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">parkingarea</span><span class="o">.</span><span class="n">getVehicleIDs</span><span class="p">(</span><span class="s2">"home"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">vehicle</span><span class="o">.</span><span class="n">resume</span><span class="p">(</span><span class="n">EV</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_publish</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Tell CityLearn where the vehicle is now, with the charge that SUMO gives after driving."""</span>
+        <span class="n">area</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">area</span> <span class="k">for</span> <span class="n">area</span> <span class="ow">in</span> <span class="n">CHARGERS</span> <span class="k">if</span> <span class="n">EV</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">parkingarea</span><span class="o">.</span><span class="n">getVehicleIDs</span><span class="p">(</span><span class="n">area</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">area</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">area</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">area</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">env</span><span class="o">.</span><span class="n">mobility</span><span class="o">.</span><span class="n">away</span><span class="p">(</span><span class="n">CHARGERS</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">area</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">area</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">env</span><span class="o">.</span><span class="n">mobility</span><span class="o">.</span><span class="n">set_vehicle_soc</span><span class="p">(</span><span class="n">EV</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_battery</span><span class="p">(</span><span class="s2">"chargeLevel"</span><span class="p">)</span> <span class="o">/</span> <span class="n">CAPACITY_WH</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">area</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">area</span><span class="p">:</span>
+            <span class="n">env</span><span class="o">.</span><span class="n">mobility</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">CHARGERS</span><span class="p">[</span><span class="n">area</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span> <span class="n">EV</span><span class="p">,</span> <span class="n">soc</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_battery</span><span class="p">(</span><span class="s2">"chargeLevel"</span><span class="p">)</span> <span class="o">/</span> <span class="n">CAPACITY_WH</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">area</span> <span class="o">=</span> <span class="n">area</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_battery</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">vehicle</span><span class="o">.</span><span class="n">getParameter</span><span class="p">(</span><span class="n">EV</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"device.battery.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sumo</span> <span class="o">=</span> <span class="kc">None</span>
+
+
+<span class="n">schema</span> <span class="o">=</span> <span class="n">DataSet</span><span class="p">()</span><span class="o">.</span><span class="n">get_schema</span><span class="p">(</span><span class="s2">"citylearn_three_phase_electrical_service_demo_15s_parquet"</span><span class="p">)</span>
+<span class="n">schema</span><span class="p">[</span><span class="s2">"buildings"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">building</span><span class="p">:</span> <span class="n">schema</span><span class="p">[</span><span class="s2">"buildings"</span><span class="p">][</span><span class="n">building</span><span class="p">]</span> <span class="k">for</span> <span class="n">building</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">CHARGERS</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
+<span class="k">for</span> <span class="n">building</span><span class="p">,</span> <span class="n">charger</span> <span class="ow">in</span> <span class="n">CHARGERS</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+    <span class="n">schema</span><span class="p">[</span><span class="s2">"buildings"</span><span class="p">][</span><span class="n">building</span><span class="p">][</span><span class="s2">"chargers"</span><span class="p">][</span><span class="n">charger</span><span class="p">][</span><span class="s2">"charger_simulation"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">}</span>
+<span class="n">schema</span><span class="p">[</span><span class="s2">"electric_vehicles_def"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">EV</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"external"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"battery"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"citylearn.energy_model.Battery"</span><span class="p">,</span>
+            <span class="c1"># The capacity and the initial charge of the SUMO scenario.</span>
+            <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"capacity"</span><span class="p">:</span> <span class="mi">65</span><span class="p">,</span> <span class="s2">"nominal_power"</span><span class="p">:</span> <span class="mi">50</span><span class="p">,</span> <span class="s2">"initial_soc"</span><span class="p">:</span> <span class="mf">0.6</span><span class="p">},</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">CityLearnEnv</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">central_agent</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="s2">"flat"</span><span class="p">,</span> <span class="n">simulation_end_time_step</span><span class="o">=</span><span class="mi">21</span><span class="p">)</span>
+<span class="n">env</span><span class="o">.</span><span class="n">mobility_provider</span> <span class="o">=</span> <span class="n">provider</span> <span class="o">=</span> <span class="n">SumoParking</span><span class="p">(</span><span class="s2">"scenario.sumocfg"</span><span class="p">,</span> <span class="n">leave_soc</span><span class="o">=</span><span class="mf">0.6025</span><span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+    <span class="n">actions</span> <span class="o">=</span> <span class="p">[[</span><span class="nb">float</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"electric_vehicle_storage"</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">action_names</span><span class="p">[</span><span class="mi">0</span><span class="p">]]]</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">env</span><span class="o">.</span><span class="n">terminated</span><span class="p">:</span>
+        <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">actions</span><span class="p">)</span>
+    <span class="n">chargers</span> <span class="o">=</span> <span class="p">[</span><span class="n">building</span><span class="o">.</span><span class="n">electric_vehicle_chargers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">building</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">buildings</span><span class="p">]</span>
+    <span class="n">charged_wh</span> <span class="o">=</span> <span class="mi">1000</span> <span class="o">*</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">charger</span><span class="o">.</span><span class="n">electricity_consumption</span><span class="p">[:</span> <span class="n">env</span><span class="o">.</span><span class="n">time_step</span><span class="p">])</span> <span class="k">for</span> <span class="n">charger</span> <span class="ow">in</span> <span class="n">chargers</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The chargers used </span><span class="si">{</span><span class="n">charged_wh</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> Wh, and the EV used </span><span class="si">{</span><span class="n">provider</span><span class="o">.</span><span class="n">driving_wh</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> Wh for driving."</span><span class="p">)</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="n">provider</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>With the scenario of the example, it prints:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>The chargers used 1283.3 Wh, and the EV used 77.4 Wh for driving.
+</pre></div>
+</div>
+<p>TraCI may print <code class="docutils literal notranslate"><span class="pre">Retrying</span> <span class="pre">in</span> <span class="pre">1</span> <span class="pre">seconds</span></code> or <code class="docutils literal notranslate"><span class="pre">Could</span> <span class="pre">not</span> <span class="pre">connect</span> <span class="pre">to</span> <span class="pre">TraCI</span> <span class="pre">server</span></code>
+before this line. It then waits for SUMO to start.</p>
+<p>The order inside a time step matters. CityLearn first settles the time step. The
+provider then writes the new SOC to SUMO and runs SUMO through the same time
+step. Only then does it let the EV leave, because CityLearn has charged the EV
+until this moment. When the EV drives or arrives, the provider reads the SOC
+back, because SUMO simulated the driving.</p>
+<section id="common-mistakes-with-the-live-coupling">
+<h3>Common mistakes with the live coupling<a class="headerlink" href="#common-mistakes-with-the-live-coupling" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Both simulators charge.</strong> Use parking areas without a charging station, or
+set the power of the charging stations to zero. If the EVs stop at a charging
+station itself (<code class="docutils literal notranslate"><span class="pre">&lt;stop</span> <span class="pre">chargingStation=&quot;...&quot;&gt;</span></code>), read the parked EVs with
+<code class="docutils literal notranslate"><span class="pre">chargingstation</span></code> in place of <code class="docutils literal notranslate"><span class="pre">parkingarea</span></code>.</p></li>
+<li><p><strong>The SUMO step does not divide the CityLearn step.</strong> With steps of 10 s in
+SUMO and 15 s in CityLearn, SUMO runs ahead of CityLearn. Choose a SUMO step
+that divides <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code>, such as 1 s.</p></li>
+<li><p><strong>The planned stop ends too early.</strong> SUMO ends a stop at its <code class="docutils literal notranslate"><span class="pre">until</span></code> time,
+even when the EV still charges. Set it to the latest departure that you accept.</p></li>
+<li><p><strong>The EV disappears.</strong> SUMO removes a vehicle at the end of its route, and
+TraCI then raises an error for its name. End the route with a stop that lasts
+longer than the episode.</p></li>
+<li><p><strong>The energy at the charger is used as the energy in the battery.</strong>
+<code class="docutils literal notranslate"><span class="pre">env.mobility.charger_energy_kwh()</span></code> is the energy on the alternating current
+(AC) side of the charger, before the losses. Set the battery of SUMO from
+<code class="docutils literal notranslate"><span class="pre">env.mobility.vehicle_soc()</span></code>, and keep the AC energy for reports about the
+station.</p></li>
+<li><p><strong>A short trip is lost.</strong> The provider looks at SUMO once per time step. An EV
+that leaves a parking area and returns to it between two looks seems to have
+parked all the time. CityLearn keeps charging it, and its SOC then replaces the
+one of SUMO, so the energy of that trip disappears. Choose a time step that is
+shorter than the shortest round trip.</p></li>
+<li><p><strong>The time step is long.</strong> The provider reports one state for a whole time
+step, so the charging time of a stop can be wrong by up to one step
+(<a class="reference internal" href="mobility_provider.html#sampling-connections"><span class="std std-ref">Sampling connections</span></a>).</p></li>
+<li><p><strong>Two controllers share one SUMO run.</strong> The charging of the first changes the
+traffic of the second. Start SUMO again in <code class="docutils literal notranslate"><span class="pre">reset</span></code>, with the same seed.</p></li>
+<li><p><strong>The business-as-usual reference is read as a new traffic run.</strong> It replays
+the connections of the controlled run
+(<a class="reference internal" href="mobility_provider.html#evaluation"><span class="std std-ref">Evaluation</span></a>). To see how another policy
+changes the traffic, run SUMO with that policy.</p></li>
+</ul>
+</section>
+</section>
+<section id="run-both-on-a-small-scenario">
+<h2>Run both on a small scenario<a class="headerlink" href="#run-both-on-a-small-scenario" title="Link to this heading"></a></h2>
+<p><a class="reference external" href="https://github.com/citylearn-project/CityLearn/blob/master/examples/sumo_mobility.py"><code class="docutils literal notranslate"><span class="pre">examples/sumo_mobility.py</span></code></a>
+writes a complete SUMO scenario to a temporary folder. It records the trips and
+replays them, and then runs SUMO beside CityLearn. It needs SUMO and two extras,
+because its 15-second dataset is stored as Parquet files:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python -m pip install "citylearn[sumo,parquet]"</span>
+<span class="go">python sumo_mobility.py</span>
+</pre></div>
+</div>
+<p>In a clone of the repository, run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">examples/sumo_mobility.py</span></code> instead.</p>
+<p>One EV with a 65 kWh battery stands at home, drives 890 m to work and stands
+there. Each place has a charger of 11 kW without losses. SUMO runs at 1-second
+steps, and CityLearn runs 21 control steps of 15 seconds. Two controllers
+charge with all or half of the power. With SUMO 1.29.0, the example prints:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Recorded trips
+             leaves home, s    charged, Wh    driving, Wh    battery, Wh      error, Wh
+full power              150          687.5           77.4        39610.1            0.0
+half power              150          343.8           77.4        39266.3            0.0
+
+SUMO beside CityLearn
+             leaves home, s    charged, Wh    driving, Wh    battery, Wh      error, Wh
+full power               60          733.3           77.4        39655.9            0.0
+half power              120          366.7           77.4        39289.2            0.0
+</pre></div>
+</div>
+<p>TraCI may print <code class="docutils literal notranslate"><span class="pre">Retrying</span> <span class="pre">in</span> <span class="pre">1</span> <span class="pre">seconds</span></code> inside the second table while it waits
+for SUMO to start.</p>
+<ul class="simple">
+<li><p><strong>Recorded trips:</strong> the EV leaves home at 150 s with both controllers.</p></li>
+<li><p><strong>SUMO beside CityLearn:</strong> the EV leaves when its SOC reaches 0.6025. With the
+full power it leaves after 60 s, and with half the power after 120 s.</p></li>
+<li><p><strong>The error column</strong> checks the energy. It is the difference between the
+battery at the end and the initial 39,000 Wh plus the charging in CityLearn
+minus the driving that SUMO reports.</p></li>
+</ul>
+<p>The two ways count the parking time differently, as
+<a class="reference internal" href="mobility_provider.html#sampling-connections"><span class="std std-ref">Sampling connections</span></a> explains.</p>
 </section>
 <section id="see-also">
 <h2>See also<a class="headerlink" href="#see-also" title="Link to this heading"></a></h2>
 <ul class="simple">
+<li><p><a class="reference internal" href="mobility_provider.html"><span class="std std-doc">External mobility providers</span></a>: every method of the live
+coupling and the rules for each.</p></li>
 <li><p><a class="reference internal" href="feature_electric_vehicles.html"><span class="std std-doc">Electric vehicles and chargers</span></a>: how
 CityLearn simulates EVs and what a controller decides.</p></li>
 <li><p><a class="reference internal" href="dataset_reference.html#charger-simulation-columns"><span class="std std-ref">Charger simulation columns</span></a>:

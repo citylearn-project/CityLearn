@@ -1479,10 +1479,11 @@ produce.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><a class="reference external" href="https://sumo.dlr.de/">SUMO</a></p></td>
+<tr class="row-even"><td><p><a class="reference external" href="https://eclipse.dev/sumo/">SUMO</a> (Simulation of Urban MObility)</p></td>
 <td><p>Road traffic: the routes, the stops and the battery of each vehicle.</p></td>
 <td><p>Recorded trips or live EV connection and battery updates.</p></td>
-<td><p>SUMO. The live example also uses the Python package <code class="docutils literal notranslate"><span class="pre">traci</span></code>.</p></td>
+<td><p>SUMO, tested with 1.29.0. Running it beside CityLearn also needs the
+<code class="docutils literal notranslate"><span class="pre">sumo</span></code> extra.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference external" href="https://energyplus.net/">EnergyPlus</a>, through OpenStudio</p></td>
 <td><p>The heating and cooling loads of a building from its construction and
@@ -1498,16 +1499,18 @@ their indoor temperature.</p></td>
 </tr>
 </tbody>
 </table>
-<p><a class="reference internal" href="installation.html"><span class="doc">Install CityLearn</span></a> explains how to install an extra.</p>
+<p><a class="reference internal" href="installation.html"><span class="doc">Install CityLearn</span></a> explains how to install an extra. An extra adds Python
+packages; install SUMO and EnergyPlus themselves separately.</p>
 <section id="traffic-sumo">
 <h2>Traffic: SUMO<a class="headerlink" href="#traffic-sumo" title="Link to this heading"></a></h2>
 <p>Use SUMO when the trips of the electric vehicles matter to your study, for
 example when the energy of each trip should follow a real route. The command
 <code class="docutils literal notranslate"><span class="pre">citylearn</span> <span class="pre">convert_sumo_trace</span></code> turns the trips that SUMO recorded into the
 charger files of a dataset. The live mobility provider lets CityLearn run beside
-SUMO, so a charging decision can influence routing or parking. The guide shows
-how to connect the provider to SUMO through TraCI.</p>
-<div class="citylearn-cards citylearn-cards-1"><a class="citylearn-card" href="guides/mobility_modes.html"><span class="citylearn-card-body"><strong>EV trips from a traffic simulator</strong><span>Convert recorded SUMO trips into charger files, step by step.</span></span></a><a class="citylearn-card" href="guides/mobility_provider.html"><span class="citylearn-card-body"><strong>Live EV mobility</strong><span>Exchange charger connections and battery state with SUMO through TraCI.</span></span></a></div></section>
+SUMO, so a charging decision can influence routing or parking. The first guide
+compares the two ways, shows how to install SUMO on each system and has an
+example that runs both.</p>
+<div class="citylearn-cards citylearn-cards-1"><a class="citylearn-card" href="guides/mobility_modes.html"><span class="citylearn-card-body"><strong>EV trips from a traffic simulator</strong><span>Record SUMO trips and replay them, or run SUMO beside CityLearn, step by step.</span></span></a><a class="citylearn-card" href="guides/mobility_provider.html"><span class="citylearn-card-body"><strong>Live EV mobility</strong><span>The interface that connects another simulator while CityLearn runs.</span></span></a></div></section>
 <section id="buildings-energyplus">
 <h2>Buildings: EnergyPlus<a class="headerlink" href="#buildings-energyplus" title="Link to this heading"></a></h2>
 <p>The class <code class="docutils literal notranslate"><span class="pre">citylearn.end_use_load_profiles.neighborhood.Neighborhood</span></code> builds

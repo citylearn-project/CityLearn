@@ -1582,9 +1582,10 @@
 <p>CityLearn models charging at <code class="docutils literal notranslate"><span class="pre">home</span></code>, and SUMO supplies the SOC while the vehicle is away. At each boundary between time steps, the provider:</p>
 <ol class="arabic simple">
 <li><p>Copies the settled CityLearn SOC to SUMO.</p></li>
-<li><p>Reports the energy of that time step.</p></li>
-<li><p>Advances SUMO to the next boundary.</p></li>
+<li><p>Advances SUMO to this boundary.</p></li>
+<li><p>Reports the energy of the finished time step.</p></li>
 </ol>
+<p>CityLearn has charged the vehicle until this boundary, so SUMO must reach it before a callback lets the vehicle leave. Called before <code class="docutils literal notranslate"><span class="pre">simulationStep</span></code>, the callback would release the vehicle one time step too early.</p>
 <p>The provider reads the new SUMO SOC while the vehicle is away or when it first parks. See the <a class="reference external" href="https://eclipse.dev/sumo/docs/Models/Electric.html#traci">SUMO battery device parameters</a>.</p>
 <p>A study can replace <code class="docutils literal notranslate"><span class="pre">report</span></code> with a callback that uses those settled values to update a SUMO vehicle’s routing or parking plan.</p>
 <p>A trip during the final time step can change SUMO’s SOC after the last CityLearn observation. To compare the final SOC of both simulators, use a time step in which the vehicle stays parked.</p>
@@ -1621,8 +1622,8 @@
             <span class="n">capacity_wh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">vehicle</span><span class="o">.</span><span class="n">getParameter</span><span class="p">(</span><span class="s2">"EV_1"</span><span class="p">,</span> <span class="s2">"device.battery.capacity"</span><span class="p">))</span>
             <span class="n">vehicle</span><span class="o">.</span><span class="n">setParameter</span><span class="p">(</span><span class="s2">"EV_1"</span><span class="p">,</span> <span class="s2">"device.battery.chargeLevel"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">soc</span> <span class="o">*</span> <span class="n">capacity_wh</span><span class="p">))</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">on_settled</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">connection</span><span class="p">,</span> <span class="n">soc</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">mobility</span><span class="o">.</span><span class="n">charger_energy_kwh</span><span class="p">(</span><span class="s2">"charger_1_1"</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">connection</span><span class="o">.</span><span class="n">simulationStep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_s</span> <span class="o">+</span> <span class="n">time_step</span> <span class="o">*</span> <span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">on_settled</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">connection</span><span class="p">,</span> <span class="n">soc</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">mobility</span><span class="o">.</span><span class="n">charger_energy_kwh</span><span class="p">(</span><span class="s2">"charger_1_1"</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_publish</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">env</span><span class="p">):</span>
         <span class="n">vehicle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">connection</span><span class="o">.</span><span class="n">vehicle</span>
@@ -1660,8 +1661,8 @@
     <span class="k">while</span> <span class="ow">not</span> <span class="n">env</span><span class="o">.</span><span class="n">terminated</span><span class="p">:</span>
         <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">actions</span><span class="p">)</span>
 <span class="k">finally</span><span class="p">:</span>
-    <span class="n">provider</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
     <span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="n">provider</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
