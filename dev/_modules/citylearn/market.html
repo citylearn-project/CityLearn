@@ -27,9 +27,32 @@
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
  
+<link rel="alternate" type="text/plain" href="https://www.citylearn.net/llms.txt" title="CityLearn documentation index (llms.txt)">
 <script src="../../_static/version_switcher.js" defer></script>
 <style>
   .citylearn-version-note[hidden] { display: none; }
+  .citylearn-llms-directive {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .citylearn-llms-directive:focus-within {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0.25em 0.5em;
+    margin: 0 0 0.75em;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
 </style>
 
 </head>
@@ -1417,7 +1440,8 @@
   </ul>
   <hr/>
 </div>
-          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article"><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<span class="citylearn-llms-directive"><a href="https://www.citylearn.net/llms.txt">Documentation index for AI agents (llms.txt)</a></span><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="false"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
@@ -1991,9 +2015,10 @@
         <span class="n">steps</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
         <span class="n">price_grid</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-        <span class="n">vec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">price_grid</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+        <span class="n">buys</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">price_grid</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+        <span class="n">sells</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">price_grid</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">price_grid</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">vec</span>
+            <span class="k">return</span> <span class="n">buys</span>
         <span class="n">low_grid</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">price_grid</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="n">high_grid</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">price_grid</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
         <span class="n">grid_step</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">price_grid</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">price_grid</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">price_grid</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">1.0</span>
@@ -2008,14 +2033,28 @@
                     <span class="k">continue</span>
                 <span class="n">idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">price_grid</span><span class="p">,</span> <span class="n">price</span> <span class="o">+</span> <span class="n">price_tol</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s1">'right'</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span>
                 <span class="n">idx</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">price_grid</span><span class="o">.</span><span class="n">size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-                <span class="n">vec</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">+=</span> <span class="n">qty</span>
+                <span class="n">buys</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">+=</span> <span class="n">qty</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">price</span> <span class="o">&gt;</span> <span class="n">high_grid</span> <span class="o">+</span> <span class="n">price_tol</span><span class="p">:</span>
                     <span class="k">continue</span>
                 <span class="n">idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">price_grid</span><span class="p">,</span> <span class="n">price</span> <span class="o">-</span> <span class="n">price_tol</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s1">'left'</span><span class="p">))</span>
                 <span class="n">idx</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">price_grid</span><span class="o">.</span><span class="n">size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-                <span class="n">vec</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">+=</span> <span class="n">qty</span>
-        <span class="k">return</span> <span class="n">vec</span>
+                <span class="n">sells</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">-=</span> <span class="n">qty</span>
+        <span class="k">return</span> <span class="n">UniformDoubleAuction</span><span class="o">.</span><span class="n">_net_orders</span><span class="p">(</span><span class="n">buys</span><span class="p">,</span> <span class="n">sells</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_net_orders</span><span class="p">(</span><span class="n">buys</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">sells</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Combine one participant's buy and sell quantities [kWh] per price level into one signed vector.</span>
+
+<span class="sd">        A buy stands at every price up to its level and a sell at every price from its level, so a buy and a sell on</span>
+<span class="sd">        the same level offset each other at that price only. A signed vector holds one of them per level, so in that</span>
+<span class="sd">        case the net demand at each price is converted to the orders that give the same net demand.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">((</span><span class="n">buys</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">sells</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="n">buys</span> <span class="o">-</span> <span class="n">sells</span>
+        <span class="n">net</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">buys</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">sells</span><span class="p">)</span>
+        <span class="n">demand</span><span class="p">,</span> <span class="n">supply</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="o">-</span><span class="n">net</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">demand</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">demand</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="mf">0.0</span><span class="p">))</span> <span class="o">-</span> <span class="p">(</span><span class="n">supply</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="n">supply</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
 
 <div class="viewcode-block" id="UniformDoubleAuction.price_bounds">
 <a class="viewcode-back" href="../../api/citylearn.market.html#citylearn.market.UniformDoubleAuction.price_bounds">[docs]</a>
@@ -2068,10 +2107,15 @@
         <span class="p">}</span>
         <span class="n">participant_vectors</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">members</span> <span class="ow">in</span> <span class="n">participants</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">total_vec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">price_grid</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">participant_vectors</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="n">building_vectors</span><span class="p">[</span><span class="n">members</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+                <span class="k">continue</span>
+            <span class="n">buys</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">price_grid</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
+            <span class="n">sells</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">price_grid</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">members</span><span class="p">:</span>
-                <span class="n">total_vec</span> <span class="o">+=</span> <span class="n">building_vectors</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-            <span class="n">participant_vectors</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="n">total_vec</span>
+                <span class="n">buys</span> <span class="o">+=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">building_vectors</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+                <span class="n">sells</span> <span class="o">+=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="o">-</span><span class="n">building_vectors</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="n">participant_vectors</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_net_orders</span><span class="p">(</span><span class="n">buys</span><span class="p">,</span> <span class="n">sells</span><span class="p">)</span>
 
         <span class="n">price</span><span class="p">,</span> <span class="n">volume</span><span class="p">,</span> <span class="n">p_quantities</span><span class="p">,</span> <span class="n">demand</span><span class="p">,</span> <span class="n">supply</span><span class="p">,</span> <span class="n">level_idx</span> <span class="o">=</span> <span class="n">clear_price_grid</span><span class="p">(</span><span class="n">participant_vectors</span><span class="p">,</span> <span class="n">price_grid</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">price</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">volume</span> <span class="o">&lt;=</span> <span class="n">TOL</span> <span class="ow">or</span> <span class="n">level_idx</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>

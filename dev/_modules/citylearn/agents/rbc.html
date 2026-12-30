@@ -27,9 +27,32 @@
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
  
+<link rel="alternate" type="text/plain" href="https://www.citylearn.net/llms.txt" title="CityLearn documentation index (llms.txt)">
 <script src="../../../_static/version_switcher.js" defer></script>
 <style>
   .citylearn-version-note[hidden] { display: none; }
+  .citylearn-llms-directive {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .citylearn-llms-directive:focus-within {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0.25em 0.5em;
+    margin: 0 0 0.75em;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
 </style>
 
 </head>
@@ -1417,7 +1440,8 @@
   </ul>
   <hr/>
 </div>
-          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article"><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<span class="citylearn-llms-directive"><a href="https://www.citylearn.net/llms.txt">Documentation index for AI agents (llms.txt)</a></span><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="false"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
@@ -1434,7 +1458,7 @@
 <span class="c1"># Copyright Contributors to the CityLearn Project</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Union</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span><span class="p">,</span> <span class="n">require_physical_action_units</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.building</span><span class="w"> </span><span class="kn">import</span> <span class="n">Building</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.scalars</span><span class="w"> </span><span class="kn">import</span> <span class="n">clip_action</span>
@@ -1522,6 +1546,14 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">__action_map</span> <span class="o">=</span> <span class="n">action_map</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_use_physical_action_units</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">physical</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Record whether the action map is a built-in one, whose values are in the units of `CityLearnEnv`."""</span>
+
+        <span class="k">if</span> <span class="n">physical</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">converts_action_units</span><span class="p">:</span>
+            <span class="n">require_physical_action_units</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_physical_action_units</span> <span class="o">=</span> <span class="n">physical</span>
+
 <div class="viewcode-block" id="HourRBC.predict">
 <a class="viewcode-back" href="../../../api/citylearn.agents.rbc.html#citylearn.agents.rbc.HourRBC.predict">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observations</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]],</span> <span class="n">deterministic</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
@@ -1546,7 +1578,13 @@
             <span class="n">actions</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">observations</span><span class="p">,</span> <span class="n">deterministic</span><span class="o">=</span><span class="n">deterministic</span><span class="p">)</span>
         
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">action_map</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_names</span><span class="p">,</span> <span class="n">observations</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span><span class="p">):</span>
+            <span class="c1"># A subclass that converts its actions does so after this method, so they still have the units of</span>
+            <span class="c1"># CityLearnEnv here.</span>
+            <span class="n">action_space</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">action_space</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">converts_action_units</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span>
+
+            <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">action_map</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">observation_names</span><span class="p">,</span> <span class="n">observations</span><span class="p">,</span> <span class="n">action_space</span><span class="p">,</span>
+            <span class="p">):</span>
                 <span class="k">if</span> <span class="s1">'hour'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">n</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"HourRBC requires the 'hour' observation to be active."</span><span class="p">)</span>
                 <span class="n">hour_observation</span> <span class="o">=</span> <span class="n">o</span><span class="p">[</span><span class="n">n</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">'hour'</span><span class="p">)]</span>
@@ -1642,6 +1680,8 @@
 
     <span class="nd">@HourRBC</span><span class="o">.</span><span class="n">action_map</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">action_map</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action_map</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_use_physical_action_units</span><span class="p">(</span><span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span>
+
         <span class="k">if</span> <span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">action_map</span> <span class="o">=</span> <span class="p">{}</span>
             <span class="n">action_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a_</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span> <span class="k">for</span> <span class="n">a_</span> <span class="ow">in</span> <span class="n">a</span><span class="p">]</span>
@@ -1743,6 +1783,8 @@
 
     <span class="nd">@HourRBC</span><span class="o">.</span><span class="n">action_map</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">action_map</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action_map</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_use_physical_action_units</span><span class="p">(</span><span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span>
+
         <span class="k">if</span> <span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">action_map</span> <span class="o">=</span> <span class="p">{}</span>
             <span class="n">action_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a_</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span> <span class="k">for</span> <span class="n">a_</span> <span class="ow">in</span> <span class="n">a</span><span class="p">]</span>
@@ -1855,6 +1897,8 @@
 
     <span class="nd">@HourRBC</span><span class="o">.</span><span class="n">action_map</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">action_map</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action_map</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_use_physical_action_units</span><span class="p">(</span><span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span>
+
         <span class="k">if</span> <span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">action_map</span> <span class="o">=</span> <span class="p">{}</span>
             <span class="n">action_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a_</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span> <span class="k">for</span> <span class="n">a_</span> <span class="ow">in</span> <span class="n">a</span><span class="p">]</span>
@@ -1945,6 +1989,8 @@
     <span class="nd">@HourRBC</span><span class="o">.</span><span class="n">action_map</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">action_map</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action_map</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span>
         <span class="n">List</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_use_physical_action_units</span><span class="p">(</span><span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span>
+
         <span class="k">if</span> <span class="n">action_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">action_map</span> <span class="o">=</span> <span class="p">{}</span>
             <span class="n">action_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a_</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_names</span> <span class="k">for</span> <span class="n">a_</span> <span class="ow">in</span> <span class="n">a</span><span class="p">]</span>

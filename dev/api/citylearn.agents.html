@@ -30,9 +30,32 @@
     <link rel="next" title="citylearn.agents.base module" href="citylearn.agents.base.html" />
     <link rel="prev" title="citylearn package" href="citylearn.html" />
  
+<link rel="alternate" type="text/plain" href="https://www.citylearn.net/llms.txt" title="CityLearn documentation index (llms.txt)">
 <script src="../_static/version_switcher.js" defer></script>
 <style>
   .citylearn-version-note[hidden] { display: none; }
+  .citylearn-llms-directive {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .citylearn-llms-directive:focus-within {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0.25em 0.5em;
+    margin: 0 0 0.75em;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
 </style>
 
 </head>
@@ -1424,7 +1447,8 @@
   </ul>
   <hr/>
 </div>
-          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article"><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<span class="citylearn-llms-directive"><a href="https://www.citylearn.net/llms.txt">Documentation index for AI agents (llms.txt)</a></span><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="false"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
@@ -1451,6 +1475,7 @@
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent.action_space"><code class="docutils literal notranslate"><span class="pre">Agent.action_space</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent.actions"><code class="docutils literal notranslate"><span class="pre">Agent.actions</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent.building_metadata"><code class="docutils literal notranslate"><span class="pre">Agent.building_metadata</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent.converts_action_units"><code class="docutils literal notranslate"><span class="pre">Agent.converts_action_units</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent.env"><code class="docutils literal notranslate"><span class="pre">Agent.env</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent.episode_random_generator"><code class="docutils literal notranslate"><span class="pre">Agent.episode_random_generator()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.Agent.episode_time_steps"><code class="docutils literal notranslate"><span class="pre">Agent.episode_time_steps</span></code></a></li>
@@ -1471,6 +1496,7 @@
 <li class="toctree-l2"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.get_env_attr"><code class="docutils literal notranslate"><span class="pre">get_env_attr()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.is_entity_interface"><code class="docutils literal notranslate"><span class="pre">is_entity_interface()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.require_flat_interface"><code class="docutils literal notranslate"><span class="pre">require_flat_interface()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="citylearn.agents.base.html#citylearn.agents.base.require_physical_action_units"><code class="docutils literal notranslate"><span class="pre">require_physical_action_units()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="citylearn.agents.baseline.html">citylearn.agents.baseline module</a><ul>
@@ -1618,6 +1644,7 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="citylearn.agents.sac.html#citylearn.agents.sac.SACRBC"><code class="docutils literal notranslate"><span class="pre">SACRBC</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="citylearn.agents.sac.html#citylearn.agents.sac.SACRBC.env"><code class="docutils literal notranslate"><span class="pre">SACRBC.env</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.sac.html#citylearn.agents.sac.SACRBC.get_exploration_prediction"><code class="docutils literal notranslate"><span class="pre">SACRBC.get_exploration_prediction()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="citylearn.agents.sac.html#citylearn.agents.sac.SACRBC.rbc"><code class="docutils literal notranslate"><span class="pre">SACRBC.rbc</span></code></a></li>
 </ul>

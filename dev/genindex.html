@@ -27,9 +27,32 @@
     <link rel="index" title="Index" href="#" />
     <link rel="search" title="Search" href="search.html" />
  
+<link rel="alternate" type="text/plain" href="https://www.citylearn.net/llms.txt" title="CityLearn documentation index (llms.txt)">
 <script src="_static/version_switcher.js" defer></script>
 <style>
   .citylearn-version-note[hidden] { display: none; }
+  .citylearn-llms-directive {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .citylearn-llms-directive:focus-within {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0.25em 0.5em;
+    margin: 0 0 0.75em;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
 </style>
 
 </head>
@@ -1417,7 +1440,8 @@
   </ul>
   <hr/>
 </div>
-          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article"><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+<span class="citylearn-llms-directive"><a href="https://www.citylearn.net/llms.txt">Documentation index for AI agents (llms.txt)</a></span><div class="admonition note citylearn-version-note" id="citylearn-version-note" role="note">
   <p><span class="citylearn-version-switcher" hidden>Version:
   <select id="citylearn-version-select" data-release="false"
           aria-label="Documentation version" style="margin-right: 1em;"></select></span>
@@ -2202,6 +2226,8 @@
 </li>
       <li><a href="api/citylearn.mobility.sumo_trace.html#citylearn.mobility.sumo_trace.convert">convert() (in module citylearn.mobility.sumo_trace)</a>
 </li>
+      <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.Agent.converts_action_units">converts_action_units (citylearn.agents.base.Agent attribute)</a>
+</li>
       <li><a href="api/citylearn.building.html#citylearn.building.Building.cooling_demand">cooling_demand (citylearn.building.Building property)</a>
 
       <ul>
@@ -2564,8 +2590,6 @@
 </li>
       <li><a href="api/citylearn.data.html#citylearn.data.EnergySimulation">EnergySimulation (class in citylearn.data)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.agents.baseline.html#citylearn.agents.baseline.BusinessAsUsualAgent.ENGINE_CLASS">ENGINE_CLASS (citylearn.agents.baseline.BusinessAsUsualAgent attribute)</a>
 
       <ul>
@@ -2576,6 +2600,8 @@
         <li><a href="api/citylearn.agents.baseline.html#citylearn.agents.baseline.RBCSmartPolicy.ENGINE_CLASS">(citylearn.agents.baseline.RBCSmartPolicy attribute)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.MultiBuildingRewardFunction.ensure_building">ensure_building() (citylearn.reward_function.MultiBuildingRewardFunction method)</a>
 </li>
       <li><a href="api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.ensure_output_dir">ensure_output_dir() (citylearn.exporter.EpisodeExporter method)</a>
@@ -2592,6 +2618,8 @@
 
       <ul>
         <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.NoControlAgent.env">(citylearn.agents.base.NoControlAgent property)</a>
+</li>
+        <li><a href="api/citylearn.agents.sac.html#citylearn.agents.sac.SACRBC.env">(citylearn.agents.sac.SACRBC property)</a>
 </li>
       </ul></li>
       <li><a href="api/citylearn.reward_function.html#citylearn.reward_function.MultiBuildingRewardFunction.env_metadata">env_metadata (citylearn.reward_function.MultiBuildingRewardFunction property)</a>
@@ -3990,6 +4018,8 @@
       <li><a href="api/citylearn.energy_model.html#citylearn.energy_model.Escalator.requested_state">requested_state (citylearn.energy_model.Escalator property)</a>
 </li>
       <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.require_flat_interface">require_flat_interface() (in module citylearn.agents.base)</a>
+</li>
+      <li><a href="api/citylearn.agents.base.html#citylearn.agents.base.require_physical_action_units">require_physical_action_units() (in module citylearn.agents.base)</a>
 </li>
       <li><a href="api/citylearn.data.html#citylearn.data.EscalatorSimulation.REQUIRED_COLUMNS">REQUIRED_COLUMNS (citylearn.data.EscalatorSimulation attribute)</a>
 </li>
