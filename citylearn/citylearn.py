@@ -1397,6 +1397,7 @@ class CityLearnEnv(Environment, Env):
 
         Empty ``[]`` right after :meth:`reset` until :meth:`step` executes, and ``0.0`` per step
         when ``district_electrical_service`` is disabled or ``import_kw`` is unset at that step.
+        An exceedance up to 1e-5 kW, or up to 5e-7 of a limit above 100 kW, is ``0.0`` too.
         """
         if getattr(self, 'district_electrical_service_enabled', False) and self._feeder_import_exceedance_kw is not None:
             return self._feeder_import_exceedance_kw[:self._feeder_recorded_length].copy()
@@ -1409,6 +1410,7 @@ class CityLearnEnv(Environment, Env):
 
         Empty ``[]`` right after :meth:`reset` until :meth:`step` executes, and ``0.0`` per step
         when ``district_electrical_service`` is disabled or ``export_kw`` is unset at that step.
+        An exceedance up to 1e-5 kW, or up to 5e-7 of a limit above 100 kW, is ``0.0`` too.
         """
         if getattr(self, 'district_electrical_service_enabled', False) and self._feeder_export_exceedance_kw is not None:
             return self._feeder_export_exceedance_kw[:self._feeder_recorded_length].copy()

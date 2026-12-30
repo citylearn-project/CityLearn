@@ -14,6 +14,7 @@ from citylearn.internal.balance_audit import IndependentBalanceAudit
 from citylearn.internal.electrical_limits import (
     allocate_electrical_service,
     electrical_service_violation_kw,
+    limit_tolerance_kw,
 )
 from test_electrical_service_allocation_regressions import two_charger_schema
 from private_access import charging_constraint_last_penalty_kwh, charging_constraints_state
@@ -272,3 +273,8 @@ def test_deadband_redistribution_v2g_infeasible_and_unscaled_near_full():
     )
     assert alloc_topoff.scales == pytest.approx({'ev_topoff': 1.0})
     assert alloc_topoff.total_kw == pytest.approx(2.0)
+
+
+def test_limit_tolerance_is_chosen_for_each_step_of_a_limit_series():
+    limits_kw = np.array([82.8, 100.0, 100.1, 4000.0])
+    np.testing.assert_allclose(limit_tolerance_kw(limits_kw, 1.0e-5), [1.0e-5, 1.0e-5, 5.005e-5, 2.0e-3])

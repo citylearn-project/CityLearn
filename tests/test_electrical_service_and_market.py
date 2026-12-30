@@ -16,6 +16,9 @@ from citylearn.citylearn import CityLearnEnv
 
 
 MINUTE_DATASET_DIR = Path(__file__).resolve().parents[1] / "tests" / "data" / "minute_ev_demo"
+SERVICE_DEMO_DIR = (
+    Path(__file__).resolve().parents[1] / "data" / "datasets" / "citylearn_three_phase_electrical_service_demo"
+)
 
 
 def _clone_minute_schema(tmp_path: Path, name: str, mutator=None) -> Path:
@@ -650,5 +653,123 @@ def test_single_phase_in_three_phase_kpi_exceedance_not_double_counted(tmp_path:
         assert float(district["district_electrical_service_phase_requested_pressure_energy_total_kwh"]) == pytest.approx(
             expected_excess_kwh, abs=1e-5
         )
+    finally:
+        env.close()
+
+
+def test_large_charging_load_held_at_the_limit_is_no_violation():
+    """The stored float32 power of a large load exceeds its limit by rounding alone."""
+    limit_kw, charger_kw = 400.7, 350.0
+    schema = json.loads((SERVICE_DEMO_DIR / "schema.json").read_text(encoding="utf-8"))
+    schema["root_directory"] = str(SERVICE_DEMO_DIR)
+    building = schema["buildings"]["Building_15"]
+    building["electrical_service"] = {"mode": "single_phase", "limits": {"total": {"import_kw": limit_kw}}}
+    building["electrical_storage"]["attributes"].pop("phase_connection", None)
+    for charger in building["chargers"].values():
+        charger["attributes"].pop("phase_connection", None)
+        charger["attributes"]["max_charging_power"] = charger_kw
+    schema["district_electrical_service"] = {"enabled": True, "limits": {"import_kw": limit_kw}}
+    for vehicle in schema["electric_vehicles_def"].values():
+        vehicle["battery"]["attributes"].update(capacity=50.0 * charger_kw, nominal_power=charger_kw)
+
+    env = CityLearnEnv(
+        schema, buildings=["Building_15"], central_agent=True, interface="flat", episode_time_steps=24 * 7,
+        random_seed=0,
+    )
+    try:
+        env.reset()
+        actions = [np.array([float("electric_vehicle" in name) for name in env.action_names[0]], dtype="float32")]
+        while not env.terminated:
+            env.step(actions)
+
+        power_kw = np.asarray(env.buildings[0].net_electricity_consumption[:env.time_step], dtype="float64")
+        assert np.count_nonzero(np.isclose(power_kw, limit_kw, rtol=1.0e-6)) > 50
+        assert power_kw.max() - limit_kw > 1.0e-5
+
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+        values = kpis[kpis["name"] == "Building_15"].set_index("cost_function")["value"]
+        assert values["building_electrical_service_phase_violations_event_count"] == 0.0
+        assert values["building_electrical_service_phase_violations_energy_total_kwh"] == 0.0
+        district = kpis[kpis["name"] == "District"].set_index("cost_function")["value"]
+        assert district["district_energy_grid_feeder_limit_import_exceedance_step_control_count"] == 0.0
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("scope", ["import", "export", "per_phase", "available_grid_power"])
+@pytest.mark.parametrize(
+    "limit_kw, excess_kw, steps",
+    [
+        (82.8, 3.0e-6, 0),
+        (82.8, 1.1e-5, 3),
+        (100.0, 3.0e-5, 3),
+        (100.1, 3.0e-5, 0),
+        (100.1, 7.0e-5, 3),
+        (4000.0, 0.0016, 0),
+        (4000.0, 0.0024, 3),
+    ],
+)
+def test_only_an_excess_above_the_rounding_error_is_a_violation(tmp_path: Path, scope, limit_kw, excess_kw, steps):
+    direction = "export" if scope == "export" else "import"
+
+    def _mutate(schema):
+        building = schema["buildings"]["Building_1"]
+        building["pv"] = {
+            "type": "citylearn.energy_model.PV",
+            "autosize": False,
+            "attributes": {"nominal_power": 1.0, "generation_mode": "absolute"},
+        }
+        service = {"mode": "single_phase", "limits": {"total": {f"{direction}_kw": limit_kw}}}
+        if scope == "per_phase":
+            service["limits"] = {"per_phase": {"L1": {"import_kw": limit_kw}}}
+        elif scope == "available_grid_power":
+            service["limits"] = {"total": {"import_kw": 2.0 * limit_kw}}
+            service["available_grid_power"] = {"filename": "grid.csv", "column": "Building_1"}
+        building["electrical_service"] = service
+        schema["district_electrical_service"] = {"enabled": True, "limits": {f"{direction}_kw": limit_kw}}
+
+    schema_path = _clone_minute_schema(tmp_path, "small_excess", mutator=_mutate)
+    data = pd.read_csv(schema_path.parent / "Building_1.csv")
+    data[["non_shiftable_load", "solar_generation", "cooling_demand", "heating_demand", "dhw_demand"]] = 0.0
+    data["solar_generation" if scope == "export" else "non_shiftable_load"] = (limit_kw + excess_kw) * 0.25
+    data.to_csv(schema_path.parent / "Building_1.csv", index=False)
+    pd.DataFrame({"Building_1": [limit_kw] * len(data)}).to_csv(schema_path.parent / "grid.csv", index=False)
+    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    try:
+        _rollout_zero_actions(env)
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+        values = kpis[kpis["name"] == "Building_1"].set_index("cost_function")["value"]
+        assert values["building_electrical_service_phase_violations_event_count"] == steps
+        assert values["building_electrical_service_phase_violations_energy_total_kwh"] == pytest.approx(
+            steps * excess_kw * 0.25, rel=0.1,
+        )
+        district = kpis[kpis["name"] == "District"].set_index("cost_function")["value"]
+        assert district[f"district_energy_grid_feeder_limit_{direction}_exceedance_step_control_count"] == steps
+    finally:
+        env.close()
+
+
+def test_older_charging_constraints_give_no_district_phase_peaks(tmp_path: Path):
+    """The district reported a peak of 0 kW on L1 while the charger on L1 drew power."""
+
+    def _mutate(schema):
+        building = schema["buildings"]["Building_1"]
+        building.pop("electrical_service", None)
+        building["charging_constraints"] = {
+            "building_limit_kw": 22.0,
+            "phases": [{"name": "L1", "limit_kw": 11.0, "chargers": ["charger_1_1"]}],
+        }
+
+    schema_path = _clone_minute_schema(tmp_path, "older_constraints", mutator=_mutate)
+    env = CityLearnEnv(str(schema_path), central_agent=True, episode_time_steps=4, random_seed=0)
+    try:
+        env.reset()
+        actions = np.array([float("electric_vehicle" in name) for name in env.action_names[0]], dtype="float32")
+        while not env.terminated:
+            env.step([actions])
+
+        assert max(env.buildings[0].electric_vehicle_chargers[0].electricity_consumption) > 0.0
+        kpis = env.evaluate_v2(include_business_as_usual=False)
+        assert not kpis["cost_function"].str.contains("electrical_service_phase_phase_peaks").any()
     finally:
         env.close()

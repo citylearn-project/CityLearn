@@ -15,6 +15,7 @@ import numpy as np
 
 from citylearn.internal.evaluation_progress import run
 from citylearn.internal import ev_departure_audit, grid_availability
+from citylearn.internal.electrical_limits import limit_tolerance_kw
 from citylearn.internal.kpi_population import current_population
 
 if TYPE_CHECKING:
@@ -324,22 +325,20 @@ def compute_phase_metrics(kpi, building, *, t_start: int = 0, t_final: Optional[
     total_violation_kw = np.zeros(len(total_history), dtype='float64')
     phase_violation_kw = np.zeros(len(total_history), dtype='float64')
 
+    def excess_kw(power_kw: np.ndarray, limit_kw) -> np.ndarray:
+        excess = np.clip(power_kw - limit_kw, 0.0, None)
+        return np.where(excess <= limit_tolerance_kw(limit_kw, kpi.ELECTRICAL_RESIDUAL_EPS_KW), 0.0, excess)
+
     def accumulate_limit(target: np.ndarray, values: np.ndarray, limits: Mapping[str, float], import_limits=None) -> None:
         import_limit = kpi._to_scalar(limits.get('import_kw'), np.nan)
         export_limit = kpi._to_scalar(limits.get('export_kw'), np.nan)
         if import_limits is not None:
             # Per-step limits from an available grid power series; NaN steps have no import limit.
-            excess = np.clip(values - np.where(np.isnan(import_limits), np.inf, import_limits), 0.0, None)
-            excess[excess <= kpi.ELECTRICAL_RESIDUAL_EPS_KW] = 0.0
-            target[:] += excess
+            target[:] += excess_kw(values, np.where(np.isnan(import_limits), np.inf, import_limits))
         elif np.isfinite(import_limit):
-            excess = np.clip(values - import_limit, 0.0, None)
-            excess[excess <= kpi.ELECTRICAL_RESIDUAL_EPS_KW] = 0.0
-            target[:] += excess
+            target[:] += excess_kw(values, import_limit)
         if np.isfinite(export_limit):
-            excess = np.clip(-values - export_limit, 0.0, None)
-            excess[excess <= kpi.ELECTRICAL_RESIDUAL_EPS_KW] = 0.0
-            target[:] += excess
+            target[:] += excess_kw(-values, export_limit)
 
     accumulate_limit(
         total_violation_kw,
@@ -679,6 +678,9 @@ class EquipmentKPIAccumulator:
             phase_series = np.zeros(max(executed_final_t + 1, 0), dtype='float64')
             has_phase_data = False
             for building in kpi_buildings:
+                # The older `charging_constraints` name phases too, but record no phase power.
+                if not getattr(building, '_electrical_service_enabled', False):
+                    continue
                 history_map = getattr(building, '_charging_phase_power_history_kw', {}) or {}
                 if phase_name not in history_map:
                     continue
