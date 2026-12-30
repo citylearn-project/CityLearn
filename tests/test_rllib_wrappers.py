@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 
@@ -19,6 +20,7 @@ pytest.importorskip('ray.rllib')
 import ray  # noqa: E402
 from ray.rllib.algorithms.ppo import PPOConfig  # noqa: E402
 from ray.rllib.algorithms.sac import SACConfig  # noqa: E402
+from ray.rllib.connectors.env_to_module import FlattenObservations  # noqa: E402
 from ray.rllib.connectors.module_to_env.normalize_and_clip_actions import NormalizeAndClipActions  # noqa: E402
 from ray.rllib.core.columns import Columns  # noqa: E402
 from ray.rllib.models.torch.torch_distributions import TorchDiagGaussian  # noqa: E402
@@ -26,6 +28,7 @@ from ray.rllib.utils.spaces.space_utils import clip_action, unsquash_action  # n
 
 from citylearn.wrappers import (  # noqa: E402
     ClippedObservationWrapper,
+    DiscreteSpaceWrapper,
     NormalizedObservationWrapper,
     RLlibMultiAgentActionWrapper,
     RLlibMultiAgentEnv,
@@ -121,6 +124,79 @@ def test_multi_agent_env_trains_and_infers():
 
     finally:
         algo.stop()
+
+
+def test_multi_agent_env_trains_on_discrete_spaces():
+    env_config = {
+        'env_kwargs': {**ENV_CONFIG['env_kwargs'], 'active_observations': ['hour']},
+        'wrappers': [DiscreteSpaceWrapper],
+    }
+    env = RLlibMultiAgentEnv(env_config)
+    agent_ids = env.possible_agents
+    env.close()
+    config = (
+        PPOConfig()
+        .environment(RLlibMultiAgentEnv, env_config=env_config)
+        .multi_agent(policies=set(agent_ids), policy_mapping_fn=lambda agent_id, *args, **kwargs: agent_id)
+        # RLlib turns discrete observations into one-hot vectors with this connector.
+        .env_runners(
+            num_env_runners=0,
+            env_to_module_connector=lambda *args, **kwargs: FlattenObservations(multi_agent=True),
+        )
+        .training(train_batch_size_per_learner=48, minibatch_size=24, num_epochs=1)
+    )
+    algo, _ = _train(config)
+    algo.stop()
+
+
+def test_multi_agent_env_close_writes_the_rows_in_memory(tmp_path):
+    pytest.importorskip('pyarrow')
+    env = RLlibMultiAgentEnv({
+        'env_kwargs': {
+            **ENV_CONFIG['env_kwargs'],
+            'render_mode': 'during',
+            'render_file_format': 'parquet',
+            'render_directory': tmp_path,
+            'render_session_name': 'run',
+        },
+    })
+
+    try:
+        env.reset()
+
+        for _ in range(5):
+            env.step({agent: np.zeros(space.shape, dtype='float32') for agent, space in env.action_spaces.items()})
+
+        assert not list(tmp_path.rglob('*community*.parquet'))
+    finally:
+        env.close()
+
+    rows = [len(pd.read_parquet(path)) for path in tmp_path.rglob('*community*.parquet')]
+    assert sum(rows) == 5
+
+
+def test_multi_agent_env_render_exports_the_present_step(tmp_path):
+    env = RLlibMultiAgentEnv({
+        'env_kwargs': {
+            **ENV_CONFIG['env_kwargs'],
+            'render_mode': 'during',
+            'render_directory': tmp_path,
+            'render_session_name': 'run',
+        },
+    })
+
+    try:
+        env.reset()
+
+        for _ in range(3):
+            env.step({agent: np.zeros(space.shape, dtype='float32') for agent, space in env.action_spaces.items()})
+
+        env.render()
+    finally:
+        env.close()
+
+    # Each step exports a row, and render() adds the present one.
+    assert [len(pd.read_csv(path)) for path in tmp_path.rglob('*community*.csv')] == [4]
 
 
 def test_multi_agent_action_wrapper_orders_actions_by_agent_id():
