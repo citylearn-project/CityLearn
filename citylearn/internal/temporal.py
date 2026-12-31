@@ -19,6 +19,8 @@ DEFINITION_VERSION = "temporal-evidence-v1"
 PARQUET_SUFFIXES = {".parquet", ".pq", ".parq"}
 # Year of the export clock of a dataset without `start_date` when the calendar columns do not fix one.
 DEFAULT_EXPORT_YEAR = 2024
+# The columns of a building file that give its calendar.
+CALENDAR_COLUMNS = ("month", "hour", "minutes", "seconds", "day_type")
 # Rows of the calendar compared with the calendar columns of the data at load.
 CALENDAR_CHECK_SAMPLE = 20000
 _OFFSET = r"(?:Z|[+-]\d{2}(?::?\d{2})?)$"
@@ -530,6 +532,22 @@ def seconds_after_midnight(simulation, time_steps, seconds_per_time_step):
     return clock - clock[0] // 86400.0 * 86400.0
 
 
+def calendar_date_rows(seconds_per_time_step: float) -> int:
+    """Return the number of rows from which the date of the first row is derived: 400 days and one row.
+
+    Parameters
+    ----------
+    seconds_per_time_step : float
+        Length of a time step in seconds.
+
+    Returns
+    -------
+    rows : int
+        Number of rows.
+    """
+    return int(math.ceil(400 * 86400.0 / max(float(seconds_per_time_step), 1.0))) + 1
+
+
 def _calendar_date(simulation, seconds_per_time_step):
     """Date of the first loaded row derived from the `month` and `day_type` columns.
 
@@ -537,25 +555,32 @@ def _calendar_date(simulation, seconds_per_time_step):
     the day of the month; otherwise the first row is on the first day of its month. The year is the latest
     one up to `DEFAULT_EXPORT_YEAR` in which that date falls on the weekday of `day_type` (1 Monday to 7
     Sunday) and the most month changes of the first 400 days of data, counted from the first, fall on a first
-    day of the month (so a 365-day year that starts on a Monday is 2018, not the leap year 2024). Without a
-    weekday (`day_type` 8 or none) only the second rule applies.
+    day of the month (so a 365-day year that starts on a Monday is 2018, not the leap year 2024). If all of
+    them do, the last of the `calendar_date_rows()` rows must be in its month, too (so data from 1 December to
+    29 February are of a leap year). A holiday (`day_type` 8) has no weekday, so the first row that is not a
+    holiday gives it. Without a weekday only the months count.
     """
     month = np.asarray(simulation.month, dtype="float64")
     first = int(month[0]) if len(month) and np.isfinite(month[0]) else 1
     if not 1 <= first <= 12:
         return datetime.date(DEFAULT_EXPORT_YEAR, 1, 1)
-    rows = min(len(month), int(math.ceil(400 * 86400.0 / max(float(seconds_per_time_step), 1.0))) + 1)
-    # Civil day of each row after the first: a day starts where the time of day falls back by more than
-    # 12 hours (a daylight-saving change moves it by one hour only).
-    day = np.concatenate([[0], np.cumsum(np.diff(_time_of_day(simulation, rows)) < -43200.0)])
+    rows = min(len(month), calendar_date_rows(seconds_per_time_step))
+    # Civil day of each row after the first. The hour falls at midnight. The step counts, too, because it can be a day
+    # or longer. Rounding absorbs a daylight-saving change.
+    hour = np.mod(np.asarray(simulation.hour[:rows], dtype="float64") - 1, 24)
+    day = np.concatenate([[0], np.cumsum(np.rint((seconds_per_time_step / 3600.0 - np.diff(hour)) / 24.0))])
     changes = np.flatnonzero(np.diff(month[:rows]) != 0) + 1
     changes = [int(k) for k in changes if 1 <= month[k] <= 12]
     target = days = None
     if changes and day[changes[0]] <= 31:
         target, days = int(month[changes[0]]), int(day[changes[0]])
     day_type = getattr(simulation, "day_type", None)
-    weekday = int(round(float(day_type[0]))) if day_type is not None and len(day_type) else None
-    weekday = weekday if weekday is not None and 1 <= weekday <= 7 else None
+    weekday = None
+    if day_type is not None and len(day_type):
+        # First row that is not a holiday. Its weekday, counted back, gives the weekday of the first row.
+        row = int(np.argmax(np.asarray(day_type[:len(day)]) != 8))
+        weekday = int(round(float(day_type[row])))
+        weekday = (weekday - 1 - int(day[row])) % 7 + 1 if 1 <= weekday <= 7 else None
 
     def candidate(year):
         if target is None:
@@ -564,12 +589,16 @@ def _calendar_date(simulation, seconds_per_time_step):
         return value if value.month == first else datetime.date(year, first, 1)
 
     def months_agreeing(value):
-        """How many month changes in a row, from the first, fall on a first day of the month."""
+        """How many month changes in a row, from the first, fall on a first day of the month.
+
+        If all of them do, one more is counted if the last row is in its month.
+        """
         for count, k in enumerate(changes):
             date = value + datetime.timedelta(days=int(day[k]))
             if date.day != 1 or date.month != int(month[k]):
                 return count
-        return len(changes)
+        last = value + datetime.timedelta(days=int(day[-1]))
+        return len(changes) + int(np.all(month[rows - 1:rows] == last.month))
 
     years = range(DEFAULT_EXPORT_YEAR, DEFAULT_EXPORT_YEAR - 28, -1)
     matching = [candidate(year) for year in years if weekday is None or candidate(year).isoweekday() == weekday]

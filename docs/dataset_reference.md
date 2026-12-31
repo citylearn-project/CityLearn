@@ -289,7 +289,7 @@ The other public datasets turn on no bundle.
 
 | Case | What CityLearn does |
 |---|---|
-| Window | It loads only the rows from `simulation_start_time_step` to `simulation_end_time_step`, and keeps their position in the file, so time steps still count from the first row. The [arrival SOC](#arrival-soc) of an EV that connects at the start of the window can come from an earlier row. |
+| Window | It loads only the rows from `simulation_start_time_step` to `simulation_end_time_step`, and keeps their position in the file, so time steps still count from the first row. The [arrival SOC](#arrival-soc) of an EV that connects at the start of the window can come from an earlier row. The [exported timestamps](running_simulations.md#exported-timestamps) can need the calendar columns of the first 400 days. |
 | CSV | It skips the rows before the window and stops after it. |
 | Parquet | It reads the file in batches and keeps the rows of the window. |
 | Shared files | Buildings that name the same weather, pricing or carbon intensity file share one copy in memory when `noise_std` is 0. |

@@ -109,3 +109,8 @@ def charging_constraint_last_penalty_kwh(building):
 def electrical_service_limits(building):
     """Static limits of the electrical service in kW, in total and per phase. None means no limit."""
     return building._electrical_service_limits
+
+
+def exported_timestamp(env):
+    """Timestamp that an export writes for the current time step."""
+    return env._get_iso_timestamp()

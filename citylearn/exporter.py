@@ -10,19 +10,23 @@ import glob
 import logging
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Mapping, Optional, Tuple, TYPE_CHECKING, Union
 
 import numpy as np
+import pandas as pd
 
 from citylearn.internal.histories import default_history
 from citylearn.internal.optional_dependencies import write_parquet
+from citylearn.internal.temporal import (
+    CALENDAR_COLUMNS, calendar_date_rows, calendar_export_origin, input_changes, shift_clock,
+)
 
 if TYPE_CHECKING:
-    import pandas as pd
-
     from citylearn.agents.base import Agent
     from citylearn.citylearn import CityLearnEnv
     from citylearn.electric_vehicle import ElectricVehicle
+    from citylearn.internal.loading import ExportCalendarSource
 
 LOGGER = logging.getLogger(__name__)
 
@@ -532,11 +536,8 @@ class EpisodeExporter:
         time_step_snapshot = self.override_render_time_step(0)
         original_year = env.year
         original_day = env.current_day
-        original_start_datetime = getattr(env, '_render_start_datetime', None)
 
         try:
-            self.reset_time_tracking()
-
             for t in range(final_index + 1):
                 buildings = self._buildings_for_time_step(t)
                 evs = self._electric_vehicles_for_time_step(t)
@@ -603,7 +604,6 @@ class EpisodeExporter:
             env.electric_vehicles = original_active_evs
             env.year = original_year
             env.current_day = original_day
-            env._render_start_datetime = original_start_datetime
 
         for filename, rows in rows_by_filename.items():
             self.write_render_rows(filename, rows)
@@ -756,8 +756,6 @@ class EpisodeExporter:
         self._chunk_counters[counter_key] = counter + 1
         part_path = file_path.with_name(f"{file_path.stem}_part{counter:05d}{file_path.suffix}")
 
-        import pandas as pd
-
         dataframe = pd.DataFrame(rows)
         dataframe = dataframe.where(dataframe.ne(''), np.nan)
         # Render dictionaries historically mix numeric strings used by the CSV
@@ -857,19 +855,15 @@ class EpisodeExporter:
         """Return current episode timestamp string in ISO format."""
 
         env = self.env
-
-        if env.time_step == 0 or getattr(env, '_render_start_datetime', None) is None:
-            self.reset_time_tracking()
+        time_step = env.episode_tracker.episode_start_time_step + env.time_step
 
         axis = getattr(env, '_time_axis', None)
         if axis is not None and axis.utc is not None and not getattr(env, '_render_origin_overridden', False):
-            timestamp = axis.at(env.episode_tracker.episode_start_time_step+env.time_step)
+            timestamp = axis.at(time_step)
             env.year, env.current_day = timestamp.year, timestamp.day
             return timestamp.isoformat()
 
-        from citylearn.internal.temporal import shift_clock
-        start_datetime = env._render_start_datetime
-        timestamp_dt = shift_clock(start_datetime, env.time_step * env.seconds_per_time_step)
+        timestamp_dt = shift_clock(self.export_origin(), time_step * env.seconds_per_time_step)
         env.year = timestamp_dt.year
         env.current_day = timestamp_dt.day
 
@@ -946,31 +940,103 @@ class EpisodeExporter:
         if cached is not None:
             return cached
 
-        from citylearn.internal.temporal import calendar_export_origin
         origin = None
         if hasattr(env, '_render_start_date_given'):
-            buildings = list(getattr(env, '_all_buildings', None) or getattr(env, 'buildings', None) or [])
-            simulation = getattr(buildings[0], 'energy_simulation', None) if buildings else None
             axis = getattr(env, '_time_axis', None)
             origin = calendar_export_origin(
-                simulation, env.seconds_per_time_step, start_date=env._render_start_date_given,
+                self._calendar_rows(), env.seconds_per_time_step, start_date=env._render_start_date_given,
                 timezone=getattr(axis, 'timezone', None),
             )
 
         if origin is None:
-            origin = datetime.datetime.combine(env.render_start_date, datetime.time())
+            # `CityLearnEnv.render_start_date` calls this method, so the stored date comes first.
+            start_date = getattr(env, '_render_start_date', None) or env.render_start_date
+            origin = datetime.datetime.combine(start_date, datetime.time())
         else:
             env._export_origin = origin
 
         return origin
 
-    def reset_time_tracking(self):
-        """Reset render timestamp tracking to episode start."""
+    def _calendar_rows(self) -> Optional[SimpleNamespace]:
+        """Calendar columns from which `calendar_export_origin` derives the time of global row 0.
 
-        from citylearn.internal.temporal import shift_clock
+        They come from the building that `CityLearnLoadingService` chose. Row 0 gives the time of day. A later row
+        does not always show it: data with several steps per hour can have no `minutes` column, and a daylight-saving
+        change shifts the `hour` of the rows after it. The date is the start date. Without one, the first 400 days and
+        the row after them fix the date.
+
+        The loaded rows are used if they contain all of these rows or all rows of the file. Otherwise the rows are read
+        from the file of the building. `Building` objects that are passed to `CityLearnEnv` have no file, so the rows
+        with which the first one was loaded are used. The row that `terminal_observation_padding` adds is not used,
+        because its month can be wrong after 28 February.
+        """
+
         env = self.env
-        start_offset = getattr(env.episode_tracker, 'episode_start_time_step', 0)
-        base_datetime = shift_clock(self.export_origin(), start_offset * env.seconds_per_time_step)
-        env._render_start_datetime = base_datetime
-        env.year = base_datetime.year
-        env.current_day = base_datetime.day
+        source = getattr(env, '_export_calendar_source', None)
+        buildings = getattr(env, '_all_buildings', None) or getattr(env, 'buildings', None) or []
+        building = next((b for b in buildings if source is None or b.name == source.building_name), None)
+        simulation = getattr(building, 'energy_simulation', None)
+        rows = 1 if env._render_start_date_given is not None else calendar_date_rows(env.seconds_per_time_step)
+
+        if simulation is not None:
+            # `TimeSeriesData` keeps all loaded rows of a column under its name with an underscore.
+            columns = {column: getattr(simulation, f'_{column}', None) for column in CALENDAR_COLUMNS}
+            loaded = 0 if columns['hour'] is None else len(columns['hour']) - getattr(simulation, 'padded_rows', 0)
+            columns = {column: None if cells is None else cells[:loaded] for column, cells in columns.items()}
+            offset = int(getattr(simulation, 'time_step_offset', 0) or 0)
+
+            # The test is for equality, because `row_count` is too low if lines of the file end with a single `\r`.
+            if source is None or (offset == 0 and (loaded >= rows or loaded == source.row_count)):
+                return SimpleNamespace(**columns, time_step_offset=offset)
+
+        return None if source is None else self._read_calendar_rows(source, rows)
+
+    def _read_calendar_rows(self, source: ExportCalendarSource, rows: int) -> SimpleNamespace:
+        """Read the calendar cells that give the time of row 0 from the first `rows` rows of a building file.
+
+        A start date gives the date, so the columns `month` and `day_type` are not read then. `minutes` and `seconds`
+        are needed for row 0 only, and `day_type` up to the first row that is not a holiday (8). Fractions are cut off,
+        as in `EnergySimulation`.
+        """
+
+        env = self.env
+        filepath = source.filepath
+        loaded = env._input_snapshot.get(source.filename)
+
+        if loaded is not None:
+            # A link can lead to another file than at load, so the comparison uses the path that is read.
+            changes = input_changes({filepath: {**loaded, 'path': filepath}})
+
+            if 'changed_after_load' in changes.values():
+                raise ValueError(f'{filepath} changed since loading, so it cannot give the exported timestamps.')
+
+        names = CALENDAR_COLUMNS if env._render_start_date_given is None else ('hour', 'minutes', 'seconds')
+        frame = env._loading_service.read_columns(filepath, names, rows=rows).reset_index(drop=True)
+        missing = [name for name in names if name not in frame and name not in ('minutes', 'seconds')]
+
+        if missing:
+            raise ValueError(f"{filepath} has no column '{missing[0]}'. The exported timestamps need it.")
+
+        columns = {}
+
+        for column in frame:
+            numbers = pd.to_numeric(frame[column], errors='coerce').astype('float64')
+
+            if column in ('minutes', 'seconds'):
+                numbers = numbers.iloc[:1]
+            elif column == 'day_type':
+                holidays = int((numbers == 8).cummin().sum())
+                numbers = numbers.iloc[:holidays + 1]
+
+            invalid = ~np.isfinite(numbers)
+
+            if invalid.any():
+                row = invalid.idxmax()
+                raise ValueError(
+                    f"{filepath}: {column} is '{frame.at[row, column]}' in row {row}. "
+                    'The exported timestamps need a number there.'
+                )
+
+            columns[column] = np.array(numbers, dtype='int32')
+
+        return SimpleNamespace(**columns, time_step_offset=0)

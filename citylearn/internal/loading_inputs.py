@@ -66,6 +66,7 @@ def load_building_inputs(loader: "CityLearnLoadingService", building_name, schem
         source_label=f'buildings.{building_name}.energy_simulation',
     )
     data_rows = energy_simulation.attrs.get('data_rows', (None, None))
+    padded_rows = energy_simulation.attrs.get('padded_rows', 0)
     energy_simulation = EnergySimulation(
         **loader._dataframe_to_constructor_kwargs(energy_simulation),
         seconds_per_time_step=seconds_per_time_step,
@@ -78,6 +79,8 @@ def load_building_inputs(loader: "CityLearnLoadingService", building_name, schem
     # The first and the last row that the file of a member gives for their time step. The other rows repeat them.
     # None if the file covers all rows.
     energy_simulation.first_data_row, energy_simulation.last_data_row = data_rows
+    # The number of rows that `terminal_observation_padding` added after the last row of the file.
+    energy_simulation.padded_rows = padded_rows
     share_identical_series(loader._shared_timeseries_cache, energy_simulation)
     ratios = getattr(energy_simulation, 'time_step_ratios', None) or []
     time_step_ratio = ratios[-1] if len(ratios) > 0 else 1.0

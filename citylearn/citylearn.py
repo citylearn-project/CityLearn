@@ -739,10 +739,11 @@ class CityLearnEnv(Environment, Env):
         self._render_directory_path = None
         self._render_dir_initialized = False
         self.new_folder_path = None
-        self._render_start_datetime = None
 
         if self.render_enabled:
             self._ensure_render_output_dir(ensure_exists=False)
+            # The export clock can need a file of the dataset. Read it now, because it can be gone when an episode ends.
+            self._get_iso_timestamp()
 
     @property
     def render_start_date(self) -> datetime.date:
@@ -751,9 +752,20 @@ class CityLearnEnv(Environment, Env):
         The `start_date` argument or schema key; without one, the date that the dataset's `month` and
         `day_type` columns give (see the export clock in the running-simulations guide). With a calendar
         file and no `start_date` argument, exported timestamps come from the calendar instead.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the date has to be read from the file of a building, and the file is gone.
+        ValueError
+            If the date has to be read from the file of a building, and the file changed since loading or lacks a
+            needed column, or one of the calendar cells that give the date is blank or not a number.
         """
 
-        if getattr(self, '_render_start_date_given', None) is not None or not self.buildings:
+        # `self.buildings` is empty after all members have left a dynamic topology.
+        buildings = getattr(self, '_all_buildings', None) or self.buildings
+
+        if getattr(self, '_render_start_date_given', None) is not None or not buildings:
             return self._render_start_date
 
         return self._episode_exporter.export_origin().date()
@@ -2279,9 +2291,6 @@ class CityLearnEnv(Environment, Env):
     @staticmethod
     def _restore_render_time_step(snapshot):
         return EpisodeExporter.restore_render_time_step(snapshot)
-
-    def _reset_time_tracking(self):
-        return self._episode_exporter.reset_time_tracking()
 
     def close(self):
         """Flush pending render rows before closing the environment."""
