@@ -1545,7 +1545,9 @@ RLlib already read the two flags this way. The KPIs do not depend on them.</p>
 and the last rows of the data that CityLearn loads, both included. The rows
 outside them are not loaded. The
 <a class="reference internal" href="dataset_reference.html#arrival-soc"><span class="std std-ref">arrival state of charge (SOC)</span></a> of an EV
-that connects at the start can come from an earlier row.</p></li>
+that connects at the start can come from an earlier row. The
+<a class="reference internal" href="#exported-timestamps"><span class="std std-ref">exported timestamps</span></a> can need the calendar columns of
+the first 400 days.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">episode_time_steps</span></code> splits those rows into episodes. A number <code class="docutils literal notranslate"><span class="pre">N</span></code> gives
 episodes of <code class="docutils literal notranslate"><span class="pre">N</span></code> rows each. A list gives the <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end]</span></code> rows of each
 episode. Without it, one episode covers all the rows.</p></li>
@@ -1770,23 +1772,46 @@ that episode.</p>
 </section>
 <section id="exported-timestamps">
 <h3>Exported timestamps<a class="headerlink" href="#exported-timestamps" title="Link to this heading"></a></h3>
-<p>Every exported time series has a <code class="docutils literal notranslate"><span class="pre">timestamp</span></code> column. With a calendar file (<code class="docutils literal notranslate"><span class="pre">time_axis.calendar_file</span></code>) it is the
-calendar instant converted to <code class="docutils literal notranslate"><span class="pre">timezone</span></code>, unless <code class="docutils literal notranslate"><span class="pre">start_date</span></code> is passed to <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code>. Otherwise it is built
-from the calendar columns of the first building in the schema, read as the calendar observations read them:</p>
+<p>Every exported time series has a <code class="docutils literal notranslate"><span class="pre">timestamp</span></code> column, except the business-as-usual file, which has <code class="docutils literal notranslate"><span class="pre">time_step</span></code>. With a
+calendar file (<code class="docutils literal notranslate"><span class="pre">time_axis.calendar_file</span></code>) it is the calendar instant converted to <code class="docutils literal notranslate"><span class="pre">timezone</span></code>, unless <code class="docutils literal notranslate"><span class="pre">start_date</span></code> is
+passed to <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code>. Otherwise it is built from the calendar columns of one building file, read as the calendar
+observations read them. This is the file of the first building of the simulation. With
+<a class="reference internal" href="feature_changing_members.html"><span class="std std-doc">dynamic topology</span></a>, it is the first building file in the schema that has a row for every
+time step of the dataset. A time step has the same timestamp in every episode and in every simulation window.
+<code class="docutils literal notranslate"><span class="pre">Building</span></code> objects are the only exception, as described below. The timestamps follow these rules:</p>
 <ul class="simple">
 <li><p>The time of day of row 0 of the data is <code class="docutils literal notranslate"><span class="pre">hour</span> <span class="pre">−</span> <span class="pre">1</span></code> hours (hour 1 starts at 00:00), plus <code class="docutils literal notranslate"><span class="pre">minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">seconds</span></code>.
-The file of the building must cover the first simulated row (<code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code>). Data with several
-steps per hour need the <code class="docutils literal notranslate"><span class="pre">minutes</span></code> column if this row lies within an hour. Without it, the export takes the row as
-the start of its hour, while the evaluation window counts back from the start of the next hour.</p></li>
+Data with several steps per hour need the <code class="docutils literal notranslate"><span class="pre">minutes</span></code> column if row 0 lies within an hour, and also the <code class="docutils literal notranslate"><span class="pre">seconds</span></code>
+column if it lies within a minute. Without them, the export takes the row as the start of its hour or minute, while
+the evaluation window counts back from the start of the next one.</p></li>
 <li><p>Its date is <code class="docutils literal notranslate"><span class="pre">start_date</span></code> (argument or schema key). Without one, the date comes from the <code class="docutils literal notranslate"><span class="pre">month</span></code> and <code class="docutils literal notranslate"><span class="pre">day_type</span></code>
 columns: if the month changes within 32 days, the first row of the new month is on its first day, otherwise
 the first row is on the first day of its month; the year is the latest up to 2024 in which that date falls on
-the weekday of <code class="docutils literal notranslate"><span class="pre">day_type</span></code> (1 Monday to 7 Sunday) and the month changes of the first 400 days fall on first days
-of the month.</p></li>
-<li><p>Each later row is one <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code> later. With <code class="docutils literal notranslate"><span class="pre">timezone</span></code>, steps are elapsed time and timestamps are
-written in that zone with their UTC offset (<code class="docutils literal notranslate"><span class="pre">2023-06-27T03:00:00+01:00</span></code>), so they follow daylight-saving
-changes. Without it they have no offset.</p></li>
+the weekday of <code class="docutils literal notranslate"><span class="pre">day_type</span></code> (1 Monday to 7 Sunday) and the months of the first 400 days agree with the dates. If
+row 0 is a holiday (<code class="docutils literal notranslate"><span class="pre">day_type</span></code> 8), the first row that is not a holiday gives the weekday. The year can differ from
+the real one and is never after 2024, so pass <code class="docutils literal notranslate"><span class="pre">start_date</span></code> if you know the date.</p></li>
+<li><p>Each later row is one <code class="docutils literal notranslate"><span class="pre">seconds_per_time_step</span></code> later, so missing or repeated rows shift the timestamps of all rows
+after them. With <code class="docutils literal notranslate"><span class="pre">timezone</span></code>, steps are elapsed time and timestamps are written in that zone with their UTC offset
+(<code class="docutils literal notranslate"><span class="pre">2023-06-27T03:00:00+01:00</span></code>), so they follow daylight-saving changes. Without it they have no offset and do not
+follow these changes. So set <code class="docutils literal notranslate"><span class="pre">timezone</span></code> for data with such a change. For data with the same number of rows on every
+day, leave it out or use a zone without such changes.</p></li>
 </ul>
+<p>CityLearn takes the time of day of row 0 from this row itself. Without <code class="docutils literal notranslate"><span class="pre">start_date</span></code>, it takes the date from the
+calendar columns of the first 400 days and of the row after them. If the simulation did not load all of these rows,
+CityLearn reads them from the file of the building. A simulation of all rows of the file does not need this read, unless
+CityLearn does not know the exact number of rows. Examples are a URL, a compressed file and a CSV file with a blank
+line. The row that <code class="docutils literal notranslate"><span class="pre">terminal_observation_padding</span></code> adds is not used.</p>
+<p>An environment that exports (<code class="docutils literal notranslate"><span class="pre">render_mode=&quot;during&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">render=True</span></code>) does this read when it is created.
+Every other environment does it at the first export if you switch the export on later. Without <code class="docutils literal notranslate"><span class="pre">start_date</span></code>, the first
+use of <code class="docutils literal notranslate"><span class="pre">env.render_start_date</span></code> does it too. The read raises an error if the file is gone by then, has changed or lacks a
+needed column, and if one of the cells that give the time is blank or not a number. These cells are <code class="docutils literal notranslate"><span class="pre">hour</span></code>, <code class="docutils literal notranslate"><span class="pre">minutes</span></code>
+and <code class="docutils literal notranslate"><span class="pre">seconds</span></code> of row 0. Without <code class="docutils literal notranslate"><span class="pre">start_date</span></code>, they are also <code class="docutils literal notranslate"><span class="pre">month</span></code> and <code class="docutils literal notranslate"><span class="pre">hour</span></code> of all rows that give the date, and
+<code class="docutils literal notranslate"><span class="pre">day_type</span></code> up to the first row that is not a holiday. The columns <code class="docutils literal notranslate"><span class="pre">minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">seconds</span></code> are optional. The read does
+not notice a change of a URL or a compressed file. Without this read, CityLearn does not check the cells.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Building</span></code> objects that you pass to <code class="docutils literal notranslate"><span class="pre">CityLearnEnv</span></code> have no file. Their timestamps come from the rows with which the
+first of them was loaded. If the objects were loaded with a part of the rows, pass <code class="docutils literal notranslate"><span class="pre">start_date</span></code>. Data with several steps
+per hour then also need the <code class="docutils literal notranslate"><span class="pre">minutes</span></code> column, and the <code class="docutils literal notranslate"><span class="pre">seconds</span></code> column if a step is shorter than a minute. Data with a
+daylight-saving change also need <code class="docutils literal notranslate"><span class="pre">timezone</span></code>.</p>
 <p>The public datasets start at:</p>
 <table class="docutils align-default">
 <thead>
@@ -1806,7 +1831,7 @@ changes. Without it they have no offset.</p></li>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2021</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">2015-01-01T00:00:00</span></code></p></td>
-<td><p>Its four years have no 29 February, so from March 2016 the dates run one day ahead of <code class="docutils literal notranslate"><span class="pre">month</span></code> and <code class="docutils literal notranslate"><span class="pre">day_type</span></code>.</p></td>
+<td><p>Its four years have no 29 February, so the dates run one day behind <code class="docutils literal notranslate"><span class="pre">month</span></code> from 29 February 2016 on. They also run one day behind the <code class="docutils literal notranslate"><span class="pre">day_type</span></code> of the first building from 2018 on, because its column skips a Monday.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2023_phase_1</span></code>, <code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2023_phase_2_local_evaluation</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">2018-06-01T00:00:00</span></code></p></td>
@@ -1832,10 +1857,6 @@ changes. Without it they have no offset.</p></li>
 </table>
 <p>To read the local time of day, keep the first 19 characters, which are the same with and without an offset:
 <code class="docutils literal notranslate"><span class="pre">pd.to_datetime(frame[&quot;timestamp&quot;].str[:19])</span></code>.</p>
-<p>Known issue (<a class="reference external" href="https://github.com/citylearn-project/CityLearn/issues/616">#616</a>): in CityLearn 3.10.3 and earlier, without
-<code class="docutils literal notranslate"><span class="pre">start_date</span></code>, the timestamps are wrong when an episode does not start at the first row of the data. For example, the episode <code class="docutils literal notranslate"><span class="pre">[[168,</span> <span class="pre">191]]</span></code> of <code class="docutils literal notranslate"><span class="pre">citylearn_challenge_2022_phase_all_plus_evs</span></code>
-starts at <code class="docutils literal notranslate"><span class="pre">2021-08-08T23:00:00</span></code> instead of <code class="docutils literal notranslate"><span class="pre">2022-08-07T23:00:00</span></code>. Until it is fixed, pass <code class="docutils literal notranslate"><span class="pre">start_date</span></code> with the date
-of the first timestamp in the table above, here <code class="docutils literal notranslate"><span class="pre">start_date=&quot;2022-07-31&quot;</span></code>, which gives the right timestamps.</p>
 </section>
 </section>
 <section id="run-from-the-command-line">

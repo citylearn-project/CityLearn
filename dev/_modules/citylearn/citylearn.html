@@ -2200,10 +2200,11 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_render_directory_path</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_render_dir_initialized</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">new_folder_path</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_render_start_datetime</span> <span class="o">=</span> <span class="kc">None</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">render_enabled</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_ensure_render_output_dir</span><span class="p">(</span><span class="n">ensure_exists</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="c1"># The export clock can need a file of the dataset. Read it now, because it can be gone when an episode ends.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_get_iso_timestamp</span><span class="p">()</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">render_start_date</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span><span class="p">:</span>
@@ -2212,9 +2213,20 @@
 <span class="sd">        The `start_date` argument or schema key; without one, the date that the dataset's `month` and</span>
 <span class="sd">        `day_type` columns give (see the export clock in the running-simulations guide). With a calendar</span>
 <span class="sd">        file and no `start_date` argument, exported timestamps come from the calendar instead.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        FileNotFoundError</span>
+<span class="sd">            If the date has to be read from the file of a building, and the file is gone.</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the date has to be read from the file of a building, and the file changed since loading or lacks a</span>
+<span class="sd">            needed column, or one of the calendar cells that give the date is blank or not a number.</span>
 <span class="sd">        """</span>
 
-        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_render_start_date_given'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">buildings</span><span class="p">:</span>
+        <span class="c1"># `self.buildings` is empty after all members have left a dynamic topology.</span>
+        <span class="n">buildings</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_all_buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">buildings</span>
+
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_render_start_date_given'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">buildings</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_start_date</span>
 
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_episode_exporter</span><span class="o">.</span><span class="n">export_origin</span><span class="p">()</span><span class="o">.</span><span class="n">date</span><span class="p">()</span>
@@ -3803,9 +3815,6 @@
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_restore_render_time_step</span><span class="p">(</span><span class="n">snapshot</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">EpisodeExporter</span><span class="o">.</span><span class="n">restore_render_time_step</span><span class="p">(</span><span class="n">snapshot</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_reset_time_tracking</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_episode_exporter</span><span class="o">.</span><span class="n">reset_time_tracking</span><span class="p">()</span>
 
 <div class="viewcode-block" id="CityLearnEnv.close">
 <a class="viewcode-back" href="../../api/citylearn.citylearn.html#citylearn.citylearn.CityLearnEnv.close">[docs]</a>

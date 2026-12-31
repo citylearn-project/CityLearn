@@ -1466,19 +1466,23 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleNamespace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.histories</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_history</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.optional_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_parquet</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.temporal</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">CALENDAR_COLUMNS</span><span class="p">,</span> <span class="n">calendar_date_rows</span><span class="p">,</span> <span class="n">calendar_export_origin</span><span class="p">,</span> <span class="n">input_changes</span><span class="p">,</span> <span class="n">shift_clock</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-
     <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.agents.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.citylearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">CityLearnEnv</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.electric_vehicle</span><span class="w"> </span><span class="kn">import</span> <span class="n">ElectricVehicle</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.loading</span><span class="w"> </span><span class="kn">import</span> <span class="n">ExportCalendarSource</span>
 
 <span class="n">LOGGER</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -2007,11 +2011,8 @@
         <span class="n">time_step_snapshot</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">override_render_time_step</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
         <span class="n">original_year</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">year</span>
         <span class="n">original_day</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">current_day</span>
-        <span class="n">original_start_datetime</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_render_start_datetime'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
         <span class="k">try</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">reset_time_tracking</span><span class="p">()</span>
-
             <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">final_index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
                 <span class="n">buildings</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_buildings_for_time_step</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
                 <span class="n">evs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_electric_vehicles_for_time_step</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
@@ -2078,7 +2079,6 @@
             <span class="n">env</span><span class="o">.</span><span class="n">electric_vehicles</span> <span class="o">=</span> <span class="n">original_active_evs</span>
             <span class="n">env</span><span class="o">.</span><span class="n">year</span> <span class="o">=</span> <span class="n">original_year</span>
             <span class="n">env</span><span class="o">.</span><span class="n">current_day</span> <span class="o">=</span> <span class="n">original_day</span>
-            <span class="n">env</span><span class="o">.</span><span class="n">_render_start_datetime</span> <span class="o">=</span> <span class="n">original_start_datetime</span>
 
         <span class="k">for</span> <span class="n">filename</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">rows_by_filename</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">write_render_rows</span><span class="p">(</span><span class="n">filename</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span></div>
@@ -2241,8 +2241,6 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_chunk_counters</span><span class="p">[</span><span class="n">counter_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">counter</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="n">part_path</span> <span class="o">=</span> <span class="n">file_path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file_path</span><span class="o">.</span><span class="n">stem</span><span class="si">}</span><span class="s2">_part</span><span class="si">{</span><span class="n">counter</span><span class="si">:</span><span class="s2">05d</span><span class="si">}{</span><span class="n">file_path</span><span class="o">.</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-        <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-
         <span class="n">dataframe</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
         <span class="n">dataframe</span> <span class="o">=</span> <span class="n">dataframe</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">dataframe</span><span class="o">.</span><span class="n">ne</span><span class="p">(</span><span class="s1">''</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
         <span class="c1"># Render dictionaries historically mix numeric strings used by the CSV</span>
@@ -2347,19 +2345,15 @@
 <span class="w">        </span><span class="sd">"""Return current episode timestamp string in ISO format."""</span>
 
         <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span>
-
-        <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">time_step</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_render_start_datetime'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">reset_time_tracking</span><span class="p">()</span>
+        <span class="n">time_step</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_start_time_step</span> <span class="o">+</span> <span class="n">env</span><span class="o">.</span><span class="n">time_step</span>
 
         <span class="n">axis</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_time_axis'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">axis</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">axis</span><span class="o">.</span><span class="n">utc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_render_origin_overridden'</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
-            <span class="n">timestamp</span> <span class="o">=</span> <span class="n">axis</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">episode_tracker</span><span class="o">.</span><span class="n">episode_start_time_step</span><span class="o">+</span><span class="n">env</span><span class="o">.</span><span class="n">time_step</span><span class="p">)</span>
+            <span class="n">timestamp</span> <span class="o">=</span> <span class="n">axis</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">time_step</span><span class="p">)</span>
             <span class="n">env</span><span class="o">.</span><span class="n">year</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">current_day</span> <span class="o">=</span> <span class="n">timestamp</span><span class="o">.</span><span class="n">year</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">.</span><span class="n">day</span>
             <span class="k">return</span> <span class="n">timestamp</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
 
-        <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.temporal</span><span class="w"> </span><span class="kn">import</span> <span class="n">shift_clock</span>
-        <span class="n">start_datetime</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_render_start_datetime</span>
-        <span class="n">timestamp_dt</span> <span class="o">=</span> <span class="n">shift_clock</span><span class="p">(</span><span class="n">start_datetime</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">time_step</span> <span class="o">*</span> <span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+        <span class="n">timestamp_dt</span> <span class="o">=</span> <span class="n">shift_clock</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">export_origin</span><span class="p">(),</span> <span class="n">time_step</span> <span class="o">*</span> <span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
         <span class="n">env</span><span class="o">.</span><span class="n">year</span> <span class="o">=</span> <span class="n">timestamp_dt</span><span class="o">.</span><span class="n">year</span>
         <span class="n">env</span><span class="o">.</span><span class="n">current_day</span> <span class="o">=</span> <span class="n">timestamp_dt</span><span class="o">.</span><span class="n">day</span>
 
@@ -2445,38 +2439,107 @@
         <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">cached</span>
 
-        <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.temporal</span><span class="w"> </span><span class="kn">import</span> <span class="n">calendar_export_origin</span>
         <span class="n">origin</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_render_start_date_given'</span><span class="p">):</span>
-            <span class="n">buildings</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_all_buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
-            <span class="n">simulation</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">buildings</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s1">'energy_simulation'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">buildings</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="n">axis</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_time_axis'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="n">origin</span> <span class="o">=</span> <span class="n">calendar_export_origin</span><span class="p">(</span>
-                <span class="n">simulation</span><span class="p">,</span> <span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span> <span class="n">start_date</span><span class="o">=</span><span class="n">env</span><span class="o">.</span><span class="n">_render_start_date_given</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_calendar_rows</span><span class="p">(),</span> <span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">,</span> <span class="n">start_date</span><span class="o">=</span><span class="n">env</span><span class="o">.</span><span class="n">_render_start_date_given</span><span class="p">,</span>
                 <span class="n">timezone</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="s1">'timezone'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">origin</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">origin</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">combine</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">render_start_date</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">time</span><span class="p">())</span>
+            <span class="c1"># `CityLearnEnv.render_start_date` calls this method, so the stored date comes first.</span>
+            <span class="n">start_date</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_render_start_date'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">env</span><span class="o">.</span><span class="n">render_start_date</span>
+            <span class="n">origin</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">combine</span><span class="p">(</span><span class="n">start_date</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">time</span><span class="p">())</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">env</span><span class="o">.</span><span class="n">_export_origin</span> <span class="o">=</span> <span class="n">origin</span>
 
         <span class="k">return</span> <span class="n">origin</span></div>
 
 
-<div class="viewcode-block" id="EpisodeExporter.reset_time_tracking">
-<a class="viewcode-back" href="../../api/citylearn.exporter.html#citylearn.exporter.EpisodeExporter.reset_time_tracking">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">reset_time_tracking</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Reset render timestamp tracking to episode start."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_calendar_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SimpleNamespace</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Calendar columns from which `calendar_export_origin` derives the time of global row 0.</span>
 
-        <span class="kn">from</span><span class="w"> </span><span class="nn">citylearn.internal.temporal</span><span class="w"> </span><span class="kn">import</span> <span class="n">shift_clock</span>
+<span class="sd">        They come from the building that `CityLearnLoadingService` chose. Row 0 gives the time of day. A later row</span>
+<span class="sd">        does not always show it: data with several steps per hour can have no `minutes` column, and a daylight-saving</span>
+<span class="sd">        change shifts the `hour` of the rows after it. The date is the start date. Without one, the first 400 days and</span>
+<span class="sd">        the row after them fix the date.</span>
+
+<span class="sd">        The loaded rows are used if they contain all of these rows or all rows of the file. Otherwise the rows are read</span>
+<span class="sd">        from the file of the building. `Building` objects that are passed to `CityLearnEnv` have no file, so the rows</span>
+<span class="sd">        with which the first one was loaded are used. The row that `terminal_observation_padding` adds is not used,</span>
+<span class="sd">        because its month can be wrong after 28 February.</span>
+<span class="sd">        """</span>
+
         <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span>
-        <span class="n">start_offset</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">episode_tracker</span><span class="p">,</span> <span class="s1">'episode_start_time_step'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-        <span class="n">base_datetime</span> <span class="o">=</span> <span class="n">shift_clock</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">export_origin</span><span class="p">(),</span> <span class="n">start_offset</span> <span class="o">*</span> <span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
-        <span class="n">env</span><span class="o">.</span><span class="n">_render_start_datetime</span> <span class="o">=</span> <span class="n">base_datetime</span>
-        <span class="n">env</span><span class="o">.</span><span class="n">year</span> <span class="o">=</span> <span class="n">base_datetime</span><span class="o">.</span><span class="n">year</span>
-        <span class="n">env</span><span class="o">.</span><span class="n">current_day</span> <span class="o">=</span> <span class="n">base_datetime</span><span class="o">.</span><span class="n">day</span></div>
-</div>
+        <span class="n">source</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_export_calendar_source'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">buildings</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'_all_buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="s1">'buildings'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="n">building</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">buildings</span> <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">b</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">source</span><span class="o">.</span><span class="n">building_name</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">simulation</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">building</span><span class="p">,</span> <span class="s1">'energy_simulation'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">_render_start_date_given</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">calendar_date_rows</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">seconds_per_time_step</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">simulation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># `TimeSeriesData` keeps all loaded rows of a column under its name with an underscore.</span>
+            <span class="n">columns</span> <span class="o">=</span> <span class="p">{</span><span class="n">column</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'_</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">CALENDAR_COLUMNS</span><span class="p">}</span>
+            <span class="n">loaded</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">columns</span><span class="p">[</span><span class="s1">'hour'</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="s1">'hour'</span><span class="p">])</span> <span class="o">-</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'padded_rows'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">columns</span> <span class="o">=</span> <span class="p">{</span><span class="n">column</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">cells</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cells</span><span class="p">[:</span><span class="n">loaded</span><span class="p">]</span> <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">cells</span> <span class="ow">in</span> <span class="n">columns</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+            <span class="n">offset</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">simulation</span><span class="p">,</span> <span class="s1">'time_step_offset'</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+
+            <span class="c1"># The test is for equality, because `row_count` is too low if lines of the file end with a single `\r`.</span>
+            <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">offset</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="p">(</span><span class="n">loaded</span> <span class="o">&gt;=</span> <span class="n">rows</span> <span class="ow">or</span> <span class="n">loaded</span> <span class="o">==</span> <span class="n">source</span><span class="o">.</span><span class="n">row_count</span><span class="p">)):</span>
+                <span class="k">return</span> <span class="n">SimpleNamespace</span><span class="p">(</span><span class="o">**</span><span class="n">columns</span><span class="p">,</span> <span class="n">time_step_offset</span><span class="o">=</span><span class="n">offset</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_calendar_rows</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_read_calendar_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="n">ExportCalendarSource</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SimpleNamespace</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Read the calendar cells that give the time of row 0 from the first `rows` rows of a building file.</span>
+
+<span class="sd">        A start date gives the date, so the columns `month` and `day_type` are not read then. `minutes` and `seconds`</span>
+<span class="sd">        are needed for row 0 only, and `day_type` up to the first row that is not a holiday (8). Fractions are cut off,</span>
+<span class="sd">        as in `EnergySimulation`.</span>
+<span class="sd">        """</span>
+
+        <span class="n">env</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span>
+        <span class="n">filepath</span> <span class="o">=</span> <span class="n">source</span><span class="o">.</span><span class="n">filepath</span>
+        <span class="n">loaded</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_input_snapshot</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">filename</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">loaded</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># A link can lead to another file than at load, so the comparison uses the path that is read.</span>
+            <span class="n">changes</span> <span class="o">=</span> <span class="n">input_changes</span><span class="p">({</span><span class="n">filepath</span><span class="p">:</span> <span class="p">{</span><span class="o">**</span><span class="n">loaded</span><span class="p">,</span> <span class="s1">'path'</span><span class="p">:</span> <span class="n">filepath</span><span class="p">}})</span>
+
+            <span class="k">if</span> <span class="s1">'changed_after_load'</span> <span class="ow">in</span> <span class="n">changes</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">filepath</span><span class="si">}</span><span class="s1"> changed since loading, so it cannot give the exported timestamps.'</span><span class="p">)</span>
+
+        <span class="n">names</span> <span class="o">=</span> <span class="n">CALENDAR_COLUMNS</span> <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">_render_start_date_given</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="s1">'hour'</span><span class="p">,</span> <span class="s1">'minutes'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">)</span>
+        <span class="n">frame</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">_loading_service</span><span class="o">.</span><span class="n">read_columns</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">frame</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'minutes'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">)]</span>
+
+        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">filepath</span><span class="si">}</span><span class="s2"> has no column '</span><span class="si">{</span><span class="n">missing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">'. The exported timestamps need it."</span><span class="p">)</span>
+
+        <span class="n">columns</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">frame</span><span class="p">:</span>
+            <span class="n">numbers</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">frame</span><span class="p">[</span><span class="n">column</span><span class="p">],</span> <span class="n">errors</span><span class="o">=</span><span class="s1">'coerce'</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float64'</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'minutes'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">):</span>
+                <span class="n">numbers</span> <span class="o">=</span> <span class="n">numbers</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span>
+            <span class="k">elif</span> <span class="n">column</span> <span class="o">==</span> <span class="s1">'day_type'</span><span class="p">:</span>
+                <span class="n">holidays</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">numbers</span> <span class="o">==</span> <span class="mi">8</span><span class="p">)</span><span class="o">.</span><span class="n">cummin</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+                <span class="n">numbers</span> <span class="o">=</span> <span class="n">numbers</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">holidays</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+
+            <span class="n">invalid</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">invalid</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+                <span class="n">row</span> <span class="o">=</span> <span class="n">invalid</span><span class="o">.</span><span class="n">idxmax</span><span class="p">()</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">filepath</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2"> is '</span><span class="si">{</span><span class="n">frame</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="n">column</span><span class="p">]</span><span class="si">}</span><span class="s2">' in row </span><span class="si">{</span><span class="n">row</span><span class="si">}</span><span class="s2">. "</span>
+                    <span class="s1">'The exported timestamps need a number there.'</span>
+                <span class="p">)</span>
+
+            <span class="n">columns</span><span class="p">[</span><span class="n">column</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">numbers</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'int32'</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">SimpleNamespace</span><span class="p">(</span><span class="o">**</span><span class="n">columns</span><span class="p">,</span> <span class="n">time_step_offset</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
 
 </pre></div>
 

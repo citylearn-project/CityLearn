@@ -2076,7 +2076,7 @@ bundle holds. These public datasets turn bundles on in their schema:</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Window</p></td>
-<td><p>It loads only the rows from <code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code> to <code class="docutils literal notranslate"><span class="pre">simulation_end_time_step</span></code>, and keeps their position in the file, so time steps still count from the first row. The <a class="reference internal" href="#arrival-soc"><span class="std std-ref">arrival SOC</span></a> of an EV that connects at the start of the window can come from an earlier row.</p></td>
+<td><p>It loads only the rows from <code class="docutils literal notranslate"><span class="pre">simulation_start_time_step</span></code> to <code class="docutils literal notranslate"><span class="pre">simulation_end_time_step</span></code>, and keeps their position in the file, so time steps still count from the first row. The <a class="reference internal" href="#arrival-soc"><span class="std std-ref">arrival SOC</span></a> of an EV that connects at the start of the window can come from an earlier row. The <a class="reference internal" href="running_simulations.html#exported-timestamps"><span class="std std-ref">exported timestamps</span></a> can need the calendar columns of the first 400 days.</p></td>
 </tr>
 <tr class="row-odd"><td><p>CSV</p></td>
 <td><p>It skips the rows before the window and stops after it.</p></td>

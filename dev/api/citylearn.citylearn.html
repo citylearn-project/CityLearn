@@ -2320,6 +2320,15 @@ is returned where each sublist is a list of 1 building’s observation values an
 <p>The <cite>start_date</cite> argument or schema key; without one, the date that the dataset’s <cite>month</cite> and
 <cite>day_type</cite> columns give (see the export clock in the running-simulations guide). With a calendar
 file and no <cite>start_date</cite> argument, exported timestamps come from the calendar instead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>FileNotFoundError</strong> -- If the date has to be read from the file of a building, and the file is gone.</p></li>
+<li><p><strong>ValueError</strong> -- If the date has to be read from the file of a building, and the file changed since loading or lacks a
+    needed column, or one of the calendar cells that give the date is blank or not a number.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
