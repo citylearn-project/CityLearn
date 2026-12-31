@@ -156,6 +156,7 @@ NOT_SCHEMA_KEYS = {
     "trip_energy_source",  # DataFrame.attrs metadata carrying source row context for trip validation
     "incoming_before_window",  # DataFrame.attrs metadata: the charger row before the window has state 2
     "data_rows",  # DataFrame.attrs metadata: the rows that the file of a member gives for their time step
+    "padded_rows",  # DataFrame.attrs metadata: the number of rows that terminal_observation_padding added
 }
 
 # Constructor arguments with no schema key (documented as such).

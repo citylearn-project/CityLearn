@@ -10,7 +10,7 @@ import logging
 import os
 from pathlib import Path
 import warnings
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple, Optional, Set, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -37,6 +37,21 @@ TRIP_ENERGY_COLUMN = 'electric_vehicle_trip_energy_kwh'
 
 if TYPE_CHECKING:
     from citylearn.citylearn import CityLearnEnv
+
+
+class ExportCalendarSource(NamedTuple):
+    r"""Building whose energy simulation file gives the exported timestamps.
+
+    `filename` is the name of this file in the schema, and `filepath` is its path. `row_count` is its number of rows
+    at load. In a CSV file, `\n` counts as the line end, so the number is too high for a file with blank lines and too
+    low if lines end with a single `\r`. It is None for a URL and for a file that is neither Parquet nor named `*.csv`,
+    such as a compressed file.
+    """
+
+    building_name: str
+    filename: str
+    filepath: str
+    row_count: Optional[int]
 
 
 class MemberWindow(NamedTuple):
@@ -354,6 +369,7 @@ class CityLearnLoadingService:
             buildings.append(self.load_building(i, building_name, schema, episode_tracker, pv_sizing_data, battery_sizing_data, **kwargs))
 
         self._validate_unique_charger_ids(buildings)
+        self.env._export_calendar_source = self._find_export_calendar_source(schema, buildings_to_include)
         # A calendar that is too short or describes another clock than the calendar columns fails here (#464).
         self.env._time_axis.validate(schema, buildings[0] if buildings else None)
 
@@ -1104,6 +1120,7 @@ class CityLearnLoadingService:
             ignore_index=True,
         )
         result.attrs.update(dataframe.attrs)
+        result.attrs['padded_rows'] = 1
         return result
 
     @staticmethod
@@ -1264,6 +1281,7 @@ class CityLearnLoadingService:
         *,
         start_time_step: Optional[int] = None,
         end_time_step: Optional[int] = None,
+        columns: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         try:
             import pyarrow as pa
@@ -1278,13 +1296,17 @@ class CityLearnLoadingService:
         end = None if end_time_step is None else int(end_time_step)
         parquet_file = pq.ParquetFile(filepath)
 
+        if columns is not None:
+            names = set(parquet_file.schema_arrow.names)
+            columns = [c for c in columns if c in names]
+
         if start == 0 and end is None:
-            return parquet_file.read().to_pandas()
+            return parquet_file.read(columns=columns).to_pandas()
 
         batches = []
         row_cursor = 0
 
-        for batch in parquet_file.iter_batches(batch_size=65_536):
+        for batch in parquet_file.iter_batches(batch_size=65_536, columns=columns):
             batch_rows = batch.num_rows
             batch_start = row_cursor
             batch_end = row_cursor + batch_rows
@@ -1305,9 +1327,9 @@ class CityLearnLoadingService:
             row_cursor = batch_end
 
         if len(batches) == 0:
-            schema = parquet_file.schema_arrow
-            arrays = [pa.array([], type=field.type) for field in schema]
-            return pa.Table.from_arrays(arrays, names=schema.names).to_pandas()
+            fields = [field for field in parquet_file.schema_arrow if columns is None or field.name in columns]
+            arrays = [pa.array([], type=field.type) for field in fields]
+            return pa.Table.from_arrays(arrays, names=[field.name for field in fields]).to_pandas()
 
         return pa.Table.from_batches(batches).to_pandas()
 
@@ -1826,6 +1848,32 @@ class CityLearnLoadingService:
             aligned.attrs['trip_energy_source'] = source._replace(first_row=local_start, source_rows=original)
         return aligned.reset_index(drop=True)
 
+    def read_columns(
+        self, filepath: Union[str, os.PathLike], columns: Sequence[str], rows: Optional[int] = None,
+    ) -> pd.DataFrame:
+        """Read some columns of a CSV or Parquet file.
+
+        Parameters
+        ----------
+        filepath : Union[str, os.PathLike]
+            Path of the file.
+        columns : Sequence[str]
+            Names of the columns. Names that the file does not have are left out.
+        rows : int, optional
+            Number of rows to read from the start of the file. The default is all rows.
+
+        Returns
+        -------
+        dataframe : pd.DataFrame
+            The columns that the file has.
+        """
+
+        if self._file_format(filepath) == 'parquet':
+            end_time_step = None if rows is None else rows - 1
+            return self._read_parquet_timeseries_dataframe(filepath, end_time_step=end_time_step, columns=columns)
+
+        return pd.read_csv(filepath, usecols=lambda c: c in columns, nrows=rows)
+
     def _charger_soc_units(self, filepath: Union[str, os.PathLike]) -> Dict[str, str]:
         """SOC unit of each SOC column of a charger file, decided from all its rows, cached by path."""
 
@@ -1835,15 +1883,7 @@ class CityLearnLoadingService:
 
         if key not in self._charger_soc_unit_cache:
             columns = ChargerSimulation._SOC_COLUMNS
-
-            if self._file_format(filepath) == 'parquet':
-                import pyarrow.parquet as pq
-
-                names = set(pq.ParquetFile(filepath).schema_arrow.names)
-                dataframe = pq.read_table(filepath, columns=[c for c in columns if c in names]).to_pandas()
-            else:
-                dataframe = pd.read_csv(filepath, usecols=lambda c: c in columns)
-
+            dataframe = self.read_columns(filepath, columns)
             units = {
                 c: ChargerSimulation._soc_series_unit(dataframe[c].to_numpy()) for c in columns if c in dataframe.columns
             }
@@ -1918,6 +1958,41 @@ class CityLearnLoadingService:
             raise self._window_past_data_error(
                 schema, rows, 'the dataset (longest building energy_simulation file)', padding=padding,
             )
+
+    def _find_export_calendar_source(
+        self, schema: Mapping[str, Any], names: Sequence[str],
+    ) -> Optional[ExportCalendarSource]:
+        """Return the building that gives the exported timestamps: the first of the loaded buildings `names`.
+
+        With dynamic topology, a file can be shorter than the dataset, for example that of a member that joins later.
+        The first building of the schema whose file has a row for every time step is then used, loaded or not.
+        `Building` objects are not in `names` and have no file, so the result is None for them.
+        """
+
+        def source(name: str) -> ExportCalendarSource:
+            filename = (schema['buildings'][name] or {}).get('energy_simulation') or ''
+            filepath = os.path.join(schema['root_directory'], filename)
+            is_local = os.path.isfile(filepath)
+            # The line breaks of a compressed file do not show its number of rows.
+            is_counted = is_local and (self._file_format(filepath) == 'parquet' or filepath.lower().endswith('.csv'))
+            # The working directory can change before the file is read. A URL stays as it is.
+            return ExportCalendarSource(
+                name, filename, os.path.abspath(filepath) if is_local else filepath,
+                self._timeseries_row_count(filepath) if is_counted else None,
+            )
+
+        if not names:
+            return None
+
+        if not self._dynamic_mode:
+            return source(names[0])
+
+        rows = self._dataset_row_count(schema)
+        candidates = map(source, schema['buildings'])
+        return next(
+            (s for s in candidates if os.path.isfile(s.filepath) and self._timeseries_row_count(s.filepath) >= rows),
+            None,
+        )
 
     def _dataset_row_count(self, schema: Mapping[str, Any]) -> int:
         """Number of dataset time steps: the longest building energy simulation file of the schema."""
