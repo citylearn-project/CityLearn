@@ -138,6 +138,28 @@ before you write much code, that:
 
 Then continue as the contributor decides.
 
+## Defects that you find
+
+When you find a defect outside your task, the contributor decides what to do
+about it.
+
+1. **Record a minimal reproduction:** the shortest code, schema or command that
+   shows the defect, on a bundled dataset where possible.
+2. **Keep unrelated changes out of the active branch**, including the
+   reproduction and any fix.
+3. **Report the defect to the contributor** with the reproduction.
+4. **Suggest opening an issue** if no existing one describes the defect, and
+   possibly a separate pull request. Prepare them only after the contributor
+   confirms. A fix that is a larger change in the sense of CONTRIBUTING.md also
+   waits until a maintainer has agreed to it in the issue.
+
+Never report a security vulnerability in a public issue or pull request. Tell
+the contributor, who reports it privately as the [security policy](SECURITY.md)
+describes.
+
+The same steps apply to a defect in a dependency, with the contributing guide
+and the security policy of that project.
+
 ## Documentation
 
 The documentation is the most important part of a change for the people who use
@@ -198,6 +220,7 @@ lint finding.
 | Add observations, do not rename or remove them | Trained controllers and wrappers depend on the existing names. |
 | Keep NumPy 1.26 and NumPy 2.x equal | Use `as_float()` and `clip_scalar()` from `citylearn/internal/scalars.py` in the physics and the runtime. Reject non-finite values and invalid configuration with an explicit `ValueError`. |
 | Keep the core import light | `import citylearn` works without `torch`, `scikit-learn`, `pyarrow`, `ray` or `stable-baselines3`. Import them lazily and raise through `citylearn.internal.optional_dependencies.missing_dependency()`. An import must not change global logging, warnings or random number generators. |
+| Keep simulation and evaluation fast | Keep the performance of simulation and evaluation in mind in every change. Avoid redundant disk reads, repeated rebuilds and per-step overhead on hot paths. When a change touches loading, the episode loop, wrappers, export or KPIs, measure the runtime before and after it with the profiling or benchmark scripts in [Measure performance](docs/developer_guide.md#measure-performance). These scripts run without wrappers, so time `reset()` and `step()` of a changed wrapper yourself. |
 | Keep the public API explicit | The modules under `citylearn/internal/` are private. Update `tests/test_public_api_exports.py` when you add a public top-level export. |
 | Read internal state in tests through one module | When a test needs state that CityLearn does not expose, add or use a helper in `tests/private_access.py`. |
 | Target Python 3.10 | Do not use syntax that needs Python 3.11 or newer. |
