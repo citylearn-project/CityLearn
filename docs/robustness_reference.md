@@ -16,7 +16,7 @@ turn faults on. If `robustness.enabled` is missing or `false`, no fault is appli
 
 ## Events file
 
-`events_file` is a CSV or Parquet file, resolved from the dataset's `root_directory`, with one row per event.
+`events_file` is a comma-separated values (CSV) or Parquet file, resolved from the dataset's `root_directory`, with one row per event.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -40,19 +40,43 @@ turn faults on. If `robustness.enabled` is missing or `false`, no fault is appli
 | action | `dropout`, `noise`, `bias`, `stuck`, `delay`, `clip` |
 | asset | `unavailable` |
 
-An `observation` or `forecast` event with mode `noise` has no largest value, so the observation space of its target is unbounded. `SAC`, `MARLISA` and `DiscreteObservationWrapper` scale that observation by the bounds it has without any event. For `SAC` and `MARLISA`, this also holds behind a wrapper of your own whose property `observation_space` reads the space of the environment that it wraps. If such a wrapper reports a finite range, for example because it clips the values, this range stays in use. A wrapper that stores a copy of the space when it is created keeps the infinite bounds. A wrapper that chooses its observations by their bounds can have other observations without the event. If it keeps one whose lower and upper bounds are infinite, `SAC` and `MARLISA` raise a `ValueError`. `SAC` and `MARLISA` encode `day_type` and `daylight_savings_status` by category, so they raise a `ValueError` when an event gives one of these a value that is not a category. `NormalizedObservationWrapper` avoids this for `day_type`, because it replaces the day by its cosine and sine.
+An `observation` or `forecast` event with mode `noise` has no largest value, so the observation space of its target is unbounded. `SAC` (soft actor-critic), `MARLISA` (multi-agent reinforcement learning with iterative sequential action selection) and `DiscreteObservationWrapper` scale that observation by the bounds it has without any event.
 
-Observation and forecast corruption is agent-facing only. Rewards, physical KPIs and demand-response settlement still use the real simulator state. Action and asset-control events change the action effectively applied, so they can change physics and normal KPIs.
+For `SAC` and `MARLISA`, this also holds behind a wrapper of your own whose property `observation_space` reads the space of the environment that it wraps. How your wrapper handles the space matters:
 
-For `observation` events in `noise`, `bias` and `clip` modes, sentinel-bearing channels currently reporting `UNAVAILABLE_SENTINEL` (`-1.0`) keep `-1.0` untouched so unavailable telemetry such as disconnected EV states or idle deferrable countdowns is never perturbed or clipped into valid physical readings. Signed channels without a `-1.0` sentinel (including `dr_baseline_power_kw`, whose validity is reported separately via `dr_baseline_valid`) are perturbed normally even when their physical value equals `-1.0`. Explicit `missing` observation events and `asset` `unavailable` events still overwrite sentinel-bearing channels with `replacement_value`, while `stuck` mode latches the active value cleanly.
+- If the wrapper reports a finite range, for example because it clips the values, this range stays in use.
+- If the wrapper stores a copy of the space when it is created, it keeps the infinite bounds.
+- If the wrapper chooses its observations by their bounds, it can have other observations without the event. If it keeps one whose lower and upper bounds are infinite, `SAC` and `MARLISA` raise a `ValueError`.
 
-For `action` events, `dropout` and `stuck` hold the last applied setpoint received before the fault started (defaulting to `0.0` only when no prior command was applied in the episode), so an affected charger or storage asset keeps operating at its pre-fault setpoint and continues to occupy the site's shared electrical limits until communication recovers or local protection intervenes. In contrast, `asset` events in `unavailable` mode take the physical asset offline and force its applied control action to `0.0`, taking precedence over any concurrent action-channel event.
+`SAC` and `MARLISA` encode `day_type` and `daylight_savings_status` by category. They raise a `ValueError` when an event gives one of these a value that is not a category. `NormalizedObservationWrapper` avoids this for `day_type`, because it replaces the day by its cosine and sine.
 
-The baselines in `citylearn.agents.baseline` read entity observations under both interfaces. Under the flat interface, `predict(observations)` applies the step's observation events to those entity observations as the entity interface does, so a baseline run as a controller takes the same actions under both interfaces. This draws from no random stream (noise is a function of `random_seed`, the event, the step and the target), records nothing in the robustness history or KPIs and leaves the flat observations unchanged. When robustness is enabled, the native business-as-usual sidecar of `evaluate_v2()` also receives the environment's robustness observation view at every step (as well as its action and asset faults), matching an external `BusinessAsUsualAgent(env)` rollout on the same scenario.
+Observation and forecast corruption is agent-facing only. Rewards, physical key performance indicators (KPIs) and demand-response settlement still use the real simulator state. Action and asset-control events change the action effectively applied, so they can change physics and normal KPIs.
+
+Some channels report `UNAVAILABLE_SENTINEL` (`-1.0`) when their telemetry is unavailable, such as disconnected electric vehicle (EV) states or idle deferrable countdowns. What an event does to these sentinel-bearing channels depends on its mode:
+
+- For `observation` events in `noise`, `bias` and `clip` modes, a channel that currently reports `-1.0` keeps `-1.0` untouched. Unavailable telemetry is never perturbed or clipped into a valid physical reading.
+- Explicit `missing` observation events and `asset` `unavailable` events still overwrite sentinel-bearing channels with `replacement_value`.
+- In `stuck` mode, the active value is latched cleanly.
+
+Signed channels without a `-1.0` sentinel are perturbed normally, even when their physical value equals `-1.0`. This includes `dr_baseline_power_kw`, whose validity is reported separately via `dr_baseline_valid`.
+
+For `action` events, `dropout` and `stuck` hold the last applied setpoint received before the fault started. The setpoint defaults to `0.0` only when no command was applied earlier in the episode. An affected charger or storage asset therefore keeps operating at its pre-fault setpoint. It continues to occupy the site's shared electrical limits until communication recovers or local protection intervenes.
+
+`asset` events in `unavailable` mode work differently. They take the physical asset offline and force its applied control action to `0.0`. They take precedence over any concurrent action-channel event.
+
+The baselines in `citylearn.agents.baseline` read entity observations under both interfaces. Under the flat interface, `predict(observations)` applies the step's observation events to those entity observations, as the entity interface does. A baseline run as a controller therefore takes the same actions under both interfaces.
+
+When `predict(observations)` applies these events under the flat interface, it:
+
+- draws from no random stream, because noise is a function of `random_seed`, the event, the step and the target
+- records nothing in the robustness history or KPIs
+- leaves the flat observations unchanged
+
+When robustness is enabled, the native business-as-usual sidecar of `evaluate_v2()` also receives the environment's robustness observation view at every step, as well as its action and asset faults. This matches an external `BusinessAsUsualAgent(env)` rollout on the same scenario.
 
 An escalator action is a `building` target whose `target_feature` is the action name, `escalator_<id>`; an `action` event on it changes the state requested from that escalator.
 
-A PV array has no action. An `asset` event on a `pv` target with `target_feature` `control` or `both` takes the array out of service: it generates nothing during the event, so net consumption, cost, emissions, energy provenance and PV KPIs all use zero generation for those steps. The business-as-usual reference sees the same outage. With `telemetry` only the PV keeps generating and only its observations are hidden.
+A photovoltaic (PV) array has no action. An `asset` event on a `pv` target with `target_feature` `control` or `both` takes the array out of service: it generates nothing during the event, so net consumption, cost, emissions, energy provenance and PV KPIs all use zero generation for those steps. The business-as-usual reference sees the same outage. With `telemetry` only the PV keeps generating and only its observations are hidden.
 
 ## Entity diagnostics
 
@@ -73,3 +97,9 @@ corrupted observations, forecasts and actions, asset outages, missing observatio
 [KPIs reference](kpis_reference.md#robustness) defines them.
 
 In `MultiCommunityEnv`, each community applies its own faults, and the portfolio sums the robustness `_count` KPIs like any other count.
+
+## See also
+
+- [Faults and missing data](feature_faults.md): what faults are and when to use them.
+- [Schema reference](schema_reference.md): every `robustness` key, with its default.
+- [KPIs reference](kpis_reference.md): the robustness counters that `evaluate_v2()` reports.
